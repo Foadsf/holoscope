@@ -1,0 +1,1037 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "vraw3",
+ "action": "raw_burst",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {},
+ "params": {
+  "frames": 16,
+  "exposure_us": 30000,
+  "iso": 200,
+  "exposure_source": "requested",
+  "focus_d": 0,
+  "ev": null,
+  "copies": 1,
+  "torch": false,
+  "dng": true,
+  "merge": true,
+  "align": true,
+  "flicker_hz": 50
+ },
+ "timings_ms": {
+  "burst_ms": 3297.2,
+  "configure_ms": 950.4,
+  "shutter_to_submit_ms": 23.8,
+  "shutter_to_last_frame_ms": 845.1,
+  "merge_ms": 11439.4,
+  "dng_ms": 4494.5,
+  "shutter_to_saved_ms": 13855.5
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "raw": {
+  "camera": "0",
+  "size": [
+   4032,
+   3024
+  ],
+  "full_size": [
+   4032,
+   3024
+  ],
+  "cfa": 1,
+  "white_level": 1023,
+  "min_frame_duration_ns": 33331760,
+  "timestamp_source": "realtime",
+  "orientation": 6,
+  "orientation_basis": "sensor orientation, device in its natural orientation",
+  "primed": true,
+  "prime_note": "0 warm-up frames, 0 restarts",
+  "burst_request": "repeating burst",
+  "raw_prepared": true,
+  "raw_prepare_ms": 84.708116,
+  "warmup_frames": 0,
+  "restarts": 0,
+  "timestamp_steps_ns": [
+   33298961,
+   33303000,
+   33305154,
+   33297269,
+   33312770,
+   33307923,
+   33308461,
+   33315923,
+   33299462,
+   33317500,
+   33294461,
+   33293654,
+   33314192,
+   33306423,
+   33308423
+  ],
+  "frames": [
+   {
+    "index": 0,
+    "t_ns": 121949803980369,
+    "frame_number": 20,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1593715225288,
+     344.2660065376459,
+     264.1148293808264,
+     479.7072858271395
+    ],
+    "clipped_fraction": 0.10151435670718904,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_00.dng"
+   },
+   {
+    "index": 1,
+    "t_ns": 121949837279330,
+    "frame_number": 21,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1680015563324,
+     344.29934400457716,
+     264.15286733906527,
+     479.7510166682414
+    ],
+    "clipped_fraction": 0.10157480237465356,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_01.dng"
+   },
+   {
+    "index": 2,
+    "t_ns": 121949870582330,
+    "frame_number": 22,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1523155365541,
+     344.278445058579,
+     264.12166589243725,
+     479.7353631267322
+    ],
+    "clipped_fraction": 0.10154765513458469,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_02.dng"
+   },
+   {
+    "index": 3,
+    "t_ns": 121949903887484,
+    "frame_number": 23,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.15317932728647,
+     344.25788664231123,
+     264.1254878301629,
+     479.7290994136852
+    ],
+    "clipped_fraction": 0.10155544663853196,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_03.dng"
+   },
+   {
+    "index": 4,
+    "t_ns": 121949937184753,
+    "frame_number": 24,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.14803070147815,
+     344.21305449263036,
+     264.079629170341,
+     479.71134265820524
+    ],
+    "clipped_fraction": 0.10154166797891996,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_04.dng"
+   },
+   {
+    "index": 5,
+    "t_ns": 121949970497523,
+    "frame_number": 25,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.11876187589235,
+     344.1977254057487,
+     264.0653439809566,
+     479.6973533819392
+    ],
+    "clipped_fraction": 0.10147744958322835,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_05.dng"
+   },
+   {
+    "index": 6,
+    "t_ns": 121950003805446,
+    "frame_number": 26,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.12015188019654,
+     344.1848082404258,
+     264.04673918178383,
+     479.6930524717603
+    ],
+    "clipped_fraction": 0.10144579147245318,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_06.dng"
+   },
+   {
+    "index": 7,
+    "t_ns": 121950037113907,
+    "frame_number": 27,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1578427474385,
+     344.2041600397875,
+     264.0648446685773,
+     479.69198692208363
+    ],
+    "clipped_fraction": 0.10153502469660704,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_07.dng"
+   },
+   {
+    "index": 8,
+    "t_ns": 121950070429830,
+    "frame_number": 28,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1555174345973,
+     344.21731964390693,
+     264.0591996829596,
+     479.6953623656253
+    ],
+    "clipped_fraction": 0.101552166005291,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_08.dng"
+   },
+   {
+    "index": 9,
+    "t_ns": 121950103729292,
+    "frame_number": 29,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1329634091291,
+     344.21075608098175,
+     264.0531908751155,
+     479.6887643560511
+    ],
+    "clipped_fraction": 0.10151132212144116,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_09.dng"
+   },
+   {
+    "index": 10,
+    "t_ns": 121950137046792,
+    "frame_number": 30,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.14081855736123,
+     344.22353710002517,
+     264.03458902851264,
+     479.7009788097338
+    ],
+    "clipped_fraction": 0.10154060177311665,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_10.dng"
+   },
+   {
+    "index": 11,
+    "t_ns": 121950170341253,
+    "frame_number": 31,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1176234961577,
+     344.18608604707316,
+     264.0371836813429,
+     479.714712196607
+    ],
+    "clipped_fraction": 0.10146039029037542,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_11.dng"
+   },
+   {
+    "index": 12,
+    "t_ns": 121950203634907,
+    "frame_number": 32,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.15517099972703,
+     344.2074344398253,
+     264.0481275457714,
+     479.7120151880197
+    ],
+    "clipped_fraction": 0.1014907361478542,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_12.dng"
+   },
+   {
+    "index": 13,
+    "t_ns": 121950236949099,
+    "frame_number": 33,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.1929061555178,
+     344.2526451745822,
+     264.0812858901277,
+     479.74357816043084
+    ],
+    "clipped_fraction": 0.10155126383114975,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_13.dng"
+   },
+   {
+    "index": 14,
+    "t_ns": 121950270255522,
+    "frame_number": 34,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.17241203966154,
+     344.2636923789577,
+     264.0809112418115,
+     479.76983831727136
+    ],
+    "clipped_fraction": 0.1015442104696817,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_14.dng"
+   },
+   {
+    "index": 15,
+    "t_ns": 121950303563945,
+    "frame_number": 35,
+    "exposure_ns": 30000000,
+    "requested_exposure_ns": 30000000,
+    "iso": 200,
+    "requested_iso": 200,
+    "frame_duration_ns": 33333000,
+    "focus_d": 0,
+    "lens_state": 0,
+    "torch_requested": false,
+    "torch_reported": false,
+    "black": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "black_source": "static",
+    "mean_above_black": [
+     480.17395754598135,
+     344.24071777630803,
+     264.0478368816662,
+     479.73604221781306
+    ],
+    "clipped_fraction": 0.1015570049393214,
+    "min": 0,
+    "max": 1023,
+    "dng": "raw_vraw3_15.dng"
+   }
+  ]
+ },
+ "noise_model": {
+  "schema": "holoscope.noise/1",
+  "camera": "0",
+  "run_id": "cnc1",
+  "model": {
+   "shot_per_iso": 0.005113815337721565,
+   "read_per_iso2": 7.623815179612041e-06,
+   "read_floor": 1.4969445626930236,
+   "model": "var_DN2 = shot_per_iso*iso*x_DN + read_per_iso2*iso^2 + read_floor"
+  },
+  "per_iso": [
+   {
+    "iso": 100,
+    "slope": 0.5079308475399352,
+    "intercept": 0.564859616741126,
+    "bins": 32,
+    "rms_rel": 0.2706279915992277,
+    "rc": 0,
+    "tiles": 190483,
+    "dark_mean_dn": 0.6687983401308054,
+    "dark_var_dn2": 1.0589223227539617,
+    "primed": true,
+    "prime_note": "4 warm-up frames, 1 restarts; restarted: gap of 126 ms before frame 4",
+    "pairs": [
+     {
+      "pair": 0,
+      "exposure_ns": 60000,
+      "iso": 100,
+      "tiles": 47628,
+      "mean_dn": 0.6687983401308054,
+      "var_dn2": 1.0589223227539617,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 1,
+      "exposure_ns": 3198400,
+      "iso": 100,
+      "tiles": 47628,
+      "mean_dn": 16.570610955609094,
+      "var_dn2": 10.43740062016131,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 2,
+      "exposure_ns": 10000000,
+      "iso": 100,
+      "tiles": 47628,
+      "mean_dn": 52.70777890631561,
+      "var_dn2": 26.398591070214785,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 3,
+      "exposure_ns": 30000000,
+      "iso": 100,
+      "tiles": 47599,
+      "mean_dn": 159.42507811022816,
+      "var_dn2": 73.37173924973715,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0.00020348127676996725
+     }
+    ]
+   },
+   {
+    "iso": 200,
+    "slope": 1.0386316780760245,
+    "intercept": 1.4132920838761023,
+    "bins": 32,
+    "rms_rel": 0.25157791877636787,
+    "rc": 0,
+    "tiles": 190497,
+    "dark_mean_dn": 1.2976037926744772,
+    "dark_var_dn2": 3.150597910315393,
+    "primed": true,
+    "prime_note": "0 warm-up frames, 0 restarts",
+    "pairs": [
+     {
+      "pair": 0,
+      "exposure_ns": 60000,
+      "iso": 200,
+      "tiles": 47628,
+      "mean_dn": 1.2976037926744772,
+      "var_dn2": 3.150597910315393,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 1,
+      "exposure_ns": 1599200,
+      "iso": 200,
+      "tiles": 47628,
+      "mean_dn": 15.14969849340199,
+      "var_dn2": 19.648833886400546,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 2,
+      "exposure_ns": 6396800,
+      "iso": 200,
+      "tiles": 47628,
+      "mean_dn": 61.81929796417024,
+      "var_dn2": 61.94501831485525,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 3,
+      "exposure_ns": 10000000,
+      "iso": 200,
+      "tiles": 47613,
+      "mean_dn": 97.02098552062986,
+      "var_dn2": 93.00296130213222,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 7.20098996388679e-05
+     }
+    ]
+   },
+   {
+    "iso": 400,
+    "slope": 2.080264160064479,
+    "intercept": 4.525935414726978,
+    "bins": 32,
+    "rms_rel": 0.22839610974380495,
+    "rc": 0,
+    "tiles": 190387,
+    "dark_mean_dn": 2.5044009694927354,
+    "dark_var_dn2": 10.96158640158919,
+    "primed": true,
+    "prime_note": "0 warm-up frames, 0 restarts",
+    "pairs": [
+     {
+      "pair": 0,
+      "exposure_ns": 60000,
+      "iso": 400,
+      "tiles": 47628,
+      "mean_dn": 2.5044009694927354,
+      "var_dn2": 10.96158640158919,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 1,
+      "exposure_ns": 799600,
+      "iso": 400,
+      "tiles": 47628,
+      "mean_dn": 15.60671448845742,
+      "var_dn2": 43.00732718299234,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 2,
+      "exposure_ns": 3198400,
+      "iso": 400,
+      "tiles": 47628,
+      "mean_dn": 63.386001603573526,
+      "var_dn2": 132.82750433707363,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 3,
+      "exposure_ns": 9595200,
+      "iso": 400,
+      "tiles": 47503,
+      "mean_dn": 192.19284028771867,
+      "var_dn2": 364.57795684627996,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0.0010489824787939868
+     }
+    ]
+   },
+   {
+    "iso": 800,
+    "slope": 4.070147440835425,
+    "intercept": 5.963934038098124,
+    "bins": 32,
+    "rms_rel": 0.20561163211001643,
+    "rc": 0,
+    "tiles": 190370,
+    "dark_mean_dn": 3.520364038748215,
+    "dark_var_dn2": 22.067314626089374,
+    "primed": true,
+    "prime_note": "0 warm-up frames, 0 restarts",
+    "pairs": [
+     {
+      "pair": 0,
+      "exposure_ns": 60000,
+      "iso": 800,
+      "tiles": 47628,
+      "mean_dn": 3.520364038748215,
+      "var_dn2": 22.067314626089374,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 1,
+      "exposure_ns": 399800,
+      "iso": 800,
+      "tiles": 47628,
+      "mean_dn": 15.727639859956328,
+      "var_dn2": 81.46636517587969,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0
+     },
+     {
+      "pair": 2,
+      "exposure_ns": 1599200,
+      "iso": 800,
+      "tiles": 47627,
+      "mean_dn": 63.264393588458226,
+      "var_dn2": 256.5696811554768,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 8.201583102376753e-08
+     },
+     {
+      "pair": 3,
+      "exposure_ns": 4797600,
+      "iso": 800,
+      "tiles": 47487,
+      "mean_dn": 190.21559387306,
+      "var_dn2": 699.6450916100835,
+      "black": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "black_source": "static",
+      "clipped_fraction": 0.0010495565896111532
+     }
+    ]
+   }
+  ],
+  "method": "photon transfer from frame pairs, dark (shortest exposure) and defocused flat pairs; tile 16 px"
+ },
+ "merge": [
+  {
+   "group": 0,
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "ref": 0,
+   "rc": 0,
+   "mean_weight": 0.9993021253925015,
+   "rejected_fraction": 1.3075666774646367e-05,
+   "clipped_out": 994191,
+   "noise_model": "calibrated",
+   "tiles": [
+    126,
+    94
+   ],
+   "ms": 5665.986573,
+   "offsets_raw": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "scale": 16,
+   "offset": 256,
+   "clip_level": 1023,
+   "dng": "merged_vraw3_g0.dng"
+  },
+  {
+   "group": 1,
+   "frames": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "ref": 8,
+   "rc": 0,
+   "mean_weight": 0.9993036934147841,
+   "rejected_fraction": 1.227894155898691e-05,
+   "clipped_out": 994344,
+   "noise_model": "calibrated",
+   "tiles": [
+    126,
+    94
+   ],
+   "ms": 5240.684804,
+   "offsets_raw": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "scale": 16,
+   "offset": 256,
+   "clip_level": 1023,
+   "dng": "merged_vraw3_g1.dng"
+  }
+ ]
+}
