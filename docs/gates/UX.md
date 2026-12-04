@@ -41,8 +41,8 @@ Orientation is set with `adb shell cmd window user-rotation lock <0|1>` (the pho
 - B, four rotations: with `cmd window fixed-to-user-rotation enabled` and the user rotation set to 0, 90, 180 and 270° in turn, the platform draws the app as if the phone had been turned that way. In each rotation:
   - G-UX-1, -2 and -7 and the geometry checks pass.
   - Every single-line text node is wider than it is tall, so no text is drawn sideways.
-  - The preview region, turned back into phone coordinates by the display rotation, matches the rotation-0 preview with a normalised cross-correlation of at least 0.90, so the preview stays upright relative to the world.
-  - The field of view implied by the scale bar, (bar length in µm ÷ bar length in px) × the displayed image's long side in px, agrees with rotation 0 within 3 %.
+  - The central 60 % of the displayed preview (clear of the readouts and the scale bar), turned back into phone coordinates (the screenshot turned clockwise by the display rotation), matches the same crop at rotation 0 with a normalised cross-correlation of at least 0.90. Of the four quarter turns, that one must match best. Together these show the preview stays upright relative to the world.
+  - The field of view implied by the scale bar agrees with rotation 0 within 3 %. It is (bar length in µm ÷ bar length in px) × the displayed image's long side in px, from the line the app logs each time it draws a new bar (tag `holoscope.ui`). The µm/px readout agrees within 3 % as well.
 - C, no restart: across all of A and B, the event log shows no new `am_create_activity` for the app and the app logs no new camera `opened` line.
 - D, live rate: G-LIVE-1, judged as in G-UX-5, passes in a 60 s `live_bench` in the stand's orientation with the system rotation lock on.
 
