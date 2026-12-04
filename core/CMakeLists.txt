@@ -46,7 +46,7 @@ add_library(holoscope_topo_mv STATIC
   src/topo_mv/linalg.cpp src/topo_mv/lm.cpp src/topo_mv/json.cpp src/topo_mv/imu.cpp src/topo_mv/tracker.cpp
   src/topo_mv/keyframes.cpp src/topo_mv/sfm.cpp src/topo_mv/viba.cpp src/topo_mv/scale.cpp src/topo_mv/geometry.cpp
   src/topo_mv/census.cpp src/topo_mv/sgm.cpp src/topo_mv/dense_fill.cpp src/topo_mv/image_ops.cpp src/topo_mv/tsdf.cpp
-  src/topo_mv/ply.cpp
+  src/topo_mv/ply.cpp src/topo_mv/micro.cpp
 )
 target_include_directories(holoscope_topo_mv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(holoscope_topo_mv PUBLIC Threads::Threads)
@@ -56,7 +56,7 @@ if(WIN32)
 endif()
 if(HOLOSCOPE_BUILD_CAPI)
   add_library(holoscope SHARED src/c_api.cpp)
-  target_link_libraries(holoscope PRIVATE holoscope_static)
+  target_link_libraries(holoscope PRIVATE holoscope_static holoscope_topo_mv)
   target_compile_definitions(holoscope PRIVATE HOLOSCOPE_BUILDING_CAPI)
   set_target_properties(holoscope PROPERTIES CXX_VISIBILITY_PRESET hidden)
 endif()

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "holoscope/capture.hpp"
 #include "holoscope/focus.hpp"
@@ -12,6 +13,7 @@
 #include "holoscope/image_io.hpp"
 #include "holoscope/parallel.hpp"
 #include "holoscope/topo_dff.hpp"
+#include "holoscope/topo_mv/micro.hpp"
 
 using namespace holoscope;
 
@@ -235,3 +237,41 @@ int hsp_write_png(const char* path, const void* pixels, int w, int h, int channe
 int hsp_png_compressed(void) { return png_compressed() ? 1 : 0; }
 
 }  // extern "C"
+
+extern "C" int hsp_mv_depth(int w, int h, int n, const uint8_t* const* images, const double* K4, const double* R9,
+                            const double* C3, int ref, const int* sources, int num_sources, double depth_min,
+                            double depth_max, int num_depths, int levels, int speckle_px, float* depth_out) {
+    if (w <= 0 || h <= 0 || n < 2 || !images || !K4 || !R9 || !C3 || !sources || num_sources < 1 || !depth_out ||
+        ref < 0 || ref >= n || !(depth_min > 0.0) || !(depth_max > depth_min) || num_depths < 2 || levels < 1)
+        return HSP_ERR_ARG;
+    return guarded([&] {
+        auto view = [&](int i) {
+            holoscope_mv::MvView v;
+            v.image = images[i];
+            v.width = w;
+            v.height = h;
+            v.stride = w;
+            v.fx = K4[4 * i];
+            v.fy = K4[4 * i + 1];
+            v.cx = K4[4 * i + 2];
+            v.cy = K4[4 * i + 3];
+            std::copy(R9 + 9 * i, R9 + 9 * i + 9, v.R);
+            std::copy(C3 + 3 * i, C3 + 3 * i + 3, v.C);
+            return v;
+        };
+        std::vector<holoscope_mv::MvView> srcs;
+        for (int k = 0; k < num_sources; ++k) {
+            if (sources[k] < 0 || sources[k] >= n || sources[k] == ref || !images[sources[k]]) return HSP_ERR_ARG;
+            srcs.push_back(view(sources[k]));
+        }
+        if (!images[ref]) return HSP_ERR_ARG;
+        holoscope_mv::MvDepthParams p;
+        p.depth_min = depth_min;
+        p.depth_max = depth_max;
+        p.num_depths = num_depths;
+        p.levels = levels;
+        p.speckle_px = speckle_px;
+        const int got = holoscope_mv::mv_depth(view(ref), srcs.data(), num_sources, p, depth_out, nullptr);
+        return got < 0 ? HSP_ERR_INTERNAL : got;
+    });
+}
