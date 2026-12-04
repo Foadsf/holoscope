@@ -110,7 +110,7 @@ bool run_vk(VkCompute& vk, const Model& m, const int16_t* in, int w, int h, int1
                     st.push = push_bytes(push, 8);
                     st.gx = static_cast<uint32_t>((we + 7) / 8);
                     st.gy = static_cast<uint32_t>((he + 7) / 8);
-                    st.gz = static_cast<uint32_t>(p.g4);
+                    st.gz = static_cast<uint32_t>((p.g4 + 3) / 4);
                 } else {
                     const uint32_t n = static_cast<uint32_t>(static_cast<size_t>(l.cout) * tp);
                     const uint32_t groups = (n + 63) / 64;
