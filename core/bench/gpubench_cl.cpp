@@ -148,19 +148,36 @@ __kernel void conv(__global const int* src, __global const int4* wt, __global co
         dst[co * plane + y * w + x] = requant(accs[co], mp[co], sp[co], relu);
 }
 
-__kernel void merge(__global const uint* fr, __global uint* outp, int pairs, int n, int a_q8, int b, int k2) {
+uint isqrt_u(uint v) {
+    uint r = 0u, bit = 1u << 30;
+    while (bit > v) bit >>= 2;
+    while (bit != 0u) {
+        if (v >= r + bit) { v -= r + bit; r = (r >> 1) + bit; } else { r >>= 1; }
+        bit >>= 2;
+    }
+    return r;
+}
+
+int mweight(int d, int s16) {
+    int a = abs(d) * 16;
+    if (a <= 3 * s16) return 256;
+    if (a >= 5 * s16) return 0;
+    return (256 * (5 * s16 - a)) / (2 * s16);
+}
+
+// Twin of core/vulkan/bench_merge.comp.
+__kernel void merge(__global const uint* fr, __global uint* outp, int pairs, int n, int a_q8, int b) {
     int i = get_global_id(0);
     if (i >= pairs) return;
     uint w0 = fr[i];
     int fa = (int)(w0 & 0xFFFFu), fb = (int)(w0 >> 16);
-    int ta = k2 * (((a_q8 * fa) >> 8) + b), tb = k2 * (((a_q8 * fb) >> 8) + b);
+    int sa = max(1, (int)isqrt_u((uint)(((a_q8 * fa) >> 8) + b) * 256u));
+    int sb = max(1, (int)isqrt_u((uint)(((a_q8 * fb) >> 8) + b) * 256u));
     int na = fa * 256, da = 256, nb = fb * 256, db = 256;
     for (int f = 1; f < n; ++f) {
         uint wv = fr[f * pairs + i];
         int va = (int)(wv & 0xFFFFu), vb = (int)(wv >> 16);
-        int d2a = (va - fa) * (va - fa), d2b = (vb - fb) * (vb - fb);
-        int wa = d2a <= ta ? 256 : (ta * 256) / d2a;
-        int wb = d2b <= tb ? 256 : (tb * 256) / d2b;
+        int wa = mweight(va - fa, sa), wb = mweight(vb - fb, sb);
         na += wa * va; da += wa; nb += wb * vb; db += wb;
     }
     outp[i] = (uint)((na + da / 2) / da) | ((uint)((nb + db / 2) / db) << 16);
@@ -613,7 +630,7 @@ void bench_opencl(const Options& o, const ConvProblem& cp, const MergeProblem& m
                 cl_mem f = cl.buf(CL_MEM_READ_ONLY, mp.frames.size() * 2, mp.frames.data(), e2);
                 cl_mem r = cl.buf(CL_MEM_WRITE_ONLY, res.size() * 4, nullptr, e2);
                 bool ok = f && r && k.arg(0, f) && k.arg(1, r) && k.arg(2, pairs) && k.arg(3, mp.n) && k.arg(4, mp.a_q8) &&
-                          k.arg(5, mp.b) && k.arg(6, mp.k2);
+                          k.arg(5, mp.b);
                 for (int i = 0; ok && i < reps; ++i) ok = k.run(1, &gws, &lws, e2);
                 ok = ok && rd(r, res.data(), res.size() * 4, e2);
                 rel_all({f, r});

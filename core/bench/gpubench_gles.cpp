@@ -324,7 +324,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         } else {
             auto run = [&](int reps, std::string* e) {
                 GLuint f = ssbo(mp.frames.data(), mp.frames.size() * 2), r = ssbo(nullptr, res.size() * 4, GL_DYNAMIC_COPY);
-                GLuint u = ubo({pairs, mp.n, mp.a_q8, mp.b, mp.k2});
+                GLuint u = ubo({pairs, mp.n, mp.a_q8, mp.b});
                 glUseProgram(prog);
                 glBindBufferBase(GL_UNIFORM_BUFFER, 7, u);
                 glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, f);
