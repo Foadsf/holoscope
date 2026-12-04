@@ -1,0 +1,22 @@
+diff --git a/android/app/src/main/java/io/github/foadsf/holoscope/ui/MeasureOverlay.java b/android/app/src/main/java/io/github/foadsf/holoscope/ui/MeasureOverlay.java
+index 8f206f1..c0229de 100644
+--- a/android/app/src/main/java/io/github/foadsf/holoscope/ui/MeasureOverlay.java
++++ b/android/app/src/main/java/io/github/foadsf/holoscope/ui/MeasureOverlay.java
+@@ -93,8 +93,7 @@ final class MeasureOverlay extends FrameLayout {
+     };
+ 
+     private void startRefresh() {
+-        removeCallbacks(refresh);
+-        if (engine != null && isShown()) postDelayed(refresh, REFRESH_MS);
++        removeCallbacks(refresh);  // control: no refresh
+     }
+ 
+     @Override
+@@ -112,7 +111,6 @@ final class MeasureOverlay extends FrameLayout {
+     @Override
+     protected void onVisibilityChanged(View changed, int visibility) {
+         super.onVisibilityChanged(changed, visibility);
+-        if (isShown()) update(true);
+         startRefresh();
+     }
+ 
