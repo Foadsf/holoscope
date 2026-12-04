@@ -58,3 +58,33 @@ def test_g_topo_twin_2_burst_end_to_end():
         r = mv.twin_mv_burst(seed=1)
     assert r["pose"]["rms_px"] < 0.2 and r["pose"]["tracks"] > 100
     assert r["pass"], r["steps"]
+
+
+def _gate_scene(blade=True, gap=(0.0, 0.2e-3), kink=0.0, seed=0):
+    """A height map on a 40 µm grid around the blade: a bowed card, and a rigid blade standing off it."""
+    rng = np.random.default_rng(seed)
+    x0, x1, y0, y1 = mv.BLADE_FOOTPRINT
+    xs = np.arange(x0 - 0.006, x1 + 0.006, 40e-6)
+    ys = np.arange(y0 - 0.006, y1 + 0.006, 40e-6)
+    Xt, Yt = np.meshgrid(xs, ys)
+    card = 0.25e-3 - 0.2 * Xt ** 2 + 3e-6 * rng.standard_normal(Xt.shape)
+    on = (Xt >= x0) & (Xt < x1) & (Yt >= y0) & (Yt < y1)
+    hgt = card.copy()
+    if blade:
+        g = gap[0] + (gap[1] - gap[0]) * (Xt - x0) / (x1 - x0) + kink * (Xt > (x0 + x1) / 2)
+        hgt[on] = (0.25e-3 - 0.2 * Xt ** 2 + 0.1e-3 + g + 3e-6 * rng.standard_normal(Xt.shape))[on]
+    return hgt, np.ones_like(hgt, bool), Xt, Yt, ~on
+
+
+def test_blade_gate_lower_bound_planarity_gap_line():
+    T = 0.038e-3
+    g = mv.blade_gate(*_gate_scene(), T)
+    assert g["pass"] and g["evaluable"], g["step_mm"]
+    x0, x1 = mv.BLADE_FOOTPRINT[:2]
+    expect = 0.2 * (np.array(g["segment_centre_mm"]) * 1e-3 - x0) / (x1 - x0)  # mm, at each segment centre
+    assert np.allclose(g["gap_mm"], expect, atol=0.01)  # the gap is reported, not scored
+    assert not mv.blade_gate(*_gate_scene(blade=False), T)["lower_bound_pass"]  # negative control: no blade
+    # A non-rigid top, a kink mid-blade: the quadratic absorbs part of it, so (b) and (c) only see kinks of several T.
+    # Measured power: a 0.15 mm (4 T) kink passes both (RMS 0.037 and 0.021 mm); 0.3 mm (8 T) must fail.
+    kinked = mv.blade_gate(*_gate_scene(kink=0.3e-3), T)
+    assert not (kinked["planarity_pass"] and kinked["gap_line_pass"])
