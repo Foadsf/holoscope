@@ -1,0 +1,250 @@
+{
+ "verdicts": {
+  "G-UX-15-scale_bar": "NOT MEASURED",
+  "G-UX-15-level": "FAIL",
+  "G-UX-15-sheet": "FAIL"
+ },
+ "extra_turn": 90,
+ "states": {
+  "0": {
+   "scale_bar": {
+    "status": "not measured",
+    "error": "no scale_bar line at this turn"
+   },
+   "level": {
+    "status": "FAIL",
+    "error": "no level line at this turn"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      1646,
+      1122,
+      1790
+     ],
+     [
+      318,
+      1802,
+      1122,
+      1946
+     ],
+     [
+      318,
+      1958,
+      1122,
+      2102
+     ],
+     [
+      318,
+      2114,
+      1122,
+      2258
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": false,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.104,
+      "90": 1.0,
+      "180": 0.121,
+      "270": 0.497
+     },
+     "best": "90",
+     "pass": false
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "FAIL"
+   }
+  },
+  "90": {
+   "scale_bar": {
+    "status": "not measured",
+    "error": "no scale_bar line at this turn"
+   },
+   "level": {
+    "status": "FAIL",
+    "error": "no level line at this turn"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      1646,
+      1122,
+      1790
+     ],
+     [
+      318,
+      1802,
+      1122,
+      1946
+     ],
+     [
+      318,
+      1958,
+      1122,
+      2102
+     ],
+     [
+      318,
+      2114,
+      1122,
+      2258
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.497,
+      "90": 0.104,
+      "180": 1.0,
+      "270": 0.121
+     },
+     "best": "180",
+     "pass": false
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "FAIL"
+   }
+  },
+  "180": {
+   "scale_bar": {
+    "status": "not measured",
+    "error": "no scale_bar line at this turn"
+   },
+   "level": {
+    "status": "FAIL",
+    "error": "no level line at this turn"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      1646,
+      1122,
+      1790
+     ],
+     [
+      318,
+      1802,
+      1122,
+      1946
+     ],
+     [
+      318,
+      1958,
+      1122,
+      2102
+     ],
+     [
+      318,
+      2114,
+      1122,
+      2258
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": false,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.121,
+      "90": 0.497,
+      "180": 0.104,
+      "270": 1.0
+     },
+     "best": "270",
+     "pass": false
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "FAIL"
+   }
+  },
+  "270": {
+   "scale_bar": {
+    "status": "not measured",
+    "error": "no scale_bar line at this turn"
+   },
+   "level": {
+    "status": "FAIL",
+    "error": "no level line at this turn"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      1646,
+      1122,
+      1790
+     ],
+     [
+      318,
+      1802,
+      1122,
+      1946
+     ],
+     [
+      318,
+      1958,
+      1122,
+      2102
+     ],
+     [
+      318,
+      2114,
+      1122,
+      2258
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.121,
+      "180": 0.497,
+      "270": 0.104
+     },
+     "best": "0",
+     "pass": true
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "PASS"
+   }
+  }
+ }
+}
