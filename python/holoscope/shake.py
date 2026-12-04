@@ -89,6 +89,16 @@ def rms_along(b: Blur, normal: tuple[float, float]) -> float:
     return float(math.sqrt((w * (a * a + a * c + c * c) / 3.0).sum() / w.sum()))
 
 
+def width_along(b: Blur, normal: tuple[float, float], samples: int = 4001) -> float:
+    """10-90 % width of the path's position along a unit direction, uniform in time: the 10-90 % rise of the edge
+    spread function this motion alone would give an ideal edge with that normal."""
+    tt = b.tt.astype(np.float64)
+    ts = np.linspace(tt[0], tt[-1], samples)
+    p = np.interp(ts, tt, b.u * normal[0] + b.v * normal[1])
+    q10, q90 = np.quantile(p, [0.1, 0.9])
+    return float(q90 - q10)
+
+
 def kernel(b: Blur, size: int | None = None, step_px: float = 0.05) -> np.ndarray:
     """The path rasterised (uniform in time, bilinear splats), unit sum, centred on the path's mean."""
     tt = b.tt.astype(np.float64)

@@ -24,7 +24,8 @@ import java.io.File;
  *     [--es tonemap default|linear] [--ez imu true] [--ez anti_flicker true]
  * </pre>
  * Without exposure_us and iso the auto exposure's last values are held (rounded to the flicker period); with
- * anti_flicker false a requested exposure is used as given (to show what flicker does).
+ * anti_flicker false a requested exposure is used as given (to show what flicker does). Every live shake value of
+ * the run (CameraController.shakePx, with the calibrated gyro offset) goes to shake_&lt;run&gt;.csv (G-SHAKE-5).
  */
 final class CaptureRecord {
     private final CaptureActions.Host host;
@@ -129,6 +130,11 @@ final class CaptureRecord {
             return;
         }
         if (imu) rec.startImu((SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE));
+        // G-SHAKE-5: every live shake value of the run, with the measured gyro offset when one is calibrated
+        RawBurst.loadShakeOffset(host.outDir(), cam);
+        rep.param("gyro_offset_ns", cam.gyroOffsetNs).param("focal_px", Double.isNaN(cam.focalPx()) ? null : cam.focalPx())
+                .param("sensor_orientation", cam.sensorOrientation());
+        cam.shakeLog = java.util.Collections.synchronizedList(new java.util.ArrayList<long[]>());
         host.setStatus(led ? "LED interleave…" : "recording…");
         final long t0 = SystemClock.elapsedRealtimeNanos();
         final int[] tally0 = snapshot(cam.ledTally);
@@ -159,7 +165,10 @@ final class CaptureRecord {
         int[] tally1 = snapshot(cam.ledTally);
         int[] st = rec.close("\"dropped\":" + cam.recordDropped());
         Report rep = host.report();
-        if (rep == null) return;
+        if (rep == null) {
+            cam.shakeLog = null;
+            return;
+        }
         String status = st[3] == 0 && st[0] >= want ? "ok" : "failed";
         try {
             JSONObject r = new JSONObject().put("file", name).put("frames_written", st[0]).put("frames_wanted", want)
@@ -174,6 +183,17 @@ final class CaptureRecord {
                         .put("note", cam.ledNote() == null ? JSONObject.NULL : cam.ledNote()));
             }
             rep.put("record", r).file("capture", name);
+            java.util.List<long[]> log = cam.shakeLog;
+            cam.shakeLog = null;
+            if (log != null && !log.isEmpty()) {
+                StringBuilder sb = new StringBuilder("t_sensor_ns,live_px\n");
+                synchronized (log) {
+                    for (long[] e : log) sb.append(e[0]).append(',').append(Float.intBitsToFloat((int) e[1])).append('\n');
+                }
+                String sn = "shake_" + runId + ".csv";
+                Report.writeAtomic(new File(host.outDir(), sn), sb.toString().getBytes("UTF-8"));
+                rep.file("shake", sn);
+            }
         } catch (Exception e) {
             rep.warn("record report: " + e);
             status = "failed";
