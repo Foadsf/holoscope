@@ -78,11 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # API 21's image (5.0.2 LSY66K) crashes its own mediaserver on the first camera preview frame: SIGSEGV in
-          # memcpy <- goldfish_dma_write <- lockAndWriteDma <- gralloc.ranchu <- camera.ranchu
-          # PreviewWindow::onNextFrameAvailable. GL DMA is only the transport for that copy; without it the same frame
-          # goes over the pipe. Every action still runs on API 21.
-          - {api-level: 21, target: default, arch: x86_64, emulator-extra: '-feature -GLDMA'}
+          - {api-level: 21, target: default, arch: x86_64}
           - {api-level: 24, target: default, arch: x86_64}
           - {api-level: 29, target: default, arch: x86_64}
           - {api-level: 34, target: default, arch: x86_64}
@@ -105,7 +101,7 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated ${{ matrix.emulator-extra }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
           script: sh android/ci/emulator_test.sh apks/app-debug.apk ci-out
       - uses: actions/upload-artifact@v4.6.2
