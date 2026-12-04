@@ -1,0 +1,30 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "lneg_red",
+ "action": "light_interleave",
+ "status": "failed",
+ "app_version": "0.1.0",
+ "files": {},
+ "params": {
+  "source": "hrm_red"
+ },
+ "timings_ms": {},
+ "warnings": [
+  "light source unavailable: BODY_SENSORS not granted"
+ ],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "ambient": {
+  "sensor": "TMD4906 lux Sensor",
+  "type": "android.sensor.light",
+  "samples": 0
+ }
+}

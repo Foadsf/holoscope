@@ -1,0 +1,100 @@
+[
+ {
+  "run": "lhrm_red2",
+  "status": "ok",
+  "source": "hrm_red",
+  "warnings": [],
+  "light": {
+   "source": "hrm_red",
+   "half_ms": 500,
+   "switched_on": 2,
+   "sensor_events": 0
+  },
+  "on_to_first_event_ms": [
+   null,
+   null
+  ],
+  "tags": {
+   "lit": 26,
+   "unlit": 86,
+   "transition": 8
+  },
+  "G-LIGHT-2": {
+   "snr": 1.1044032925761593,
+   "signal_dn": 0.002660795525689721,
+   "stderr_dn": 0.0024092607687569286,
+   "pairs": 26,
+   "region_pixels": 3686,
+   "region": "array (480, 640) bool",
+   "usable": false
+  },
+  "G-LIGHT-4": {
+   "pass": null,
+   "why": "not a usable source (G-LIGHT-2 SNR below 5): tagging is not judged"
+  }
+ },
+ {
+  "run": "lhrm_ir2",
+  "status": "ok",
+  "source": "hrm_ir",
+  "warnings": [],
+  "light": {
+   "source": "hrm_ir",
+   "half_ms": 500,
+   "switched_on": 2,
+   "sensor_events": 0
+  },
+  "on_to_first_event_ms": [
+   null,
+   null
+  ],
+  "tags": {
+   "lit": 26,
+   "unlit": 86,
+   "transition": 8
+  },
+  "G-LIGHT-2": {
+   "snr": -3.7599867021041447,
+   "signal_dn": -0.00891484783276975,
+   "stderr_dn": 0.0023709785536690513,
+   "pairs": 26,
+   "region_pixels": 3253,
+   "region": "array (480, 640) bool",
+   "usable": false
+  },
+  "G-LIGHT-4": {
+   "pass": null,
+   "why": "not a usable source (G-LIGHT-2 SNR below 5): tagging is not judged"
+  }
+ },
+ {
+  "run": "ltorch2",
+  "status": "ok",
+  "source": "torch",
+  "warnings": [],
+  "tags": {
+   "lit": 50,
+   "unlit": 150,
+   "transition": 0
+  },
+  "G-LIGHT-2": {
+   "snr": 9443.46149165814,
+   "signal_dn": 149.0584685138539,
+   "stderr_dn": 0.015784304160664432,
+   "pairs": 50,
+   "region_pixels": 1985,
+   "region": "array (480, 640) bool",
+   "usable": true
+  },
+  "G-LIGHT-4": {
+   "frames_judged": 100,
+   "agree": 100,
+   "fraction": 1.0,
+   "pass": true
+  },
+  "region_signal_dn": {
+   "unlit_median": 0.0005037783375314861,
+   "lit_median": 149.04760705289672
+  }
+ }
+]

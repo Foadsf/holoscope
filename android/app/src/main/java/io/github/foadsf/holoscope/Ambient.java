@@ -12,7 +12,10 @@ import java.util.List;
 
 /**
  * The ambient light level over a capture run, for its report: the rear ambient light sensor when the device lists one
- * (a light sensor whose name says rear or ALC, e.g. "bio_alc"), else the default light sensor. Logged, not gated.
+ * (a light sensor whose name says rear or ALC, e.g. "bio_alc"). The project covers the back of the phone only, so the
+ * default light sensor (on the front) is never used: without a rear one the report says so. On the test phone the rear
+ * sensor is listed but refuses an app's registration (it needs com.samsung.permission.HRM_EXT), so the report shows
+ * registered false and no samples. Logged, not gated.
  */
 final class Ambient implements SensorEventListener {
     private final SensorManager sm;
@@ -34,18 +37,27 @@ final class Ambient implements SensorEventListener {
             for (Sensor s : all) {
                 String nm = s.getName() == null ? "" : s.getName().toLowerCase(java.util.Locale.ROOT);
                 String ty = s.getStringType() == null ? "" : s.getStringType().toLowerCase(java.util.Locale.ROOT);
-                boolean light = s.getType() == Sensor.TYPE_LIGHT || ty.contains("light") || nm.contains("alc");
-                if (light && (nm.contains("alc") || nm.contains("rear"))) {
+                boolean light = s.getType() == Sensor.TYPE_LIGHT || ty.contains("light") || ty.contains("alc")
+                        || nm.contains("light") || nm.contains("alc");
+                if (light && (nm.contains("alc") || ty.contains("alc") || nm.contains("rear"))) {
                     pick = s;
                     break;
                 }
             }
-            if (pick == null) pick = sm.getDefaultSensor(Sensor.TYPE_LIGHT);
         }
         Ambient a = new Ambient(sm, pick);
-        if (sm != null && pick != null) sm.registerListener(a, pick, SensorManager.SENSOR_DELAY_FASTEST);
+        if (sm != null && pick != null) {
+            try {
+                a.registered = sm.registerListener(a, pick, SensorManager.SENSOR_DELAY_FASTEST);
+            } catch (SecurityException e) {  // a vendor sensor behind a permission the app cannot hold
+                a.refused = e.getMessage();
+            }
+        }
         return a;
     }
+
+    private boolean registered;
+    private String refused;
 
     @Override
     public synchronized void onSensorChanged(SensorEvent e) {
@@ -65,8 +77,10 @@ final class Ambient implements SensorEventListener {
         if (sm != null) sm.unregisterListener(this);
         JSONObject j = new JSONObject();
         try {
-            if (sensor == null) return j.put("sensor", JSONObject.NULL).put("note", "no light sensor");
-            j.put("sensor", sensor.getName()).put("type", sensor.getStringType()).put("samples", n);
+            if (sensor == null) return j.put("sensor", JSONObject.NULL).put("note", "no rear ambient light sensor listed to the app");
+            j.put("sensor", sensor.getName()).put("type", sensor.getStringType()).put("samples", n)
+                    .put("registered", registered);
+            if (refused != null) j.put("note", "registration refused: " + refused);
             if (n > 0) j.put("mean", sum / n).put("min", min).put("max", max);
         } catch (Exception ignored) {
         }

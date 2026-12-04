@@ -1,0 +1,10 @@
+# BODY_SENSORS was not granted before; lneg_red ran without it, the others with adb shell pm grant, revoked afterwards
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id lneg_red --es source hrm_red --ei frames 120 --ei exposure_us 5000 --ei iso 100 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id lhrm_red --es source hrm_red --ei half_ms 500 --ei frames 120 --ei exposure_us 5000 --ei iso 100 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id lhrm_ir --es source hrm_ir --ei half_ms 500 --ei frames 120 --ei exposure_us 5000 --ei iso 100 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id ltorch --es source torch --ei period 4 --ei frames 120 --ei exposure_us 5000 --ei iso 100 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id lhrm_red2 --es source hrm_red --ei half_ms 500 --ei frames 120 --ei exposure_us 30000 --ei iso 800 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id lhrm_ir2 --es source hrm_ir --ei half_ms 500 --ei frames 120 --ei exposure_us 30000 --ei iso 800 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id ltorch2 --es source torch --ei period 4 --ei frames 200 --ei exposure_us 1000 --ei iso 64 --ef focus_d 8.5 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id lamb1 --ei frames 30
+python light_judge.py <dir> lhrm_red2 lhrm_ir2 ltorch2 --out result_runs2.json

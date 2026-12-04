@@ -30,7 +30,8 @@ final class CaptureActions {
         void ui(Runnable r);
     }
 
-    static final String[] ACTIONS = {"raw_burst", "noise_cal", "record", "led_interleave", "imu_burst", "focus_stack"};
+    static final String[] ACTIONS = {"raw_burst", "noise_cal", "record", "led_interleave", "imu_burst", "focus_stack",
+            "light_interleave"};
 
     private final Host host;
 
@@ -108,6 +109,7 @@ final class CaptureActions {
             case "record":
             case "led_interleave":
             case "imu_burst":
+            case "light_interleave":
                 new CaptureRecord(host.cam().context(), host, runId, action, it).start();
                 return true;
             case "focus_stack":
