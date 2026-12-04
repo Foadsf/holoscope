@@ -37,7 +37,7 @@ final class RawBurst {
     /** One captured frame: what was asked, what the result reported, and where its pixels are. */
     static final class Frame {
         int index, slot;
-        long tNs, exposureNs, frameDurationNs, requestedExposureNs, frameNumber;
+        long tNs, exposureNs, frameDurationNs, requestedExposureNs, frameNumber, skewNs;
         int iso, requestedIso, lensState = -1;
         float focusD = Float.NaN;
         boolean torchRequested, torchReported;
@@ -51,7 +51,7 @@ final class RawBurst {
         JSONObject json() throws JSONException {
             JSONObject j = new JSONObject().put("index", index).put("t_ns", tNs).put("frame_number", frameNumber)
                     .put("exposure_ns", exposureNs).put("requested_exposure_ns", requestedExposureNs)
-                    .put("iso", iso).put("requested_iso", requestedIso).put("frame_duration_ns", frameDurationNs)
+                    .put("iso", iso).put("requested_iso", requestedIso).put("frame_duration_ns", frameDurationNs).put("skew_ns", skewNs)
                     .put("focus_d", Float.isNaN(focusD) ? JSONObject.NULL : focusD).put("lens_state", lensState)
                     .put("torch_requested", torchRequested).put("torch_reported", torchReported)
                     .put("black", new JSONArray(new double[]{black[0], black[1], black[2], black[3]}))
@@ -133,6 +133,9 @@ final class RawBurst {
                     f.lensState = ls == null ? -1 : ls;
                     f.focusD = fd == null ? Float.NaN : fd;
                     f.frameNumber = res.getFrameNumber();
+                    Long skew = android.os.Build.VERSION.SDK_INT >= 23
+                            ? res.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) : null;
+                    f.skewNs = skew == null ? 0 : skew;
                     CameraController.FrameSpec sp = specs.get(Math.min(index, specs.size() - 1));
                     f.requestedExposureNs = cam.appliedExposure(sp.exposureNs);
                     f.requestedIso = cam.appliedIso(sp.iso);
