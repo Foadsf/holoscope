@@ -129,9 +129,10 @@ Negative control, which must fail: the same lattice check applied to `gallery.xm
 **G-UX-14, the Measure readout follows the engine without a touch.** Run on a build that has a measure engine set. The capture starts the app with a focus search, waits until it ends, then taps the Measure tab, and touches no measure handle from then on. The readout is the node whose content description starts with "Length". Judged by `python -m holoscope.gates.ux <run> --g14`. Both parts must pass:
 
 - **Untouched.** The dump 3 s after the Measure tap shows a length: a number followed by µm or mm. The only exception is when the screen's own scale readout says "Scale unknown" in that dump; then the readout must not show a length.
-- **Follows zoom.** The capture double-taps the image well away from both handles, which toggles zoom from 1× to 2× (`MainActivity`). The dump 2 s later shows a length L2, and the dump just before the double tap shows L1. L1 / L2 must be within 10 % of 2.
-  - If the double tap does not change the zoom, this part is reported as not measured, not as a pass.
-  - The zoom is read from the value of the Zoom slider in the settings sheet. The capture opens the sheet before the double tap and again after the L2 dump.
+- **Follows zoom.** The capture opens the settings sheet, reads the zoom Z1 from the Zoom slider's description and closes the sheet, then dumps: that readout is L1. It opens the sheet again, drags the Zoom slider to the middle of its track, reads Z2 and closes the sheet. The dump 2 s later shows L2.
+  - (L1 / L2) / (Z2 / Z1) must be within 10 % of 1.
+  - If Z2 / Z1 < 1.5, the zoom did not change enough to test, and this part is reported as not measured, not as a pass.
+  - (Amended before the first run: a double tap through `adb input` cannot be timed reliably, so the capture uses the slider.)
 
 Negative control, which must fail at least one part: the same capture on the measure engine's own build, without this change.
 
