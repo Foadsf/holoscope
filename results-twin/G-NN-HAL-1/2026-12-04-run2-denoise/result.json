@@ -1,0 +1,128 @@
+{
+ "gate": "G-NN-HAL-1",
+ "task": "denoise",
+ "model": "hs_denoise_v1.hsnn",
+ "model_sha256": "a22d120d53db49c0086f2bc79700680fdffa26d5a879a894fb291a1dc0f4c8b1",
+ "backend": "native core",
+ "synthetic": true,
+ "reps": 16,
+ "noise": {
+  "a": 0.4,
+  "b": 4.0
+ },
+ "checks": {
+  "d_flat_std": {
+   "baseline": 5.034068768451663,
+   "model": 4.544424614735139,
+   "pass": true
+  },
+  "b_beyond_cutoff_60": {
+   "max_ratio": 1.591787856175345,
+   "threshold": 3.0,
+   "truth_std_dn": 0.002056009434616659,
+   "baseline_max_ratio": 1.60529374817778,
+   "pass": true
+  },
+  "b_beyond_cutoff_80": {
+   "max_ratio": 3.5909905153084534,
+   "threshold": 3.0,
+   "truth_std_dn": 0.0016649702343180992,
+   "baseline_max_ratio": 3.5908202150994573,
+   "pass": false
+  },
+  "c_features_bars": {
+   "truth": 5,
+   "baseline": 6,
+   "model": 6,
+   "threshold_dn": 1.6720569989241203,
+   "pass": false
+  },
+  "c_features_reticle": {
+   "truth": 24,
+   "baseline": 24,
+   "model": 24,
+   "threshold_dn": 1.6720569989241203,
+   "pass": true
+  },
+  "a_rms": {
+   "patches": {
+    "grating_10": {
+     "baseline": 65.1970254293613,
+     "model": 63.0822428627495,
+     "pass": true
+    },
+    "grating_24": {
+     "baseline": 27.79875500143269,
+     "model": 27.704809642370574,
+     "pass": true
+    },
+    "grating_60": {
+     "baseline": 5.043247887211823,
+     "model": 4.552565325497547,
+     "pass": true
+    },
+    "grating_80": {
+     "baseline": 5.063955411182148,
+     "model": 4.565773062559009,
+     "pass": true
+    },
+    "bars": {
+     "baseline": 17.69618887874236,
+     "model": 17.74663133087915,
+     "pass": false
+    },
+    "reticle": {
+     "baseline": 43.8401748662019,
+     "model": 46.604317145988375,
+     "pass": false
+    }
+   },
+   "pass": false
+  },
+  "e_grain": {
+   "bands_lp_mm": [
+    [
+     2.0,
+     4.0
+    ],
+    [
+     4.0,
+     8.0
+    ],
+    [
+     8.0,
+     16.0
+    ]
+   ],
+   "baseline": {
+    "ratios": [
+     0.9447462247494387,
+     0.7532432070889488,
+     0.37016484869057686
+    ],
+    "dkurt": -0.2542306144933857,
+    "ncc": 0.8317323194457574
+   },
+   "model": {
+    "ratios": [
+     0.9413141925217682,
+     0.7141637989701913,
+     0.2964405612111873
+    ],
+    "dkurt": -0.34827779372164613,
+    "ncc": 0.8292605569452528
+   },
+   "band_pass": [
+    true,
+    false,
+    false
+   ],
+   "kurtosis_ref": 1.521847293911665,
+   "kurtosis_pass": true,
+   "ncc_pass": true,
+   "pairs": 4,
+   "pass": false
+  }
+ },
+ "pass": false
+}
