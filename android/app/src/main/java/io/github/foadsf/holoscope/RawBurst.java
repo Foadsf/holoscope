@@ -122,12 +122,21 @@ final class RawBurst {
                     Image.Plane p = img.getPlanes()[0];
                     f.slot = NativeRaw.burstAdd(b, p.getBuffer(), p.getRowStride(), f.black, f.exposureNs / 1e9, f.iso);
                     if (f.slot < 0) throw new IllegalStateException("burstAdd " + f.slot);
-                    NativeRaw.burstFrameStats(b, f.slot, f.stats);
                     frames.add(f);
                 }
 
                 @Override
+                public void onRestart(String why) {
+                    // the frames kept so far are not consecutive with what follows: free them and start over
+                    for (Frame f : frames) NativeRaw.burstDrop(b, f.slot);
+                    frames.clear();
+                    note[0] = (note[0].isEmpty() ? "" : note[0] + "; ") + "restarted: " + why;
+                }
+
+                @Override
                 public void onDone() {
+                    // statistics here, not per frame: the camera thread only copies rows while the burst runs
+                    for (Frame f : frames) NativeRaw.burstFrameStats(b, f.slot, f.stats);
                     java.util.Collections.sort(frames, (x, y) -> Integer.compare(x.index, y.index));
                     cb.onCaptured(b, s, frames, settled[0], note[0]);
                 }
@@ -311,7 +320,10 @@ final class RawBurst {
                             ? "realtime" : "unknown")
                     .put("orientation", DngPack.orientation(so == null ? 0 : so))
                     .put("orientation_basis", "sensor orientation, device in its natural orientation")
-                    .put("primed", settled).put("prime_note", note);
+                    .put("primed", settled).put("prime_note", note)
+                    .put("burst_request", "repeating burst").put("raw_prepared", cam.rawPrepared)
+                    .put("raw_prepare_ms", Double.isNaN(cam.rawPrepareMs) ? JSONObject.NULL : cam.rawPrepareMs)
+                    .put("warmup_frames", cam.lastBurstWarmup).put("restarts", cam.lastBurstRestarts);
             long tD = SystemClock.elapsedRealtimeNanos();
             JSONArray fj = new JSONArray(), steps = new JSONArray();
             for (int i = 0; i < frames.size(); i++) {
