@@ -105,7 +105,8 @@ def alternation(cap: Capture) -> dict[str, Any]:
     gaps = np.diff(lit_idx) if len(lit_idx) > 1 else np.array([])
     return {"frames": len(imgs), "requested_lit": int(req.sum()), "reported_lit": int(rep.sum()),
             "fired": int(fired.sum()), "bright": int(bright.sum()), "threshold_luma": round(float(thr), 3),
-            "bright_vs_request_disagree": int((bright != req).sum()), "result_vs_request_disagree": int((rep != req).sum()),
+            "bright_vs_request_disagree": int((bright != req).sum()),
+            "result_vs_request_disagree": int((rep != req).sum()),
             "agree": int(agree.sum()), "agree_fraction": float(agree.mean()) if len(agree) else 0.0,
             "lit_mean_luma": float(metric[req].mean()) if req.any() else None,
             "unlit_mean_luma": float(metric[~req].mean()) if (~req).any() else None,
@@ -182,4 +183,5 @@ def flicker_bands(cap: Capture, mains_hz: float = MAINS_HZ) -> dict[str, Any]:
     mean_luma = float(np.mean([prof[k].mean() for k in unl])) if unl else math.nan
     return {"flicker_hz": f, "row_time_us": dt * 1e6, "exposure_ms": h0.exposure_ns * 1e-6,
             "exposure_in_flicker_periods": h0.exposure_ns * 1e-9 * f,
-            "band_amplitude_rel_median": float(np.median(amps)) / mean_luma if amps else None, "ambient_luma": mean_luma}
+            "band_amplitude_rel_median": float(np.median(amps)) / mean_luma if amps else None,
+            "ambient_luma": mean_luma}

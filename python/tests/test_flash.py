@@ -18,8 +18,8 @@ def write(path, n=200, period=4, ambient=60.0, led_gain=40.0, flicker=0.0, drop_
     yy, xx = np.mgrid[0:H, 0:W]
     scene = ambient * (0.8 + 0.4 * (xx / W))
     beam = np.ones((H, W)) if not beam_edge else (xx < W * 0.7).astype(float)
-    w = CaptureWriter(path, "test", json.dumps({"cameras": {}}), json.dumps({"controls": {"flash": {"period": period}}}),
-                      0, {"run_id": "t"})
+    session = json.dumps({"controls": {"flash": {"period": period}}})
+    w = CaptureWriter(path, "test", json.dumps({"cameras": {}}), session, 0, {"run_id": "t"})
     for k in range(n):
         lit = period > 0 and k % period == 0
         img = scene * (1 + flicker * np.sin(2 * np.pi * 100 * k / 30.0))
