@@ -11,10 +11,25 @@ import android.view.View;
  * green within 1 degree. The scale stays right at any tilt (the object-plane model undoes it), but a level phone keeps
  * the whole field in focus and the magnification uniform.
  */
-final class LevelView extends View {
+final class LevelView extends View implements io.github.foadsf.holoscope.ui.MicroscopeScreen.Turnable {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG),
             text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float bx, by, tilt = Float.NaN;
+    private int turn;
+    private String lastLog = "";
+    private int lastLogTurn = -1;
+    private long lastLogMs;
+    private final android.graphics.Matrix m = new android.graphics.Matrix();
+    private final android.graphics.RectF tr = new android.graphics.RectF();
+
+    /** The bubble stays in screen axes (it shows the phone's tilt); only the text turns to the viewer (G-UX-15). */
+    @Override
+    public void setTurn(int deg) {
+        int t = ((deg % 360) + 360) % 360;
+        if (t == turn) return;
+        turn = t;
+        invalidate();
+    }
 
     LevelView(Context c) {
         super(c);
@@ -45,6 +60,28 @@ final class LevelView extends View {
         float px = cx + Math.max(-r, Math.min(r, bx * k)), py = cy + Math.max(-r, Math.min(r, by * k));
         bubble.setColor(tilt <= 1f ? 0xDD33DD55 : tilt <= 5f ? 0xDDFFBB33 : 0xDDFF4444);
         c.drawCircle(px, py, r * 0.15f, bubble);
-        c.drawText(String.format(java.util.Locale.US, "%.1f°", tilt), 4f, getHeight() - 6f, text);
+        String s = String.format(java.util.Locale.US, "%.1f°", tilt);
+        // the square turns onto itself about its centre, so the text keeps the viewer's bottom-left corner
+        m.reset();
+        m.postRotate(turn, cx, cy);
+        c.save();
+        c.concat(m);
+        c.drawText(s, 4f, getHeight() - 6f, text);
+        c.restore();
+        tr.set(4f, getHeight() - 6f - text.getTextSize(), 4f + text.measureText(s), getHeight() - 6f + text.descent());
+        m.mapRect(tr);
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        String log = String.format(java.util.Locale.US, "level turn=%d text=%s text_rect=%.0f,%.0f,%.0f,%.0f view=%d,%d,%d,%d",
+                turn, s, at[0] + tr.left, at[1] + tr.top, at[0] + tr.right, at[1] + tr.bottom,
+                at[0], at[1], at[0] + getWidth(), at[1] + getHeight());
+        long now = android.os.SystemClock.uptimeMillis();
+        // at most 1 Hz while the tilt text jitters, at once when the turn changes
+        if (!log.equals(lastLog) && (turn != lastLogTurn || now - lastLogMs >= 1000)) {
+            lastLog = log;
+            lastLogTurn = turn;
+            lastLogMs = now;
+            android.util.Log.i("holoscope.ui", log);
+        }
     }
 }

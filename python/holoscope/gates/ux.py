@@ -951,6 +951,186 @@ def judge_g14(run: Path, tol: float = 0.10, min_zoom_ratio: float = 1.5) -> dict
     return {"verdicts": v, "untouched": untouched, "zoom": zoom}
 
 
+G15_PINS = (0, 90, 180, 270)
+G15_MIN_NCC, G15_MARGIN = 0.70, 0.2
+_SCALE_LOG = re.compile(r"scale_bar .*view=(\d+)x(\d+) turn=(\d+) view_at=(-?\d+),(-?\d+) "
+                        r"pill=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)")
+_LEVEL_LOG = re.compile(r"level turn=(\d+) text=(\S+) text_rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+) "
+                        r"view=(-?\d+),(-?\d+),(-?\d+),(-?\d+)")
+
+
+def _grey_resize(x: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    g = x.astype(np.float64) @ np.array([0.299, 0.587, 0.114]) if x.ndim == 3 else x.astype(np.float64)
+    ys = np.linspace(0, g.shape[0], shape[0] + 1).astype(int)
+    xs = np.linspace(0, g.shape[1], shape[1] + 1).astype(int)
+    out = np.array([[g[ys[i]:max(ys[i + 1], ys[i] + 1), xs[j]:max(xs[j + 1], xs[j] + 1)].mean()
+                     for j in range(shape[1])] for i in range(shape[0])])
+    return out - out.mean()
+
+
+def upright4(crop: np.ndarray, ref: np.ndarray, turn: int) -> dict[str, Any]:
+    """G-UX-15 "upright": the crop turned back by the screen turn, then by each further quarter turn and resized to
+    the reference's shape, must correlate best at zero, at NCC >= G15_MIN_NCC and G15_MARGIN over each other turn."""
+    back = np.rot90(crop, k=(turn // 90) % 4)  # content turned clockwise by `turn` on screen, turned back
+    h = 48
+    shape = (h, max(8, round(h * ref.shape[1] / ref.shape[0])))
+    r = _grey_resize(ref, shape)
+    sc = {}
+    for q in range(4):
+        c = _grey_resize(np.rot90(back, k=-q), shape)
+        d = float(np.sqrt((c * c).sum() * (r * r).sum()))
+        sc[str(q * 90)] = float((c * r).sum() / d) if d > 0 else float("nan")
+    order = sorted(sc, key=lambda k: -sc[k] if sc[k] == sc[k] else 9)
+    ok = order[0] == "0" and sc["0"] >= G15_MIN_NCC and sc["0"] - sc[order[1]] >= G15_MARGIN
+    return {"ncc": {k: round(v, 3) for k, v in sc.items()}, "best": order[0], "pass": bool(ok)}
+
+
+def to_viewer(turn: int, rect: tuple[float, float, float, float], x: float, y: float) -> tuple[float, float, float, float]:
+    """Screen point -> (vx, vy) in the viewer's frame of rect, and the viewer's (vw, vh). Inverse of
+    MicroscopeScreen.viewerPoint."""
+    l, t, r, b = rect
+    k = (turn // 90) % 4
+    w, h = r - l, b - t
+    vx, vy = [(x - l, y - t), (y - t, r - x), (r - x, b - y), (b - y, x - l)][k]
+    vw, vh = (w, h) if k % 2 == 0 else (h, w)
+    return vx, vy, vw, vh
+
+
+def _crop(img: np.ndarray, r: tuple[float, ...]) -> np.ndarray:
+    x0, y0, x1, y1 = (int(round(v)) for v in r)
+    return img[max(0, y0):max(0, y1), max(0, x0):max(0, x1)]
+
+
+def _last(pattern: re.Pattern[str], text: str, turn: int) -> re.Match[str] | None:
+    hit = None
+    for m in pattern.finditer(text):
+        if int(m.group(3) if pattern is _SCALE_LOG else m.group(1)) == turn:
+            hit = m
+    return hit
+
+
+def _overlap4(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
+    """G-UX-15: sheet, scale bar and level at pins 0/90/180/270. extra_turn judges every state as if turned further
+    (the negative control)."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    states: dict[str, Any] = {}
+    refs: dict[str, np.ndarray] = {}
+    texts0: dict[str, str] = {}
+    for pin in G15_PINS:
+        turn = (pin + extra_turn) % 360
+        st: dict[str, Any] = {}
+        live, log = run / f"live-pin{pin}.xml", run / f"log-pin{pin}.txt"
+        img = read_screencap(run / f"live-pin{pin}.png") if (run / f"live-pin{pin}.png").exists() else None
+        logt = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        nodes = parse_dump(live.read_text(encoding="utf-8"))[0] if live.exists() else []
+        # ---- scale bar
+        m = _last(_SCALE_LOG, logt, pin)
+        if m is None:
+            st["scale_bar"] = {"status": "not measured", "error": "no scale_bar line at this turn"}
+        else:
+            vw_, vh_, _, ax, ay = (int(m.group(i)) for i in range(1, 6))
+            area = (ax, ay, ax + vw_, ay + vh_)
+            pill = tuple(float(m.group(i)) for i in range(6, 10))
+            cx, cy = (pill[0] + pill[2]) / 2, (pill[1] + pill[3]) / 2
+            vx, vy, vw, vh = to_viewer(turn, area, cx, cy)
+            inside = pill[0] >= area[0] - 2 and pill[1] >= area[1] - 2 and pill[2] <= area[2] + 2 and pill[3] <= area[3] + 2
+            long_h = (pill[2] - pill[0]) > (pill[3] - pill[1])
+            along = long_h == (turn % 180 == 0)
+            quarter = vx < vw / 2 and vy > vh / 2
+            res: dict[str, Any] = {"pill": pill, "area": area, "inside": inside, "viewer_xy": [round(vx), round(vy)],
+                                   "bottom_left_quarter": quarter, "long_side_along_viewer_horizontal": along}
+            up = None
+            if img is not None:
+                crop = _crop(img, pill)
+                if pin == 0:
+                    refs["pill"] = crop  # pin 0 is upright by definition; the control shifts only the judged turn
+                if "pill" in refs and crop.size:
+                    up = upright4(crop, refs["pill"], turn)
+            res["upright"] = up
+            res["status"] = "PASS" if inside and quarter and along and up and up["pass"] else "FAIL"
+            st["scale_bar"] = res
+        # ---- level
+        m = _last(_LEVEL_LOG, logt, pin)
+        if m is None:
+            st["level"] = {"status": "FAIL", "error": "no level line at this turn"}
+        else:
+            text = m.group(2)
+            tr = tuple(float(m.group(i)) for i in range(3, 7))
+            box = tuple(float(m.group(i)) for i in range(7, 11))
+            ar = next(((int(x.group(4)), int(x.group(5)), int(x.group(4)) + int(x.group(1)), int(x.group(5)) + int(x.group(2)))
+                       for x in [_last(_SCALE_LOG, logt, pin)] if x), None)
+            res = {"text": text, "box": box}
+            if ar is None:
+                res.update(status="not measured", error="image area unknown (no scale_bar line)")
+            else:
+                vx, vy, vw, vh = to_viewer(turn, ar, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+                readouts = [n.bounds for n in nodes if any(k in n.text for k in ("µm/px", "Scale", "Focus", "ISO"))]
+                pinb = [n.bounds for n in nodes if n.desc.startswith("Screen orientation")]
+                clear = not any(_overlap4(box, b) for b in readouts + pinb)
+                quarter = vx > vw / 2 and vy < vh / 2
+                up = None
+                if img is not None:
+                    crop = _crop(img, tr)
+                    if pin == 0:
+                        refs["level"] = crop  # pin 0 is upright by definition; the control shifts only the judged turn
+                        texts0["level"] = text
+                    if "level" in refs and texts0.get("level") == text and crop.size:
+                        up = upright4(crop, refs["level"], turn)
+                res.update(viewer_xy=[round(vx), round(vy)], top_right_quarter=quarter, clear_of_readouts_and_pin=clear,
+                           upright=up if up is not None else "not measured (text differs from pin 0)")
+                res["status"] = "PASS" if quarter and clear and (up is None or up["pass"]) else "FAIL"
+            st["level"] = res
+        # ---- sheet
+        sx = run / f"sheet-pin{pin}.xml"
+        if not sx.exists() or not sx.read_text(encoding="utf-8").startswith("<?xml"):
+            st["sheet"] = {"status": "FAIL", "error": "sheet not captured"}
+        else:
+            sn, screen = parse_dump(sx.read_text(encoding="utf-8"))
+            bars = [n.bounds for n in sn if n.cls == "android.widget.SeekBar"]
+            bars_ok = bool(bars) and all(((b[2] - b[0]) > (b[3] - b[1])) == (turn % 180 == 0) for b in bars)
+            on_screen = all(_inside(n.bounds, screen) for n in sn if n.interactive)
+            js = judge_state(sn, screen, density, None)
+            labels_ok = not js["small_targets"] and not js["unlabeled"]
+            ff = [n.bounds for n in sn if n.desc.startswith("Find focus") or n.text.startswith("Find focus")]
+            up = None
+            simg = run / f"sheet-pin{pin}.png"
+            if ff and simg.exists():
+                crop = _crop(read_screencap(simg), ff[0])
+                if pin == 0:
+                    refs["ff"] = crop  # pin 0 is upright by definition; the control shifts only the judged turn
+                if "ff" in refs and crop.size:
+                    up = upright4(crop, refs["ff"], turn)
+
+            def peak(key: str) -> str | None:
+                p = run / f"{key}-pin{pin}.xml"
+                t = p.read_text(encoding="utf-8") if p.exists() else ""
+                if not t.startswith("<?xml"):
+                    return None
+                return next((n.desc for n in parse_dump(t)[0] if n.desc.startswith("Peaking")), None)
+
+            p0 = next((n.desc for n in sn if n.desc.startswith("Peaking")), None)
+            p1, p2 = peak("peak1"), peak("peak2")
+            flips = p0 is not None and p1 is not None and p2 is not None and p1 != p0 and p2 == p0
+            st["sheet"] = {"seekbars": [list(b) for b in bars], "seekbars_along_viewer_horizontal": bars_ok,
+                           "inside_screen": on_screen, "g_ux_1_7": labels_ok, "small": js["small_targets"],
+                           "unlabeled": js["unlabeled"], "find_focus_upright": up, "peaking": [p0, p1, p2],
+                           "peaking_flips": flips,
+                           "status": "PASS" if bars_ok and on_screen and labels_ok and up and up["pass"] and flips
+                           else "FAIL"}
+        states[str(pin)] = st
+    v = {}
+    for part in ("scale_bar", "level", "sheet"):
+        ss = [states[p][part]["status"] for p in states]
+        v[f"G-UX-15-{part}"] = ("FAIL" if "FAIL" in ss or len(ss) < 4 else
+                                "NOT MEASURED" if "not measured" in ss else "PASS")
+    return {"verdicts": v, "extra_turn": extra_turn, "states": states}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -963,8 +1143,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
     ap.add_argument("--g13", action="store_true", help="judge G-UX-13 (a run directory with gallery.xml)")
     ap.add_argument("--g14", action="store_true", help="judge G-UX-14 (a g14 run directory)")
+    ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
     a = ap.parse_args(argv)
-    if a.g13:
+    if a.g15:
+        res = judge_g15(a.run, a.extra_turn)
+    elif a.g13:
         res = judge_g13(a.run)
     elif a.g14:
         res = judge_g14(a.run)
