@@ -41,6 +41,16 @@ def test_negative_control_swapped_labels_fail():
     assert not led.score_mask(g, diffuse, metal)["pass"]
 
 
+def test_negative_control_all_diffuse_map_fails():
+    """A map that calls every cell diffuse scores high overall accuracy (diffuse cells dominate) but must fail."""
+    lit, unlit, metal, diffuse = scene(seed=3)
+    g = led.gloss_map(lit, unlit, cell=32)
+    g.glossy[:] = False
+    s = led.score_mask(g, metal, diffuse)
+    assert s["accuracy"] > 0.8 and s["metal_correct"] == 0.0
+    assert not s["pass"]
+
+
 def test_albedo_does_not_make_gloss():
     """A purely diffuse scene with strong albedo contrast has (almost) no glossy cells."""
     lit, unlit, metal, _ = scene(seed=2)

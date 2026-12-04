@@ -86,7 +86,7 @@ The card is neither flat nor square to the camera, so it is a test of consistenc
 
 ### LED surface cues
 
-- **G-TOPO-LED-1 gloss.** From lit-minus-unlit frames at a fixed pose, the specular index labels the cells of a hand-drawn mask (metal: blade and steel ruler; diffuse: paper and card) correctly in at least **95 %** of cells.
+- **G-TOPO-LED-1 gloss.** From lit-minus-unlit frames at a fixed pose, the specular index labels the cells of a hand-drawn mask (metal: blade and steel ruler; diffuse: paper and card) correctly in at least **95 %** of the metal cells and, separately, at least **95 %** of the diffuse cells. Each class is scored on its own because diffuse cells far outnumber metal cells in the frame, so overall accuracy would let a map that calls everything diffuse pass (tightened before the first evaluated run). A cell is scored only if at least 90 % of its pixels carry one label.
 - **G-TOPO-LED-2 normals.** From a handheld tilt sweep with the LED on and IMU, the normal of the blade's flat face (from the tilt of its specular peak) agrees with the blade-face normal from the multi-view or depth-from-focus surface within **2.0°**. Why 2°: gyro drift over a 2 s sweep (≈ 0.1°) plus the half-width of a polished steel lobe and the plane-fit error of the reference. Unmeasured until a handheld capture exists.
 
 ### Roughness (pending specimen)

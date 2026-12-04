@@ -74,7 +74,10 @@ def score_mask(g: GlossMap, metal: np.ndarray, diffuse: np.ndarray) -> dict:
     d = d[:g.glossy.shape[0], :g.glossy.shape[1]] >= 0.9
     right = (g.glossy & m).sum() + (~g.glossy & d).sum()
     n = int(m.sum() + d.sum())
-    return {"cells_metal": int(m.sum()), "cells_diffuse": int(d.sum()),
-            "metal_correct": float((g.glossy & m).sum() / max(1, m.sum())),
-            "diffuse_correct": float((~g.glossy & d).sum() / max(1, d.sum())),
-            "accuracy": float(right / max(1, n)), "threshold": 0.95, "pass": bool(n > 0 and right / n >= 0.95)}
+    mc = float((g.glossy & m).sum() / max(1, m.sum()))
+    dc = float((~g.glossy & d).sum() / max(1, d.sum()))
+    # Each class must reach the threshold on its own: diffuse cells usually outnumber metal ones, so overall accuracy
+    # alone would let a map that calls everything diffuse pass.
+    return {"cells_metal": int(m.sum()), "cells_diffuse": int(d.sum()), "metal_correct": mc, "diffuse_correct": dc,
+            "accuracy": float(right / max(1, n)), "threshold": 0.95,
+            "pass": bool(m.sum() > 0 and d.sum() > 0 and mc >= 0.95 and dc >= 0.95)}
