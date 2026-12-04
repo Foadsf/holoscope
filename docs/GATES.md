@@ -30,6 +30,8 @@ So a bare phone is a measuring magnifier: tens of micrometres, not micrometres. 
 
 ## Truth sources
 
+Nothing on the bench is flush, flat or aligned: no two parts (card, blade, anything under them) are assumed to share a plane, and every height or length is taken on the surface it belongs to.
+
 Each gate names its truth. A gate is evaluated only with a truth whose uncertainty (k = 2) is at most a third of the gate's tolerance, and the truth's uncertainty is recorded with the result. Truth comes only from what is in the phone's view on the bench; nothing is bought, printed or placed for a gate, and no experiment is asked of the user. A gate whose truth is not in view is reported as **unmeasured**, never evaluated against a substitute.
 
 ### The calibration card: the single length truth
