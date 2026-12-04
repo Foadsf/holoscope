@@ -240,6 +240,8 @@ def render(bench: Bench, rig: Rig, rng: np.random.Generator, ss: int = 3, ambien
     Ls = {k: C + R @ p for k, p in rig.sources.items()}
     acc = {k: np.zeros((H, W)) for k in ["unlit", *rig.sources]}
     z_acc = np.zeros((H, W))
+    ink_acc = np.zeros((H, W))
+    wall_acc = np.zeros((H, W))
     lab_acc = np.zeros((H, W, len(bench.slabs) + 1))
     for sy in range(ss):
         for sx in range(ss):
@@ -282,6 +284,8 @@ def render(bench: Bench, rig: Rig, rng: np.random.Generator, ss: int = 3, ambien
                 spec = np.where(paper, spec, metal_gloss * np.exp(-0.5 * (th / np.radians(metal_lobe_deg)) ** 2))
                 acc[k] += (base + irr * (rho * cosi + spec)).reshape(H, W)
             z_acc += np.nan_to_num(X[..., 2])
+            ink_acc += ink.reshape(H, W)
+            wall_acc += isw.reshape(H, W)
             for i in range(-1, len(bench.slabs)):
                 lab_acc[..., i + 1] += lab == i
     n = ss * ss
@@ -290,7 +294,8 @@ def render(bench: Bench, rig: Rig, rng: np.random.Generator, ss: int = 3, ambien
         e = np.clip(a / n, 0, None) * full_well * 0.9  # electrons
         e = (rng.poisson(e * n_avg) + rng.normal(0, read_noise * np.sqrt(n_avg), e.shape)) / n_avg
         out[k] = np.clip(np.rint(e * 4095 / full_well), 0, 4095).astype(np.uint16)
-    return {"frames": out, "z": z_acc / n, "label": np.argmax(lab_acc, -1) - 1, "R": R, "C": C, "K": rig.K,
+    return {"frames": out, "z": z_acc / n, "label": np.argmax(lab_acc, -1) - 1, "ink": ink_acc / n,
+            "wall": wall_acc / n, "R": R, "C": C, "K": rig.K,
             "sources_cam": {k: v.copy() for k, v in rig.sources.items()}, "powers": dict(rig.powers)}
 
 

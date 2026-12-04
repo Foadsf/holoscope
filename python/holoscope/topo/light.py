@@ -71,6 +71,8 @@ class Shadows:
     start: np.ndarray  # bool map
     area_px: np.ndarray  # dip area along `direction` from each start (NaN elsewhere)
     noise: float
+    raw: np.ndarray | None = None  # the unfiltered dip
+    raw_noise: float = float("nan")
 
 
 def shadows(q: np.ndarray, source_cam: np.ndarray, bg_r: int = 15, k_sig: float = 5.0, reach_px: int = 10,
@@ -88,15 +90,21 @@ def shadows(q: np.ndarray, source_cam: np.ndarray, bg_r: int = 15, k_sig: float 
     D = np.where(np.isfinite(q) & (bg > 0), 1.0 - qq / np.maximum(bg, 1e-9), np.nan)
     h, wd = D.shape
     yy, xx = np.mgrid[0:h, 0:wd].astype(np.float64)
-    if along:  # average along the edge (across the shadow direction), where a shadow is the same
-        Dz0 = np.nan_to_num(D, nan=0.0)
-        D = np.where(np.isfinite(D), sum(_sample(Dz0, xx - j * d[1], yy + j * d[0])
-                                         for j in range(-along, along + 1)) / (2 * along + 1), np.nan)
-    sd = _robust_sd(D)
-    thr = k_sig * sd
+    raw = D
     Dz = np.nan_to_num(D, nan=0.0)
-    prev = _sample(Dz, xx - d[0], yy - d[1])
-    start = (Dz > thr) & (prev <= thr)
+    if along:  # a matched line filter: the best of four orientations of a (2 along + 1)-pixel average
+        best = np.full(D.shape, -np.inf)
+        for th in (0.0, 45.0, 90.0, 135.0):
+            c, s_ = np.cos(np.radians(th)), np.sin(np.radians(th))
+            m = sum(_sample(Dz, xx + j * c, yy + j * s_) for j in range(-along, along + 1)) / (2 * along + 1)
+            best = np.maximum(best, m)
+        D = np.where(np.isfinite(raw), best, np.nan)
+    sd = _robust_sd(D)
+    D = D - np.nanmedian(D)  # the max of four averages is biased upward; centre it
+    thr = k_sig * sd
+    rsd = _robust_sd(raw)
+    conf = _box((np.nan_to_num(D, nan=0.0) > thr).astype(float), 1) > 0  # a line-filtered dip nearby
+    start = _starts(np.nan_to_num(raw, nan=0.0), d, 2.5 * rsd) & conf
     area = np.full(D.shape, np.nan)
     ys, xs = np.nonzero(start)
     if len(ys):
@@ -107,17 +115,38 @@ def shadows(q: np.ndarray, source_cam: np.ndarray, bg_r: int = 15, k_sig: float 
         # also take the sub-pixel part that blur moved onto the lit pixel before the start
         acc += np.clip(_sample(Dz, xs - d[0], ys - d[1]), 0, None)
         area[ys, xs] = acc
-    return Shadows(D, d, start, area, sd)
+    return Shadows(D, d, start, area, sd, raw, rsd)
 
 
-def depth_edges(sh: dict[str, Shadows], min_area_px: float = 0.08) -> dict:
-    """Union of the sources' shadow starts with enough dip area: the depth edge map (low side), and for each, the
-    pixel one step toward the source, which is on the higher side."""
-    edge = np.zeros(next(iter(sh.values())).dip.shape, bool)
-    for s in sh.values():
-        edge |= s.start & np.nan_to_num(s.area_px > min_area_px, nan=False)
+def _starts(D: np.ndarray, d: np.ndarray, thr: float) -> np.ndarray:
+    """Dipped pixels with a lit neighbour on the side toward the source (any of the 8 whose offset points toward it):
+    the low side of a depth edge, next to it, whatever the edge's orientation."""
+    dip = D > thr
+    lit = np.zeros_like(dip)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if (dx or dy) and (-(dx * d[0] + dy * d[1]) / np.hypot(dx, dy)) > 0.15:
+                lit |= ~np.roll(np.roll(dip, -dy, 0), -dx, 1)
+    return dip & lit
+
+
+def depth_edges(sh: dict[str, Shadows], k_sig: float = 5.0) -> dict:
+    """Depth edges: the shadow starts of every source, plus those of the sources' summed dips (a shadow cast for every
+    source repeats, noise does not). Each start sits on the low side next to the edge; the side toward the sources is
+    the higher one."""
+    ss = list(sh.values())
+    edge = np.zeros(ss[0].dip.shape, bool)
+    for s in ss:
+        edge |= s.start
+    if len(ss) > 1:
+        filt = sum(np.nan_to_num(s.dip, nan=0.0) for s in ss)
+        raw = sum(np.nan_to_num(s.raw, nan=0.0) for s in ss)
+        valid = np.isfinite(ss[0].dip)
+        fsd, rsd = _robust_sd(np.where(valid, filt, np.nan)), _robust_sd(np.where(valid, raw, np.nan))
+        dvec = sum(s.direction for s in ss)
+        conf = _box((filt > k_sig * fsd).astype(float), 1) > 0
+        edge |= _starts(raw, dvec / np.linalg.norm(dvec), 2.5 * rsd) & conf
     return {"edge": edge}
-
 
 def step_from_shadow(area_px: float, b_m: float, z_m: float, f_px: float) -> float:
     """dz = area * z^2 / (f_px * |b|): the step whose shadow has that area along the source direction."""
