@@ -8,3 +8,6 @@ adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light
 adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action light_interleave --es run_id ltorch2 --es source torch --ei period 4 --ei frames 200 --ei exposure_us 1000 --ei iso 64 --ef focus_d 8.5 --es tonemap linear
 adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id lamb1 --ei frames 30
 python light_judge.py <dir> lhrm_red2 lhrm_ir2 ltorch2 --out result_runs2.json
+# G-LIGHT-1 (root): adb root; adb push glight1.sh /data/local/tmp/hs_glight1.sh; start the record, then: adb shell sh /data/local/tmp/hs_glight1.sh; afterwards rm the script and adb unroot
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id lg1 --ei frames 450 --ei exposure_us 500 --ei iso 64 --ef focus_d 8.5 --es tonemap linear
+python glight1_judge.py <dir> lg1 --out result_glight1.json

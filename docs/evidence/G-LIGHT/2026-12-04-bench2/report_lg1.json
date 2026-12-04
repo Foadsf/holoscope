@@ -1,0 +1,56 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "lg1",
+ "action": "record",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_lg1.mcap",
+  "shake": "shake_lg1.csv"
+ },
+ "params": {
+  "frames": 450,
+  "period": 0,
+  "imu": true,
+  "tonemap": "linear",
+  "tonemap_supported": true,
+  "exposure_us": 500,
+  "applied_exposure_us": 500,
+  "iso": 64,
+  "focus_d": 8.5,
+  "anti_flicker": true,
+  "torch": false,
+  "gyro_offset_ns": 0,
+  "focal_px": 3071.320068359375,
+  "sensor_orientation": 90
+ },
+ "timings_ms": {
+  "record_ms": 15522.5
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "record": {
+  "file": "capture_lg1.mcap",
+  "frames_written": 450,
+  "frames_wanted": 450,
+  "sensor_events": 23116,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0
+ },
+ "ambient": {
+  "sensor": "Rear Ambient Light",
+  "type": "com.samsung.sensor.bio_alc",
+  "samples": 0,
+  "registered": false
+ }
+}
