@@ -651,6 +651,7 @@ def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90,
 
 P12_STATES = WORLD_STATES + ("auto-lock0", "gravity-auto-lockoff")
 P12_PHOTO = "photo_ux12-photo"
+VIEWER_GRID_MARGIN = 0.3
 _TURN_LOG = re.compile(r"\bturn=(\d+)")
 
 
@@ -687,14 +688,14 @@ def first_grid_cell(nodes: list[Node]) -> tuple[int, int, int, int] | None:
     return x0, y0, x0 + w, y0 + h
 
 
-def match4(crop: np.ndarray, ref: np.ndarray, extra_turn: int = 0) -> dict[str, Any]:
+def match4(crop: np.ndarray, ref: np.ndarray, extra_turn: int = 0, margin: float = WORLD_MIN_MARGIN) -> dict[str, Any]:
     """NCC of crop (turned clockwise by extra_turn, then by each quarter turn) against ref; the zero turn must win
     at >= WORLD_MIN_NCC with WORLD_MIN_MARGIN over the next."""
     c = _square(np.rot90(crop, k=-(extra_turn // 90) % 4))
     r = _square(ref)
     sc = {str(k * 90): ncc(np.rot90(c, k=-k), r) for k in range(4)}
     order = sorted(sc, key=lambda k: -sc[k] if sc[k] == sc[k] else 9)
-    ok = order[0] == "0" and sc["0"] >= WORLD_MIN_NCC and sc["0"] - sc[order[1]] >= WORLD_MIN_MARGIN
+    ok = order[0] == "0" and sc["0"] >= WORLD_MIN_NCC and sc["0"] - sc[order[1]] >= margin
     return {"ncc": sc, "best": order[0], "pass": bool(ok)}
 
 
@@ -791,7 +792,21 @@ def judge_p12(run: Path, extra_turn: int = 0, photo: Path | None = None, fit: Pa
         pimg, f = ref
         prev = _centre_square(pimg, f[0] + f[2] / 2, f[1] + f[3] / 2, 0.5 * f[2])
         view_res = match4(crop, prev, extra_turn)
-    out["gallery"], out["viewer"] = gal_res, view_res
+    # full-screen view against the grid's rendering of the same photo (same light): orientation only
+    vg_res: dict[str, Any] = {"pass": False, "error": "not captured"}
+    if (run / "gallery.png").exists() and (run / "gallery-viewer.png").exists():
+        gn, _ = parse_dump((run / "gallery.xml").read_text(encoding="utf-8"))
+        named = [n.bounds for n in gn if n.desc.startswith(P12_PHOTO)]
+        b = named[0] if named else first_grid_cell(gn)
+        if b:
+            cw, ch = b[2] - b[0], b[3] - b[1]
+            side = 0.8 * min(cw, ch)
+            cell = _centre_square(read_screencap(run / "gallery.png"), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, side)
+            vimg = read_screencap(run / "gallery-viewer.png")
+            vh, vw = vimg.shape[:2]
+            view = _centre_square(vimg, vw / 2, vh / 2, side * vw / cw)
+            vg_res = match4(view, cell, extra_turn, margin=VIEWER_GRID_MARGIN)
+    out["gallery"], out["viewer"], out["viewer_vs_grid"] = gal_res, view_res, vg_res
     states = list(res.values())
     verdicts = {
         "G-UX-12-layout": "PASS" if states and all(s["layout_ok"] and s["g_ux_1_2_7"] for s in states) else "FAIL",
@@ -799,6 +814,7 @@ def judge_p12(run: Path, extra_turn: int = 0, photo: Path | None = None, fit: Pa
         "G-UX-12-thumbnail": "PASS" if states and all(s["thumbnail"]["pass"] for s in states) else "FAIL",
         "G-UX-12-gallery": "PASS" if gal_res["pass"] else "FAIL",
         "G-UX-12-viewer": "PASS" if view_res["pass"] else "FAIL",
+        "G-UX-12-viewer-vs-grid": "PASS" if vg_res["pass"] else "FAIL",
     }
     if photo and fit:
         w = judge_world(run, photo, fit, extra_turn=extra_turn)
