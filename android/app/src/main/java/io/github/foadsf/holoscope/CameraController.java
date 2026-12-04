@@ -250,6 +250,7 @@ final class CameraController {
     void open(SurfaceTexture texture, String preferId) {
         handler.post(() -> {
             final int g = ++gen;  // any callback of an earlier open() is now stale and ignored
+            inUseRetries = 0;
             closeDevice();
             if (previewSurface != null && previewTexture != texture) {
                 previewSurface.release();
@@ -305,10 +306,44 @@ final class CameraController {
         }
     }
 
-    @SuppressLint("MissingPermission")
+    // Devices requested from the camera service and not yet reported closed (onClosed). An open waits until this is
+    // zero: every intent pauses and resumes the activity, and on API 21 an openCamera overlapping the previous device's
+    // close fails with ERROR_CAMERA_IN_USE and takes the camera service down for the rest of the run.
+    private int liveDevices;
+    private int waitingGen = -1;
+    private int inUseRetries;
+    static final long CLOSE_WAIT_MS = 3000;
+    static final int IN_USE_RETRIES = 3;
+
     private void openLens(final int g) {
         if (g != gen) return;
         closeDevice();
+        if (liveDevices > 0) {
+            waitingGen = g;  // onClosed resumes it; the timeout bounds the wait if a close is never reported
+            handler.postDelayed(() -> {
+                if (waitingGen == g) {
+                    waitingGen = -1;
+                    Log.w(TAG, "camera close not reported in " + CLOSE_WAIT_MS + " ms; opening anyway");
+                    openLensNow(g);
+                }
+            }, CLOSE_WAIT_MS);
+            return;
+        }
+        openLensNow(g);
+    }
+
+    private void deviceClosed() {
+        if (liveDevices > 0) liveDevices--;
+        if (liveDevices == 0 && waitingGen >= 0) {
+            int g = waitingGen;
+            waitingGen = -1;
+            openLensNow(g);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void openLensNow(final int g) {
+        if (g != gen) return;
         if (lensIndex >= ranked.size()) {
             listener.onError("no camera could stream: " + notes);
             return;
@@ -317,6 +352,7 @@ final class CameraController {
         try {
             chars = cm.getCameraCharacteristics(cameraId);
             chooseSizes();
+            liveDevices++;
             cm.openCamera(cameraId, new CameraDevice.StateCallback() {
                 @Override
                 public void onOpened(CameraDevice d) {
@@ -324,6 +360,7 @@ final class CameraController {
                         d.close();
                         return;
                     }
+                    inUseRetries = 0;
                     device = d;
                     configure(0, g);
                 }
@@ -338,10 +375,24 @@ final class CameraController {
                 public void onError(CameraDevice d, int error) {
                     d.close();
                     if (device == d) device = null;
-                    if (g == gen) fallback("camera " + cameraId + " error " + error, g, false);
+                    if (g != gen) return;
+                    boolean busy = error == ERROR_CAMERA_IN_USE || error == ERROR_MAX_CAMERAS_IN_USE;
+                    if (busy && inUseRetries < IN_USE_RETRIES) {
+                        long wait = 250L << inUseRetries++;
+                        Log.w(TAG, "camera " + cameraId + " in use (error " + error + "); retry in " + wait + " ms");
+                        handler.postDelayed(() -> openLens(g), wait);
+                        return;
+                    }
+                    fallback("camera " + cameraId + " error " + error, g, false);
+                }
+
+                @Override
+                public void onClosed(CameraDevice d) {
+                    deviceClosed();
                 }
             }, handler);
         } catch (CameraAccessException | RuntimeException e) {
+            deviceClosed();
             fallback("camera " + cameraId + ": " + e.getMessage(), g, false);
         }
     }
