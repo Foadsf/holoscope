@@ -25,7 +25,8 @@ struct MvView {
 
 struct MvDepthParams {
     double depth_min = 0.09, depth_max = 0.13;  // metres, labels uniform in 1/z
-    int num_depths = 128;
+    int num_depths = 512;  // labels must be finer than the heights measured (sub-label refinement locks by a
+                           // fraction of a label): 512 over 85-115 mm is 0.06 mm per label at 100 mm
     int levels = 3;
     int speckle_px = 0;  // < 0: off; 0: w*h/10000
     float speckle_rel = 0.01f;

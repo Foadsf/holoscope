@@ -146,7 +146,7 @@ def render_view(hf: Heightfield, K: np.ndarray, R: np.ndarray, Cw: np.ndarray, h
 
 def twin_mv(seed: int = 0, baseline_m: float = 0.026, z0: float = 0.100, w: int = 640, h: int = 480,
             f_px: float = 3071.4, rot_noise_deg: float = 0.02, pos_noise_m: float = 20e-6, delta_d_px: float = 0.1,
-            num_depths: int = 192) -> dict:
+            num_depths: int = 512) -> dict:
     """G-TOPO-TWIN-2: five views on a 2B-wide arc converging on the target, the middle one the reference; poses given
     to the estimator are perturbed (rotation rot_noise_deg, position pos_noise_m, per view). Step heights are the
     median top-face height above a plane fitted to the base around each block."""
@@ -290,7 +290,7 @@ def burst_twin(hf: Heightfield, rng: np.random.Generator, duration_s: float = 2.
     return b, pose
 
 
-def twin_mv_burst(seed: int = 0, baseline_m: float = 0.026, delta_d_px: float = 0.1, num_depths: int = 192,
+def twin_mv_burst(seed: int = 0, baseline_m: float = 0.026, delta_d_px: float = 0.1, num_depths: int = 512,
                   n_sources: int = 4, scale_from: str = "card") -> dict:
     """G-TOPO-TWIN-2 end to end: burst -> ported pose stage (tracks, BA, IMU scale, VI-BA) -> plane sweep of the
     middle frame -> step heights above a plane fitted to the base around each block, in the reconstruction's frame.
@@ -311,7 +311,10 @@ def twin_mv_burst(seed: int = 0, baseline_m: float = 0.026, delta_d_px: float = 
     left = [i for i in order if i < ref][:n_sources // 2]
     right = [i for i in order if i > ref][:n_sources // 2]
     srcs = sorted(left + right)
-    # depth range from the true working distance +-10 % (the dense stage of recon takes it from the BA points)
+    # Depth range: the working distance -15 %/+15 %, wide enough for a scale error of several per cent (recon takes
+    # it from the BA points). The labels must be finer than the steps measured: sub-label refinement locks toward
+    # labels by a fraction of one, so with 192 labels (0.16 mm at 100 mm) a 0.1 mm step read 0.115 mm with exact
+    # poses; with 512 (0.06 mm) it reads 0.094-0.097 mm.
     depth = mv_depth(views, ref, srcs, 0.085, 0.115, num_depths=num_depths)
     P = backproject(views[ref], depth)
     ok = np.isfinite(depth)
