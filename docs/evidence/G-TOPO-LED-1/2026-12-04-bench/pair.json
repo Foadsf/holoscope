@@ -1,0 +1,71 @@
+{
+ "prefix": "tled1",
+ "runs": [
+  {
+   "run_id": "tled1-unlit",
+   "torch": "false",
+   "image": {
+    "schema": "holoscope.image/1",
+    "run_id": "tled1-unlit",
+    "camera": "0",
+    "width": 4032,
+    "height": 3024,
+    "um_per_px": 36.02442425978123,
+    "scale_source": "focus_model",
+    "scale_approximate": true,
+    "focus_diopters": 8.699999809265137,
+    "exposure_ns": 10000000,
+    "iso": 100,
+    "focal_length_mm": 4.300000190734863,
+    "aperture": 1.7000000476837158,
+    "flags": 68,
+    "t_sensor_ns": 112025910330236,
+    "model": "SM-N950F",
+    "app_version": "0.1.0"
+   },
+   "params": {
+    "focus_d": 8.7,
+    "af_auto": false,
+    "exposure_us": 10000,
+    "iso": 100,
+    "torch": false,
+    "zoom": 1,
+    "flicker_hz": 50,
+    "focus_search": false
+   }
+  },
+  {
+   "run_id": "tled1-lit",
+   "torch": "true",
+   "image": {
+    "schema": "holoscope.image/1",
+    "run_id": "tled1-lit",
+    "camera": "0",
+    "width": 4032,
+    "height": 3024,
+    "um_per_px": 36.02442425978123,
+    "scale_source": "focus_model",
+    "scale_approximate": true,
+    "focus_diopters": 8.699999809265137,
+    "exposure_ns": 10000000,
+    "iso": 100,
+    "focal_length_mm": 4.300000190734863,
+    "aperture": 1.7000000476837158,
+    "flags": 117,
+    "t_sensor_ns": 112041872834148,
+    "model": "SM-N950F",
+    "app_version": "0.1.0"
+   },
+   "params": {
+    "focus_d": 8.7,
+    "af_auto": false,
+    "exposure_us": 10000,
+    "iso": 100,
+    "torch": true,
+    "zoom": 1,
+    "flicker_hz": 50,
+    "focus_search": false
+   }
+  }
+ ]
+}
