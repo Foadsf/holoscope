@@ -1,0 +1,583 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX-12",
+ "extra_turn": 0,
+ "verdicts": {
+  "G-UX-12-layout": "PASS",
+  "G-UX-12-turn": "PASS",
+  "G-UX-12-thumbnail": "PASS",
+  "G-UX-12-gallery": "PASS",
+  "G-UX-12-viewer": "FAIL",
+  "G-UX-12-preview": "FAIL"
+ },
+ "settings_before": {
+  "accelerometer_rotation": "1",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "settings_after": {
+  "accelerometer_rotation": "1",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "states": {
+  "pin0-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 0,
+   "turn_expected": 0,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9052534680254948,
+     "90": 0.13987797808175587,
+     "180": 0.005422932816754735,
+     "270": 0.16122131347467336
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin0-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 0,
+   "turn_expected": 0,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9067495449440807,
+     "90": 0.13973553516108053,
+     "180": 0.003992395942720374,
+     "270": 0.1652845025737409
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin90-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    85,
+    310
+   ],
+   "turn_logged": 90,
+   "turn_expected": 90,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9053944208802727,
+     "90": 0.1400852440797376,
+     "180": 0.0050740498326644744,
+     "270": 0.16168592089957537
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin90-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    85,
+    310
+   ],
+   "turn_logged": 90,
+   "turn_expected": 90,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9065414244159108,
+     "90": 0.13989274525267623,
+     "180": 0.004124911697754107,
+     "270": 0.16556650427074893
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin180-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 180,
+   "turn_expected": 180,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9057617293809852,
+     "90": 0.13993969850639681,
+     "180": 0.004886212779711044,
+     "270": 0.16310159207064684
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin180-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 180,
+   "turn_expected": 180,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9065429007494862,
+     "90": 0.14002091786787846,
+     "180": 0.0036718130567775166,
+     "270": 0.16657147239680511
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin270-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    85,
+    310
+   ],
+   "turn_logged": 270,
+   "turn_expected": 270,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9056551841073577,
+     "90": 0.13973264695402418,
+     "180": 0.004705288466982361,
+     "270": 0.1637678973354084
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "pin270-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    85,
+    310
+   ],
+   "turn_logged": 270,
+   "turn_expected": 270,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9067208655062681,
+     "90": 0.1399429284452273,
+     "180": 0.0038486355729778657,
+     "270": 0.16710986749703463
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "lock3": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 0,
+   "turn_expected": 0,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9068404079675889,
+     "90": 0.14021143900181915,
+     "180": 0.0032591870578514265,
+     "270": 0.16797181211263562
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "auto-lock0": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 0,
+   "turn_expected": 0,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9043669254108643,
+     "90": 0.14004067069348625,
+     "180": 0.006016302963557031,
+     "270": 0.1602114352749721
+    },
+    "best": "0",
+    "pass": true
+   }
+  },
+  "gravity-auto-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "modes_on_screen": 7,
+   "shutter_centre_frac": [
+    0.5,
+    0.895
+   ],
+   "layout_ok": true,
+   "g_ux_1_2_7": true,
+   "umpx_wh": [
+    310,
+    85
+   ],
+   "turn_logged": 0,
+   "turn_expected": 0,
+   "readout_ok": true,
+   "turn_ok": true,
+   "thumbnail": {
+    "ncc": {
+     "0": 0.9068761206489329,
+     "90": 0.14015847470749487,
+     "180": 0.0038685820576572303,
+     "270": 0.16760324473615462
+    },
+    "best": "0",
+    "pass": true
+   }
+  }
+ },
+ "gallery": {
+  "ncc": {
+   "0": 0.8915099948756594,
+   "90": 0.20536461911823095,
+   "180": 0.05478929458176014,
+   "270": 0.18712855343218077
+  },
+  "best": "0",
+  "pass": true,
+  "cell": [
+   12,
+   180,
+   357,
+   516
+  ]
+ },
+ "viewer": {
+  "ncc": {
+   "0": 0.5043316842090281,
+   "90": 0.13126638939619753,
+   "180": -0.03329182835806742,
+   "270": 0.25470457972620264
+  },
+  "best": "0",
+  "pass": false
+ },
+ "world": {
+  "schema": "holoscope.gate/1",
+  "gate": "G-UX-11-world",
+  "extra_turn": 0,
+  "verdicts": {
+   "G-UX-11-world": "FAIL"
+  },
+  "photo_fit": {
+   "normal_vs_gravity_deg": 1.637567830726162,
+   "image_down": [
+    0.2781269970470589,
+    0.013530399853472727,
+    0.9604490105119535
+   ],
+   "gravity_down": [
+    0.27285079724308214,
+    0.04161023019497577,
+    0.961156090958662
+   ],
+   "gravity_device": [
+    -0.04161023019497577,
+    -0.27285079724308214,
+    -0.961156090958662
+   ]
+  },
+  "max_deg": 5.0,
+  "min_ncc": 0.7,
+  "min_margin": 0.2,
+  "states": {
+   "pin0-lockon": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08046639587421045,
+      "90": 0.5998084742477016,
+      "180": -0.13135270617149722,
+      "270": 0.10304558756190496
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.1681254829506194,
+     "normal_vs_live_gravity_deg": 3.867206517093309
+    },
+    "pass": false
+   },
+   "pin0-lockoff": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08515666589080699,
+      "90": 0.5964118648062064,
+      "180": -0.13048050289534346,
+      "270": 0.10347051703060887
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.308184360437071,
+     "normal_vs_live_gravity_deg": 4.048348755537583
+    },
+    "pass": false
+   },
+   "pin90-lockon": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08145280433178927,
+      "90": 0.5979846447140128,
+      "180": -0.13086934988749,
+      "270": 0.10337446656128434
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.1912882562255045,
+     "normal_vs_live_gravity_deg": 3.9102898264930595
+    },
+    "pass": false
+   },
+   "pin90-lockoff": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08582308081968629,
+      "90": 0.5946846310097922,
+      "180": -0.13011196479606513,
+      "270": 0.10384882279125973
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.191089528365821,
+     "normal_vs_live_gravity_deg": 3.9625285876698246
+    },
+    "pass": false
+   },
+   "pin180-lockon": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08258890385321296,
+      "90": 0.5970896280188487,
+      "180": -0.13102849245139256,
+      "270": 0.10362062803725727
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.233922745349784,
+     "normal_vs_live_gravity_deg": 3.9689359590331
+    },
+    "pass": false
+   },
+   "pin180-lockoff": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.0866293091175219,
+      "90": 0.5931629692911541,
+      "180": -0.12951606997615567,
+      "270": 0.10428169082882405
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.258782266166179,
+     "normal_vs_live_gravity_deg": 4.012701255236507
+    },
+    "pass": false
+   },
+   "pin270-lockon": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08373786595046398,
+      "90": 0.5956511512357192,
+      "180": -0.13061877108637832,
+      "270": 0.10386031541939528
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.308184360437071,
+     "normal_vs_live_gravity_deg": 4.048348755537583
+    },
+    "pass": false
+   },
+   "pin270-lockoff": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08738912124972385,
+      "90": 0.5928754466119216,
+      "180": -0.1295821322637847,
+      "270": 0.10456827430267747
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.258782266166179,
+     "normal_vs_live_gravity_deg": 4.012701255236507
+    },
+    "pass": false
+   },
+   "lock3": {
+    "window_rotation": 0,
+    "registration": {
+     "phi": 90,
+     "ok": false,
+     "ncc": {
+      "0": 0.08920511594737282,
+      "90": 0.5916929840274798,
+      "180": -0.1289300073662969,
+      "270": 0.1037174361542318
+     }
+    },
+    "normal_vs_gravity_deg": 1.637567830726162,
+    "live": {
+     "photo_vs_live_gravity_deg": 3.308184360437071,
+     "normal_vs_live_gravity_deg": 4.048348755537583
+    },
+    "pass": false
+   }
+  }
+ }
+}

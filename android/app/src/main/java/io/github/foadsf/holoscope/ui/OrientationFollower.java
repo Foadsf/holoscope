@@ -5,34 +5,28 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
-import android.database.ContentObserver;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.SystemClock;
-import android.provider.Settings;
 import android.util.Log;
 import android.view.Surface;
 
 import java.util.Locale;
 
 /**
- * Chooses the activity's orientation, in this order:
+ * Keeps the activity in the device's natural orientation (portrait on a phone), the way stock camera apps do, and
+ * chooses the turn for labels, icons and readouts, which rotate in place while the layout stays put:
  * <ol>
  *     <li>the in-app pin, if set (0, 90, 180 or 270°): it always wins;</li>
- *     <li>otherwise, with the system rotation lock on, the system's own rotation (the user's explicit choice; never
- *     overridden by gravity);</li>
- *     <li>otherwise gravity, the way camera apps do: a phone on a desk stand is often too flat for the platform's
- *     listener, which then proposes nothing, while any in-plane gravity above {@link #FLAT_FRACTION} of g decides
- *     here. The orientation changes only once gravity is {@link #HYSTERESIS_DEG} past the 45° boundary for
- *     {@link #STABLE_MS}; while flat the last orientation stays, and it is remembered across launches.</li>
+ *     <li>otherwise gravity: a phone on a desk stand is often too flat for the platform's listener, which then
+ *     proposes nothing, while any in-plane gravity above {@link #FLAT_FRACTION} of g decides here. The turn changes
+ *     only once gravity is {@link #HYSTERESIS_DEG} past the 45° boundary for {@link #STABLE_MS}; while flat the last
+ *     turn stays, and it is remembered across launches.</li>
  * </ol>
- * The pin and the last gravity orientation are kept in shared preferences. The activity must handle orientation in
- * configChanges, so a change never restarts it or the camera session. A rotation of 90° means the phone is turned so
- * its right edge is up (the platform's ROTATION_90 on a phone).
+ * The system rotation lock does not move the layout (G-UX-12). A turn of 90° means the phone is turned so its right
+ * edge is up; labels then turn 90° clockwise (View.setRotation(90)) to read upright.
  */
 public final class OrientationFollower implements SensorEventListener {
     /** In-plane gravity below this fraction of g (about 11° from flat) is ambiguous: keep the last orientation. */
@@ -44,15 +38,15 @@ public final class OrientationFollower implements SensorEventListener {
     private static final String PREFS = "ui", KEY = "device_rotation", PIN = "pin_rotation";
 
     /** What decides the orientation now, for the UI's badge and the logs. */
-    public enum Source { PIN, SYSTEM_LOCK, GRAVITY }
+    public enum Source { PIN, GRAVITY }
 
     public interface Listener {
-        void onOrientationSource(Source source, int pin);
+        /** turn: clockwise degrees (0, 90, 180, 270) that make labels read upright for the viewer. */
+        void onOrientation(Source source, int pin, int turn);
     }
 
     private final Activity activity;
     private final SharedPreferences prefs;
-    private final Handler main = new Handler(Looper.getMainLooper());
     private Listener listener;
     private SensorManager sm;
     private boolean lowPass, registered;
@@ -64,12 +58,7 @@ public final class OrientationFollower implements SensorEventListener {
     private long candidateSince;
     private long lastLogMs;
     private Source source;
-    private final ContentObserver lockObserver = new ContentObserver(main) {
-        @Override
-        public void onChange(boolean selfChange) {
-            reevaluate();
-        }
-    };
+    private int turn = -1;
 
     public OrientationFollower(Activity a) {
         activity = a;
@@ -82,16 +71,12 @@ public final class OrientationFollower implements SensorEventListener {
         listener = l;
     }
 
-    /** Applies the remembered pin, lock rule or gravity orientation; call in onCreate before the content view. */
+    /** Fixes the natural orientation and applies the remembered pin or gravity turn; call in onCreate. */
     public void restore() {
         reevaluate();
     }
 
     public void start() {
-        activity.getContentResolver().registerContentObserver(
-                Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, lockObserver);
-        activity.getContentResolver().registerContentObserver(
-                Settings.System.getUriFor(Settings.System.USER_ROTATION), false, lockObserver);
         sm = (SensorManager) activity.getSystemService(Context.SENSOR_SERVICE);
         Sensor s = null;
         if (sm != null) {
@@ -105,7 +90,6 @@ public final class OrientationFollower implements SensorEventListener {
     }
 
     public void stop() {
-        activity.getContentResolver().unregisterContentObserver(lockObserver);
         if (sm != null && registered) sm.unregisterListener(this);
         registered = false;
         sm = null;
@@ -129,31 +113,21 @@ public final class OrientationFollower implements SensorEventListener {
         return p == AUTO ? 0 : p >= 270 ? AUTO : p + 90;
     }
 
-    private boolean systemLockOn() {
-        return Settings.System.getInt(activity.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 1) == 0;
+    /** Applies the rule in force now: the natural orientation for the window, the pin or gravity for labels. */
+    private void reevaluate() {
+        Source s = pin != AUTO ? Source.PIN : Source.GRAVITY;
+        int t = pin != AUTO ? pin : current;
+        int req = screenOrientation(0, naturalLandscape());
+        if (s != source || t != turn)
+            Log.i("holoscope.ui", "orient source=" + s + " pin=" + pin + " gravity_rot=" + current + " turn=" + t);
+        source = s;
+        turn = t;
+        if (activity.getRequestedOrientation() != req) activity.setRequestedOrientation(req);
+        if (listener != null) listener.onOrientation(s, pin, t);
     }
 
-    /** Applies the rule in force now. */
-    private void reevaluate() {
-        Source s;
-        int req;
-        if (pin != AUTO) {
-            s = Source.PIN;
-            req = screenOrientation(pin, naturalLandscape());
-        } else if (systemLockOn()) {
-            s = Source.SYSTEM_LOCK;
-            req = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;  // the system shows its locked user_rotation
-        } else if (registered) {
-            s = Source.GRAVITY;
-            req = screenOrientation(current, naturalLandscape());
-        } else {
-            s = Source.SYSTEM_LOCK;  // no gravity sensor: the platform decides
-            req = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-        }
-        if (s != source) Log.i("holoscope.ui", "orient source=" + s + " pin=" + pin + " gravity_rot=" + current);
-        source = s;
-        if (activity.getRequestedOrientation() != req) activity.setRequestedOrientation(req);
-        if (listener != null) listener.onOrientationSource(s, pin);
+    public int turn() {
+        return turn;
     }
 
     @Override
@@ -171,8 +145,8 @@ public final class OrientationFollower implements SensorEventListener {
             // gravity_rot is what gravity alone would choose; display_rot is what the screen shows now (the pin or
             // the system lock may differ from gravity).
             Log.i("holoscope.ui", String.format(Locale.US,
-                    "orient g=%.2f,%.2f,%.2f angle=%.1f gravity_rot=%d display_rot=%d source=%s",
-                    g[0], g[1], g[2], angleDeg(g[0], g[1]), current, displayDeg(), source));
+                    "orient g=%.2f,%.2f,%.2f angle=%.1f gravity_rot=%d display_rot=%d turn=%d source=%s",
+                    g[0], g[1], g[2], angleDeg(g[0], g[1]), current, displayDeg(), turn, source));
         }
         if (next == current) {
             candidate = -1;
