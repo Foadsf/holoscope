@@ -1,0 +1,16 @@
+{
+ "gate": "G-DET-1",
+ "threshold": {
+  "mismatches_max": 0
+ },
+ "value": {
+  "device": "Mali-G71",
+  "api": "1.0.97",
+  "mismatches": 0
+ },
+ "pass": true,
+ "commit": "925960b",
+ "device": "SM-N950F (Android 13, API 33), camera 0, Mali-G71",
+ "truth": "CPU modified Laplacian (core/src/focus.cpp), bit-exact integers",
+ "truth_uncertainty": "exact"
+}

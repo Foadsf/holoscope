@@ -1,0 +1,2 @@
+for r in ephoto1 ephoto2 ephoto3: adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id $r
+output_check_ephoto1.json: holoscope.pngio.read_png and holoscope.capture.read_capture on the pulled files (4032x3024 PNG 13 MB and capture 18 MB, not committed)

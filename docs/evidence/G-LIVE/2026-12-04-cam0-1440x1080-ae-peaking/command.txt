@@ -1,0 +1,2 @@
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action live_bench --es run_id glive-e1 --ei seconds 60
+python -m holoscope.gates.live live_glive-e1.csv --report report_glive-e1.json --out gate_live.json
