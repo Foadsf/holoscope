@@ -1,0 +1,76 @@
+{
+ "gate": "G-TOPO-TWIN-2",
+ "source": "twin",
+ "sim3d_twin": true,
+ "renderer": "holoscope.topo.mv",
+ "mode": "burst: ported pose stage + plane sweep",
+ "seed": 2,
+ "frames": 38,
+ "pose": {
+  "rms_px": 0.03775689296298258,
+  "inliers": 1.0,
+  "scale": 0.10005061210481718,
+  "sigma_s": 0.002073270615041475,
+  "tracks": 423,
+  "scale_loose": 0.10004659509941222
+ },
+ "scale_from": "card",
+ "card_factor": 1.0192313903848396,
+ "baseline_mm": 25.841040877566442,
+ "path_median_mm": 18.904492119799766,
+ "true_over_estimated_baseline": 1.00026582568333,
+ "delta_d_px": 0.1,
+ "valid_fraction": 0.984765625,
+ "scene": "bench",
+ "blade": true,
+ "gap_mm_rendered": [
+  0.0,
+  0.0
+ ],
+ "card_mm": 0.25,
+ "card_sag_mm": 0.05,
+ "relief_um": 3.0,
+ "sheen": 0.15,
+ "mv1": {
+  "tolerance_mm": 0.037798526644157636,
+  "evaluable": true,
+  "segment_centre_mm": [
+   -2.3600000000000003,
+   -0.6800000000000004,
+   0.9999999999999993,
+   2.6799999999999993,
+   4.359999999999999
+  ],
+  "step_mm": [
+   0.10555065766124777,
+   0.1049316189032784,
+   0.10463906504294684,
+   0.10615708418353076,
+   0.10790092439773996
+  ],
+  "gap_mm": [
+   0.005550657661247766,
+   0.004931618903278396,
+   0.004639065042946839,
+   0.006157084183530754,
+   0.007900924397739956
+  ],
+  "gap_slope_mm_per_mm": 0.00035273802102599644,
+  "planarity_rms_mm": 0.00537727135568858,
+  "planarity_cells": 160,
+  "gap_line_rms_mm": 0.0007984034474269105,
+  "lower_bound_pass": true,
+  "planarity_pass": true,
+  "gap_line_pass": true,
+  "pass": true
+ },
+ "truth_step_mm": [
+  0.10223573647501401,
+  0.10054122964758562,
+  0.10003364958611415,
+  0.10055153370693709,
+  0.10221221081976818
+ ],
+ "segments_within_T": true,
+ "pass": true
+}
