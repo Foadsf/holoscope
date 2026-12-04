@@ -938,30 +938,10 @@ final class CameraController {
                 controls.afAuto = false;
                 controls.focusDiopters = f0.focusD;
             }
-            applyControlsNow();
-            final long t0 = SystemClock.elapsedRealtime();
-            final long wantExp = appliedExposure(f0.exposureNs);
-            final int wantIso = appliedIso(f0.iso);
-            final int[] good = {0};
-            primeCheck = () -> {
-                TotalCaptureResult r = lastResult;
-                Long e = r == null ? null : r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
-                Integer s = r == null ? null : r.get(CaptureResult.SENSOR_SENSITIVITY);
-                Float fd = r == null ? null : r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-                Integer ls = r == null ? null : r.get(CaptureResult.LENS_STATE);
-                boolean ok = e != null && Math.abs(e - wantExp) <= Math.max(wantExp / 100, 20_000) && s != null
-                        && s == wantIso && (controls.afAuto || (fd != null && Math.abs(fd - controls.focusDiopters) <= 0.05f))
-                        && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
-                good[0] = ok ? good[0] + 1 : 0;
-                long age = SystemClock.elapsedRealtime() - t0;
-                if (good[0] >= 3 || age > 2500) {
-                    primeCheck = null;
-                    sink.onPrimed(good[0] >= 3, good[0] >= 3 ? "settled after " + age + " ms"
-                            : "not settled after " + age + " ms: exposure " + e + " iso " + s + " focus " + fd
-                            + " lens_state " + ls);
-                    submitBurst(specs, sink);
-                }
-            };
+            // No priming wait: the burst's requests replace the preview at once, and the frames already in flight count
+            // as soon as their results show the first request's settings with the lens stationary (matchBurst); the
+            // controls are set too so the live view holds the burst's settings afterwards.
+            submitBurst(specs, sink);
         });
     }
 
@@ -1054,8 +1034,9 @@ final class CameraController {
         long want = appliedExposure(f.exposureNs);
         boolean focusOk = Float.isNaN(f.focusD) || !manualFocus()
                 || (fd != null && Math.abs(fd - Math.max(0f, Math.min(minFocusDiopters(), f.focusD))) <= 0.05f);
+        Integer ls = res.get(CaptureResult.LENS_STATE);
         return e != null && Math.abs(e - want) <= Math.max(want / 100, 20_000) && s != null && s == appliedIso(f.iso)
-                && focusOk;
+                && focusOk && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
     }
 
     private void restartBurst(RawBurstRun run, String why) {
@@ -1149,6 +1130,7 @@ final class CameraController {
             if (run.delivered >= run.n) {
                 burstLastFrameNs = SystemClock.elapsedRealtimeNanos();
                 endBurst(run);
+                run.sink.onPrimed(true, run.warmup + " warm-up frames, " + run.restarts + " restarts");
                 run.sink.onDone();
                 return;
             }

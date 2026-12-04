@@ -92,7 +92,7 @@ final class RawBurst {
                 @Override
                 public void onPrimed(boolean ok, String n) {
                     settled[0] = ok;
-                    note[0] = n;
+                    note[0] = note[0].isEmpty() ? n : n + "; " + note[0];  // keeps the restart reasons
                 }
 
                 @Override
