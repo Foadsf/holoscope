@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <tuple>
 #include <numeric>
 
 #include "holoscope/parallel.hpp"
@@ -116,9 +118,24 @@ double level_tau(const Img& Rl, double tau0, int l) {
     return std::max({1e-3, tau0 / static_cast<double>(1 << l), 0.25 * range});
 }
 
+// region_cost results of one global search by (level, dx, dy, margin): the two refinements of global_offset often
+// walk the same path, and a cost is a pure function of these (the images and taus fixed).
+using CostCache = std::map<std::tuple<int, int, int, int>, double>;
+
+double cached_cost(CostCache& cache, const std::vector<Img>& Rp, const std::vector<Img>& Fp,
+                   const std::vector<double>& taus, int l, int dx, int dy, int m) {
+    const auto key = std::make_tuple(l, dx, dy, m);
+    const auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    const double c = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], dx, dy, m,
+                                 taus[static_cast<size_t>(l)]);
+    cache.emplace(key, c);
+    return c;
+}
+
 // Search +-r at level `from` around (sx, sy) (that level's units), then +-1 at each finer level.
 std::pair<int, int> refine(const std::vector<Img>& Rp, const std::vector<Img>& Fp, const std::vector<double>& taus,
-                           int from, int sx, int sy, int r_from) {
+                           int from, int sx, int sy, int r_from, CostCache& cache) {
     int gx = sx, gy = sy;
     for (int l = from; l >= 0; --l) {
         if (l != from) {
@@ -132,13 +149,21 @@ std::pair<int, int> refine(const std::vector<Img>& Rp, const std::vector<Img>& F
         const auto cand = candidates(r);
         // candidates in parallel when each cost is small (region_cost then runs on one thread), the choice in order
         std::vector<double> cost(cand.size());
+        std::vector<int> todo;
+        for (size_t k = 0; k < cand.size(); ++k) {
+            const auto it = cache.find(std::make_tuple(l, gx + cand[k].first, gy + cand[k].second, m));
+            if (it != cache.end()) cost[k] = it->second;
+            else todo.push_back(static_cast<int>(k));
+        }
         const bool small = static_cast<int64_t>(Rp[static_cast<size_t>(l)].w) * Rp[static_cast<size_t>(l)].h <= (1 << 19);
-        parallel_tasks(static_cast<int>(cand.size()), small ? 0 : 1, [&](int k) {
-            cost[static_cast<size_t>(k)] = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)],
-                                                       gx + cand[static_cast<size_t>(k)].first,
-                                                       gy + cand[static_cast<size_t>(k)].second, m,
-                                                       taus[static_cast<size_t>(l)]);
+        parallel_tasks(static_cast<int>(todo.size()), small ? 0 : 1, [&](int j) {
+            const size_t k = static_cast<size_t>(todo[static_cast<size_t>(j)]);
+            cost[k] = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], gx + cand[k].first,
+                                  gy + cand[k].second, m, taus[static_cast<size_t>(l)]);
         });
+        for (int k : todo)
+            cache.emplace(std::make_tuple(l, gx + cand[static_cast<size_t>(k)].first, gy + cand[static_cast<size_t>(k)].second, m),
+                          cost[static_cast<size_t>(k)]);
         for (size_t k = 0; k < cand.size(); ++k) {
             if (cost[k] < best) {
                 best = cost[k];
@@ -163,13 +188,14 @@ std::pair<int, int> global_offset(const std::vector<Img>& Rp, const std::vector<
     const Img& Rt = Rp[static_cast<size_t>(top)];
     // the search may not use more than a quarter of the level's size, so the compared region stays large
     const int r = std::max(1, std::min(coarse_search, std::min(Rt.w, Rt.h) / 4));
-    const auto a = refine(Rp, Fp, taus, top, 0, 0, r);
-    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1);
+    CostCache cache;
+    const auto a = refine(Rp, Fp, taus, top, 0, 0, r, cache);
+    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1, cache);
     std::pair<int, int> best = a;
     const int m = std::max(std::max(std::abs(a.first), std::abs(a.second)), std::max(std::abs(b.first), std::abs(b.second)));
     if (a != b) {
-        const double ca = region_cost(Rp[0], Fp[0], a.first, a.second, m, taus[0]);
-        const double cb = region_cost(Rp[0], Fp[0], b.first, b.second, m, taus[0]);
+        const double ca = cached_cost(cache, Rp, Fp, taus, 0, a.first, a.second, m);
+        const double cb = cached_cost(cache, Rp, Fp, taus, 0, b.first, b.second, m);
         best = ca < cb ? a : cb < ca ? b
                : (std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b);
     }
@@ -178,8 +204,8 @@ std::pair<int, int> global_offset(const std::vector<Img>& Rp, const std::vector<
     // would only push samples off the frame.
     if (best.first != 0 || best.second != 0) {
         const int mm = std::max(std::abs(best.first), std::abs(best.second));
-        const double c0 = region_cost(Rp[0], Fp[0], 0, 0, mm, taus[0]);
-        const double cbest = region_cost(Rp[0], Fp[0], best.first, best.second, mm, taus[0]);
+        const double c0 = cached_cost(cache, Rp, Fp, taus, 0, 0, 0, mm);
+        const double cbest = cached_cost(cache, Rp, Fp, taus, 0, best.first, best.second, mm);
         if (!(c0 - cbest > 0.02 * c0)) return {0, 0};
     }
     return best;
@@ -463,6 +489,10 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
     std::vector<int64_t> wn_rows(static_cast<size_t>(H0), 0), wzero_rows(static_cast<size_t>(H0), 0);
     const Img& GR = G[static_cast<size_t>(p.ref)];
     const std::vector<uint8_t>& CR = C[static_cast<size_t>(p.ref)];
+    // per quad n of frame i, as the 3x3 sums below use it: its aligned difference, whether its sample exists and
+    // whether either side clipped (computed once per quad instead of once per neighbour; the same values)
+    std::vector<double> Dq(static_cast<size_t>(W0) * H0);
+    std::vector<uint8_t> Vq(static_cast<size_t>(W0) * H0), Kq(static_cast<size_t>(W0) * H0);
     for (int i = 0; i < nf; ++i) {
         std::vector<float>& wq = Wq[static_cast<size_t>(i)];
         wq.assign(static_cast<size_t>(W0) * H0, 1.0f);
@@ -472,6 +502,20 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
         const double gi = gain[static_cast<size_t>(i)], gr = gain[static_cast<size_t>(p.ref)];
         const int iso_i = frames[static_cast<size_t>(i)].iso, iso_r = rf.iso;
         parallel_rows(H0, 16, p.threads, [&](int y0, int y1) {
+            for (int ny = y0; ny < y1; ++ny) {
+                for (int nx = 0; nx < W0; ++nx) {
+                    const size_t k = static_cast<size_t>(ny) * W0 + nx;
+                    int dx, dy;
+                    offset(i, nx, ny, dx, dy);
+                    const int sx = nx + dx, sy = ny + dy;
+                    Vq[k] = !(sx < 0 || sy < 0 || sx >= W0 || sy >= H0);
+                    if (!Vq[k]) continue;
+                    Kq[k] = CR[k] || CI[static_cast<size_t>(sy) * W0 + sx];
+                    Dq[k] = static_cast<double>(GI.at(sx, sy)) - static_cast<double>(GR.at(nx, ny));
+                }
+            }
+        });
+        parallel_rows(H0, 16, p.threads, [&](int y0, int y1) {
             for (int qy = y0; qy < y1; ++qy) {
                 for (int qx = 0; qx < W0; ++qx) {
                     double s = 0;
@@ -479,12 +523,10 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
                     bool clipped = false;
                     for (int ny = std::max(0, qy - 1); ny <= std::min(H0 - 1, qy + 1); ++ny) {
                         for (int nx = std::max(0, qx - 1); nx <= std::min(W0 - 1, qx + 1); ++nx) {
-                            int dx, dy;
-                            offset(i, nx, ny, dx, dy);
-                            const int sx = nx + dx, sy = ny + dy;
-                            if (sx < 0 || sy < 0 || sx >= W0 || sy >= H0) continue;
-                            if (CR[static_cast<size_t>(ny) * W0 + nx] || CI[static_cast<size_t>(sy) * W0 + sx]) clipped = true;
-                            s += static_cast<double>(GI.at(sx, sy)) - static_cast<double>(GR.at(nx, ny));
+                            const size_t k = static_cast<size_t>(ny) * W0 + nx;
+                            if (!Vq[k]) continue;
+                            if (Kq[k]) clipped = true;
+                            s += Dq[k];
                             ++n;
                         }
                     }
@@ -517,18 +559,34 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
     for (int i = 1; i < nf; ++i)
         if (gain[static_cast<size_t>(i)] < gain[static_cast<size_t>(shortest)]) shortest = i;
     std::vector<int64_t> clip_rows(static_cast<size_t>(h), 0);
+    // per frame: shot and read terms, gain and its square; per quad column: its tile column (the same values the
+    // per-sample expressions computed)
+    std::vector<double> shot_i(static_cast<size_t>(nf)), read_i(static_cast<size_t>(nf)), g2(static_cast<size_t>(nf));
+    for (int i = 0; i < nf; ++i) {
+        shot_i[static_cast<size_t>(i)] = shot(frames[static_cast<size_t>(i)].iso);
+        read_i[static_cast<size_t>(i)] = read(frames[static_cast<size_t>(i)].iso);
+        g2[static_cast<size_t>(i)] = gain[static_cast<size_t>(i)] * gain[static_cast<size_t>(i)];
+    }
+    std::vector<int> tcol(static_cast<size_t>(W0));
+    for (int qx = 0; qx < W0; ++qx) tcol[static_cast<size_t>(qx)] = std::min(qx / p.tile, tx_n - 1);
+    const size_t per_frame = static_cast<size_t>(tx_n) * ty_n;
     parallel_rows(h, 16, p.threads, [&](int y0, int y1) {
         std::vector<double> yv(static_cast<size_t>(nf));
         std::vector<char> ok(static_cast<size_t>(nf));
         std::vector<float> wv(static_cast<size_t>(nf));
         for (int y = y0; y < y1; ++y) {
             const int qy = y / 2;
+            const size_t trow = static_cast<size_t>(std::min(qy / p.tile, ty_n - 1)) * tx_n;
             for (int x = 0; x < w; ++x) {
                 const int qx = x / 2, ph = phase(x, y);
+                const size_t tk = trow + static_cast<size_t>(tcol[static_cast<size_t>(qx)]);
                 int anchor = -1;
                 for (int i = 0; i < nf; ++i) {
                     int dx = 0, dy = 0;
-                    if (i != p.ref) offset(i, qx, qy, dx, dy);
+                    if (i != p.ref) {
+                        dx = tdx[static_cast<size_t>(i) * per_frame + tk];
+                        dy = tdy[static_cast<size_t>(i) * per_frame + tk];
+                    }
                     const int sx = x + 2 * dx, sy = y + 2 * dy;
                     ok[static_cast<size_t>(i)] = 0;
                     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
@@ -553,9 +611,8 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
                 double sw = 0, sy = 0;
                 for (int i = 0; i < nf; ++i) {
                     if (!ok[static_cast<size_t>(i)]) continue;
-                    const double g = gain[static_cast<size_t>(i)];
-                    const int iso = frames[static_cast<size_t>(i)].iso;
-                    const double v = (shot(iso) * yh * g + read(iso)) / (g * g);
+                    const double v = (shot_i[static_cast<size_t>(i)] * yh * gain[static_cast<size_t>(i)] +
+                                      read_i[static_cast<size_t>(i)]) / g2[static_cast<size_t>(i)];
                     const double wt = wv[static_cast<size_t>(i)] / v;
                     sw += wt;
                     sy += wt * yv[static_cast<size_t>(i)];

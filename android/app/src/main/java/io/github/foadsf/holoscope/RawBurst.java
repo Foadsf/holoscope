@@ -74,7 +74,9 @@ final class RawBurst {
      */
     static void capture(CameraController cam, List<CameraController.FrameSpec> specs, Captured cb) {
         if (!specs.isEmpty()) cam.holdForBurst(specs.get(0));
-        cam.setRawMode(true, () -> {
+        // the shutter fires once the live view streams RAW (as with RAW mode switched on in the UI); the wait is in
+        // configure_ms, and the frames in flight then count
+        cam.setRawMode(true, () -> cam.whenRawFlowing(() -> {
             final Size s = cam.rawSize();
             if (!cam.rawActive() || s == null || !NativeRaw.LOADED) {
                 cb.onFailed(!NativeRaw.LOADED ? "no native library" : "camera has no RAW stream (" + cam.notes() + ")");
@@ -148,7 +150,7 @@ final class RawBurst {
                     cb.onFailed(why);
                 }
             });
-        });
+        }, 2000));
     }
 
     /** Calibrated noise model of this camera, or null: {shot_per_iso, read_per_iso2, read_floor}. */

@@ -955,6 +955,37 @@ final class CameraController {
         });
     }
 
+    /** Live-view RAW images that mean the RAW stream is flowing (camera thread). */
+    static final int RAW_FLOWING = 3;
+    private Runnable rawFlowing;
+    private int rawLiveImages;
+
+    /**
+     * Runs r on the camera thread once the live view has delivered RAW_FLOWING RAW images in a row since this call (the
+     * RAW stream runs, so a burst starts with frames in flight), or after timeoutMs; at once without a RAW stream.
+     */
+    void whenRawFlowing(final Runnable r, long timeoutMs) {
+        handler.post(() -> {
+            if (rawReader == null || session == null) {
+                r.run();
+                return;
+            }
+            final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+            final Runnable go = () -> {
+                if (done.compareAndSet(false, true)) r.run();
+            };
+            rawLiveImages = 0;
+            rawFlowing = go;
+            handler.postDelayed(() -> {
+                if (rawFlowing == go) {
+                    rawFlowing = null;
+                    notes.add("camera " + cameraId + ": RAW stream not flowing after " + timeoutMs + " ms");
+                }
+                go.run();
+            }, timeoutMs);
+        });
+    }
+
     void rawBurst(final List<FrameSpec> specs, final RawSink sink) {
         burstShutterNs = SystemClock.elapsedRealtimeNanos();
         burstSubmitNs = burstLastFrameNs = 0;
@@ -1093,6 +1124,11 @@ final class CameraController {
         if (img == null) return;
         if (burstRun == null) {
             img.close();
+            Runnable w = rawFlowing;
+            if (w != null && ++rawLiveImages >= RAW_FLOWING) {
+                rawFlowing = null;
+                w.run();
+            }
             return;
         }
         burstRun.images.put(img.getTimestamp(), img);
