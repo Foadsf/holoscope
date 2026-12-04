@@ -1,0 +1,67 @@
+# Gates: learned image enhancement (NN)
+
+These gates cover the small convolutional networks in `core/src/nn_*`, `core/vulkan/nn_*` and `python/holoscope/nn/`: a RAW burst denoiser and a super-resolution refinement model. They were written on 2026-12-04, before the first evaluated run of any model, and follow the rules of [docs/GATES.md](../GATES.md): never relaxed to make a result pass, evaluated only with a truth whose uncertainty fits, evidence under `docs/evidence/<gate>/<date>-<config>/` with a `result.json`, and reported as **unmeasured** until that directory exists. Twin and synthetic results go to `results-twin/`, carry a `sim3d_twin` (or `synthetic`) key, and never count as phone measurements; only G-NN-DET-2 and G-NN-HAL-1 are software gates.
+
+## Why the gates look like this
+
+A learned model can buy a better number on a narrow metric by doing something physically wrong. A spatial smoother raises flat-field SNR without limit; a sharpener raises edge MTF by ringing; a model trained on natural images paints texture that was never there. So every quality gate below pairs the metric the model is meant to improve with a guard that the model cannot game in the same direction, and is judged against the classical baseline on the **same** captured data:
+
+- **Denoiser:** the classical baseline is the noise-model RAW merge of the burst (hs-capture's G-RAW-3 path; until it lands, the reference merge in `python/holoscope/nn/baselines.py`). The model takes the merged packed-Bayer frame plus the per-pixel noise σ the noise model predicts for it and returns the denoised linear frame.
+- **Super-resolution:** the classical baseline is kernel-regression multi-frame super-resolution on the Bayer data onto a 2 × grid (the method of Wronski et al., SIGGRAPH 2019, as a simple reference version in `baselines.py` until another lands). The model refines that 2 × merge; it never sees less information than the baseline and has no single-frame path, because a single frame cannot carry detail beyond its own Nyquist frequency (16.0 lp/mm on the test phone).
+
+Physics on the test phone (camera 0 at 100 mm; values from `python/holoscope/optics.py`): object pixel about 31 µm, sampling limit L_s = 16.0 lp/mm, diffraction cutoff L_o = 46.0 lp/mm. The 2 × output grid has a Nyquist frequency of 32 lp/mm, below L_o, so on this grid nothing representable lies beyond the optical cutoff; the beyond-cutoff check (G-NN-HAL-1 b) therefore tests what a model makes of input that carries no signal there.
+
+## Gates
+
+### G-NN-DET: determinism (extends G-DET-1)
+
+- **G-NN-DET-1 core.** For every shipped model and for the engine's test models (seeded random weights covering every layer type, image sizes from 1 × 1 to 1024 × 768 including odd sizes, several tile sizes), the CPU output is **bit-identical** with 1, 2, 4 and 8 threads and with every tile size, and the Vulkan output is **bit-identical** with the CPU output: **0 mismatching values**, no tolerance. Evaluated on lavapipe in CI and on the phone's Mali-G71. A negative control (one perturbed output value) must be detected and must fail.
+- **G-NN-DET-2 Python twin** (software gate). `python/holoscope/nn/` runs the same models in numpy and must equal the native core bit for bit (0 mismatches) on the same test models, so training and evaluation scripts see exactly what the phone computes.
+- Method: the engine uses integer arithmetic only (int16 activations, int8 weights, int32 accumulation, a 64-bit integer requantisation with round-half-up), and the model loader proves for every layer that no accumulator can overflow; a model that fails the proof is rejected at load time. Integer sums are exact and associative, so the order of the reduction cannot change a result.
+
+### G-NN-PROV: provenance
+
+- **G-NN-PROV-1.** Every model file in the repository has a provenance record next to it: the sha256 of the file, the training code commit, the training run (Kaggle or Colab kernel link, or its full log committed under `training/runs/`), the seed, and every dataset used with its licence and source as listed in `training/DATASETS.md`. The loader checks the sha256. A dataset whose licence does not allow use in an Apache-2.0 project is not used.
+
+### G-NN-LAT: latency on the phone
+
+On the phone, release-optimised native code, the faster of the Vulkan and CPU (4 big cores) backends, both reported. Time from the input in a host buffer to the output in a host buffer, median of 5 runs after one warm-up run, device not thermally throttled at the start (`/sys/class/thermal` recorded). The budgets come from the G-TIME result budgets the models run inside; the model is sized to fit the budget, never the reverse.
+
+- **G-NN-LAT-1 denoiser.** One 12 MP RAW frame (4032 × 3024 Bayer, run as 2016 × 1512 × 4 packed): **≤ 2.5 s** (half of G-TIME-4's 5 s result budget for an 8-frame burst).
+- **G-NN-LAT-2 super-resolution refinement.** One 12 MP output (4032 × 3024, the 2 × merge of a 2016 × 1512 crop): **≤ 10 s** (a third of G-TIME-3's 30 s result budget).
+- Peak resident memory of the inference process is reported; it must stay **≤ 1.0 GB** (the app shares 5.5 GB with the system).
+
+### G-NN-RAW-3: learned denoiser against the classical merge
+
+All on the same phone capture of a static scene region (a blank area of the card, camera 0, fixed exposure that is a multiple of 10 ms, fixed sensitivity), from 16 consecutive RAW16 frames split into two disjoint 8-frame bursts A and B. Noise is measured with the difference method on linear data per CFA channel, so the paper's fixed texture cancels: σ_1 = std(f₁ − f₂)/√2 for single frames, σ = std(X(A) − X(B))/√2 for a method X. SNR gain = σ_1/σ at the same mean.
+
+- **(a) beats the baseline:** the model's SNR gain ≥ **1.10 ×** the baseline merge's SNR gain, and ≥ the G-RAW-3 floor 0.85 · √8 = 2.40 ×.
+- **(b) no resolution traded for SNR:** on a burst of the blade edge processed the same way, the model output's slanted-edge f10 and MTF50 (`python/holoscope/gates/sfr.py`) are each **≥ 0.97 ×** the baseline merge's.
+- **(c) no bias:** the per-CFA-channel mean of the model output over the flat region is within **0.5 %** of the baseline merge's mean.
+
+### G-NN-RES-2: learned super-resolution against kernel regression
+
+On one phone burst of the blade edge (8 frames from the phone on its support; the sub-pixel shifts come from the phone's natural micro-motion, measured by the alignment and recorded with the capture settings), both edge orientations where the edge allows.
+
+- **(a) beats the baseline:** the model's R_sr (G-RES definition: min(f10, Nyquist of the output grid), object lp/mm with the G-SCALE-1 scale) ≥ **1.05 ×** the kernel-regression baseline's R_sr on the same burst, and the model output also satisfies G-RES-2 itself (R_sr ≥ 1.25 R_1 and R_sr > L_s).
+- **(b) no ringing:** the edge-spread overshoot and undershoot of the model output are each ≤ the baseline's **+ 5 %** of the edge contrast.
+- **(c) no noise blow-up:** flat-region noise (difference method on two disjoint bursts, as in G-NN-RAW-3) is ≤ **1.25 ×** the baseline's.
+
+### G-NN-HAL: hallucination on known-truth targets
+
+- **G-NN-HAL-1 synthetic** (software gate, on twin renders with the phone's optics, the hs-capture noise model and sub-pixel burst motion; labelled synthetic). A rendered target holds gratings below L_s, between L_s and 32 lp/mm, and at 60 and 80 lp/mm (beyond L_o); bars of width 0.01, 0.02, 0.03, 0.05, 0.10, 0.20, 0.30 and 0.50 mm; and a reticle with 0.1 mm divisions. Truth for each output is the target blurred by the diffraction MTF of the lens and sampled on the output grid, noise-free.
+  - (a) The model's RMS error against the truth is ≤ the baseline's, over the whole target and over each patch.
+  - (b) No detail beyond the diffraction cutoff: in the 60 and 80 lp/mm patches and at every alias frequency of those gratings on the input and output grids, the model output's local power-spectrum peak is ≤ **3 ×** the median power of a flat patch's spectrum at the same frequency (no grating appears where the optics transmit none).
+  - (c) No invented features: along each bar and reticle profile, the number of distinct dark features (local minima deeper than 3 × the flat-patch noise RMS) equals the truth's count, for every bar width, including bars too fine to be resolved (one blurred feature, never two).
+  - (d) No invented texture: the standard deviation of the model output in a flat patch next to the finest detail is ≤ the baseline's.
+- **G-NN-HAL-2 card, on the phone.** The model and the baseline run on phone captures of the calibration card (its line-width patch, 0.01–0.50 mm, and the ±10 mm reticle with 0.1 mm divisions; the card is verified to 0.02 % against a 300 dpi flatbed scan). ROIs are chosen on the baseline output and recorded in the evidence before the model output is analysed.
+  - (a) Along each line-width profile, the model output has the truth's number of distinct dark features (as in HAL-1 c), and its area-method width (integrated darkness over a wide line's contrast) differs from the truth width by no more than the baseline's error **+ 0.25 object pixel** (about 8 µm).
+  - (b) Along the reticle, the model output has exactly the truth's number of division ticks in the ROI and no extra minimum between two ticks.
+
+### G-NN-USE: learned output and measurement
+
+- **G-NN-USE-1.** Learned output is never the input to a measurement (scale, length, area, height, roughness) unless that model's output has itself passed the measurement gate in question (G-SCALE, G-MEAS, G-HEIGHT, …) with its own evidence. Every learned output carries the model id and file sha256 in its metadata (`nn_model`, `nn_model_sha256`), and the core API marks it as learned; the measurement tools refuse an input marked learned unless the model id is listed in that gate's passed evidence. Checked by a unit test of that refusal.
+
+## Status
+
+All gates above are **unmeasured** as of 2026-12-04.

@@ -43,6 +43,14 @@ HSP_API int hsp_capture_close(void* cap, const char* stats_json, uint64_t time_n
 HSP_API int hsp_modified_laplacian(const uint8_t* img, int w, int h, int stride, int32_t* out);
 HSP_API double hsp_focus_score(const uint8_t* img, int w, int h, int stride, int x0, int y0, int x1, int y1);
 
+/* Deterministic integer NN engine (holoscope/nn.hpp, docs/NN_FORMAT.md). hsp_nn_load validates the model file
+ * (CRC, structure, overflow proof) and returns NULL if it is invalid. Tensors are planar CHW int16. hsp_nn_info
+ * fills {in_channels, out_channels, radius, macs_per_pixel}. tile 0 = default; threads 0 = hsp_set_threads value. */
+HSP_API void* hsp_nn_load(const uint8_t* data, size_t n);
+HSP_API int hsp_nn_info(const void* model, int64_t* info4);
+HSP_API int hsp_nn_run(const void* model, const int16_t* in, int w, int h, int16_t* out, int threads, int tile);
+HSP_API void hsp_nn_free(void* model);
+
 #ifdef __cplusplus
 }
 #endif

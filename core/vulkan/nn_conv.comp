@@ -1,0 +1,69 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// One convolution layer of the deterministic NN engine: the GPU twin of conv_tile in core/src/nn_cpu.cpp and of
+// holoscope::nn::requantize (core/include/holoscope/nn.hpp). Integer only; the loader's overflow proof keeps every
+// int32 accumulator exact, and the 64-bit requantisation is done with imulExtended/uaddCarry (no int64 feature
+// needed), so the result is bit-identical with the CPU.
+// Each invocation computes one pixel for up to 16 output channels (four groups of four, starting at group
+// 4 * gl_GlobalInvocationID.z), so every input value of the window is read once for all of them.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(std430, binding = 0) readonly buffer In { int src[]; };     // cin planes of w*h values (int16 range)
+layout(std430, binding = 1) readonly buffer Wt { ivec4 wt[]; };    // [ci][ky][kx][g]: 4 output channels each
+layout(std430, binding = 2) readonly buffer Prm { ivec4 prm[]; };  // [g] bias, [g4 + g] mult, [2 g4 + g] shift
+layout(std430, binding = 3) writeonly buffer Out { int dst[]; };   // cout planes of w*h values
+layout(push_constant) uniform P { int w; int h; int cin; int cout; int g4; int k; int relu; int inject; } pc;
+
+int requant(int acc, int m, int sh) {
+    int hi, lo;
+    imulExtended(acc, m, hi, lo);
+    // Add 2^(sh-1) to the 64-bit product (sh in [32, 62]), then floor-divide by 2^sh.
+    uint rlo = sh == 32 ? 0x80000000u : 0u;
+    int rhi = sh >= 33 ? (1 << max(sh - 33, 0)) : 0;
+    uint carry;
+    uaddCarry(uint(lo), rlo, carry);
+    int hi2 = hi + rhi + int(carry);
+    int v = hi2 >> (sh - 32);  // arithmetic shift: floor
+    if (pc.relu != 0) v = max(v, 0);
+    return clamp(v, -32768, 32767);
+}
+
+void main() {
+    int x = int(gl_GlobalInvocationID.x), y = int(gl_GlobalInvocationID.y);
+    int g0 = 4 * int(gl_GlobalInvocationID.z);
+    if (x >= pc.w || y >= pc.h || g0 >= pc.g4) return;
+    int ng = min(4, pc.g4 - g0);
+    int plane = pc.w * pc.h;
+    int r = (pc.k - 1) / 2;
+    ivec4 acc0 = prm[g0];
+    ivec4 acc1 = ng > 1 ? prm[g0 + 1] : ivec4(0);
+    ivec4 acc2 = ng > 2 ? prm[g0 + 2] : ivec4(0);
+    ivec4 acc3 = ng > 3 ? prm[g0 + 3] : ivec4(0);
+    for (int ci = 0; ci < pc.cin; ++ci) {
+        for (int ky = 0; ky < pc.k; ++ky) {
+            int sy = y + ky - r;
+            if (sy < 0 || sy >= pc.h) continue;
+            for (int kx = 0; kx < pc.k; ++kx) {
+                int sx = x + kx - r;
+                if (sx < 0 || sx >= pc.w) continue;
+                int v = src[ci * plane + sy * pc.w + sx];
+                int wb = ((ci * pc.k + ky) * pc.k + kx) * pc.g4 + g0;
+                acc0 += v * wt[wb];
+                if (ng > 1) acc1 += v * wt[wb + 1];
+                if (ng > 2) acc2 += v * wt[wb + 2];
+                if (ng > 3) acc3 += v * wt[wb + 3];
+            }
+        }
+    }
+    for (int gi = 0; gi < ng; ++gi) {
+        int g = g0 + gi;
+        ivec4 a = gi == 0 ? acc0 : (gi == 1 ? acc1 : (gi == 2 ? acc2 : acc3));
+        ivec4 m = prm[pc.g4 + g], s = prm[2 * pc.g4 + g];
+        for (int j = 0; j < 4; ++j) {
+            int co = g * 4 + j;
+            if (co >= pc.cout) break;
+            int v = requant(a[j], m[j], s[j]);
+            if (pc.inject != 0 && co == 0 && x == pc.w / 2 && y == pc.h / 2) v += 1;
+            dst[co * plane + y * pc.w + x] = v;
+        }
+    }
+}

@@ -7,6 +7,7 @@
 
 #include "holoscope/capture.hpp"
 #include "holoscope/focus.hpp"
+#include "holoscope/nn.hpp"
 #include "holoscope/parallel.hpp"
 
 using namespace holoscope;
@@ -86,5 +87,36 @@ double hsp_focus_score(const uint8_t* img, int w, int h, int stride, int x0, int
         return -1.0;
     }
 }
+
+void* hsp_nn_load(const uint8_t* data, size_t n) {
+    if (!data || !n) return nullptr;
+    try {
+        std::unique_ptr<nn::Model> m(new nn::Model());
+        if (!nn::parse_model(data, n, m.get(), nullptr)) return nullptr;
+        return m.release();
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+int hsp_nn_info(const void* model, int64_t* info4) {
+    if (!model || !info4) return HSP_ERR_ARG;
+    const nn::Model& m = *static_cast<const nn::Model*>(model);
+    info4[0] = m.in_channels;
+    info4[1] = m.out_channels;
+    info4[2] = m.radius();
+    info4[3] = m.macs_per_pixel();
+    return HSP_OK;
+}
+
+int hsp_nn_run(const void* model, const int16_t* in, int w, int h, int16_t* out, int threads, int tile) {
+    if (!model || !in || !out || w <= 0 || h <= 0) return HSP_ERR_ARG;
+    return guarded([&] {
+        return nn::run_cpu(*static_cast<const nn::Model*>(model), in, w, h, out, threads, tile, nullptr) ? HSP_OK
+                                                                                                          : HSP_ERR_INTERNAL;
+    });
+}
+
+void hsp_nn_free(void* model) { delete static_cast<nn::Model*>(model); }
 
 }  // extern "C"
