@@ -881,6 +881,62 @@ def judge_g13(run: Path) -> dict[str, Any]:
         "G-UX-13-labels": "PASS" if not unlabelled else "FAIL",
     }
     return {"verdicts": v, "lattice": lat, "tap": tap, "unlabelled": unlabelled}
+_LENGTH = re.compile(r"([0-9]+(?:\.[0-9]+)?) (µm|mm)")
+_ZOOM = re.compile(r"Zoom, ([0-9]+(?:\.[0-9]+)?)×")
+
+
+def readout_um(nodes: list[Node]) -> tuple[float | None, str | None]:
+    """The Measure readout (content description "Length: …") as µm, or None with its text when it is no length."""
+    hit = [n for n in nodes if n.desc.startswith("Length")]
+    if not hit:
+        return None, None
+    m = _LENGTH.search(hit[0].text)
+    if not m:
+        return None, hit[0].text
+    return float(m.group(1)) * (1000.0 if m.group(2) == "mm" else 1.0), hit[0].text
+
+
+def sheet_zoom(nodes: list[Node]) -> float | None:
+    for n in nodes:
+        m = _ZOOM.fullmatch(n.desc)
+        if m:
+            return float(m.group(1))
+    return None
+
+
+def judge_g14(run: Path, tol: float = 0.10, min_zoom_ratio: float = 1.5) -> dict[str, Any]:
+    """G-UX-14: the Measure readout shows the engine's length untouched, and follows a zoom change."""
+    def load(key: str) -> list[Node] | None:
+        p = run / f"{key}.xml"
+        return parse_dump(p.read_text(encoding="utf-8"))[0] if p.exists() else None
+
+    m = load("measure")
+    if m is None:
+        untouched: dict[str, Any] = {"pass": False, "error": "measure.xml not captured"}
+    else:
+        um, text = readout_um(m)
+        unknown = any("Scale unknown" in n.text for n in m)
+        untouched = {"pass": (um is None) if unknown else (um is not None), "readout": text, "length_um": um,
+                     "scale_unknown": unknown}
+    s1, s2, d1, d2 = (load(k) for k in ("sheet-z1", "sheet-z2", "zoom1", "zoom2"))
+    z1 = sheet_zoom(s1) if s1 else None
+    z2 = sheet_zoom(s2) if s2 else None
+    l1, t1 = readout_um(d1) if d1 else (None, None)
+    l2, t2 = readout_um(d2) if d2 else (None, None)
+    zoom: dict[str, Any] = {"z1": z1, "z2": z2, "L1_um": l1, "L2_um": l2, "readout1": t1, "readout2": t2}
+    if z1 is None or z2 is None:
+        zoom.update(status="not measured", error="zoom not read from the sheet")
+    elif z2 / z1 < min_zoom_ratio:
+        zoom.update(status="not measured", zoom_ratio=round(z2 / z1, 3))
+    elif l1 is None or l2 is None:
+        zoom.update(status="FAIL", error="no length in a zoom dump")
+    else:
+        q = (l1 / l2) / (z2 / z1)
+        zoom.update(status="PASS" if abs(q - 1) <= tol else "FAIL", zoom_ratio=round(z2 / z1, 3),
+                    length_ratio=round(l1 / l2, 3), q=round(q, 3))
+    v = {"G-UX-14-untouched": "PASS" if untouched["pass"] else "FAIL",
+         "G-UX-14-zoom": zoom["status"] if zoom["status"] != "not measured" else "NOT MEASURED"}
+    return {"verdicts": v, "untouched": untouched, "zoom": zoom}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -894,9 +950,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--p12", action="store_true", help="judge G-UX-12 (a p12 run directory)")
     ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
     ap.add_argument("--g13", action="store_true", help="judge G-UX-13 (a run directory with gallery.xml)")
+    ap.add_argument("--g14", action="store_true", help="judge G-UX-14 (a g14 run directory)")
     a = ap.parse_args(argv)
     if a.g13:
         res = judge_g13(a.run)
+    elif a.g14:
+        res = judge_g14(a.run)
     elif a.p12:
         res = judge_p12(a.run, a.extra_turn, *(a.world or (None, None)))
     elif a.world:

@@ -65,4 +65,5 @@
     <!-- Measure shell -->
     <string name="measure_handle_a">Measure start point</string>
     <string name="measure_handle_b">Measure end point</string>
+    <string name="measure_readout_desc">Length: %1$s</string>
 </resources>

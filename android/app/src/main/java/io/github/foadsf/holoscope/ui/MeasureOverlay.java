@@ -56,6 +56,7 @@ final class MeasureOverlay extends FrameLayout {
     void setEngine(MeasureEngine e) {
         engine = e;
         update(true);
+        startRefresh();
     }
 
     boolean hasEngine() {
@@ -77,22 +78,61 @@ final class MeasureOverlay extends FrameLayout {
         invalidate();
     }
 
+    /**
+     * Re-queries the engine every {@link #REFRESH_MS} while the overlay is shown, so an untouched segment follows
+     * focus, zoom and tilt, and a scale that becomes valid after the overlay was set up shows without a drag.
+     */
+    static final long REFRESH_MS = 250;
+    private final Runnable refresh = new Runnable() {
+        @Override
+        public void run() {
+            if (!isShown()) return;
+            update(false);
+            postDelayed(this, REFRESH_MS);
+        }
+    };
+
+    private void startRefresh() {
+        removeCallbacks(refresh);
+        if (engine != null && isShown()) postDelayed(refresh, REFRESH_MS);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        startRefresh();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(refresh);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (isShown()) update(true);
+        startRefresh();
+    }
+
     private void update(boolean force) {
         if (engine == null) {
-            readout.setText("");
+            show("");
             return;
         }
         long now = SystemClock.uptimeMillis();
         if (!force && now - lastMeasure < 100) return;
         lastMeasure = now;
         String why = engine.unavailableReason();
-        if (why != null) {
-            readout.setText(why);
-            return;
-        }
-        MeasureEngine.Result r = engine.measureSegment(pa[0], pa[1], pb[0], pb[1]);
-        readout.setText(format(r));
-        readout.setContentDescription(readout.getText());
+        show(why != null ? why : format(engine.measureSegment(pa[0], pa[1], pb[0], pb[1])));
+    }
+
+    /** Sets the readout only when it changes, so the 4 Hz refresh does not relayout or re-announce it. */
+    private void show(String s) {
+        if (s.contentEquals(readout.getText())) return;
+        readout.setText(s);
+        readout.setContentDescription(s.isEmpty() ? null : getContext().getString(R.string.measure_readout_desc, s));
     }
 
     static String format(MeasureEngine.Result r) {
