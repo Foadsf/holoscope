@@ -17,7 +17,7 @@
 using namespace gpubench;
 
 int main(int argc, char** argv) {
-    std::setvbuf(stdout, nullptr, _IOLBF, 0);  // a line printed is a line kept, even if a driver crashes later
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);  // a line printed is a line kept, even if a driver crashes later
     Options o;
     std::string backends = "cpu,vulkan,opencl,gles";
     for (int i = 1; i < argc; ++i) {
