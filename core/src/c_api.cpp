@@ -7,6 +7,7 @@
 
 #include "holoscope/capture.hpp"
 #include "holoscope/focus.hpp"
+#include "holoscope/image_io.hpp"
 #include "holoscope/parallel.hpp"
 
 using namespace holoscope;
@@ -86,5 +87,38 @@ double hsp_focus_score(const uint8_t* img, int w, int h, int stride, int x0, int
         return -1.0;
     }
 }
+
+int hsp_nv21_to_rgb(const uint8_t* y, int y_stride, const uint8_t* vu, int vu_stride, int w, int h, uint8_t* rgb) {
+    if (!y || !vu || !rgb || w <= 0 || h <= 0 || y_stride < w || vu_stride < 2 * ((w + 1) / 2)) return HSP_ERR_ARG;
+    return guarded([&] {
+        nv21_to_rgb(y, y_stride, vu, vu_stride, w, h, rgb);
+        return HSP_OK;
+    });
+}
+
+int hsp_write_png(const char* path, const void* pixels, int w, int h, int channels, int bit_depth,
+                  double pixels_per_metre, const char* text, int level) {
+    if (!path || !pixels) return HSP_ERR_ARG;
+    return guarded([&] {
+        PngOptions o;
+        o.level = level;
+        o.pixels_per_metre = pixels_per_metre;
+        if (text) {
+            const char* p = text;
+            while (*p) {
+                std::string k = p;
+                p += k.size() + 1;
+                std::string v = p;
+                p += v.size() + 1;
+                o.text.emplace_back(k, v);
+            }
+        }
+        if (w <= 0 || h <= 0 || (channels != 1 && channels != 3) || (bit_depth != 8 && bit_depth != 16))
+            return HSP_ERR_ARG;
+        return write_png(path, pixels, w, h, channels, bit_depth, o) ? HSP_OK : HSP_ERR_IO;
+    });
+}
+
+int hsp_png_compressed(void) { return png_compressed() ? 1 : 0; }
 
 }  // extern "C"

@@ -1,0 +1,84 @@
+#!/bin/sh
+# G-CRASH-1 (docs/GATES.md): on a booted emulator, install the APK, then run every action once (probe, selftest,
+# photo, focus_search, live_bench), polling report_<run>.json written by the app. Every action must end with a
+# report; a mode the emulated camera cannot run must say so in its report (status failed + a warning) and the app
+# must stay usable. At the end logcat must hold no FATAL EXCEPTION or ANR for the package.
+# Usage: emulator_test.sh <apk> [out-dir]. Pattern from holoscan-core's android/ci/emulator_test.sh (Apache-2.0).
+set -eu
+
+APK=$1
+OUT=${2:-ci-out}
+PKG=io.github.foadsf.holoscope
+DIR=/sdcard/Android/data/$PKG/files
+mkdir -p "$OUT"
+
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+echo "== API $API"
+[ -n "${KEEP_LOGCAT:-}" ] || adb logcat -c || true  # KEEP_LOGCAT=1 on a real phone: leave its log alone
+adb install -r "$APK"
+if [ "$API" -ge 23 ]; then adb shell pm grant "$PKG" android.permission.CAMERA; fi
+adb shell input keyevent 82 || true
+adb shell wm dismiss-keyguard 2>/dev/null || true
+
+# The app writes to its external files dir, or to its internal one when no external storage is mounted (the API 21
+# image); the debug APK is debuggable, so run-as reads the latter.
+app_cat() {
+  adb exec-out "if [ -f $DIR/$1 ]; then cat $DIR/$1; else run-as $PKG cat files/$1; fi" 2>/dev/null
+}
+
+run_action() {
+  action=$1; run=$2; shift 2
+  adb shell am start -W -n "$PKG/.MainActivity" --es action "$action" --es run_id "$run" "$@"
+  i=0
+  while [ "$i" -lt "${POLL_S:-150}" ]; do
+    if app_cat "report_$run.json" | tr -d '\r' > "$OUT/report_$run.json" \
+       && grep -q '"status":"\(ok\|failed\)"' "$OUT/report_$run.json"; then
+      cat "$OUT/report_$run.json"; echo
+      return 0
+    fi
+    i=$((i + 1)); sleep 1
+  done
+  echo "timeout waiting for report_$run.json"
+  adb logcat -d -s holoscope AndroidRuntime:E | tail -60
+  return 1
+}
+
+# check <report> <python expression over d>: the action finished; status ok, or failed with a stated reason
+check() {
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d.get("schema") == "holoscope.report/1", d
+assert d["status"] == "ok" or (d["status"] == "failed" and d["warnings"]), d
+assert eval(sys.argv[2]), (sys.argv[2], d)
+print("check ok:", d["action"], d["status"], d["warnings"])
+PY
+}
+
+run_action probe "pr$API"
+check "$OUT/report_pr$API.json" 'd["status"] == "ok" and d["native"] is True'
+app_cat "device_pr$API.json" > "$OUT/device_pr$API.json"
+
+run_action selftest "st$API"
+check "$OUT/report_st$API.json" 'd["status"] == "ok" and "vulkan" in d'
+
+run_action photo "ph$API"
+check "$OUT/report_ph$API.json" 'd["status"] != "ok" or ("png" in d["files"] or "jpeg" in d["files"])'
+
+run_action focus_search "fs$API" --ef lo 0 --ef hi 4 --ei n 5
+check "$OUT/report_fs$API.json" 'True'
+
+run_action live_bench "lv$API" --ei seconds 5
+check "$OUT/report_lv$API.json" 'd["status"] != "ok" or d["live"]["frames"] > 0'
+
+# Still usable after every mode: a second probe must succeed.
+run_action probe "pr2$API"
+check "$OUT/report_pr2$API.json" 'd["status"] == "ok"'
+
+adb logcat -d > "$OUT/logcat.txt" || true
+# FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
+if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
+  grep -n -A 20 -E "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt" | head -80
+  echo "G-CRASH-1 FAIL on API $API"; exit 1
+fi
+echo "G-CRASH-1 PASS on API $API"

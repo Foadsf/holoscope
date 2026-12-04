@@ -1,0 +1,148 @@
+package io.github.foadsf.holoscope;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Pure logic of the app: scale, camera choice, focus-peak fit, header layout, preview rotation, live stats. */
+public class LogicTest {
+    @Test
+    public void scaleMatchesOpticsPy() {
+        // python/holoscope/optics.py and docs/GATES.md: 31.16 µm at 10 D for 4.30 mm, 1.40 µm.
+        assertEquals(31.158, ScaleModel.objectPixelUm(4.30, 1.40, 10.0), 0.001);
+        assertTrue(Double.isNaN(ScaleModel.objectPixelUm(4.3, 1.4, 0)));
+        assertTrue(Double.isNaN(ScaleModel.objectPixelUm(4.3, 1.4, 300)));  // inside the focal length
+        // stream pitch: a 2016-wide stream of a 4032 array is 2.8 µm; a 2x crop to 2016 restores 1.4 µm
+        assertEquals(2.8, ScaleModel.pitchUm(5.6448, 4032, 2016, 0), 1e-6);
+        assertEquals(1.4, ScaleModel.pitchUm(5.6448, 4032, 2016, 2016), 1e-6);
+        assertEquals(500, ScaleModel.niceBarUm(430), 0);
+        assertEquals(2000, ScaleModel.niceBarUm(2600), 0);
+        assertEquals(10, ScaleModel.niceBarUm(8), 0);
+        assertEquals("2 mm", ScaleModel.format(2000));
+        assertEquals("12.5 µm", ScaleModel.format(12.5));
+    }
+
+    @Test
+    public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
+        List<CameraChooser.Lens> l = new ArrayList<>();
+        // A bridged camera that claims tiny pixels but has no manual sensor and an uncalibrated focuser.
+        l.add(new CameraChooser.Lens("2", true, false, false, false, 10, 4.2, 0.79, 1));
+        l.add(new CameraChooser.Lens("1", false, true, true, false, 10, 2.95, 1.23, 1));
+        l.add(new CameraChooser.Lens("0", true, true, true, true, 10, 4.3, 1.4, 2));
+        l.add(new CameraChooser.Lens("3", true, true, true, false, 5, 6.0, 1.0, 2));  // tele, focuses at 200 mm
+        List<CameraChooser.Lens> r = CameraChooser.rank(l);
+        assertEquals("0", r.get(0).id);   // 31 µm beats the tele's 32 µm at its closest focus
+        assertEquals("3", r.get(1).id);
+        assertEquals("2", r.get(2).id);   // untrusted, but still a fallback
+        assertEquals("1", r.get(3).id);   // front last
+    }
+
+    @Test
+    public void focusPeakIsSubSample() {
+        float[] d = FocusSearch.steps(6, 10, 9);
+        double[] s = new double[d.length];
+        for (int i = 0; i < d.length; i++) s[i] = 100 - 20 * (d[i] - 8.3) * (d[i] - 8.3);
+        assertEquals(8.3, FocusSearch.peak(d, s), 1e-6);
+        // flat curve: no peak
+        Arrays.fill(s, 5);
+        assertTrue(Double.isNaN(FocusSearch.peak(d, s)));
+        // peak at the end of the range: the end itself
+        for (int i = 0; i < d.length; i++) s[i] = 1 + d[i];
+        assertEquals(10, FocusSearch.peak(d, s), 0);
+    }
+
+    @Test
+    public void headerLayoutMatchesFormat() {
+        FrameHeader h = new FrameHeader();
+        h.tSensorNs = 123456789012345L;
+        h.frameNumber = 42;
+        h.iso = 100;
+        h.focusDiopters = 9.5f;
+        h.aperture = 1.7f;
+        h.width = 6;
+        h.height = 4;
+        h.pixelFormat = FrameHeader.PIX_RAW16;
+        h.cfa = 1;
+        h.lensState = 0;
+        h.whiteLevel = 1023;
+        h.blackLevel[3] = 67;
+        h.wbGains[3] = 2.5f;
+        h.flags = 0x25;
+        h.payloadBytes = 48;
+        h.timestampSource = 1;
+        byte[] b = h.encode();
+        assertEquals(128, b.length);
+        assertArrayEquals("HSPF".getBytes(StandardCharsets.US_ASCII), Arrays.copyOf(b, 4));
+        ByteBuffer v = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(1, v.getShort(4));
+        assertEquals(128, v.getShort(6));
+        assertEquals(123456789012345L, v.getLong(8));
+        assertEquals(42, v.getLong(40));
+        assertEquals(100, v.getInt(48));
+        assertEquals(9.5f, v.getFloat(52), 0);
+        assertEquals(1.7f, v.getFloat(60), 0);
+        assertEquals(6, v.getShort(64));
+        assertEquals(2, v.getInt(72));
+        assertEquals(1, b[76]);
+        assertEquals(0, b[77]);
+        assertEquals(1023, v.getShort(78));
+        assertEquals(67f, v.getFloat(92), 0);
+        assertEquals(2.5f, v.getFloat(108), 0);
+        assertEquals(0x25, v.getInt(112));
+        assertEquals(48, v.getInt(116));
+        assertTrue(Float.isNaN(v.getFloat(120)));
+        assertEquals(1, v.getInt(124));
+        assertEquals(15 + 2 * 3 * 2, FrameHeader.nv21Bytes(5, 3));
+    }
+
+    @Test
+    public void previewRotation() {
+        // Sensor orientation 90 (most back cameras): the buffer's top edge appears on the right.
+        assertArrayEquals(new float[]{0.5f, 1f}, PreviewRenderer.bufferUv(1f, 0.5f, 90), 0);
+        assertArrayEquals(new float[]{0f, 0f}, PreviewRenderer.bufferUv(0f, 0f, 0), 0);
+        assertArrayEquals(new float[]{1f, 1f}, PreviewRenderer.bufferUv(0f, 0f, 180), 0);
+        assertArrayEquals(new float[]{0f, 1f}, PreviewRenderer.bufferUv(0f, 0f, 270), 0);
+    }
+
+    @Test
+    public void antiFlicker() {
+        assertEquals(30_000_000L, CameraController.antiFlicker(33_000_000L, 50));
+        assertEquals(8_333_333L * 2, CameraController.antiFlicker(20_000_000L, 60));
+        assertEquals(4_000_000L, CameraController.antiFlicker(4_000_000L, 50));  // shorter than a period: kept
+        assertEquals(33_000_000L, CameraController.antiFlicker(33_000_000L, 0));
+    }
+
+    @Test
+    public void liveSummary() {
+        List<LiveStats.Row> rows = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            LiveStats.Row r = new LiveStats.Row();
+            r.sensorNs = i * 33_333_333L;
+            r.swapNs = r.sensorNs + 40_000_000L;
+            r.presentNs = i % 10 == 0 ? -1 : r.sensorNs + 60_000_000L;
+            rows.add(r);
+        }
+        double[] s = LiveStats.summarize(rows);
+        assertEquals(30.0, s[0], 0.1);
+        assertEquals(60.0, s[2], 1e-6);
+        assertEquals(0.9, s[4], 1e-9);
+        assertEquals(3.0, LiveStats.percentile(new double[]{5, 1, 3, 2, 4}, 50), 0);
+    }
+
+    @Test
+    public void versionShimMatchesGradle() throws Exception {
+        String g = new String(Files.readAllBytes(new File("build.gradle.kts").toPath()), StandardCharsets.UTF_8);
+        assertTrue(g.contains("versionName = \"" + Report.BuildConfigShim.VERSION + "\""));
+    }
+}

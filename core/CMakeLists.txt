@@ -17,10 +17,17 @@ add_library(holoscope_static STATIC
   src/mcap_writer.cpp
   src/capture.cpp
   src/focus.cpp
+  src/image_io.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)
 target_link_libraries(holoscope_static PUBLIC Threads::Threads)
+# zlib is optional (system library on Android and Linux): without it PNG files use stored deflate blocks.
+find_package(ZLIB QUIET)
+if(ZLIB_FOUND)
+  target_link_libraries(holoscope_static PRIVATE ZLIB::ZLIB)
+  target_compile_definitions(holoscope_static PRIVATE HOLOSCOPE_HAVE_ZLIB=1)
+endif()
 set_target_properties(holoscope_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
   target_compile_definitions(holoscope_static PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
