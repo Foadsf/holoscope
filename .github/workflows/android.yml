@@ -74,14 +74,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    # API 21 is known-failing, from the emulator image, not the app; see its matrix entry. Its job still runs every
-    # action, reports, and keeps logcat; it just does not fail the workflow. A clean run shows "G-CRASH-1 PASS on API 21".
-    continue-on-error: ${{ matrix.known-failing == true }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # KNOWN-FAILING. The API 21 image (generic_x86_64 5.0.2 LSY66K/4174711) crashes its own mediaserver on the
+          # The API 21 image (generic_x86_64 5.0.2 LSY66K/4174711) crashes its own mediaserver on the
           # first camera preview frame, before the app can do anything about it:
           #   F libc: Fatal signal 11 (SIGSEGV) ... (mediaserver)
           #   #00 libc.so memcpy
@@ -93,7 +90,10 @@ jobs:
           # then "service 'media.camera' died", and every later camera call fails or runs on a restarted service.
           # Measured 2026-12-04: main 0 of 8 green (16:32-17:59 UTC+1); with -feature -GLDMA 4 of 4 attempts had the
           # death (2 of them green); with -gpu guest 1 of 5 clean (the image kept host GL and the same stack).
-          - {api-level: 21, target: default, arch: x86_64, known-failing: true}
+          # So API 21 alone tolerates that mechanism and nothing else: emulator_test.sh's exit 3 (every check passed,
+          # no app crash, the camera service died) passes with a warning (emulator_gate.sh). An app crash, a failed
+          # check, install or boot still fails the workflow, as on every other API: minSdk 21 must keep working.
+          - {api-level: 21, target: default, arch: x86_64, camera-restart-ok: true}
           - {api-level: 24, target: default, arch: x86_64}
           - {api-level: 29, target: default, arch: x86_64}
           - {api-level: 34, target: default, arch: x86_64}
@@ -118,7 +118,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
-          script: sh android/ci/emulator_test.sh apks/app-debug.apk ci-out
+          script: sh android/ci/emulator_gate.sh ${{ matrix.camera-restart-ok == true }} apks/app-debug.apk ci-out
       - uses: actions/upload-artifact@v4.6.2
         if: always()
         with:
