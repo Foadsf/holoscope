@@ -1,0 +1,7 @@
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id posP --ef focus_d 8.5
+python -m holoscope.calib photo_posP.png truth_card_pose.json --pose --out fit_posP.json
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action calibrate --es run_id posC --ef f_px 3396.36 --ei width 4032 --ef k1 -0.029313 --ef k2 0.076938 --ef nx 0.27812700 --ef ny 0.01353040 --ef nz 0.96044901 --ef gx 0.27285080 --ef gy 0.04161023 --ef gz 0.96115609 --ef height_mm 107.5250 --ef focus_d 8.5
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id posV --ef focus_d 8.5
+python -m holoscope.gates.scale photo_posV.png truth_card_pose.json --out gate_scale_posV.json
+python -m holoscope.gates.scale photo_posP.png truth_card_pose.json --model fitted_posP.json --out offline_gate_posP.json   (offline: fitted_posP.json is the "fitted" block of fit_posP.json)
+(photos are 13 MB 4032x3024 PNGs and not committed; ticks_posV.csv holds the detected tick centres and their plane coordinates, crop_*_posV.png the ruler regions, lossless)

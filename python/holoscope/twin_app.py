@@ -25,6 +25,7 @@ import numpy as np
 
 from . import __version__
 from .capture import CaptureWriter, FrameHeader
+from .measure import PlaneModel, camera_down, rotate_like, tilt_deg, unit
 
 try:  # sim3d is only present where the twin runs; importing this module elsewhere must still work
     from sim3d.twin.camera import Camera, CamSpec, Rig
@@ -36,7 +37,9 @@ except ImportError:  # pragma: no cover
 PACKAGE = "io.github.foadsf.holoscope"
 TAG = "holoscope"
 REPORT_SCHEMA = "holoscope.report/1"
-ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search")
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate")
+GRAVITY_WINDOW_MS = 500.0
+FOCUS_MATCH_D = 0.02  # Calibration.FOCUS_MATCH_D
 LIVE_HEADER = "sensor_ns,draw_ns,swap_ns,frame_id,present_ns,latch_ns,composition_ns"
 # Live-view timing measured on the SM-N950F, run glive-fit2 (1803 frames, auto exposure 20 ms, peaking on, surface
 # fitted to the camera): sensor timestamp -> GPU done 100.5 ms, SD 5.2 ms, drifting slowly (successive frames differ by
@@ -132,6 +135,38 @@ class HoloscopeApp(VirtualApp):
     def __init__(self, device: Any):
         super().__init__(device)
         self.world = device.world
+        self.calibration: dict[str, dict] = {}  # SharedPreferences "calibration", per camera id
+
+    def gravity(self) -> dict[str, Any]:
+        """The accelerometer mean the app takes before the shutter: the twin's phone lies level, screen up."""
+        return {"accel_device": [0.0, 0.0, 9.80665], "std": [0.01, 0.01, 0.01], "samples": 50,
+                "window_ms": GRAVITY_WINDOW_MS}
+
+    def plane(self, spec: Any, width: int, height: int, focus_d: float, accel) -> PlaneModel:
+        """PhotoSaver.plane: thin lens at the reported focus, gravity, then the stored calibration."""
+        pitch_um = spec.sensor_w_mm * 1000.0 / width
+        v = 1.0 / (1.0 / spec.f_mm - focus_d / 1000.0) if focus_d > 0 else spec.f_mm
+        g = camera_down(90, spec.facing != "front", accel)
+        m = PlaneModel.for_image(width, height, v * 1000.0 / pitch_um, g)
+        cal = self.calibration.get(spec.id, {})
+        source = "focus_model"
+        m.gravity_down, m.from_image, m.pose_moved_deg = g, False, math.nan  # type: ignore[attr-defined]
+        if "lens" in cal:
+            lens = cal["lens"]
+            m.f, m.k1, m.k2 = lens["f_px"] * width / lens["width"], lens["k1"], lens["k2"]
+        if "pose" in cal:  # Calibration.apply: the image normal, turned as gravity turned since its photo
+            g0, g1 = cal["pose"]["gravity_ref"], unit(g)
+            m.down = rotate_like(g0, g1, cal["pose"]["normal"])
+            m.from_image = True  # type: ignore[attr-defined]
+            m.pose_moved_deg = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(g0, g1))))))  # type: ignore
+        for h in cal.get("heights", []):
+            if abs(h["focus_d"] - focus_d) <= FOCUS_MATCH_D:
+                m.height_mm = h["height_mm"]
+                source = "image_calibration" if m.from_image else "ruler_calibration"  # type: ignore[attr-defined]
+        if source == "focus_model":
+            m.height_mm = 1000.0 / focus_d * m.down[2] if focus_d > 0 else math.nan
+        m.source = source  # type: ignore[attr-defined]
+        return m
 
     # -- helpers -------------------------------------------------------------------------------
     def provenance(self) -> dict[str, Any]:
@@ -235,6 +270,56 @@ class HoloscopeApp(VirtualApp):
         search = str(ex.get("focus_search", "false")).lower() == "true"
         rep["params"]["focus_search"] = search
         rep["camera"] = self.camera_json(spec)
+        self.take_photo(spec, cam, c, search, rep)
+
+    def do_calibrate(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        """MainActivity.runCalibrate: reset, a host-fitted lens, or a truth length on a new photo."""
+        spec, cam = self.camera(ex)
+        rep["camera"] = self.camera_json(spec)
+        cal = self.calibration.setdefault(spec.id, {})
+        if str(ex.get("reset", "false")).lower() == "true":
+            cal.clear()
+            rep["params"]["reset"] = True
+        if float(ex.get("f_px", -1)) > 0:
+            lens = {"f_px": float(ex["f_px"]), "width": int(ex.get("width", spec.width)),
+                    "k1": float(ex.get("k1", 0)), "k2": float(ex.get("k2", 0)), "run_id": rep["run_id"]}
+            cal["lens"] = lens
+            rep["params"].update({k: lens[k] for k in ("f_px", "width", "k1", "k2")})
+        if "nz" in ex:
+            if "gz" not in ex:
+                raise ValueError("a plane normal needs its gravity gx gy gz")
+            n = [float(ex.get(k, 0)) for k in ("nx", "ny", "nz")]
+            g = [float(ex.get(k, 0)) for k in ("gx", "gy", "gz")]
+            cal["pose"] = {"normal": unit(n), "gravity_ref": unit(g), "run_id": rep["run_id"]}
+            rep["params"].update({"normal": n, "gravity_ref": g})
+        hmm = float(ex.get("height_mm", -1))
+        if hmm > 0:
+            fd = float(ex.get("focus_d", -1))
+            if fd < 0:
+                raise ValueError("height_mm needs the focus setting focus_d it applies at")
+            cal["heights"] = [x for x in cal.get("heights", []) if abs(x["focus_d"] - fd) > FOCUS_MATCH_D]
+            cal["heights"].append({"focus_d": fd, "height_mm": hmm, "run_id": rep["run_id"]})
+            rep["params"].update({"height_mm": hmm, "focus_d": fd})
+        length = float(ex.get("length_mm", -1))
+        if length > 0:
+            pts = [float(ex.get(k, -1)) for k in ("x0", "y0", "x1", "y1")]
+            rep["params"].update({"length_mm": length, **dict(zip(("x0", "y0", "x1", "y1"), pts))})
+            c = self.controls(ex)
+            rep["params"].update({"focus_d": c["focus_d"], "af_auto": c["af_auto"]})
+            if c["af_auto"]:
+                rep["warnings"].append("calibrating with autofocus: the height applies only at the focus AF chose")
+            m, focus_d = self.take_photo(spec, cam, c, False, rep)
+            unit_len = PlaneModel.from_dict({**m.to_dict(), "height_mm": 1.0}).distance(pts[:2], pts[2:])
+            if not unit_len > 0:
+                raise ValueError("segment does not meet the object plane")
+            h = length / unit_len
+            cal["heights"] = [x for x in cal.get("heights", []) if abs(x["focus_d"] - focus_d) > FOCUS_MATCH_D]
+            cal["heights"].append({"focus_d": focus_d, "height_mm": h, "run_id": rep["run_id"]})
+            rep["calibration"] = {**cal, "camera": spec.id, "new_height_mm": h, "focus_d": focus_d}
+            return
+        rep["calibration"] = {**cal, "camera": spec.id}
+
+    def take_photo(self, spec: Any, cam: Any, c: dict[str, Any], search: bool, rep: dict[str, Any]):
         t_shutter = self.device.boottime_s()
         dist_mm = float(self.world["distance_m"]) * 1000.0
         if search:
@@ -247,7 +332,10 @@ class HoloscopeApp(VirtualApp):
         exp_ns, iso = self.expose(cam, c, t)
         y = cam.capture(t, exp_ns, iso, true_d, c["torch"])
         run = rep["run_id"]
-        um = object_pixel_um(spec, true_d)
+        grav = self.gravity()
+        model = self.plane(spec, spec.width, spec.height, reported_d, grav["accel_device"])
+        umx, umy = (1000.0 * v for v in model.mm_per_px(model.cx, model.cy))
+        um = math.sqrt(umx * umy)
         flags = (1 if c["torch"] else 0) | (0 if c["af_auto"] else 4) | (64 if c["exposure_us"] > 0 else 0)
         h = FrameHeader(t_sensor_ns=int(t * 1e9), exposure_ns=exp_ns, frame_duration_ns=cam.frame_duration_ns(exp_ns),
                         rolling_shutter_skew_ns=spec.skew_ns, frame_number=1, iso=iso,
@@ -256,8 +344,13 @@ class HoloscopeApp(VirtualApp):
                         lens_state=0, white_level=255, flags=flags, payload_bytes=spec.width * spec.height,
                         timestamp_source=1)
         meta = {"schema": "holoscope.image/1", "run_id": run, "camera": spec.id, "width": spec.width,
-                "height": spec.height, "um_per_px": None if math.isnan(um) else um, "scale_source": "focus_model",
-                "scale_approximate": True, "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
+                "height": spec.height, "um_per_px": None if math.isnan(um) else um,
+                "um_per_px_x": None if math.isnan(umx) else umx, "um_per_px_y": None if math.isnan(umy) else umy,
+                "scale_source": model.source, "scale_approximate": model.source == "focus_model",
+                "tilt_deg": tilt_deg(model.down), "plane_from": "image" if model.from_image else "gravity",
+                "pose_moved_deg": None if math.isnan(model.pose_moved_deg) else model.pose_moved_deg,
+                "gravity_down": model.gravity_down, "gravity": grav, "plane_model": model.to_dict(),
+                "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
                 "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,
                 "t_sensor_ns": h.t_sensor_ns, "model": self.device.profile.model, "app_version": __version__}
         cap_name, png_name = f"capture_{run}.mcap", f"photo_{run}.png"
@@ -274,6 +367,7 @@ class HoloscopeApp(VirtualApp):
         rep["image"] = meta
         saved = self.device.boottime_s()
         rep["timings_ms"]["shutter_to_saved_ms"] = (saved - t_shutter) * 1000.0
+        return model, reported_d
 
     def do_focus_search(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
         spec, cam = self.camera(ex)

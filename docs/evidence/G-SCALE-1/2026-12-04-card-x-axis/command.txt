@@ -1,0 +1,8 @@
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action calibrate --es run_id cal-reset --ez reset true
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id calA --ef focus_d 8.5
+python -m holoscope.calib photo_calA.png truth_fit.json --out fit_calA.json
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action calibrate --es run_id cal-lens --ef f_px 3396.36 --ei width 4032 --ef k1 0.007621 --ef k2 -0.017474
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action calibrate --es run_id calB --ef focus_d 8.5 --ef length_mm 45 --ef x0 1215.5 --ef y0 2084.7 --ef x1 2491.57 --ef y1 2120.9
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id calC --ef focus_d 8.5
+python -m holoscope.gates.scale photo_calC.png truth_card.json --out gate_scale_calC.json
+(photos are 13 MB 4032x3024 PNGs and not committed; ticks_calC.csv holds the detected tick centres, crop_card_ruler_calC.png the ruler region, lossless)

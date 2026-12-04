@@ -87,6 +87,13 @@ HSP_API int hsp_mv_poses(int w, int h, int n, const uint8_t* const* images, cons
                          const double* exposure_s, const double* skew_s, int n_gyro, const int64_t* t_gyro,
                          const double* gyro3, int n_acc, const int64_t* t_acc, const double* acc3, const double* K4,
                          int vi_outer, double* R9_out, double* C3_out, double* info_out);
+/* Object-plane measurement (measure.hpp, docs/MEASURE.md). params: {k1, k2, cx, cy, norm, f, down_x, down_y, down_z,
+ * height_mm}. hsp_plane_map maps n image points (xy interleaved) to plane mm; a point whose ray misses the plane
+ * gives NaN. */
+HSP_API int hsp_plane_map(const double* params, int n, const double* xy_in, double* xy_out);
+HSP_API double hsp_plane_distance(const double* params, double x0, double y0, double x1, double y1);
+/* Gravity direction in the camera frame from an accelerometer reading (device frame); back: 1 for a back camera. */
+HSP_API int hsp_camera_down(int sensor_orientation_deg, int back, const double* accel_device3, double* down_cam3);
 
 #ifdef __cplusplus
 }

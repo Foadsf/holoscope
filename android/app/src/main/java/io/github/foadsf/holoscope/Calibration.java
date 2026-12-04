@@ -1,0 +1,135 @@
+package io.github.foadsf.holoscope;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Per-camera calibration kept on the phone (SharedPreferences "calibration", one JSON value per camera id):
+ * the lens (focal length in px at a reference image width, k1, k2) fitted from a ruler photo, and plane distances
+ * measured on a truth length at given focus settings. A height applies to a photo taken within FOCUS_MATCH_D of
+ * its focus setting (G-SCALE-1: "at that setting").
+ */
+final class Calibration {
+    static final double FOCUS_MATCH_D = 0.02;
+    private final SharedPreferences prefs;
+
+    Calibration(Context c) {
+        prefs = c.getSharedPreferences("calibration", Context.MODE_PRIVATE);
+    }
+
+    JSONObject get(String cameraId) {
+        try {
+            return new JSONObject(prefs.getString(cameraId, "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    void put(String cameraId, JSONObject j) {
+        prefs.edit().putString(cameraId, j.toString()).apply();
+    }
+
+    void reset(String cameraId) {
+        prefs.edit().remove(cameraId).apply();
+    }
+
+    void setLens(String cameraId, double fPx, int width, double k1, double k2, String runId) throws JSONException {
+        JSONObject j = get(cameraId);
+        j.put("lens", new JSONObject().put("f_px", fPx).put("width", width).put("k1", k1).put("k2", k2)
+                .put("run_id", runId));
+        put(cameraId, j);
+    }
+
+    void addHeight(String cameraId, double focusDiopters, double heightMm, String runId) throws JSONException {
+        JSONObject j = get(cameraId);
+        JSONArray hs = j.optJSONArray("heights");
+        JSONArray out = new JSONArray();
+        if (hs != null)
+            for (int i = 0; i < hs.length(); i++) {
+                JSONObject h = hs.getJSONObject(i);
+                if (Math.abs(h.getDouble("focus_d") - focusDiopters) > FOCUS_MATCH_D) out.put(h);
+            }
+        out.put(new JSONObject().put("focus_d", focusDiopters).put("height_mm", heightMm).put("run_id", runId));
+        j.put("heights", out);
+        put(cameraId, j);
+    }
+
+    /**
+     * The plane normal fitted from the image of a calibration photo (holoscope.calib.fit_pose), with the gravity
+     * direction that photo recorded; both unit vectors in the camera frame.
+     */
+    void setPose(String cameraId, double[] normal, double[] gravityRef, String runId) throws JSONException {
+        JSONObject j = get(cameraId);
+        j.put("pose", new JSONObject().put("normal", arr(unit(normal))).put("gravity_ref", arr(unit(gravityRef)))
+                .put("run_id", runId));
+        put(cameraId, j);
+    }
+
+    /**
+     * Applies the stored lens; the stored plane normal, turned by however gravity has turned in the camera frame
+     * since its calibration photo (the phone may have moved; the plane is taken to have stayed); and, if one matches
+     * the focus setting, the stored plane distance. Without a stored normal the plane stays gravity-normal.
+     */
+    void apply(String cameraId, Plane p, int width, double focusDiopters) throws JSONException {
+        JSONObject j = get(cameraId);
+        JSONObject lens = j.optJSONObject("lens");
+        if (lens != null) {
+            p.f = lens.getDouble("f_px") * width / lens.getDouble("width");
+            p.k1 = lens.getDouble("k1");
+            p.k2 = lens.getDouble("k2");
+        }
+        JSONObject pose = j.optJSONObject("pose");
+        if (pose != null && p.gravityDown != null) {
+            double[] n = vec(pose.getJSONArray("normal")), g0 = vec(pose.getJSONArray("gravity_ref"));
+            double[] g1 = unit(p.gravityDown);
+            p.down = rotateLike(g0, g1, n);
+            p.poseMovedDeg = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot(g0, g1)))));
+            p.fromImage = true;
+        }
+        JSONArray hs = j.optJSONArray("heights");
+        if (hs != null)
+            for (int i = 0; i < hs.length(); i++) {
+                JSONObject h = hs.getJSONObject(i);
+                if (Math.abs(h.getDouble("focus_d") - focusDiopters) <= FOCUS_MATCH_D) {
+                    p.heightMm = h.getDouble("height_mm");
+                    p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
+                }
+            }
+    }
+
+    /** n turned by the smallest rotation that takes unit vector a to unit vector b (Rodrigues). */
+    static double[] rotateLike(double[] a, double[] b, double[] n) {
+        double[] v = cross(a, b);
+        double c = dot(a, b);
+        if (c <= -1 + 1e-12) return new double[]{-n[0], -n[1], -n[2]};
+        double[] vn = cross(v, n);
+        double k = dot(v, n) / (1 + c);
+        return new double[]{n[0] * c + vn[0] + v[0] * k, n[1] * c + vn[1] + v[1] * k, n[2] * c + vn[2] + v[2] * k};
+    }
+
+    static double dot(double[] a, double[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    static double[] cross(double[] a, double[] b) {
+        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    static double[] unit(double[] a) {
+        double n = Math.sqrt(dot(a, a));
+        if (!(n > 0)) throw new IllegalArgumentException("zero vector");
+        return new double[]{a[0] / n, a[1] / n, a[2] / n};
+    }
+
+    private static JSONArray arr(double[] a) throws JSONException {
+        return new JSONArray().put(a[0]).put(a[1]).put(a[2]);
+    }
+
+    private static double[] vec(JSONArray a) throws JSONException {
+        return new double[]{a.getDouble(0), a.getDouble(1), a.getDouble(2)};
+    }
+}

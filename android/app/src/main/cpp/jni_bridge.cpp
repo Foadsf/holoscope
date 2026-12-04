@@ -140,6 +140,32 @@ JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_pngCompressed(JNIE
     return hsp_png_compressed();
 }
 
+// Object-plane mapping (core measure.hpp): params as hsp_plane_map, xy interleaved; returns plane mm (NaN = miss).
+JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_planeMap(JNIEnv* env, jclass, jdoubleArray params,
+                                                                              jdoubleArray xy) {
+    if (!params || !xy || env->GetArrayLength(params) < 10) return nullptr;
+    const jsize n2 = env->GetArrayLength(xy);
+    std::vector<double> p(10), in(n2), out(n2);
+    env->GetDoubleArrayRegion(params, 0, 10, p.data());
+    env->GetDoubleArrayRegion(xy, 0, n2, in.data());
+    if (hsp_plane_map(p.data(), n2 / 2, in.data(), out.data()) != HSP_OK) return nullptr;
+    jdoubleArray r = env->NewDoubleArray(n2);
+    if (r) env->SetDoubleArrayRegion(r, 0, n2, out.data());
+    return r;
+}
+
+// Gravity direction in the camera frame from an accelerometer reading; null for a zero reading.
+JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_cameraDown(JNIEnv* env, jclass, jint orientation,
+                                                                                jboolean back, jdoubleArray accel) {
+    if (!accel || env->GetArrayLength(accel) < 3) return nullptr;
+    double a[3], d[3];
+    env->GetDoubleArrayRegion(accel, 0, 3, a);
+    if (hsp_camera_down(orientation, back ? 1 : 0, a, d) != HSP_OK) return nullptr;
+    jdoubleArray r = env->NewDoubleArray(3);
+    if (r) env->SetDoubleArrayRegion(r, 0, 3, d);
+    return r;
+}
+
 // Mean modified Laplacian of a luma plane (direct ByteBuffer, pixel stride 1) over a rectangle.
 JNIEXPORT jdouble JNICALL Java_io_github_foadsf_holoscope_Native_focusScore(JNIEnv* env, jclass, jobject buf,
                                                                              jint w, jint h, jint stride, jint x0,

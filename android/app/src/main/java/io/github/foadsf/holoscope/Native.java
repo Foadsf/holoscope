@@ -56,4 +56,10 @@ final class Native {
     static native long[] eglFrameTimes(long frameId);
 
     static native String vkSelftest();
+
+    /** Image points (x, y interleaved) to object-plane mm; params as hsp_plane_map (Plane.params). */
+    static native double[] planeMap(double[] params, double[] xy);
+
+    /** Gravity direction in the camera frame from an accelerometer reading (device frame). */
+    static native double[] cameraDown(int sensorOrientation, boolean back, double[] accel);
 }
