@@ -62,6 +62,16 @@ HSP_API int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* pea
                            uint8_t* index, double* noise_floor);
 HSP_API void hsp_dff_free(void* dff);
 
+/* NV21 to 8-bit RGB (JFIF matrix); rgb has 3*w*h bytes. */
+HSP_API int hsp_nv21_to_rgb(const uint8_t* y, int y_stride, const uint8_t* vu, int vu_stride, int w, int h,
+                            uint8_t* rgb);
+/* PNG of 8- or 16-bit samples (1 or 3 channels). text: "key\0value\0key\0value\0\0" or NULL (iTXt chunks).
+ * pixels_per_metre > 0 writes the pHYs scale. */
+HSP_API int hsp_write_png(const char* path, const void* pixels, int w, int h, int channels, int bit_depth,
+                          double pixels_per_metre, const char* text, int level);
+/* 1 when PNG output is zlib-compressed in this build, 0 when it uses stored blocks. */
+HSP_API int hsp_png_compressed(void);
+
 #ifdef __cplusplus
 }
 #endif

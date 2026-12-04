@@ -1,0 +1,325 @@
+"""Behaviour model of the Holoscope app on the sim3d digital twin (entry point ``sim3d.twin.apps``).
+
+Same intents, file names and report keys as android/app (MainActivity):
+
+    am start -n io.github.foadsf.holoscope/.MainActivity --es action probe|selftest|photo|live_bench|focus_search \
+        --es run_id R [--ef focus_d D] [--ei exposure_us E --ei iso I] [--ez torch true] [--ef zoom Z] \
+        [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0]
+
+writes ``report_<run>.json`` (schema holoscope.report/1) plus, per action, ``device_<run>.json``,
+``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. Images come from sim3d's camera physics (thin
+lens with focus breathing, defocus and motion blur, shot and read noise, rolling shutter) at the size of the twin
+profile's camera, not the phone's 4032x3024. Live-view timing is a model whose stage delays are the medians measured on
+the SM-N950F (run glive-fit2); the twin has no compositor. Every report carries a ``sim3d_twin`` block: twin numbers
+check that the pipeline and the gate tools agree, and never count as phone measurements (docs/GATES.md, G-TWIN-1).
+"""
+from __future__ import annotations
+
+import json
+import math
+import struct
+import zlib
+from typing import Any
+
+import numpy as np
+
+from . import __version__
+from .capture import CaptureWriter, FrameHeader
+
+try:  # sim3d is only present where the twin runs; importing this module elsewhere must still work
+    from sim3d.twin.camera import Camera, CamSpec, Rig
+    from sim3d.twin.device import Intent, VirtualApp
+except ImportError:  # pragma: no cover
+    VirtualApp = object  # type: ignore[assignment,misc]
+    Intent = Any  # type: ignore[assignment,misc]
+
+PACKAGE = "io.github.foadsf.holoscope"
+TAG = "holoscope"
+REPORT_SCHEMA = "holoscope.report/1"
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search")
+LIVE_HEADER = "sensor_ns,draw_ns,swap_ns,frame_id,present_ns,latch_ns,composition_ns"
+# Live-view timing measured on the SM-N950F, run glive-fit2 (1803 frames, auto exposure 20 ms, peaking on, surface
+# fitted to the camera): sensor timestamp -> GPU done 100.5 ms, SD 5.2 ms, drifting slowly (successive frames differ by
+# SD 2.7 ms: AR(1) with rho 0.867), of which the draw starts 91.8 ms after the sensor timestamp. The frame then shows at
+# the next display refresh, composition starting 0.4 ms after it. The delay is mostly the camera pipeline (exposure,
+# 32 ms readout, ISP, queue), so the model moves it by the difference between the requested exposure and 20 ms.
+PHONE_READY_MS, PHONE_READY_SD_MS, PHONE_READY_RHO, PHONE_DRAW_MS = 100.5, 5.2, 0.867, 91.8
+PHONE_EXPOSURE_MS, PHONE_COMPOSE_MS, VSYNC_MS = 20.0, 0.4, 1000.0 / 60.0
+DISPLAY_PRESENT_SUPPORTED = False  # EGL_ANDROID_get_frame_timestamps mask 447 on the N950F: no DISPLAY_PRESENT
+EGL_TIMESTAMP_SUPPORT = 447
+
+
+def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
+    """The keys every report starts with (Report.java)."""
+    return {"schema": REPORT_SCHEMA, "run_id": run_id, "action": action, "status": "running",
+            "app_version": __version__, "files": {}, "params": {}, "timings_ms": {}, "warnings": []}
+
+
+def modified_laplacian_score(y: np.ndarray) -> float:
+    """Mean modified Laplacian of the central half of a luma image (the app's focus score, in float)."""
+    a = y.astype(np.float64)
+    h, w = a.shape
+    c = a[h // 4: 3 * h // 4, w // 4: 3 * w // 4]
+    ml = np.abs(2 * c[1:-1, 1:-1] - c[1:-1, :-2] - c[1:-1, 2:]) + np.abs(2 * c[1:-1, 1:-1] - c[:-2, 1:-1] - c[2:, 1:-1])
+    return float(ml.mean())
+
+
+def parabola_peak(steps: list[float], scores: list[float]) -> float:
+    """FocusSearch.peak: vertex of the parabola through the best score and its neighbours; NaN if the curve is flat."""
+    if len(scores) < 3:
+        return math.nan
+    i = int(np.argmax(scores))
+    lo = min(scores)
+    if lo <= 0 or scores[i] < 1.05 * lo:
+        return math.nan
+    if i == 0 or i == len(scores) - 1:
+        return float(steps[i])
+    x0, x1, x2 = steps[i - 1], steps[i], steps[i + 1]
+    y0, y1, y2 = scores[i - 1], scores[i], scores[i + 1]
+    den = (x0 - x1) * (x0 - x2) * (x1 - x2)
+    a = (x2 * (y1 - y0) + x1 * (y0 - y2) + x0 * (y2 - y1)) / den
+    b = (x2 * x2 * (y0 - y1) + x1 * x1 * (y2 - y0) + x0 * x0 * (y1 - y2)) / den
+    if a >= 0:
+        return float(x1)
+    return float(min(max(-b / (2 * a), x0), x2))
+
+
+def png_gray(y: np.ndarray, pixels_per_metre: float, text: dict[str, str]) -> bytes:
+    """8-bit greyscale PNG with pHYs (scale) and iTXt (metadata), the chunks the app writes."""
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    h, w = y.shape
+    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+    if pixels_per_metre > 0:
+        ppm = int(round(pixels_per_metre))
+        out += chunk(b"pHYs", struct.pack(">IIB", ppm, ppm, 1))
+    for k, v in text.items():
+        out += chunk(b"iTXt", k.encode("latin-1") + b"\x00\x00\x00\x00\x00" + v.encode("utf-8"))
+    raw = b"".join(b"\x00" + y[r].tobytes() for r in range(h))
+    return out + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+
+
+def object_pixel_um(spec: Any, focus_true_d: float) -> float:
+    """Object-side pixel size from the thin lens at the true focus (ScaleModel.objectPixelUm)."""
+    u_mm = 1000.0 / focus_true_d if focus_true_d > 0 else math.inf
+    if not math.isfinite(u_mm) or u_mm <= spec.f_mm:
+        return math.nan
+    m = spec.f_mm / (u_mm - spec.f_mm)
+    return spec.pitch_mm * 1000.0 / m
+
+
+def live_rows(n: int, t0_ns: int, frame_ns: int, exposure_ms: float, rng: np.random.Generator) -> list[list[int]]:
+    """Per-frame timing rows in the LiveStats CSV layout from the measured delays (AR(1) jitter)."""
+    rows, x = [], 0.0
+    shift = exposure_ms - PHONE_EXPOSURE_MS
+    k = math.sqrt(1.0 - PHONE_READY_RHO ** 2)
+    vs = VSYNC_MS * 1e6
+    for i in range(n):
+        x = PHONE_READY_RHO * x + k * PHONE_READY_SD_MS * float(rng.standard_normal())
+        s = t0_ns + i * frame_ns
+        sw = s + int((PHONE_READY_MS + shift + x) * 1e6)
+        d = sw - int((PHONE_READY_MS - PHONE_DRAW_MS) * 1e6)
+        latch = int(math.ceil(sw / vs) * vs)
+        rows.append([s, d, sw, i + 1, -1, latch, latch + int(PHONE_COMPOSE_MS * 1e6)])
+    return rows
+
+
+class HoloscopeApp(VirtualApp):
+    package = PACKAGE
+    label = "Holoscope"
+
+    def __init__(self, device: Any):
+        super().__init__(device)
+        self.world = device.world
+
+    # -- helpers -------------------------------------------------------------------------------
+    def provenance(self) -> dict[str, Any]:
+        return {"twin": True, "profile": self.device.profile.root.name, "world": self.world.to_dict(),
+                "generator": "holoscope.twin_app", "counts_as_phone_measurement": False}
+
+    def path(self, name: str) -> str:
+        return self.files_dir.rstrip("/") + "/" + name
+
+    def write_json(self, name: str, obj: dict[str, Any]) -> None:
+        text = json.dumps(obj, separators=(",", ":"), default=float)
+        self.device.vfs.write(self.path(name) + ".tmp", text.encode())
+        self.device.vfs.rename(self.path(name) + ".tmp", self.path(name))
+
+    def camera(self, ex: dict[str, Any]) -> tuple[Any, Any]:
+        cam_id = str(ex.get("camera", "0"))
+        spec = CamSpec.from_profile(self.device.profile, cam_id)
+        return spec, Camera(spec, self.world, Rig(self.world))
+
+    def controls(self, ex: dict[str, Any]) -> dict[str, Any]:
+        focus_d = float(ex.get("focus_d", -1))
+        exposure_us = int(ex.get("exposure_us", -1))
+        iso = int(ex.get("iso", -1))
+        manual_exposure = exposure_us > 0 and iso > 0
+        return {"focus_d": focus_d, "af_auto": focus_d < 0, "exposure_us": exposure_us if manual_exposure else -1,
+                "iso": iso if manual_exposure else -1, "torch": str(ex.get("torch", "false")).lower() == "true",
+                "zoom": float(ex.get("zoom", 1.0)), "flicker_hz": 50}
+
+    def expose(self, cam: Any, c: dict[str, Any], t: float) -> tuple[int, int]:
+        if c["exposure_us"] > 0:
+            return c["exposure_us"] * 1000, c["iso"]
+        exp_ns, iso = cam.auto_exposure(cam.illuminance(t, c["torch"]))
+        if exp_ns >= 10_000_000:  # anti-flicker (CameraController): whole 10 ms mains half-periods when long enough
+            exp_ns = int(round(exp_ns / 10_000_000)) * 10_000_000
+        return exp_ns, iso
+
+    def camera_json(self, spec: Any) -> dict[str, Any]:
+        size = f"{spec.width}x{spec.height}"
+        return {"id": spec.id, "preview": size, "photo": size, "photo_jpeg": False, "config_level": 0, "notes": []}
+
+    # -- entry point ---------------------------------------------------------------------------
+    def run(self, intent: Intent) -> None:
+        ex = intent.extras
+        action = str(ex.get("action", ""))
+        run_id = str(ex.get("run_id", "interactive"))
+        self.log("I", TAG, f"run {run_id} action={action}")
+        rep = report_skeleton(run_id, action)
+        rep["sim3d_twin"] = self.provenance()
+        self.device.vfs.mkdir(self.files_dir, parents=True)
+        try:
+            if action not in ACTIONS:
+                rep["status"] = "failed"
+                rep["warnings"].append("unknown action")
+            else:
+                getattr(self, "do_" + action)(ex, rep)
+                rep["status"] = "ok"
+        except Exception as e:  # MainActivity: a failed action still writes its report
+            rep["status"] = "failed"
+            rep["warnings"].append(f"{type(e).__name__}: {e}")
+            self.log("E", TAG, f"run {run_id} failed: {e!r}")
+        self.write_json(f"report_{run_id}.json", rep)
+
+    # -- actions -------------------------------------------------------------------------------
+    def do_probe(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        cams, ranking = {}, []
+        for cid in self.device.camera_ids():
+            try:
+                s = CamSpec.from_profile(self.device.profile, cid)
+            except KeyError:
+                continue
+            closest = object_pixel_um(s, s.min_focus_true_d - s.focus_bias_d)
+            cams[cid] = {"id": cid, "facing": s.facing, "focal_length_mm": s.f_mm, "aperture": s.f_number,
+                         "min_focus_diopters": s.min_focus_true_d - s.focus_bias_d,
+                         "pixel_array": [s.width, s.height], "pixel_pitch_um": s.pitch_mm * 1000.0,
+                         "ois": s.ois, "flash": s.facing == "back", "manual_sensor": True, "raw": False}
+            ranking.append({"id": cid, "tier": 0 if s.facing == "back" else 3,
+                            "closest_object_pixel_um": None if math.isnan(closest) else closest})
+        ranking.sort(key=lambda r: (r["tier"], r["closest_object_pixel_um"] or math.inf))
+        dev = {"schema": "holoscope.device/1", "manufacturer": "sim3d", "model": self.device.profile.model,
+               "sdk": 28, "cameras": cams, "chosen_camera": ranking[0]["id"] if ranking else None}
+        name = f"device_{rep['run_id']}.json"
+        self.write_json(name, dev)
+        rep["files"]["device"] = name
+        # The activity opens the best camera at launch; probe does not wait for it, so a cold start reports {}.
+        rep["camera"] = self.camera_json(CamSpec.from_profile(self.device.profile, ranking[0]["id"])) if ranking else {}
+        rep["camera_ranking"] = ranking
+        rep["native"] = False
+        rep["png_compressed"] = True
+
+    def do_selftest(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        spec, _ = self.camera(ex)
+        rep["camera"] = self.camera_json(spec)
+        rep["vulkan"] = {"vulkan": False, "reason": "the twin has no Vulkan device; lavapipe CI covers G-DET-1"}
+
+    def do_photo(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        spec, cam = self.camera(ex)
+        c = self.controls(ex)
+        if (int(ex.get("exposure_us", -1)) > 0) != (int(ex.get("iso", -1)) > 0):
+            rep["warnings"].append("exposure_us and iso go together; auto exposure kept")
+        rep["params"].update(c)
+        search = str(ex.get("focus_search", "false")).lower() == "true"
+        rep["params"]["focus_search"] = search
+        rep["camera"] = self.camera_json(spec)
+        t_shutter = self.device.boottime_s()
+        dist_mm = float(self.world["distance_m"]) * 1000.0
+        if search:
+            hi = spec.min_focus_true_d - spec.focus_bias_d  # the camera's LENS_INFO_MINIMUM_FOCUS_DISTANCE
+            peak = self.search(cam, c, max(0.0, hi - 4.0), hi, 21, rep)
+            if not math.isnan(peak):
+                c["focus_d"] = peak
+        true_d, reported_d = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
+        t = self.device.boottime_s()
+        exp_ns, iso = self.expose(cam, c, t)
+        y = cam.capture(t, exp_ns, iso, true_d, c["torch"])
+        run = rep["run_id"]
+        um = object_pixel_um(spec, true_d)
+        flags = (1 if c["torch"] else 0) | (0 if c["af_auto"] else 4) | (64 if c["exposure_us"] > 0 else 0)
+        h = FrameHeader(t_sensor_ns=int(t * 1e9), exposure_ns=exp_ns, frame_duration_ns=cam.frame_duration_ns(exp_ns),
+                        rolling_shutter_skew_ns=spec.skew_ns, frame_number=1, iso=iso,
+                        focus_distance_diopters=reported_d, focal_length_mm=spec.f_mm, aperture=spec.f_number,
+                        width=spec.width, height=spec.height, row_stride=spec.width, pixel_format=1, cfa=255,
+                        lens_state=0, white_level=255, flags=flags, payload_bytes=spec.width * spec.height,
+                        timestamp_source=1)
+        meta = {"schema": "holoscope.image/1", "run_id": run, "camera": spec.id, "width": spec.width,
+                "height": spec.height, "um_per_px": None if math.isnan(um) else um, "scale_source": "focus_model",
+                "scale_approximate": True, "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
+                "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,
+                "t_sensor_ns": h.t_sensor_ns, "model": self.device.profile.model, "app_version": __version__}
+        cap_name, png_name = f"capture_{run}.mcap", f"photo_{run}.png"
+        session = {"schema": "holoscope.session/1", "mode": "photo", "run_id": run, "params": c, "image": meta}
+        w = CaptureWriter(self.device.vfs.host(self.path(cap_name)), f"holoscope-twin {__version__}",
+                          json.dumps({"model": self.device.profile.model}), json.dumps(session), h.t_sensor_ns,
+                          {"run_id": run})
+        w.write_frame(spec.id, h, y.tobytes(), h.t_sensor_ns)
+        w.close(json.dumps({"frames": 1}), h.t_sensor_ns)
+        rep["files"]["capture"] = cap_name
+        ppm = 1e6 / um if um and not math.isnan(um) else 0.0
+        self.device.vfs.write(self.path(png_name), png_gray(y, ppm, {"holoscope": json.dumps(meta)}))
+        rep["files"]["png"] = png_name
+        rep["image"] = meta
+        saved = self.device.boottime_s()
+        rep["timings_ms"]["shutter_to_saved_ms"] = (saved - t_shutter) * 1000.0
+
+    def do_focus_search(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        spec, cam = self.camera(ex)
+        c = self.controls(ex)
+        hi = float(ex.get("hi", spec.min_focus_true_d - spec.focus_bias_d))
+        lo, n = float(ex.get("lo", max(0.0, hi - 4.0))), int(ex.get("n", 21))
+        rep["params"].update({"lo": lo, "hi": hi, "n": n})
+        rep["camera"] = self.camera_json(spec)
+        t0 = self.device.boottime_s()
+        self.search(cam, c, lo, hi, n, rep)
+        rep["timings_ms"]["search_ms"] = (self.device.boottime_s() - t0) * 1000.0
+
+    def search(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int, rep: dict[str, Any]) -> float:
+        steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
+        dist_mm = float(self.world["distance_m"]) * 1000.0
+        scores = []
+        for d in steps:
+            true_d, _ = cam.af_focus(dist_mm, d)
+            t = self.device.boottime_s()
+            exp_ns, iso = self.expose(cam, c, t)
+            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
+        peak = parabola_peak(steps, scores)
+        rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": steps, "scores": scores}
+        return peak
+
+    def do_live_bench(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        from .gates.live import summarize, read_rows_text
+
+        spec, cam = self.camera(ex)
+        c = self.controls(ex)
+        seconds = int(ex.get("seconds", 60))
+        peaking = str(ex.get("peaking", "true")).lower() == "true"
+        fit = str(ex.get("fit_surface", "true")).lower() == "true"
+        rep["params"].update({"pacing": False, "exposure_us": c["exposure_us"], "fit_surface": fit, "seconds": seconds,
+                              "peaking": peaking, "preview": f"{spec.width}x{spec.height}",
+                              "present_timestamps": True, "egl_timestamp_support": EGL_TIMESTAMP_SUPPORT})
+        rep["camera"] = self.camera_json(spec)
+        exp_ns, _ = self.expose(cam, c, self.device.boottime_s())
+        frame_ns = max(cam.frame_duration_ns(exp_ns), int(1e9 / spec.stream_fps_cap))
+        n = int(seconds * 1e9 / frame_ns)
+        seed = int(self.world.get("seed", 1))
+        rows = live_rows(n, int(self.device.boottime_s() * 1e9), frame_ns, exp_ns / 1e6,
+                         np.random.default_rng([seed, n]))
+        text = LIVE_HEADER + "\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)
+        name = f"live_{rep['run_id']}.csv"
+        self.device.vfs.write(self.path(name), text.encode())
+        rep["files"]["live_csv"] = name
+        rep["live"] = {**summarize(read_rows_text(text)), "surface": f"{spec.height}x{spec.width}" if fit else ""}
+        self.sleep(min(seconds, 2))
