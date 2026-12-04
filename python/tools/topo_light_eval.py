@@ -91,8 +91,8 @@ def evaluate(d, rig=None, det_sources=None, depth=None, depth_seed=0) -> dict:
     # gate: the highest truth height within 3 px toward the true source minus the lowest within 3 px away from it. The
     # old truth (minus the start pixel's own height, which on a mixed edge pixel understates the step) is kept as
     # bias_start_pixel_truth_mm. The estimate uses the position the detector was told (the true one unless a control).
-    heights = {}
-    cl = (lambda y, x: (min(max(y, 0), H - 1), min(max(x, 0), W - 1)))
+    heights, segs = {}, {}
+    cl =(lambda y, x: (min(max(y, 0), H - 1), min(max(x, 0), W - 1)))
     for k, s in sh.items():
         m = s.start & np.isfinite(s.area_px) & dil(need)
         ys, xs = np.nonzero(m)
@@ -116,8 +116,91 @@ def evaluate(d, rig=None, det_sources=None, depth=None, depth_seed=0) -> dict:
                       "robust_sd_mm": float(L._robust_sd(r) * 1e3), "truth_median_mm": float(np.median(tru) * 1e3),
                       "T_s_mm": float(Ts * 1e3), "within_T_s_fraction": float(np.mean(np.abs(r) <= Ts)),
                       "truth": "plateau step", "bias_start_pixel_truth_mm": float(np.median(est - old) * 1e3)}
+        segs[k] = segments(low & (pred_k[k] >= 0.1), ys, xs, est, tru, rig.z0, rig.f_px, b)
     out["shadow_height_per_start"] = heights
+    out["shadow_height_per_segment"] = segs
     return out
+
+
+def _label8(m: np.ndarray) -> tuple[np.ndarray, int]:
+    """8-connected components of a boolean mask (numpy only)."""
+    lab = np.zeros(m.shape, int)
+    H, W = m.shape
+    n = 0
+    for y0, x0 in zip(*np.nonzero(m)):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        lab[y0, x0] = n
+        stack = [(y0, x0)]
+        while stack:
+            y, x = stack.pop()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    v, u = y + dy, x + dx
+                    if 0 <= v < H and 0 <= u < W and m[v, u] and not lab[v, u]:
+                        lab[v, u] = n
+                        stack.append((v, u))
+    return lab, n
+
+
+def _nearest(seg_id: np.ndarray, scope: np.ndarray, y: int, x: int, r: int = 2) -> int:
+    """Segment of the nearest in-scope pixel within r px (Euclidean; ties to the first in scan order), -1 if none."""
+    H, W = scope.shape
+    best, bid = r * r + 1, -1
+    for v in range(max(y - r, 0), min(y + r + 1, H)):
+        for u in range(max(x - r, 0), min(x + r + 1, W)):
+            d2 = (v - y) ** 2 + (u - x) ** 2
+            if scope[v, u] and d2 < best:
+                best, bid = d2, int(seg_id[v, u])
+    return bid
+
+
+SEG_PX = 100  # G-TOPO-SHADOW-1's segment length (px of edge)
+SEG_MIN_STARTS = 10  # a segment with fewer scored starts has no height and fails
+
+
+def segments(scope, ys, xs, est, tru, z0, f_px, b) -> dict:
+    """TWIN-4 part (3) per segment (docs/gates/TOPO.md, per-segment addendum). The segments are cut from the truth: each
+    8-connected piece of in-scope low-side edge (predicted shadow from the true source at least 0.1 px) at least SEG_PX
+    long along its principal axis is cut into floor(length / SEG_PX) equal segments. Each scored start goes to the
+    segment of the nearest in-scope truth pixel (within 2 px, as the matching). A segment's height is the median of its
+    starts' estimates, its truth the median of their plateau steps; it passes if they differ by at most its T_s and it
+    has at least SEG_MIN_STARTS starts."""
+    lab, n = _label8(scope)
+    seg_id = np.full(scope.shape, -1)
+    rows = []
+    for c in range(1, n + 1):
+        py, px = np.nonzero(lab == c)
+        P = np.stack([px, py], 1).astype(float)
+        mu = P.mean(0)
+        _, _, vt = np.linalg.svd(P - mu, full_matrices=False)
+        t = (P - mu) @ vt[0]
+        length = float(t.max() - t.min())
+        if length < SEG_PX:
+            continue
+        m = int(length // SEG_PX)
+        idx = np.minimum(((t - t.min()) / length * m).astype(int), m - 1)
+        for j in range(m):
+            seg_id[py[idx == j], px[idx == j]] = len(rows)
+            sel = idx == j
+            rows.append({"component": c, "index": j, "length_px": length / m,
+                         "x_px": float(px[sel].mean()), "y_px": float(py[sel].mean())})
+    sid = np.array([_nearest(seg_id, scope, y, x) for y, x in zip(ys, xs)], int).reshape(-1)
+    n_pass = 0
+    for i, r in enumerate(rows):
+        s = sid == i
+        r["starts"] = int(s.sum())
+        if r["starts"] >= SEG_MIN_STARTS:
+            h, tr = float(np.median(est[s])), float(np.median(tru[s]))
+            Ts = float(L.shadow_tolerance(z0, f_px, b, tr))
+            r.update({"height_mm": h * 1e3, "truth_mm": tr * 1e3, "diff_mm": (h - tr) * 1e3, "T_s_mm": Ts * 1e3,
+                      "pass": abs(h - tr) <= Ts})
+        else:
+            r["pass"] = False
+        n_pass += r["pass"]
+    return {"segments": rows, "n_segments": len(rows), "n_pass": n_pass,
+            "starts_unassigned": int((sid < 0).sum()), "pass": bool(rows) and n_pass == len(rows)}
 
 
 def main() -> None:

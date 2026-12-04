@@ -72,8 +72,10 @@ def score(split: str, seed: int, path: str, depth: str | None, depth_seed: int, 
                         "sign_scope": "starts on edges whose predicted shadow from that source is at least 0.1 px "
                                       "(the gate's scope); sign_all: every matched start"},
         "shadow_height_per_start": e["shadow_height_per_start"],
-        "shadow_height_note": "scored per start, not per segment as the gate is written; a median bias above T_s fails "
-                              "the per-segment test whatever the segmentation",
+        "shadow_height_per_segment": {**e["shadow_height_per_segment"],
+                                      "pass": all(v["pass"] for v in e["shadow_height_per_segment"].values())},
+        "shadow_height_note": "part (3) is scored per segment (docs/gates/TOPO.md, per-segment addendum); the per-start "
+                              "figures are kept beside it",
         "photometric_stereo": "UNMEASURED: one rear source" if torch else "not implemented",
         "highlight_sweep": "UNMEASURED: one rear source, static phone" if torch else "not implemented",
     }
@@ -112,6 +114,8 @@ def main() -> None:
               + (f"ratio {res['ratio']['suppression']:.4f} " if isinstance(res['ratio'], dict) else "ratio unmeasured ")
               + " ".join(f"{k} bias {v['bias_median_mm']:+.3f} mm (T_s {v['T_s_mm']:.3f})"
                          for k, v in res["shadow_height_per_start"].items())
+              + " " + " ".join(f"{k} segments {v['n_pass']}/{v['n_segments']}"
+                               for k, v in res["shadow_height_per_segment"].items() if k != "pass")
               + (f" decided {res['method_b']['decided']}/{res['method_b']['starts']}" if depth else ""))
 
 
