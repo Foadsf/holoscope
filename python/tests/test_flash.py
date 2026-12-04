@@ -59,6 +59,18 @@ def test_g_led_2_null_method_and_unlit_region(tmp_path):
     assert not led.g_led_2(cap3)["pass"]
 
 
+def test_g_led_2b(tmp_path):
+    # steady ambient (about 1.5 x the LED there): PASS; the LED spilling everywhere does not count as residual
+    r = led.g_led_2b(write(tmp_path / "a.mcap"))
+    assert r["verdict"] == "PASS" and r["ambient_rel_median"] > 0.02 and r["null_frames"] >= 40, r
+    # negative control: ambient that changes between frames leaks into the subtraction -> FAIL
+    r = led.g_led_2b(write(tmp_path / "b.mcap", flicker=0.2))
+    assert r["verdict"] == "FAIL", r
+    # dark scene: the ambient to remove is below the limit, so the test cannot fail -> UNMEASURED, never PASS
+    r = led.g_led_2b(write(tmp_path / "c.mcap", ambient=0.3, flicker=0.2))
+    assert r["verdict"] == "UNMEASURED" and not r["pass"], r
+
+
 def test_g_led_3_flicker(tmp_path):
     steady = write(tmp_path / "s.mcap", n=100, period=0)
     flick = write(tmp_path / "f.mcap", n=100, period=0, flicker=0.05, exp_ns=3_333_333)

@@ -1,4 +1,4 @@
-"""Judges for G-LED-1..4 (docs/GATES.md) with the methods of docs/gates/CAPTURE.md.
+"""Judges for G-LED-1..4 and G-LED-2b (docs/GATES.md) with the methods of docs/gates/CAPTURE.md.
 
     python -m holoscope.gates.led --dir DIR [--interleave RUN] [--flicker RUN_10MS --flicker-control RUN_300HZ]
         [--device device.json] [--out result.json]
@@ -33,6 +33,25 @@ def g_led_2(cap, limit: float = 0.02) -> dict[str, Any]:
     r = flash.ambient_residual(cap)
     r["limit"] = limit
     r["pass"] = bool("residual" in r and r["residual"] <= limit)
+    return r
+
+
+def g_led_2b(cap, limit: float = 0.02, n_required: int = 40) -> dict[str, Any]:
+    """PASS, FAIL or UNMEASURED: unmeasured when the ambient to remove is not above the limit (the test could not
+    fail) or when fewer than n_required null frames exist."""
+    r = flash.ambient_removal_null(cap)
+    r["limit"] = limit
+    r["null_frames_required"] = n_required
+    if "residual" not in r or r["null_frames"] < n_required:
+        r["verdict"] = "UNMEASURED"
+        r.setdefault("why", f"{r.get('null_frames', 0)} null frames, {n_required} required")
+    elif r["ambient_rel_median"] <= limit:
+        r["verdict"] = "UNMEASURED"
+        r["why"] = (f"ambient to remove is {r['ambient_rel_median']:.4f} of the LED-only signal, not above the "
+                    f"limit {limit}: even no subtraction would pass")
+    else:
+        r["verdict"] = "PASS" if r["residual"] <= limit else "FAIL"
+    r["pass"] = r["verdict"] == "PASS"
     return r
 
 
@@ -76,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         rep, cap = _capture(a.dir, a.interleave)
         res["G-LED-1"] = g_led_1(cap, rep)
         res["G-LED-2"] = g_led_2(cap)
+        res["G-LED-2b"] = g_led_2b(cap)
     if a.flicker:
         _, cap = _capture(a.dir, a.flicker)
         ctl = _capture(a.dir, a.flicker_control)[1] if a.flicker_control else None

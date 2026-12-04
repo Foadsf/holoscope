@@ -156,6 +156,7 @@ Live view with peaking for 10 minutes, with one 16-slice focus stack every minut
 
 - **G-LED-1 interleave.** In lit/unlit interleave, at least **99 %** of 200 frames are lit or unlit as requested, judged from mean brightness, and the capture result's flash state agrees.
 - **G-LED-2 ambient removal.** The lit-minus-unlit image of a static scene under steady ambient light has a residual ambient (unlit-region mean over LED-lit mean) of **≤ 2 %**.
+- **G-LED-2b ambient removal, truth from torch-off frames.** Added 2026-12-04 after G-LED-2's first result, whose FAIL stands; scored once, on a fresh run. In the same interleave of a static scene under steady ambient light, the ambient left by the subtraction (frame minus time-interpolated unlit neighbours), where the LED lights the scene, is **≤ 2 %** of the LED-only signal there. The test must be able to fail: if the ambient the subtraction has to remove there is not above 2 % of the LED-only signal, the result is UNMEASURED.
 - **G-LED-3 flicker.** Under mains lighting with the app's anti-flicker exposure (a multiple of the flicker period, 10 ms at 50 Hz), the frame-to-frame mean brightness of a static scene varies by **≤ 1 %** RMS over 100 frames; with a 1/300 s exposure the same scene is recorded too, to show the test detects flicker.
 - **G-LED-4 levels**, only where the device offers torch strength levels: the measured brightness rises monotonically with the level and holds within **±2 %** over 60 s.
 
