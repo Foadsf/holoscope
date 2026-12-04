@@ -84,6 +84,33 @@ The phone stays on its stand, where gravity says portrait. Every system setting 
   - Negative control: the same judge, given each screenshot turned a further 90°, must fail the window check.
   - The live gravity logged by the app at each state is reported next to the photo's, so a moved bench shows up. The screenshots are committed.
 
+*Superseded 2026-12-04 by Foad's layout decision ("the phone is in positive pitch portrait mode … the UI should not be in the landscape mode … the capture button should seldom be at the top of the phone"), relayed by the coordinator.* The layout is now fixed to the phone in portrait, and only labels, icons and readouts turn. Three gates test the earlier design, so they are kept as written and as measured, and are no longer evaluated on later builds:
+
+- G-UX-11's pin, system-lock, gravity and persistence parts, which expect the window to rotate. Last measured PASS in run3 of `docs/evidence/G-UX/2026-12-04-orientation-g11/`.
+- G-UX-4's landscape clauses.
+- G-UX-6's landscape clause.
+
+G-UX-11's world part stays in force. G-UX-12 judges the new design.
+
+**G-UX-12, portrait layout with turning labels.** Added 2026-12-04 before its first run. The states are G-UX-11's nine: the pin at 0, 90, 180 and 270° with the system lock on and then off, and the pin on Auto with the lock on at `user_rotation` 3. There are also two Auto states: lock on at `user_rotation` 0, and lock off. They are captured the same way, on the phone on its stand. Before the states, one photo of the bench is taken through the app (the `photo` intent), so that the gallery button shows its thumbnail. In every state:
+
+- Layout: the window rotation (the dump's `rotation`) is 0. The shutter's centre lies in the lower 25 % of the screen height and in the middle half of its width. G-UX-1, -2 and -7 pass.
+- Turn: the app logs the turn it gives labels, icons and readouts (`turn=` in its `orient` line, tag `holoscope.ui`). The turn equals the pin when the pin is set, and gravity's choice under G-UX-10's rule when it is on Auto (0 on the stand). The µm/px readout's node is taller than it is wide when the turn is 90 or 270°, and wider than it is tall when the turn is 0 or 180°.
+- Preview: G-UX-11's world part passes.
+- Thumbnail: the gallery button's inscribed square (70 % of its diameter) is compared with the central square of the displayed preview spanning 70 % of the image width, in all four quarter turns and at the same scale. The zero turn must correlate best, at NCC ≥ 0.70 with a margin of at least 0.2.
+
+After the states, the gallery and that photo's full-screen view are captured in the same way.
+
+- Gallery grid: the photo's cell, inner 80 %, is compared with the matching central region of the preview, with the same correlation rule.
+- Full-screen view: the central square spanning half the screen width is compared with the central square spanning half the preview image width, with the same rule.
+
+Negative controls, both of which must fail:
+
+- the layout check, applied to run3 of G-UX-11 (the build whose layout rotates);
+- the thumbnail, gallery and full-screen checks, with each crop turned a further 90°.
+
+Every system setting changed is read first and restored afterwards, and the run log records both values. The screenshots are committed.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
