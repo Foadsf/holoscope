@@ -96,7 +96,9 @@ final class MeasureOverlay extends FrameLayout {
     }
 
     static String format(MeasureEngine.Result r) {
-        if (r == null || Double.isNaN(r.lengthUm)) return "—";
+        if (r == null) return "—";
+        // No length (e.g. the end points lie on different surfaces): the engine's note says why.
+        if (Double.isNaN(r.lengthUm)) return r.note != null ? r.note : "—";
         String v = r.lengthUm >= 1000 ? String.format(Locale.US, "%.3f mm", r.lengthUm / 1000)
                 : String.format(Locale.US, "%.1f µm", r.lengthUm);
         String s;
