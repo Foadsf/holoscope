@@ -289,7 +289,7 @@ public final class MicroscopeScreen extends FrameLayout {
     public void setOrientationPin(int pin) {
         Context c = getContext();
         boolean pinned = pin != OrientationFollower.AUTO;
-        rotate.setText(pinned ? pin + "°" : c.getString(R.string.orient_auto));
+        rotate.setText(pinned ? c.getString(R.string.orient_pinned, pin) : c.getString(R.string.orient_auto));
         rotate.setDescName(pinned ? c.getString(R.string.orient_pinned_desc, pin)
                 : c.getString(R.string.orient_auto_desc));
         rotate.setSelected(pinned);

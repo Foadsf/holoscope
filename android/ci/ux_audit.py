@@ -222,6 +222,32 @@ def creates(adb: Adb) -> list[str]:
             if "am_create_activity" in ln and PKG in ln]
 
 
+class LogStream:
+    """`adb logcat` followed live into a file, so nothing is lost when the phone's ring buffer wraps."""
+
+    def __init__(self, adb: Adb, args: list[str], path: Path):
+        self.path = path
+        self.fh = open(path, "wb")
+        self.p = subprocess.Popen(adb.base + ["logcat", "-T", "1"] + args, stdout=self.fh,
+                                  stderr=subprocess.DEVNULL)
+
+    def lines(self) -> list[str]:
+        self.fh.flush()
+        return self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+    def last(self, needle: str) -> str | None:
+        hit = [ln.strip() for ln in self.lines() if needle in ln]
+        return hit[-1] if hit else None
+
+    def stop(self) -> None:
+        self.p.terminate()
+        try:
+            self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+        self.fh.close()
+
+
 def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
     """G-UX-11: pin states (lock on, lock off), Auto with gravity, Auto with the system lock (user_rotation 3 and 1),
     persistence across a restart and a live bench; every setting restored in finally, the pin left on Auto."""
@@ -233,12 +259,21 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
     print("  settings before:", before)
     pin_desc = "Screen orientation"
 
+    app_log = LogStream(adb, ["-s", "holoscope:I", "holoscope.ui:I"], out / "logcat_app.txt")
+    ev_log = LogStream(adb, ["-b", "events"], out / "logcat_events.txt")
+
     def shot(key: str) -> str:
         time.sleep(3)
         xml = dump(adb, out, key)
-        states[key] = {"scale_bar": last_line(adb, "scale_bar"), "orient": last_line(adb, "orient g="),
-                       "source": last_line(adb, "orient source=")}
+        states[key] = {"scale_bar": app_log.last("scale_bar"), "orient": app_log.last("orient g="),
+                       "source": app_log.last("orient source=")}
         return xml
+
+    def opens() -> list[str]:
+        return [ln.strip() for ln in app_log.lines() if ": opened " in ln]
+
+    def creates() -> list[str]:
+        return [ln.strip() for ln in ev_log.lines() if "am_create_activity" in ln and PKG in ln]
 
     def tap_pin(xml: str) -> None:
         tap_desc(adb, xml, pin_desc)
@@ -247,14 +282,15 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
         log["persisted_before"] = adb.sh(f"run-as {PKG} cat shared_prefs/ui.xml", check=False)
         adb.sh("cmd window user-rotation lock 0")
         adb.sh(f"am force-stop {PKG}")
-        n_open0 = len(opened_lines(adb))
+        time.sleep(1)
+        n_open0 = len(opens())  # a stale line from before the restart may lead the stream
         adb.sh(f"am start -W -n {PKG}/.MainActivity")
         for _ in range(60):  # the first camera open can take more than 10 s
-            if len(opened_lines(adb)) > n_open0:
+            if len(opens()) > n_open0:
                 break
             time.sleep(1)
         time.sleep(2)
-        base_opens, base_creates = opened_lines(adb), creates(adb)
+        base_opens, base_creates = opens(), creates()
         log["first_open"] = base_opens[n_open0:]
         log["t_base"] = phone_stamp(adb)
         xml = shot("auto-lock0")
@@ -280,7 +316,7 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
             d = f"/sdcard/Android/data/{PKG}/files"
             (out / "report_ux11-bench.json").write_bytes(adb.out(f"cat {d}/report_ux11-bench.json"))
             (out / "live_ux11-bench.csv").write_bytes(adb.out(f"cat {d}/live_ux11-bench.csv"))
-        now_opens, now_creates = opened_lines(adb), creates(adb)
+        now_opens, now_creates = opens(), creates()
         log["opened_after_base"] = now_opens[len(base_opens):]
         log["new_camera_opens"] = len(now_opens) - len(base_opens)
         log["creates_after_base"] = now_creates[len(base_creates):]
@@ -301,6 +337,8 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
             tap_pin(xml)
             xml = shot("persist-cleanup")
     finally:
+        app_log.stop()
+        ev_log.stop()
         fixed = before["fixed_to_user_rotation"].strip().lower()
         adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
                check=False)
