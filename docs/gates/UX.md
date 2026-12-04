@@ -126,6 +126,15 @@ Every system setting changed is read first and restored afterwards, and the run 
 
 Negative control, which must fail: the same lattice check applied to `gallery.xml` of G-UX-12 run4 (`docs/evidence/G-UX/2026-12-04-portrait-g12/run4-torch-no-overlays/`), from the build merged as 5cb56bf.
 
+**G-UX-14, the Measure readout follows the engine without a touch.** Run on a build that has a measure engine set. The capture starts the app with a focus search, waits until it ends, then taps the Measure tab, and touches no measure handle from then on. The readout is the node whose content description starts with "Length". Judged by `python -m holoscope.gates.ux <run> --g14`. Both parts must pass:
+
+- **Untouched.** The dump 3 s after the Measure tap shows a length: a number followed by µm or mm. The only exception is when the screen's own scale readout says "Scale unknown" in that dump; then the readout must not show a length.
+- **Follows zoom.** The capture double-taps the image well away from both handles, which toggles zoom from 1× to 2× (`MainActivity`). The dump 2 s later shows a length L2, and the dump just before the double tap shows L1. L1 / L2 must be within 10 % of 2.
+  - If the double tap does not change the zoom, this part is reported as not measured, not as a pass.
+  - The zoom is read from the value of the Zoom slider in the settings sheet. The capture opens the sheet before the double tap and again after the L2 dump.
+
+Negative control, which must fail at least one part: the same capture on the measure engine's own build, without this change.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
