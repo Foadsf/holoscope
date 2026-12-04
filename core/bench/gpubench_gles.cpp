@@ -506,7 +506,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
                 t.note = "no GL_OES_EGL_image_external_essl3";
             } else {
                 const std::string defs = std::string("#define FROM_TEXTURE 1\n") +
-                                         (external ? "#define FOCUS_SAMPLER samplerExternalOES\n" : "");
+                                         (external ? "#define FOCUS_SAMPLER samplerExternalOES\n#define EXTERNAL_SAMPLE 1\n" : "");
                 const std::string exts = external ? "#extension GL_OES_EGL_image_external_essl3 : require\n" : "";
                 GLuint prog = compile(to_es(holoscope_glsl::kBenchFocus, defs, exts), &err);
                 if (!prog) {
