@@ -135,6 +135,7 @@ public final class GalleryActivity extends Activity {
             grid.setHorizontalSpacing(g);
             grid.setVerticalSpacing(g);
             grid.setPadding(g, g, g, g);
+            grid.setContentDescription(getString(R.string.gallery_grid_desc, files.size()));
             grid.setAdapter(new Adapter());
             grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
             col.addView(grid, new LinearLayout.LayoutParams(-1, -1));
@@ -196,6 +197,22 @@ public final class GalleryActivity extends Activity {
         });
     }
 
+    /**
+     * Sizes a grid cell without replacing its layout params. GridView measures the first cell, marks its params
+     * forceAdd and hands the view back to the adapter; new params would drop that mark, and the cell would be attached
+     * without a window, so it is drawn but missing from the accessibility tree.
+     */
+    static void cellSize(View v, int height) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp == null) {
+            v.setLayoutParams(new GridView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+        } else if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT || lp.height != height) {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            lp.height = height;
+            v.setLayoutParams(lp);
+        }
+    }
+
     private final class Adapter extends BaseAdapter {
         @Override
         public int getCount() {
@@ -216,7 +233,7 @@ public final class GalleryActivity extends Activity {
         public View getView(int i, View convert, ViewGroup parent) {
             ImageView iv = convert instanceof ImageView ? (ImageView) convert : new ImageView(GalleryActivity.this);
             int w = Style.dp(GalleryActivity.this, 112);
-            iv.setLayoutParams(new GridView.LayoutParams(-1, w));
+            cellSize(iv, w);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackgroundColor(Style.SURFACE_HI);
             File f = files.get(i);

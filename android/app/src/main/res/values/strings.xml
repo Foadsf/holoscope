@@ -4,6 +4,7 @@
     <string name="gallery_title">Captures</string>
     <string name="gallery_back_desc">Back to the microscope</string>
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
+    <string name="gallery_grid_desc">Captures, %1$d photos</string>
 
     <!-- Modes: what each one does, or why it is not available yet. -->
     <string name="mode_live_hint">Live view. The shutter saves a full-resolution photo at the current focus.</string>
