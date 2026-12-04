@@ -45,6 +45,12 @@ PackedConv pack(const Layer& l) {
 
 }  // namespace
 
+template <typename T>
+std::vector<uint8_t> push_bytes(const T* v, size_t n) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(v);
+    return std::vector<uint8_t>(p, p + n * sizeof(T));
+}
+
 bool run_vk(VkCompute& vk, const Model& m, const int16_t* in, int w, int h, int16_t* out, int tile, std::string* err,
             bool inject_error) {
     try {
@@ -53,73 +59,89 @@ bool run_vk(VkCompute& vk, const Model& m, const int16_t* in, int w, int h, int1
         std::vector<PackedConv> packed(m.layers.size());
         for (size_t i = 0; i < m.layers.size(); ++i)
             if (m.layers[i].type == LayerType::Conv) packed[i] = pack(m.layers[i]);
+        // Largest channel count each slot ever holds (slots are reused by later layers).
+        std::vector<int> slot_ch(static_cast<size_t>(m.num_slots), 0);
+        slot_ch[0] = m.in_channels;
+        for (const Layer& l : m.layers) slot_ch[static_cast<size_t>(l.dst)] = std::max(slot_ch[static_cast<size_t>(l.dst)], l.cout);
         const std::vector<Tile> tiles = make_tiles(w, h, tile > 0 ? tile : 512, m.radius());
         const size_t plane = static_cast<size_t>(w) * h;
+        std::vector<int32_t> input, output;
         for (size_t ti = 0; ti < tiles.size(); ++ti) {
             const Tile& t = tiles[ti];
             const int we = t.ex1 - t.ex0, he = t.ey1 - t.ey0;
             const size_t tp = static_cast<size_t>(we) * he;
-            std::vector<std::vector<int32_t>> slot(static_cast<size_t>(m.num_slots));
-            slot[0].resize(static_cast<size_t>(m.in_channels) * tp);
+            input.resize(static_cast<size_t>(m.in_channels) * tp);
             for (int c = 0; c < m.in_channels; ++c)
-                for (int y = 0; y < he; ++y)
-                    for (int x = 0; x < we; ++x)
-                        slot[0][c * tp + static_cast<size_t>(y) * we + x] =
-                            in[c * plane + static_cast<size_t>(t.ey0 + y) * w + t.ex0 + x];
+                for (int y = 0; y < he; ++y) {
+                    const int16_t* s = in + c * plane + static_cast<size_t>(t.ey0 + y) * w + t.ex0;
+                    int32_t* d = input.data() + c * tp + static_cast<size_t>(y) * we;
+                    for (int x = 0; x < we; ++x) d[x] = s[x];
+                }
+            output.resize(static_cast<size_t>(m.out_channels) * tp);
+            // Buffers: one per slot (slot 0 uploaded, out_slot downloaded), then weights and params per conv layer.
+            std::vector<VkBufferArg> bufs(static_cast<size_t>(m.num_slots));
+            for (int s = 0; s < m.num_slots; ++s) {
+                VkBufferArg& b = bufs[static_cast<size_t>(s)];
+                b.bytes = static_cast<size_t>(std::max(slot_ch[static_cast<size_t>(s)], 1)) * tp * sizeof(int32_t);
+                b.upload = false;
+                b.host = nullptr;
+            }
+            bufs[0].host = input.data();
+            bufs[0].upload = true;
+            std::vector<VkStep> steps;
             for (size_t li = 0; li < m.layers.size(); ++li) {
                 const Layer& l = m.layers[li];
                 const bool inj = inject_error && ti == 0 && li + 1 == m.layers.size();
-                std::vector<int32_t> dst(static_cast<size_t>(l.cout) * tp);
-                std::vector<VkBufferArg> bufs;
+                VkStep st;
                 if (l.type == LayerType::Conv) {
                     PackedConv& p = packed[li];
-                    bufs.resize(4);
-                    bufs[0].host = slot[static_cast<size_t>(l.src0)].data();
-                    bufs[0].bytes = slot[static_cast<size_t>(l.src0)].size() * sizeof(int32_t);
-                    bufs[1].host = p.wt.data();
-                    bufs[1].bytes = p.wt.size() * sizeof(int32_t);
-                    bufs[2].host = p.prm.data();
-                    bufs[2].bytes = p.prm.size() * sizeof(int32_t);
-                    bufs[3].host = dst.data();
-                    bufs[3].bytes = dst.size() * sizeof(int32_t);
-                    bufs[3].upload = false;
-                    bufs[3].download = true;
+                    const uint32_t wi = static_cast<uint32_t>(bufs.size());
+                    VkBufferArg bw, bp;
+                    bw.host = p.wt.data();
+                    bw.bytes = p.wt.size() * sizeof(int32_t);
+                    bp.host = p.prm.data();
+                    bp.bytes = p.prm.size() * sizeof(int32_t);
+                    bufs.push_back(bw);
+                    bufs.push_back(bp);
+                    st.spirv = holoscope_vk_spv::kNnConv;
+                    st.words = holoscope_vk_spv::kNnConvWords;
+                    st.bindings = {static_cast<uint32_t>(l.src0), wi, wi + 1, static_cast<uint32_t>(l.dst)};
                     const int32_t push[8] = {we, he, l.cin, l.cout, p.g4, l.k, l.relu ? 1 : 0, inj ? 1 : 0};
-                    if (!vk.run(holoscope_vk_spv::kNnConv, holoscope_vk_spv::kNnConvWords, bufs, push, sizeof push,
-                                static_cast<uint32_t>((we + 7) / 8), static_cast<uint32_t>((he + 7) / 8),
-                                static_cast<uint32_t>(p.g4), err))
-                        return false;
+                    st.push = push_bytes(push, 8);
+                    st.gx = static_cast<uint32_t>((we + 7) / 8);
+                    st.gy = static_cast<uint32_t>((he + 7) / 8);
+                    st.gz = static_cast<uint32_t>(p.g4);
                 } else {
-                    bufs.resize(3);
-                    bufs[0].host = slot[static_cast<size_t>(l.src0)].data();
-                    bufs[0].bytes = slot[static_cast<size_t>(l.src0)].size() * sizeof(int32_t);
-                    bufs[1].host = slot[static_cast<size_t>(l.src1)].data();
-                    bufs[1].bytes = slot[static_cast<size_t>(l.src1)].size() * sizeof(int32_t);
-                    bufs[2].host = dst.data();
-                    bufs[2].bytes = dst.size() * sizeof(int32_t);
-                    bufs[2].upload = false;
-                    bufs[2].download = true;
-                    const uint32_t groups = static_cast<uint32_t>((dst.size() + 63) / 64);
-                    const uint32_t gx = std::min<uint32_t>(groups, 65535u), gy = (groups + gx - 1) / gx;
-                    const int32_t push[5] = {static_cast<int32_t>(dst.size()), l.m0, l.m1, l.add_shift, inj ? 1 : 0};
-                    if (!vk.run(holoscope_vk_spv::kNnAdd, holoscope_vk_spv::kNnAddWords, bufs, push, sizeof push, gx,
-                                gy, 1, err))
-                        return false;
+                    const uint32_t n = static_cast<uint32_t>(static_cast<size_t>(l.cout) * tp);
+                    const uint32_t groups = (n + 63) / 64;
+                    st.spirv = holoscope_vk_spv::kNnAdd;
+                    st.words = holoscope_vk_spv::kNnAddWords;
+                    st.bindings = {static_cast<uint32_t>(l.src0), static_cast<uint32_t>(l.src1),
+                                   static_cast<uint32_t>(l.dst)};
+                    const int32_t push[5] = {static_cast<int32_t>(n), l.m0, l.m1, l.add_shift, inj ? 1 : 0};
+                    st.push = push_bytes(push, 5);
+                    st.gx = std::min<uint32_t>(groups, 65535u);
+                    st.gy = (groups + st.gx - 1) / st.gx;
                 }
-                slot[static_cast<size_t>(l.dst)] = std::move(dst);
+                steps.push_back(std::move(st));
             }
-            const std::vector<int32_t>& o = slot[static_cast<size_t>(m.out_slot)];
+            // The output slot is downloaded; it holds out_channels planes at its start.
+            VkBufferArg& ob = bufs[static_cast<size_t>(m.out_slot)];
+            std::vector<int32_t> whole(ob.bytes / sizeof(int32_t));
+            ob.host = whole.data();
+            ob.download = true;
+            if (!vk.run_sequence(bufs, steps, err)) return false;
             for (int c = 0; c < m.out_channels; ++c)
-                for (int y = t.y0; y < t.y1; ++y)
-                    for (int x = t.x0; x < t.x1; ++x)
-                        out[c * plane + static_cast<size_t>(y) * w + x] =
-                            static_cast<int16_t>(o[c * tp + static_cast<size_t>(y - t.ey0) * we + (x - t.ex0)]);
+                for (int y = t.y0; y < t.y1; ++y) {
+                    const int32_t* s = whole.data() + c * tp + static_cast<size_t>(y - t.ey0) * we + (t.x0 - t.ex0);
+                    int16_t* d = out + c * plane + static_cast<size_t>(y) * w + t.x0;
+                    for (int x = 0; x < t.x1 - t.x0; ++x) d[x] = static_cast<int16_t>(s[x]);
+                }
         }
         return true;
     } catch (...) {
         return fail(err, "exception during Vulkan inference");
     }
 }
-
 }  // namespace nn
 }  // namespace holoscope

@@ -373,6 +373,127 @@ struct VkCompute::Impl {
         return r == VK_SUCCESS || fail(err, "dispatch submit/wait failed", r);
     }
 
+    bool run_seq(std::vector<VkBufferArg>& bufs, const std::vector<VkStep>& steps, std::string* err) {
+        if (bufs.empty() || steps.empty()) return fail(err, "invalid arguments");
+        const auto& lim = props.limits;
+        for (const auto& b : bufs)
+            if (b.bytes == 0 || b.bytes > lim.maxStorageBufferRange) return fail(err, "buffer size out of range");
+        std::vector<Pipe*> pp(steps.size(), nullptr);
+        uint32_t ndesc = 0;
+        for (size_t s = 0; s < steps.size(); ++s) {
+            const VkStep& st = steps[s];
+            if (!st.spirv || !st.words || st.bindings.empty() || st.push.size() > 128 || !st.gx || !st.gy || !st.gz)
+                return fail(err, "invalid step");
+            if (st.gx > lim.maxComputeWorkGroupCount[0] || st.gy > lim.maxComputeWorkGroupCount[1] ||
+                st.gz > lim.maxComputeWorkGroupCount[2])
+                return fail(err, "dispatch too large for this device");
+            for (uint32_t b : st.bindings)
+                if (b >= bufs.size()) return fail(err, "step binds a buffer that does not exist");
+            if (!pipeline(st.spirv, st.words, static_cast<uint32_t>(st.bindings.size()), &pp[s], err)) return false;
+            ndesc += static_cast<uint32_t>(st.bindings.size());
+        }
+        std::vector<DevBuf> dbufs(bufs.size());
+        VkDescriptorPool pool = VK_NULL_HANDLE;
+        bool ok = true;
+        for (size_t i = 0; ok && i < bufs.size(); ++i) {
+            ok = make_buf((bufs[i].bytes + 3) & ~static_cast<VkDeviceSize>(3), &dbufs[i], err);
+            if (ok && bufs[i].upload && bufs[i].host) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, true, err);
+        }
+        if (ok) {
+            VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, ndesc};
+            VkDescriptorPoolCreateInfo dpi{};
+            dpi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+            dpi.maxSets = static_cast<uint32_t>(steps.size());
+            dpi.poolSizeCount = 1;
+            dpi.pPoolSizes = &ps;
+            VkResult r = f.vkCreateDescriptorPool(dev, &dpi, nullptr, &pool);
+            ok = r == VK_SUCCESS || fail(err, "vkCreateDescriptorPool failed", r);
+        }
+        std::vector<VkDescriptorSet> sets(steps.size(), VK_NULL_HANDLE);
+        for (size_t s = 0; ok && s < steps.size(); ++s) {
+            VkDescriptorSetAllocateInfo ai{};
+            ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            ai.descriptorPool = pool;
+            ai.descriptorSetCount = 1;
+            ai.pSetLayouts = &pp[s]->dsl;
+            VkResult r = f.vkAllocateDescriptorSets(dev, &ai, &sets[s]);
+            ok = r == VK_SUCCESS || fail(err, "vkAllocateDescriptorSets failed", r);
+            if (!ok) break;
+            const auto& bind = steps[s].bindings;
+            std::vector<VkDescriptorBufferInfo> bi(bind.size());
+            std::vector<VkWriteDescriptorSet> wr(bind.size());
+            for (size_t i = 0; i < bind.size(); ++i) {
+                bi[i] = {dbufs[bind[i]].buf, 0, VK_WHOLE_SIZE};
+                wr[i] = VkWriteDescriptorSet{};
+                wr[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wr[i].dstSet = sets[s];
+                wr[i].dstBinding = static_cast<uint32_t>(i);
+                wr[i].descriptorCount = 1;
+                wr[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                wr[i].pBufferInfo = &bi[i];
+            }
+            f.vkUpdateDescriptorSets(dev, static_cast<uint32_t>(wr.size()), wr.data(), 0, nullptr);
+        }
+        if (ok) {
+            f.vkResetCommandBuffer(cmd, 0);
+            VkCommandBufferBeginInfo cbi{};
+            cbi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+            cbi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            VkResult r = f.vkBeginCommandBuffer(cmd, &cbi);
+            ok = r == VK_SUCCESS || fail(err, "vkBeginCommandBuffer failed", r);
+            for (size_t s = 0; ok && s < steps.size(); ++s) {
+                const VkStep& st = steps[s];
+                if (s > 0) {
+                    VkMemoryBarrier mb{};
+                    mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+                    mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                    mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+                    f.vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                           VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
+                }
+                f.vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp[s]->pipe);
+                f.vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp[s]->layout, 0, 1, &sets[s], 0,
+                                          nullptr);
+                if (!st.push.empty())
+                    f.vkCmdPushConstants(cmd, pp[s]->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                                         static_cast<uint32_t>(st.push.size()), st.push.data());
+                f.vkCmdDispatch(cmd, st.gx, st.gy, st.gz);
+            }
+            if (ok) {
+                VkMemoryBarrier mb{};
+                mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+                mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+                f.vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb,
+                                       0, nullptr, 0, nullptr);
+                r = f.vkEndCommandBuffer(cmd);
+                ok = r == VK_SUCCESS || fail(err, "vkEndCommandBuffer failed", r);
+            }
+            if (ok) {
+                VkFenceCreateInfo fi{};
+                fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+                VkFence fence = VK_NULL_HANDLE;
+                r = f.vkCreateFence(dev, &fi, nullptr, &fence);
+                ok = r == VK_SUCCESS || fail(err, "vkCreateFence failed", r);
+                if (ok) {
+                    VkSubmitInfo si{};
+                    si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+                    si.commandBufferCount = 1;
+                    si.pCommandBuffers = &cmd;
+                    r = f.vkQueueSubmit(queue, 1, &si, fence);
+                    if (r == VK_SUCCESS) r = f.vkWaitForFences(dev, 1, &fence, VK_TRUE, 60ull * 1000000000ull);
+                    f.vkDestroyFence(dev, fence, nullptr);
+                    ok = r == VK_SUCCESS || fail(err, "sequence submit/wait failed", r);
+                }
+            }
+        }
+        for (size_t i = 0; ok && i < bufs.size(); ++i)
+            if (bufs[i].download) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, false, err);
+        if (pool) f.vkDestroyDescriptorPool(dev, pool, nullptr);
+        for (auto& b : dbufs) free_buf(&b);
+        return ok;
+    }
+
     void destroy() {
         if (dev) {
             for (auto& kv : pipes) destroy_pipe(kv.second);
@@ -407,6 +528,14 @@ bool VkCompute::run(const uint32_t* spirv, size_t words, std::vector<VkBufferArg
         return impl_->run(spirv, words, bufs, push, push_bytes, gx, gy, gz, err);
     } catch (...) {
         return fail(err, "exception during Vulkan dispatch");
+    }
+}
+
+bool VkCompute::run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<VkStep>& steps, std::string* err) {
+    try {
+        return impl_->run_seq(bufs, steps, err);
+    } catch (...) {
+        return fail(err, "exception during Vulkan sequence");
     }
 }
 

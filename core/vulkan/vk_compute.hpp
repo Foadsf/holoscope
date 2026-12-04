@@ -21,6 +21,15 @@ struct VkBufferArg {
     bool download = false;    // copy device -> host after it
 };
 
+// One dispatch of a sequence (VkCompute::run_sequence): binding i of the kernel is buffer bufs[bindings[i]].
+struct VkStep {
+    const uint32_t* spirv = nullptr;
+    size_t words = 0;
+    std::vector<uint32_t> bindings;
+    std::vector<uint8_t> push;  // at most 128 bytes
+    uint32_t gx = 1, gy = 1, gz = 1;
+};
+
 class VkCompute {
 public:
     ~VkCompute();
@@ -31,6 +40,12 @@ public:
     // 128 bytes) over groups gx x gy x gz and waits. Returns false with *err on any failure. Never throws.
     bool run(const uint32_t* spirv, size_t words, std::vector<VkBufferArg>& bufs, const void* push, uint32_t push_bytes,
              uint32_t gx, uint32_t gy, uint32_t gz, std::string* err);
+
+    // Runs `steps` in order in one command buffer with a compute-to-compute memory barrier between them. Every
+    // buffer is created once, uploaded (if upload) before the first step and downloaded (if download) after the
+    // last, so intermediate results stay on the device. A buffer with host == nullptr and upload == false is
+    // device scratch. Returns false with *err on any failure. Never throws.
+    bool run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<VkStep>& steps, std::string* err);
 
     std::string device_name() const;
     std::string api_version() const;
