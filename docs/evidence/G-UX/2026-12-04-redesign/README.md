@@ -1,6 +1,6 @@
 # G-UX on the redesigned UI (2026-12-04)
 
-Build 8ee153f of `ux/redesign` on the test phone (SM-N950F, Android 13, camera 0, 480 dpi). Gates: [docs/gates/UX.md](../../../gates/UX.md). All eight pass; the numbers are in [summary.json](summary.json).
+Build f7653ad of `ux/redesign` (measured as 8ee153f before the rebase onto the merged #1 and #2; the app sources are identical) on the test phone (SM-N950F, Android 13, camera 0, 480 dpi). Gates: [docs/gates/UX.md](../../../gates/UX.md). All eight pass; the numbers are in [summary.json](summary.json).
 
 | Gate | Result | Value | Threshold |
 |---|---|---|---|

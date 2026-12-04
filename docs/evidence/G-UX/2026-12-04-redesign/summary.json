@@ -1,7 +1,7 @@
 {
  "schema": "holoscope.gate/1",
  "gate": "G-UX",
- "build": "8ee153f",
+ "build": "f7653ad (measured as 8ee153f; identical app sources after rebase)",
  "device": "SM-N950F, Android 13, 480 dpi",
  "verdicts": {
   "G-UX-1": {"verdict": "PASS", "min_target_dp": 48.0, "targets": 231, "source": "result.json"},

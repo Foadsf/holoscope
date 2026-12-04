@@ -1,4 +1,4 @@
-# Build 8ee153f (branch ux/redesign), test phone SM-N950F, Android 13, camera 0, 480 dpi, font scale default.
+# Build f7653ad (branch ux/redesign; measured as 8ee153f before the rebase, identical app sources), test phone SM-N950F, Android 13, camera 0, 480 dpi, font scale default.
 cd android && ./gradlew assembleDebug testDebugUnitTest      # UiStyleTest: G-UX-3 sizes + colour pairs
 adb -s <phone> install -r android/app/build/outputs/apk/debug/app-debug.apk
 python android/ci/ux_audit.py <run> -s <phone> --gallery          # dumps + screenshots, portrait and landscape
