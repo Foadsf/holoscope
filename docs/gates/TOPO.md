@@ -71,6 +71,7 @@ These test the code, not the physics of the phone. They pass in CI and never sta
 G-HEIGHT-1..3 (GATES.md) are the main depth-from-focus gates. G-HEIGHT-1 needs a caliper-measured step of at least 2 mm; none is in view, so it stays unmeasured on the phone until one is. TOPO adds:
 
 - **G-TOPO-DFF-1 repeatability and calibrated uncertainty.** Two focus stacks of the same static scene with the same settings, taken one after the other: over cells reported in both, the RMS of the height difference is at most **0.1 · DOF** (0.49 mm), and the normalised difference Δ / √(σ₁² + σ₂²) has a robust standard deviation between **0.5 and 2.0**. Why: a reported uncertainty is only useful if it predicts the scatter.
+  - **Erratum (2026-12-04, after the first evaluated run; it changes no verdict).** "0.1 · DOF (0.49 mm)" does not convert: the depth of field here is 0.496 D, so 0.1 · DOF is 0.0496 D, which is 0.754 mm at the 123 mm working distance of the first run (Δz = Δd · z²). The limit stays **0.49 mm** as written, because the gate was fixed before the run, and the first run (RMS 9.04 mm) fails against either number. `topo_phone.py` reports its own conversion as `threshold_rms_mm`. That figure is informative only; the gate is 0.49 mm.
 
 ### The card's shape
 
