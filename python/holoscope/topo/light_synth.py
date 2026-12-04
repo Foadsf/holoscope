@@ -118,6 +118,41 @@ def make_bench(rng: np.random.Generator, gap_mm: tuple[float, float] = (0.0, 0.3
 
 BLADE = (-0.002, 0.006, -0.003, 0.003)  # x0, x1, y0, y1 in metres; long edge along x
 
+# Depth inputs for G-TOPO-TWIN-4 method B: error models with parameters from measurements (docs/gates/TOPO.md).
+DEPTH_MODELS = {
+    # phone depth from focus: cells every 4 px, a 13 x 13 px window mean; sigma 0.051 D per stack (G-TOPO-DFF-1); a
+    # different focus peak in 11 % of cells, offset uniform within +-2 D; 6 % of cells reported
+    "dff": {"stride": 4, "window_r": 6, "sigma_d": 0.051, "jump_p": 0.11, "jump_d": 2.0, "valid_p": 0.06},
+    # multi-view: 16 x 16 px cell medians; noise 0.0068 mm (largest TWIN-2 planarity RMS); 98.5 % reported
+    "mv": {"cell": 16, "sigma_m": 6.8e-6, "valid_p": 0.985},
+}
+
+
+def depth_observation(z: np.ndarray, rng: np.random.Generator, kind: str, z0: float = 0.100) -> dict:
+    """A depth map as a depth method would report the rendered height z (twin only): {"height", "cx", "cy",
+    "valid"} on that method's cell grid, heights in metres (larger is higher). Diopter errors become height errors at
+    the working distance z0 (dz = dd * z0^2)."""
+    m = DEPTH_MODELS[kind]
+    h, w = z.shape
+    if kind == "dff":
+        from holoscope.topo.light import _box  # the same window sum as the evaluator's smoothing
+        cx = np.arange(0, w, m["stride"]) + m["stride"] // 2
+        cy = np.arange(0, h, m["stride"]) + m["stride"] // 2
+        cx, cy = cx[cx < w], cy[cy < h]
+        hc = _box(z, m["window_r"])[np.ix_(cy, cx)]
+        noise = rng.normal(0.0, m["sigma_d"], hc.shape)
+        jump = rng.random(hc.shape) < m["jump_p"]
+        noise = np.where(jump, rng.uniform(-m["jump_d"], m["jump_d"], hc.shape), noise)
+        hc = hc + noise * z0 ** 2
+    else:
+        c = m["cell"]
+        gh, gw = h // c, w // c
+        hc = np.median(z[:gh * c, :gw * c].reshape(gh, c, gw, c).transpose(0, 2, 1, 3).reshape(gh, gw, -1), -1)
+        hc = hc + rng.normal(0.0, m["sigma_m"], hc.shape)
+        cx, cy = np.arange(gw) * c + c // 2, np.arange(gh) * c + c // 2
+    valid = rng.random(hc.shape) < m["valid_p"]
+    return {"height": hc, "cx": cx, "cy": cy, "valid": valid}
+
 
 @dataclass
 class Rig:

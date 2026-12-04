@@ -1,0 +1,86 @@
+{
+ "gate": "G-TOPO-TWIN-4",
+ "source": "twin",
+ "sim3d_twin": true,
+ "split": "held-out",
+ "seed": 23,
+ "method": "B (mv)",
+ "renderer": "light_synth.render(make_bench(rng, gap_mm=(0.0, 0.3)), rig, rng, ss=3), rng = default_rng(seed)",
+ "sources_mm": {
+  "flash": [
+   8.0,
+   0.0,
+   0.0
+  ],
+  "hr_red": [
+   14.0,
+   3.0,
+   0.0
+  ]
+ },
+ "ratio": {
+  "suppression": 0.0373,
+  "gate_max": 0.1,
+  "pass": true
+ },
+ "depth_edges": {
+  "need_px": 906,
+  "detected_px": 1533,
+  "recall": 1.0,
+  "precision": 0.9021526418786693,
+  "sign": 0.98378041172801,
+  "sign_n": 1603,
+  "sign_all": 0.8255481410867492,
+  "sign_per_source": {
+   "flash": {
+    "sign": 1.0,
+    "starts_in_scope": 674,
+    "sign_all": 0.8859934853420195,
+    "starts_matched": 921,
+    "excluded": 247,
+    "excluded_share": 0.2681867535287731
+   },
+   "hr_red": {
+    "sign": 0.9720129171151776,
+    "starts_in_scope": 929,
+    "sign_all": 0.7782497875955819,
+    "starts_matched": 1177,
+    "excluded": 248,
+    "excluded_share": 0.2107051826677995
+   }
+  },
+  "gate_min_recall": 0.9,
+  "gate_min_precision": 0.9,
+  "gate_min_sign": 0.95,
+  "pass": true,
+  "sign_scope": "starts on edges whose predicted shadow from that source is at least 0.1 px (the gate's scope); sign_all: every matched start"
+ },
+ "shadow_height_per_start": {
+  "flash": {
+   "starts": 674,
+   "bias_median_mm": 0.08539495367909314,
+   "robust_sd_mm": 0.12852703480962782,
+   "truth_median_mm": 0.15625964891178273,
+   "T_s_mm": 0.07667304439889464,
+   "within_T_s_fraction": 0.42729970326409494
+  },
+  "hr_red": {
+   "starts": 929,
+   "bias_median_mm": 0.010373739761311417,
+   "robust_sd_mm": 0.13406006311681534,
+   "truth_median_mm": 0.20059393986055096,
+   "T_s_mm": 0.054169097823209736,
+   "within_T_s_fraction": 0.3369214208826695
+  }
+ },
+ "shadow_height_note": "scored per start, not per segment as the gate is written; a median bias above T_s fails the per-segment test whatever the segmentation",
+ "photometric_stereo": "not implemented",
+ "highlight_sweep": "not implemented",
+ "method_b": {
+  "depth": "mv",
+  "seed": 123,
+  "starts": 2291,
+  "decided": 1396,
+  "flipped_from_method_a": 45
+ }
+}

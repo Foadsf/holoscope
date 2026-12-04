@@ -1,0 +1,95 @@
+{
+ "gate": "G-TOPO-TWIN-4",
+ "source": "twin",
+ "sim3d_twin": true,
+ "split": "control",
+ "seed": 30,
+ "method": "A",
+ "renderer": "light_synth.render(make_bench(rng, gap_mm=(0.0, 0.3)), rig, rng, ss=3), rng = default_rng(seed)",
+ "sources_mm": {
+  "flash": [
+   8.0,
+   0.0,
+   0.0
+  ],
+  "hr_red": [
+   -14.0,
+   -3.0,
+   0.0
+  ]
+ },
+ "ratio": {
+  "suppression": 0.0354,
+  "gate_max": 0.1,
+  "pass": true
+ },
+ "depth_edges": {
+  "need_px": 842,
+  "detected_px": 1384,
+  "recall": 1.0,
+  "precision": 0.8316473988439307,
+  "sign": 0.0,
+  "sign_n": 863,
+  "sign_all": 0.08046817849305048,
+  "sign_per_source": {
+   "flash": {
+    "sign": 0.0,
+    "starts_in_scope": 677,
+    "sign_all": 0.11314655172413793,
+    "starts_matched": 928,
+    "excluded": 251,
+    "excluded_share": 0.2704741379310345
+   },
+   "hr_red": {
+    "sign": 0.0,
+    "starts_in_scope": 186,
+    "sign_all": 0.011389521640091117,
+    "starts_matched": 439,
+    "excluded": 253,
+    "excluded_share": 0.5763097949886105
+   }
+  },
+  "gate_min_recall": 0.9,
+  "gate_min_precision": 0.9,
+  "gate_min_sign": 0.95,
+  "pass": false,
+  "sign_scope": "starts on edges whose predicted shadow from that source is at least 0.1 px (the gate's scope); sign_all: every matched start"
+ },
+ "shadow_height_per_start": {
+  "flash": {
+   "starts": 680,
+   "bias_median_mm": 0.2237461358238282,
+   "robust_sd_mm": 0.0744355676747513,
+   "truth_median_mm": 0.0,
+   "T_s_mm": 0.061047079507716366,
+   "within_T_s_fraction": 0.007352941176470588
+  },
+  "hr_red": {
+   "starts": 190,
+   "bias_median_mm": 0.26262051024937805,
+   "robust_sd_mm": 0.07283815507082973,
+   "truth_median_mm": -4.5993784850910206e-05,
+   "T_s_mm": 0.034105104458669544,
+   "within_T_s_fraction": 0.005263157894736842
+  }
+ },
+ "shadow_height_note": "scored per start, not per segment as the gate is written; a median bias above T_s fails the per-segment test whatever the segmentation",
+ "photometric_stereo": "not implemented",
+ "highlight_sweep": "not implemented",
+ "control": {
+  "kind": "swapped sources",
+  "told_mm": {
+   "flash": [
+    -14.0,
+    -3.0,
+    0.0
+   ],
+   "hr_red": [
+    8.0,
+    0.0,
+    0.0
+   ]
+  },
+  "expect": "method A: sign flips on >= 90 % of starts (sign <= 0.10); method B: (2) fails through recall or precision below 0.9"
+ }
+}
