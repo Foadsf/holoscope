@@ -1,0 +1,22 @@
+{
+ "verdicts": {
+  "G-UX-14-untouched": "FAIL",
+  "G-UX-14-zoom": "FAIL"
+ },
+ "untouched": {
+  "pass": false,
+  "readout": "no scale yet: focus distance unknown",
+  "length_um": null,
+  "scale_unknown": false
+ },
+ "zoom": {
+  "z1": 1.0,
+  "z2": 3.2,
+  "L1_um": null,
+  "L2_um": null,
+  "readout1": "no scale yet: focus distance unknown",
+  "readout2": "no scale yet: focus distance unknown",
+  "status": "FAIL",
+  "error": "no length in a zoom dump"
+ }
+}

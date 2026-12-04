@@ -56,6 +56,7 @@ final class MeasureOverlay extends FrameLayout {
     void setEngine(MeasureEngine e) {
         engine = e;
         update(true);
+        startRefresh();
     }
 
     boolean hasEngine() {
@@ -77,22 +78,102 @@ final class MeasureOverlay extends FrameLayout {
         invalidate();
     }
 
+    /**
+     * Re-queries the engine every {@link #REFRESH_MS} while the overlay is shown, so an untouched segment follows
+     * focus, zoom and tilt, and a scale that becomes valid after the overlay was set up shows without a drag.
+     */
+    static final long REFRESH_MS = 250;
+    private final Runnable refresh = new Runnable() {
+        @Override
+        public void run() {
+            if (!isShown()) return;
+            update(false);
+            postDelayed(this, REFRESH_MS);
+        }
+    };
+
+    private void startRefresh() {
+        removeCallbacks(refresh);
+        if (engine != null && isShown()) postDelayed(refresh, REFRESH_MS);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        startRefresh();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(refresh);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (isShown()) update(true);
+        startRefresh();
+    }
+
+    private final Readout model = new Readout();
+
     private void update(boolean force) {
-        if (engine == null) {
-            readout.setText("");
-            return;
-        }
         long now = SystemClock.uptimeMillis();
-        if (!force && now - lastMeasure < 100) return;
+        if (engine != null && !force && now - lastMeasure < 100) return;
         lastMeasure = now;
-        String why = engine.unavailableReason();
-        if (why != null) {
-            readout.setText(why);
-            return;
+        if (model.next(engine, pa, pb, force)) show(model.text);
+    }
+
+    /**
+     * What the readout says, decided apart from the view so it can be tested: the engine's refusal reason whenever it
+     * gives one (G-SCALE-0: no number unless the scale is calibrated), else the formatted length. A refresh keeps a
+     * length that moved by less than {@link #STEADY}; a change between a reason and a length always shows.
+     */
+    static final class Readout {
+        String text = "";
+        /** The result on screen, or null when the readout shows a reason or nothing. */
+        MeasureEngine.Result shown;
+
+        /** Queries e for the segment a-b; true when the text changed. */
+        boolean next(MeasureEngine e, float[] a, float[] b, boolean force) {
+            String t;
+            if (e == null) {
+                shown = null;
+                t = "";
+            } else {
+                String why = e.unavailableReason();
+                if (why != null) {
+                    shown = null;
+                    t = why;
+                } else {
+                    MeasureEngine.Result r = e.measureSegment(a[0], a[1], b[0], b[1]);
+                    if (!force && steady(shown, r)) return false;
+                    shown = r;
+                    t = format(r);
+                }
+            }
+            if (t.equals(text)) return false;
+            text = t;
+            return true;
         }
-        MeasureEngine.Result r = engine.measureSegment(pa[0], pa[1], pb[0], pb[1]);
-        readout.setText(format(r));
-        readout.setContentDescription(readout.getText());
+    }
+    /** A refresh changes the readout only past this relative change, so frame-to-frame jitter does not churn it. */
+    static final double STEADY = 0.005;
+
+    /** True when r would show the same kind of value as s and its length moved by less than {@link #STEADY}. */
+    static boolean steady(MeasureEngine.Result s, MeasureEngine.Result r) {
+        if (s == null || r == null || s.calibrated != r.calibrated) return false;
+        if (s.note == null ? r.note != null : !s.note.equals(r.note)) return false;
+        if (Double.isNaN(s.lengthUm) || Double.isNaN(r.lengthUm)) return Double.isNaN(s.lengthUm) && Double.isNaN(r.lengthUm);
+        return Math.abs(r.lengthUm - s.lengthUm) <= STEADY * Math.abs(s.lengthUm);
+    }
+
+    /** Sets the readout only when it changes, so the 4 Hz refresh does not relayout or re-announce it. */
+    private void show(String s) {
+        if (s.contentEquals(readout.getText())) return;
+        readout.setText(s);
+        readout.setContentDescription(s.isEmpty() ? null : getContext().getString(R.string.measure_readout_desc, s));
     }
 
     static String format(MeasureEngine.Result r) {

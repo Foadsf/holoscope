@@ -1,0 +1,22 @@
+{
+ "verdicts": {
+  "G-UX-14-untouched": "PASS",
+  "G-UX-14-zoom": "NOT MEASURED"
+ },
+ "untouched": {
+  "pass": true,
+  "readout": "\u2248 27.345 mm\nthin-lens estimate, not calibrated",
+  "length_um": 27345.0,
+  "scale_unknown": false
+ },
+ "zoom": {
+  "z1": 1.0,
+  "z2": null,
+  "L1_um": 27345.0,
+  "L2_um": 8640.0,
+  "readout1": "\u2248 27.345 mm\nthin-lens estimate, not calibrated",
+  "readout2": "\u2248 8.640 mm\nthin-lens estimate, not calibrated",
+  "status": "not measured",
+  "error": "zoom not read from the sheet"
+ }
+}
