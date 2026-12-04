@@ -42,8 +42,10 @@ jobs:
       - name: Build the core shared library, install, lint and test
         run: |
           if [ ! -f python/pyproject.toml ]; then echo "no python/ yet"; exit 0; fi
-          cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_BUILD_TESTS=OFF -DHOLOSCOPE_VULKAN=OFF
-          cmake --build build/core --config Release --parallel
+          if [ -f core/CMakeLists.txt ]; then
+            cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_BUILD_TESTS=OFF -DHOLOSCOPE_VULKAN=OFF
+            cmake --build build/core --config Release --parallel
+          fi
           python -m pip install -e "./python[test]" ruff
           ruff check --select F,E9 python
-          python -m pytest -q python/tests -m "not twin"
+          HOLOSCOPE_REQUIRE_NATIVE=1 python -m pytest -q python/tests -m "not twin"

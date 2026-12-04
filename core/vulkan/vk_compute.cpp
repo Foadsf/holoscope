@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: Apache-2.0
+// Loader, instance and device selection derived from holoscan-core (https://github.com/Foadsf/holoscan-core),
+// Apache-2.0 (vk_census.cpp); the generic pipeline cache and dispatch are new.
+#include "vk_compute.hpp"
+
+#include <cstring>
+#include <map>
+
+#include "vk_dynlib.hpp"
+#include "vk_fns.hpp"
+
+namespace holoscope {
+namespace {
+
+bool fail(std::string* err, const std::string& msg, VkResult r = VK_SUCCESS) {
+    if (err) *err = r == VK_SUCCESS ? msg : msg + " (VkResult " + std::to_string(static_cast<int>(r)) + ")";
+    return false;
+}
+
+int type_rank(VkPhysicalDeviceType t) {
+    switch (t) {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 4;
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 3;
+        case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return 2;
+        case VK_PHYSICAL_DEVICE_TYPE_CPU: return 0;
+        default: return 1;
+    }
+}
+
+bool has_ext(const std::vector<VkExtensionProperties>& v, const char* name) {
+    for (const auto& e : v)
+        if (std::strcmp(e.extensionName, name) == 0) return true;
+    return false;
+}
+
+struct Pipe {
+    VkShaderModule shader = VK_NULL_HANDLE;
+    VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkPipeline pipe = VK_NULL_HANDLE;
+    uint32_t bindings = 0;
+};
+
+struct DevBuf {
+    VkBuffer buf = VK_NULL_HANDLE;
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+};
+
+}  // namespace
+
+struct VkCompute::Impl {
+    VkDynLib lib;
+    PFN_vkGetInstanceProcAddr gipa = nullptr;
+    VkFns f;
+    VkInstance inst = VK_NULL_HANDLE;
+    VkPhysicalDevice phys = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties props{};
+    VkPhysicalDeviceMemoryProperties memprops{};
+    uint32_t qfam = 0;
+    VkDevice dev = VK_NULL_HANDLE;
+    VkQueue queue = VK_NULL_HANDLE;
+    VkCommandPool cpool = VK_NULL_HANDLE;
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    std::map<std::pair<const uint32_t*, uint32_t>, Pipe> pipes;
+
+    ~Impl() { destroy(); }
+
+    bool init(std::string* err) {
+        std::string tried;
+        if (!lib.open({
+#if defined(_WIN32)
+                "vulkan-1.dll"
+#else
+                "libvulkan.so.1", "libvulkan.so"
+#endif
+            },
+                      &tried))
+            return fail(err, "Vulkan loader not found (tried: " + tried + ")");
+        gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(lib.sym("vkGetInstanceProcAddr"));
+        if (!gipa) return fail(err, "vkGetInstanceProcAddr missing");
+        return make_instance(err) && pick_device(err) && make_device(err) && make_cmd(err);
+    }
+
+    bool make_instance(std::string* err) {
+        auto create = reinterpret_cast<PFN_vkCreateInstance>(gipa(nullptr, "vkCreateInstance"));
+        if (!create) return fail(err, "vkCreateInstance missing");
+        VkApplicationInfo app{};
+        app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+        app.pApplicationName = "holoscope";
+        app.apiVersion = VK_API_VERSION_1_0;
+        VkInstanceCreateInfo ci{};
+        ci.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+        ci.pApplicationInfo = &app;
+        VkResult r = create(&ci, nullptr, &inst);
+        if (r != VK_SUCCESS || !inst) return fail(err, "vkCreateInstance failed", r);
+#define X(name)                                                    \
+    f.name = reinterpret_cast<PFN_##name>(gipa(inst, #name));      \
+    if (!f.name) return fail(err, std::string("missing Vulkan entry point ") + #name);
+        HOLOSCOPE_VK_FNS(X)
+#undef X
+        return true;
+    }
+
+    bool pick_device(std::string* err) {
+        uint32_t n = 0;
+        VkResult r = f.vkEnumeratePhysicalDevices(inst, &n, nullptr);
+        if (r != VK_SUCCESS || n == 0) return fail(err, "no Vulkan physical devices", r);
+        std::vector<VkPhysicalDevice> devs(n);
+        r = f.vkEnumeratePhysicalDevices(inst, &n, devs.data());
+        if (r < VK_SUCCESS) return fail(err, "vkEnumeratePhysicalDevices failed", r);
+        int best = -1;
+        for (uint32_t i = 0; i < n; ++i) {
+            uint32_t qn = 0;
+            f.vkGetPhysicalDeviceQueueFamilyProperties(devs[i], &qn, nullptr);
+            std::vector<VkQueueFamilyProperties> qs(qn);
+            f.vkGetPhysicalDeviceQueueFamilyProperties(devs[i], &qn, qs.data());
+            uint32_t fam = qn;
+            for (uint32_t q = 0; q < qn; ++q)
+                if ((qs[q].queueFlags & VK_QUEUE_COMPUTE_BIT) && qs[q].queueCount > 0) {
+                    fam = q;
+                    break;
+                }
+            if (fam == qn) continue;
+            VkPhysicalDeviceProperties p;
+            f.vkGetPhysicalDeviceProperties(devs[i], &p);
+            if (best < 0 || type_rank(p.deviceType) > best) {
+                best = type_rank(p.deviceType);
+                phys = devs[i];
+                props = p;
+                qfam = fam;
+            }
+        }
+        if (!phys) return fail(err, "no Vulkan device with a compute queue");
+        f.vkGetPhysicalDeviceMemoryProperties(phys, &memprops);
+        return true;
+    }
+
+    bool make_device(std::string* err) {
+        uint32_t n = 0;
+        f.vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, nullptr);
+        std::vector<VkExtensionProperties> av(n);
+        if (n) f.vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, av.data());
+        std::vector<const char*> exts;
+        if (has_ext(av, "VK_KHR_portability_subset")) exts.push_back("VK_KHR_portability_subset");
+        float prio = 1.0f;
+        VkDeviceQueueCreateInfo qi{};
+        qi.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        qi.queueFamilyIndex = qfam;
+        qi.queueCount = 1;
+        qi.pQueuePriorities = &prio;
+        VkDeviceCreateInfo di{};
+        di.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        di.queueCreateInfoCount = 1;
+        di.pQueueCreateInfos = &qi;
+        di.enabledExtensionCount = static_cast<uint32_t>(exts.size());
+        di.ppEnabledExtensionNames = exts.empty() ? nullptr : exts.data();
+        VkResult r = f.vkCreateDevice(phys, &di, nullptr, &dev);
+        if (r != VK_SUCCESS) return fail(err, "vkCreateDevice failed", r);
+        f.vkGetDeviceQueue(dev, qfam, 0, &queue);
+        return queue != VK_NULL_HANDLE || fail(err, "vkGetDeviceQueue returned null");
+    }
+
+    bool make_cmd(std::string* err) {
+        VkCommandPoolCreateInfo ci{};
+        ci.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        ci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        ci.queueFamilyIndex = qfam;
+        VkResult r = f.vkCreateCommandPool(dev, &ci, nullptr, &cpool);
+        if (r != VK_SUCCESS) return fail(err, "vkCreateCommandPool failed", r);
+        VkCommandBufferAllocateInfo ai{};
+        ai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        ai.commandPool = cpool;
+        ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        ai.commandBufferCount = 1;
+        r = f.vkAllocateCommandBuffers(dev, &ai, &cmd);
+        return r == VK_SUCCESS || fail(err, "vkAllocateCommandBuffers failed", r);
+    }
+
+    bool pipeline(const uint32_t* spv, size_t words, uint32_t nbind, Pipe** out, std::string* err) {
+        auto key = std::make_pair(spv, nbind);
+        auto it = pipes.find(key);
+        if (it != pipes.end()) {
+            *out = &it->second;
+            return true;
+        }
+        Pipe p;
+        p.bindings = nbind;
+        VkShaderModuleCreateInfo si{};
+        si.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+        si.codeSize = words * sizeof(uint32_t);
+        si.pCode = spv;
+        VkResult r = f.vkCreateShaderModule(dev, &si, nullptr, &p.shader);
+        if (r != VK_SUCCESS) return fail(err, "vkCreateShaderModule failed", r);
+        std::vector<VkDescriptorSetLayoutBinding> b(nbind);
+        for (uint32_t i = 0; i < nbind; ++i) {
+            b[i] = VkDescriptorSetLayoutBinding{};
+            b[i].binding = i;
+            b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            b[i].descriptorCount = 1;
+            b[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+        }
+        VkDescriptorSetLayoutCreateInfo li{};
+        li.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        li.bindingCount = nbind;
+        li.pBindings = b.data();
+        r = f.vkCreateDescriptorSetLayout(dev, &li, nullptr, &p.dsl);
+        if (r != VK_SUCCESS) return destroy_pipe(p), fail(err, "vkCreateDescriptorSetLayout failed", r);
+        VkPushConstantRange pr{VK_SHADER_STAGE_COMPUTE_BIT, 0, 128};
+        VkPipelineLayoutCreateInfo pli{};
+        pli.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        pli.setLayoutCount = 1;
+        pli.pSetLayouts = &p.dsl;
+        pli.pushConstantRangeCount = 1;
+        pli.pPushConstantRanges = &pr;
+        r = f.vkCreatePipelineLayout(dev, &pli, nullptr, &p.layout);
+        if (r != VK_SUCCESS) return destroy_pipe(p), fail(err, "vkCreatePipelineLayout failed", r);
+        VkComputePipelineCreateInfo pi{};
+        pi.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+        pi.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        pi.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+        pi.stage.module = p.shader;
+        pi.stage.pName = "main";
+        pi.layout = p.layout;
+        r = f.vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &pi, nullptr, &p.pipe);
+        if (r != VK_SUCCESS) return destroy_pipe(p), fail(err, "vkCreateComputePipelines failed", r);
+        *out = &pipes.emplace(key, p).first->second;
+        return true;
+    }
+
+    void destroy_pipe(Pipe& p) {
+        if (p.pipe) f.vkDestroyPipeline(dev, p.pipe, nullptr);
+        if (p.layout) f.vkDestroyPipelineLayout(dev, p.layout, nullptr);
+        if (p.dsl) f.vkDestroyDescriptorSetLayout(dev, p.dsl, nullptr);
+        if (p.shader) f.vkDestroyShaderModule(dev, p.shader, nullptr);
+        p = Pipe();
+    }
+
+    bool make_buf(VkDeviceSize size, DevBuf* b, std::string* err) {
+        VkBufferCreateInfo bi{};
+        bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+        bi.size = size;
+        bi.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+        bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        VkResult r = f.vkCreateBuffer(dev, &bi, nullptr, &b->buf);
+        if (r != VK_SUCCESS) return fail(err, "vkCreateBuffer failed", r);
+        VkMemoryRequirements mr;
+        f.vkGetBufferMemoryRequirements(dev, b->buf, &mr);
+        const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        uint32_t type = memprops.memoryTypeCount;
+        for (uint32_t i = 0; i < memprops.memoryTypeCount; ++i)
+            if ((mr.memoryTypeBits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) {
+                type = i;
+                break;
+            }
+        if (type == memprops.memoryTypeCount) return fail(err, "no host-visible coherent memory type");
+        VkMemoryAllocateInfo mi{};
+        mi.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        mi.allocationSize = mr.size;
+        mi.memoryTypeIndex = type;
+        r = f.vkAllocateMemory(dev, &mi, nullptr, &b->mem);
+        if (r != VK_SUCCESS) return fail(err, "vkAllocateMemory failed", r);
+        r = f.vkBindBufferMemory(dev, b->buf, b->mem, 0);
+        return r == VK_SUCCESS || fail(err, "vkBindBufferMemory failed", r);
+    }
+
+    void free_buf(DevBuf* b) {
+        if (b->buf) f.vkDestroyBuffer(dev, b->buf, nullptr);
+        if (b->mem) f.vkFreeMemory(dev, b->mem, nullptr);
+        *b = DevBuf();
+    }
+
+    bool copy(DevBuf& b, void* host, size_t n, bool to_device, std::string* err) {
+        void* p = nullptr;
+        VkResult r = f.vkMapMemory(dev, b.mem, 0, VK_WHOLE_SIZE, 0, &p);
+        if (r != VK_SUCCESS || !p) return fail(err, "vkMapMemory failed", r);
+        if (to_device) {
+            if (host && n) std::memcpy(p, host, n);
+        } else {
+            std::memcpy(host, p, n);
+        }
+        f.vkUnmapMemory(dev, b.mem);
+        return true;
+    }
+
+    bool run(const uint32_t* spv, size_t words, std::vector<VkBufferArg>& bufs, const void* push, uint32_t push_bytes,
+             uint32_t gx, uint32_t gy, uint32_t gz, std::string* err) {
+        if (!spv || !words || bufs.empty() || push_bytes > 128 || (push_bytes && !push) || !gx || !gy || !gz)
+            return fail(err, "invalid arguments");
+        const auto& lim = props.limits;
+        if (gx > lim.maxComputeWorkGroupCount[0] || gy > lim.maxComputeWorkGroupCount[1] ||
+            gz > lim.maxComputeWorkGroupCount[2])
+            return fail(err, "dispatch too large for this device");
+        for (const auto& b : bufs)
+            if (b.bytes == 0 || b.bytes > lim.maxStorageBufferRange) return fail(err, "buffer size out of range");
+        Pipe* p = nullptr;
+        if (!pipeline(spv, words, static_cast<uint32_t>(bufs.size()), &p, err)) return false;
+        std::vector<DevBuf> dbufs(bufs.size());
+        VkDescriptorPool pool = VK_NULL_HANDLE;
+        bool ok = true;
+        for (size_t i = 0; ok && i < bufs.size(); ++i) {
+            ok = make_buf((bufs[i].bytes + 3) & ~static_cast<VkDeviceSize>(3), &dbufs[i], err);
+            if (ok && bufs[i].upload) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, true, err);
+        }
+        if (ok) {
+            VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(bufs.size())};
+            VkDescriptorPoolCreateInfo dpi{};
+            dpi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+            dpi.maxSets = 1;
+            dpi.poolSizeCount = 1;
+            dpi.pPoolSizes = &ps;
+            VkResult r = f.vkCreateDescriptorPool(dev, &dpi, nullptr, &pool);
+            ok = r == VK_SUCCESS || fail(err, "vkCreateDescriptorPool failed", r);
+        }
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        if (ok) {
+            VkDescriptorSetAllocateInfo ai{};
+            ai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+            ai.descriptorPool = pool;
+            ai.descriptorSetCount = 1;
+            ai.pSetLayouts = &p->dsl;
+            VkResult r = f.vkAllocateDescriptorSets(dev, &ai, &set);
+            ok = r == VK_SUCCESS || fail(err, "vkAllocateDescriptorSets failed", r);
+        }
+        if (ok) {
+            std::vector<VkDescriptorBufferInfo> bi(bufs.size());
+            std::vector<VkWriteDescriptorSet> wr(bufs.size());
+            for (size_t i = 0; i < bufs.size(); ++i) {
+                bi[i] = {dbufs[i].buf, 0, VK_WHOLE_SIZE};
+                wr[i] = VkWriteDescriptorSet{};
+                wr[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wr[i].dstSet = set;
+                wr[i].dstBinding = static_cast<uint32_t>(i);
+                wr[i].descriptorCount = 1;
+                wr[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                wr[i].pBufferInfo = &bi[i];
+            }
+            f.vkUpdateDescriptorSets(dev, static_cast<uint32_t>(wr.size()), wr.data(), 0, nullptr);
+            ok = record_submit(p, set, push, push_bytes, gx, gy, gz, err);
+        }
+        for (size_t i = 0; ok && i < bufs.size(); ++i)
+            if (bufs[i].download) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, false, err);
+        if (pool) f.vkDestroyDescriptorPool(dev, pool, nullptr);
+        for (auto& b : dbufs) free_buf(&b);
+        return ok;
+    }
+
+    bool record_submit(Pipe* p, VkDescriptorSet set, const void* push, uint32_t push_bytes, uint32_t gx,
+                       uint32_t gy, uint32_t gz, std::string* err) {
+        f.vkResetCommandBuffer(cmd, 0);
+        VkCommandBufferBeginInfo bi{};
+        bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        VkResult r = f.vkBeginCommandBuffer(cmd, &bi);
+        if (r != VK_SUCCESS) return fail(err, "vkBeginCommandBuffer failed", r);
+        f.vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->pipe);
+        f.vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->layout, 0, 1, &set, 0, nullptr);
+        if (push_bytes) f.vkCmdPushConstants(cmd, p->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes, push);
+        f.vkCmdDispatch(cmd, gx, gy, gz);
+        r = f.vkEndCommandBuffer(cmd);
+        if (r != VK_SUCCESS) return fail(err, "vkEndCommandBuffer failed", r);
+        VkFenceCreateInfo fi{};
+        fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        VkFence fence = VK_NULL_HANDLE;
+        r = f.vkCreateFence(dev, &fi, nullptr, &fence);
+        if (r != VK_SUCCESS) return fail(err, "vkCreateFence failed", r);
+        VkSubmitInfo si{};
+        si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &cmd;
+        r = f.vkQueueSubmit(queue, 1, &si, fence);
+        if (r == VK_SUCCESS) r = f.vkWaitForFences(dev, 1, &fence, VK_TRUE, 30ull * 1000000000ull);
+        f.vkDestroyFence(dev, fence, nullptr);
+        return r == VK_SUCCESS || fail(err, "dispatch submit/wait failed", r);
+    }
+
+    void destroy() {
+        if (dev) {
+            for (auto& kv : pipes) destroy_pipe(kv.second);
+            pipes.clear();
+            if (cpool) f.vkDestroyCommandPool(dev, cpool, nullptr);
+            f.vkDestroyDevice(dev, nullptr);
+        }
+        if (inst && f.vkDestroyInstance) f.vkDestroyInstance(inst, nullptr);
+        cpool = VK_NULL_HANDLE;
+        dev = VK_NULL_HANDLE;
+        inst = VK_NULL_HANDLE;
+    }
+};
+
+VkCompute::VkCompute(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+VkCompute::~VkCompute() = default;
+
+std::unique_ptr<VkCompute> VkCompute::create(std::string* err) {
+    try {
+        std::unique_ptr<Impl> impl(new Impl());
+        if (!impl->init(err)) return nullptr;
+        return std::unique_ptr<VkCompute>(new VkCompute(std::move(impl)));
+    } catch (...) {
+        if (err) *err = "exception while initialising Vulkan";
+        return nullptr;
+    }
+}
+
+bool VkCompute::run(const uint32_t* spirv, size_t words, std::vector<VkBufferArg>& bufs, const void* push,
+                    uint32_t push_bytes, uint32_t gx, uint32_t gy, uint32_t gz, std::string* err) {
+    try {
+        return impl_->run(spirv, words, bufs, push, push_bytes, gx, gy, gz, err);
+    } catch (...) {
+        return fail(err, "exception during Vulkan dispatch");
+    }
+}
+
+std::string VkCompute::device_name() const { return impl_->props.deviceName; }
+
+std::string VkCompute::api_version() const {
+    const uint32_t v = impl_->props.apiVersion;
+    return std::to_string(VK_VERSION_MAJOR(v)) + "." + std::to_string(VK_VERSION_MINOR(v)) + "." +
+           std::to_string(VK_VERSION_PATCH(v));
+}
+
+std::string VkCompute::device_type() const {
+    switch (impl_->props.deviceType) {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return "discrete";
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return "integrated";
+        case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return "virtual";
+        case VK_PHYSICAL_DEVICE_TYPE_CPU: return "cpu";
+        default: return "other";
+    }
+}
+
+uint64_t VkCompute::max_buffer_bytes() const { return impl_->props.limits.maxStorageBufferRange; }
+
+}  // namespace holoscope
