@@ -1,0 +1,1 @@
+python -c "from holoscope.topo import gates; gates.twin_dff(seed=S, slices_per_dof=N)"  # S = 0..3, N = 8, 5
