@@ -154,6 +154,50 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_planeMap(J
     return r;
 }
 
+// DNG of a RAW16 frame straight from the Image plane's direct buffer (nums/strs as hsp_write_dng).
+JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_writeDng(JNIEnv* env, jclass, jstring path, jobject raw,
+                                                                      jint w, jint h, jint rowStride,
+                                                                      jdoubleArray nums, jbyteArray strs) {
+    if (!path || !raw || !nums || env->GetArrayLength(nums) < HSP_DNG_NUMS) return HSP_ERR_ARG;
+    void* p = env->GetDirectBufferAddress(raw);
+    if (!p || env->GetDirectBufferCapacity(raw) < static_cast<jlong>(rowStride) * (h - 1) + 2LL * w) return HSP_ERR_ARG;
+    std::vector<double> n(HSP_DNG_NUMS);
+    env->GetDoubleArrayRegion(nums, 0, HSP_DNG_NUMS, n.data());
+    std::vector<char> s;  // UTF-8, "make\0model\0unique\0software\0description\0"
+    if (strs) {
+        s.resize(static_cast<size_t>(env->GetArrayLength(strs)));
+        env->GetByteArrayRegion(strs, 0, static_cast<jsize>(s.size()), reinterpret_cast<jbyte*>(s.data()));
+    }
+    s.push_back('\0');
+    const char* cpath = env->GetStringUTFChars(path, nullptr);
+    const int rc = hsp_write_dng(cpath, static_cast<const uint16_t*>(p), w, h, rowStride, n.data(), s.data());
+    env->ReleaseStringUTFChars(path, cpath);
+    return rc;
+}
+
+// Exact mean of n RAW16 frames (direct buffers) into a direct output buffer of w * h uint16, scaled by 2^shift.
+JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_rawMerge(JNIEnv* env, jclass, jobjectArray frames,
+                                                                      jintArray strides, jint w, jint h, jint shift,
+                                                                      jobject out) {
+    if (!frames || !strides || !out) return HSP_ERR_ARG;
+    const jsize n = env->GetArrayLength(frames);
+    if (n <= 0 || env->GetArrayLength(strides) < n) return HSP_ERR_ARG;
+    std::vector<const uint16_t*> ptrs(static_cast<size_t>(n));
+    std::vector<jint> st(static_cast<size_t>(n));
+    std::vector<int64_t> st64(static_cast<size_t>(n));
+    env->GetIntArrayRegion(strides, 0, n, st.data());
+    for (jsize i = 0; i < n; ++i) {
+        jobject b = env->GetObjectArrayElement(frames, i);
+        ptrs[static_cast<size_t>(i)] = static_cast<const uint16_t*>(env->GetDirectBufferAddress(b));
+        env->DeleteLocalRef(b);
+        if (!ptrs[static_cast<size_t>(i)]) return HSP_ERR_ARG;
+        st64[static_cast<size_t>(i)] = st[static_cast<size_t>(i)];
+    }
+    void* o = env->GetDirectBufferAddress(out);
+    if (!o || env->GetDirectBufferCapacity(out) < 2LL * w * h) return HSP_ERR_ARG;
+    return hsp_raw_merge(ptrs.data(), st64.data(), n, w, h, shift, static_cast<uint16_t*>(o));
+}
+
 // Gravity direction in the camera frame from an accelerometer reading; null for a zero reading.
 JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_cameraDown(JNIEnv* env, jclass, jint orientation,
                                                                                 jboolean back, jdoubleArray accel) {
@@ -167,6 +211,15 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_cameraDown
 }
 
 // Mean modified Laplacian of a luma plane (direct ByteBuffer, pixel stride 1) over a rectangle.
+// Camera buffers may be mapped uncached, where byte-wise reads cost a bus transaction each (a 640 x 480 focus score
+// took ~36 ms on the SM-N950F): copy the plane row by row into cached memory first.
+static std::vector<uint8_t> compact_plane(const uint8_t* p, int w, int h, int stride) {
+    std::vector<uint8_t> c(static_cast<size_t>(w) * h);
+    for (int y = 0; y < h; ++y)
+        std::memcpy(&c[static_cast<size_t>(y) * w], p + static_cast<size_t>(y) * stride, static_cast<size_t>(w));
+    return c;
+}
+
 JNIEXPORT jdouble JNICALL Java_io_github_foadsf_holoscope_Native_focusScore(JNIEnv* env, jclass, jobject buf,
                                                                              jint w, jint h, jint stride, jint x0,
                                                                              jint y0, jint x1, jint y1) {
@@ -174,7 +227,8 @@ JNIEXPORT jdouble JNICALL Java_io_github_foadsf_holoscope_Native_focusScore(JNIE
     if (!p) return -1.0;
     const jlong cap = env->GetDirectBufferCapacity(buf);
     if (cap < static_cast<jlong>(stride) * (h - 1) + w) return -1.0;
-    return hsp_focus_score(p, w, h, stride, x0, y0, x1, y1);
+    const std::vector<uint8_t> c = compact_plane(p, w, h, stride);
+    return hsp_focus_score(c.data(), w, h, w, x0, y0, x1, y1);
 }
 
 // Mean and fraction of clipped (>= 250) pixels of a luma plane, subsampled by 4: [mean, clipped].
@@ -184,13 +238,16 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_lumaStats(
     jdouble out[2] = {-1, -1};
     if (p && env->GetDirectBufferCapacity(buf) >= static_cast<jlong>(stride) * (h - 1) + w) {
         long long s = 0, clip = 0, n = 0;
-        for (int y = 0; y < h; y += 4)
+        std::vector<uint8_t> row(static_cast<size_t>(w));
+        for (int y = 0; y < h; y += 4) {
+            std::memcpy(row.data(), p + static_cast<size_t>(y) * stride, static_cast<size_t>(w));  // see compact_plane
             for (int x = 0; x < w; x += 4) {
-                const int v = p[static_cast<size_t>(y) * stride + x];
+                const int v = row[static_cast<size_t>(x)];
                 s += v;
                 clip += v >= 250;
                 ++n;
             }
+        }
         if (n) {
             out[0] = static_cast<double>(s) / n;
             out[1] = static_cast<double>(clip) / n;

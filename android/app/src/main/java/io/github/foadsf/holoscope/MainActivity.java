@@ -37,6 +37,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -565,6 +566,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             case "calibrate":
                 runCalibrate(runId, it);
                 break;
+            case "raw_burst":
+                runRawBurst(runId, it);
+                break;
             default:
                 Report r = new Report(runId, action).status("failed").warn("unknown action");
                 writeReport(r, runId);
@@ -709,6 +713,79 @@ public final class MainActivity extends Activity implements CameraController.Lis
             }
         }
         return dflt;
+    }
+
+    /**
+     * raw_burst: --ei n N (default 8) RAW_SENSOR frames with identical manual settings (the intent's exposure_us + iso,
+     * else the auto exposure's current values locked; focus_d, else AF's current distance held), written as DNGs with
+     * their exact merge (docs/RAW.md). The session is reconfigured with a RAW stream for the burst and back after.
+     */
+    private void runRawBurst(String runId, Intent it) {
+        begin(runId, "raw_burst");
+        applyIntentControls(it);
+        CameraController.Controls c = cam.controls;
+        int n = (int) num(it, "n", 8);
+        cam.rawWithPreview = it.getBooleanExtra("raw_preview", true);
+        cam.rawShadingMap = it.getBooleanExtra("shading_map", false);
+        report.param("raw_preview", cam.rawWithPreview).param("shading_map", cam.rawShadingMap);
+        report.param("n", n).param("focus_d", c.afAuto ? -1 : c.focusDiopters).param("af_auto", c.afAuto)
+                .param("exposure_us", c.aeAuto ? -1 : c.exposureNs / 1000).param("iso", c.aeAuto ? -1 : c.iso)
+                .param("torch", c.torch).param("zoom", c.zoom);
+        setStatus("RAW: configuring…");
+        final Report mine = report;
+        ui.postDelayed(() -> {  // a camera that never comes back must not hold the action queue
+            if (report != mine) return;
+            cam.setRawMode(false, null);
+            failRun("raw: timeout");
+        }, 30000);
+        final long t0 = SystemClock.elapsedRealtimeNanos();
+        cam.setRawMode(true, () -> ui.post(() -> {
+            if (!cam.rawMode()) {
+                cam.setRawMode(false, null);
+                if (report == mine) failRun("raw: this camera has no usable RAW_SENSOR stream");
+                return;
+            }
+            if (report != mine) return;
+            mine.timing("configure_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
+            ui.postDelayed(() -> {  // let AE/AF settle on the new session before locking them
+                final long t1 = SystemClock.elapsedRealtimeNanos();
+                setStatus("RAW: capturing " + n + "…");
+                cam.rawBurst(n, new CameraController.RawCallback() {
+                    @Override
+                    public void onBurst(List<CameraController.RawFrame> frames, long shutterNs) {
+                        mine.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t1) / 1e6);
+                        new Thread(() -> {
+                            String err = null;
+                            try {
+                                RawSaver.save(cam, frames, shutterNs, outDir, runId, mine, gravity, calibration);
+                            } catch (Exception e) {
+                                Log.e(TAG, "raw save", e);
+                                err = "raw save: " + e;
+                            } finally {
+                                for (CameraController.RawFrame f : frames) cam.releaseRaw(f);
+                            }
+                            final String fe = err;
+                            ui.post(() -> cam.setRawMode(false, () -> ui.post(() -> {
+                                if (report != mine) return;
+                                if (fe != null) {
+                                    failRun(fe);
+                                } else {
+                                    setStatus("saved rawmerge_" + runId + ".dng");
+                                    finishRun("ok");
+                                }
+                            })));
+                        }, "raw-save").start();
+                    }
+
+                    @Override
+                    public void onFailed(String reason) {
+                        ui.post(() -> cam.setRawMode(false, () -> ui.post(() -> {
+                            if (report == mine) failRun("raw: " + reason);
+                        })));
+                    }
+                });
+            }, 800);
+        }));
     }
 
     /** Runs on the save thread after the photo is written, with the plane model recorded in it. */

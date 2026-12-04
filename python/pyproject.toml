@@ -11,13 +11,14 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "rawpy>=0.19"]
 
 [project.entry-points."sim3d.twin.apps"]
 holoscope = "holoscope.twin_app:HoloscopeApp"
 
 [project.scripts]
 holoscope-gate-live = "holoscope.gates.live:main"
+holoscope-gate-raw = "holoscope.gates.raw:main"
 
 [tool.setuptools.packages.find]
 include = ["holoscope*"]

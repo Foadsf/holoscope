@@ -60,6 +60,12 @@ final class Native {
     /** Image points (x, y interleaved) to object-plane mm; params as hsp_plane_map (Plane.params). */
     static native double[] planeMap(double[] params, double[] xy);
 
+    /** DNG of a RAW16 frame from a direct buffer; nums and strs as hsp_write_dng (RawSaver.dngNums). */
+    static native int writeDng(String path, ByteBuffer raw, int w, int h, int rowStride, double[] nums, byte[] strs);
+
+    /** Exact mean of RAW16 frames (direct buffers), scaled by 2^shift, into a direct buffer of w * h uint16. */
+    static native int rawMerge(ByteBuffer[] frames, int[] strides, int w, int h, int shift, ByteBuffer out);
+
     /** Gravity direction in the camera frame from an accelerometer reading (device frame). */
     static native double[] cameraDown(int sensorOrientation, boolean back, double[] accel);
 }

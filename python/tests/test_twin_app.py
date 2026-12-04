@@ -59,7 +59,8 @@ def reports(tmp_path_factory):
     for action, extras in [("probe", {}), ("selftest", {}), ("photo", {}), ("live_bench", {"seconds": 5}),
                            ("calibrate", {"f_px": 1150.0, "width": 1440, "k1": 0.0, "k2": 0.0}),
                            ("calibrate", {"length_mm": 10.0, "x0": 600.0, "y0": 540.0, "x1": 900.0, "y1": 540.0,
-                                          "focus_d": 9.0})]:
+                                          "focus_d": 9.0}),
+                           ("raw_burst", {})]:
         run_id = "g" + action + ("_len" if "length_mm" in extras else "")
         app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
                                     extras={"action": action, "run_id": run_id, **extras}))
@@ -88,10 +89,20 @@ def test_default_parameters_match_phone(reports, action):
     assert not differ, {k: (twin[k], ref[k]) for k in differ}
 
 
+def test_raw_burst_without_raw_fails_like_the_app(reports):
+    """The twin's cameras have no RAW stream: the same parameters as a phone burst, and the app's failure."""
+    twin, ref = reports["raw_burst"][0], phone("raw_burst")
+    assert twin["status"] == "failed" and twin["files"] == {}
+    assert twin["params"] == ref["params"]  # defaults, key for key
+    warning = twin["warnings"][-1]
+    src = (Path(__file__).parents[2] / "android/app/src/main/java/io/github/foadsf/holoscope/MainActivity.java")
+    assert '"' + warning + '"' in src.read_text(encoding="utf-8")
+
+
 def test_file_names_follow_run_id(reports):
     for action, (rep, files) in reports.items():
-        if action == "calibrate":
-            continue  # the lens-only run writes no files
+        if action in ("calibrate", "raw_burst"):
+            continue  # the lens-only run and a RAW-less burst write no files
         ref = phone(action.removesuffix("_len"))
         for key, name in rep["files"].items():
             assert name == ref["files"][key].replace(ref["run_id"], rep["run_id"])

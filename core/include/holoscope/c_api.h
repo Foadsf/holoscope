@@ -61,6 +61,17 @@ HSP_API double hsp_plane_distance(const double* params, double x0, double y0, do
 /* Gravity direction in the camera frame from an accelerometer reading (device frame); back: 1 for a back camera. */
 HSP_API int hsp_camera_down(int sensor_orientation_deg, int back, const double* accel_device3, double* down_cam3);
 
+/* DNG of a Bayer RAW16 frame (dng.hpp, docs/RAW.md). nums (HSP_DNG_NUMS doubles): cfa, white_level, black_level[4],
+ * as_shot_neutral[3], color_matrix1[9], color_matrix2[9], forward_matrix1[9], forward_matrix2[9],
+ * camera_calibration1[9], camera_calibration2[9], illuminant1, illuminant2 (0 = none), has_forward, orientation,
+ * exposure_s, f_number, focal_length_mm, iso. strs: "make\0model\0unique_model\0software\0description\0". */
+#define HSP_DNG_NUMS 71
+HSP_API int hsp_write_dng(const char* path, const uint16_t* raw, int w, int h, int64_t row_stride_bytes,
+                          const double* nums, const char* strs);
+/* Exact integer mean of n aligned RAW16 frames, scaled by 2^shift: out = (sum * 2^shift + n/2) / n. */
+HSP_API int hsp_raw_merge(const uint16_t* const* frames, const int64_t* strides_bytes, int n, int w, int h, int shift,
+                          uint16_t* out);
+
 #ifdef __cplusplus
 }
 #endif

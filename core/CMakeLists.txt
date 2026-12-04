@@ -19,6 +19,7 @@ add_library(holoscope_static STATIC
   src/focus.cpp
   src/image_io.cpp
 src/measure.cpp
+src/dng.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)

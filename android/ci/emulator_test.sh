@@ -1,6 +1,6 @@
 #!/bin/sh
 # G-CRASH-1 (docs/GATES.md): on a booted emulator, install the APK, then run every action once (probe, selftest,
-# photo, focus_search, live_bench, calibrate), polling report_<run>.json written by the app. Every action must end with a
+# photo, focus_search, live_bench, calibrate, raw_burst), polling report_<run>.json written by the app. Every action must end with a
 # report; a mode the emulated camera cannot run must say so in its report (status failed + a warning) and the app
 # must stay usable. At the end logcat must hold no FATAL EXCEPTION or ANR for the package.
 # Usage: emulator_test.sh <apk> [out-dir]. Pattern from holoscan-core's android/ci/emulator_test.sh (Apache-2.0).
@@ -82,6 +82,13 @@ if [ -z "${KEEP_LOGCAT:-}" ]; then
 else
   echo "real phone: calibrate skipped (it would replace the phone's calibration)"
 fi
+
+# RAW: emulated cameras usually have no RAW_SENSOR stream; then the report says so. The session must come back
+# without RAW either way: a photo afterwards ends like the first one did.
+run_action raw_burst "rb$API" --ei n 4
+check "$OUT/report_rb$API.json" 'd["status"] != "ok" or (sum(k.startswith("dng_") for k in d["files"]) == 4 and "merged" in d["files"])'
+run_action photo "pa$API"
+check "$OUT/report_pa$API.json" 'd["status"] == json.load(open(r"'"$OUT/report_ph$API.json"'"))["status"]'
 
 # Still usable after every mode: a second probe must succeed.
 run_action probe "pr2$API"

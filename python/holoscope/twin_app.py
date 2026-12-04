@@ -5,6 +5,7 @@ Same intents, file names and report keys as android/app (MainActivity):
     am start -n io.github.foadsf.holoscope/.MainActivity --es action probe|selftest|photo|live_bench|focus_search \
         --es run_id R [--ef focus_d D] [--ei exposure_us E --ei iso I] [--ez torch true] [--ef zoom Z] \
         [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0]
+    --es action raw_burst [--ei n 8] [--ez raw_preview false] [--ez shading_map true]
 
 writes ``report_<run>.json`` (schema holoscope.report/1) plus, per action, ``device_<run>.json``,
 ``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. Images come from sim3d's camera physics (thin
@@ -37,7 +38,7 @@ except ImportError:  # pragma: no cover
 PACKAGE = "io.github.foadsf.holoscope"
 TAG = "holoscope"
 REPORT_SCHEMA = "holoscope.report/1"
-ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate")
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate", "raw_burst")
 GRAVITY_WINDOW_MS = 500.0
 FOCUS_MATCH_D = 0.02  # Calibration.FOCUS_MATCH_D
 LIVE_HEADER = "sensor_ns,draw_ns,swap_ns,frame_id,present_ns,latch_ns,composition_ns"
@@ -50,6 +51,10 @@ PHONE_READY_MS, PHONE_READY_SD_MS, PHONE_READY_RHO, PHONE_DRAW_MS = 100.5, 5.2, 
 PHONE_EXPOSURE_MS, PHONE_COMPOSE_MS, VSYNC_MS = 20.0, 0.4, 1000.0 / 60.0
 DISPLAY_PRESENT_SUPPORTED = False  # EGL_ANDROID_get_frame_timestamps mask 447 on the N950F: no DISPLAY_PRESENT
 EGL_TIMESTAMP_SUPPORT = 447
+
+
+class ActionFailed(Exception):
+    """An action that ends with status "failed" and exactly this warning (MainActivity.failRun)."""
 
 
 def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
@@ -214,6 +219,9 @@ class HoloscopeApp(VirtualApp):
             else:
                 getattr(self, "do_" + action)(ex, rep)
                 rep["status"] = "ok"
+        except ActionFailed as e:
+            rep["status"] = "failed"
+            rep["warnings"].append(str(e))
         except Exception as e:  # MainActivity: a failed action still writes its report
             rep["status"] = "failed"
             rep["warnings"].append(f"{type(e).__name__}: {e}")
@@ -262,6 +270,21 @@ class HoloscopeApp(VirtualApp):
         rep["params"]["focus_search"] = search
         rep["camera"] = self.camera_json(spec)
         self.take_photo(spec, cam, c, search, rep)
+
+    def do_raw_burst(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        """MainActivity.runRawBurst on a camera without RAW_SENSOR: the twin's cameras have none (probe "raw": false),
+        so the app reconfigures, finds no RAW stream, switches back and fails with this warning."""
+        spec, _ = self.camera(ex)
+        rep["camera"] = self.camera_json(spec)
+        c = self.controls(ex)
+        if (int(ex.get("exposure_us", -1)) > 0) != (int(ex.get("iso", -1)) > 0):
+            rep["warnings"].append("exposure_us and iso go together; auto exposure kept")
+        rep["params"].update({"n": int(ex.get("n", 8)), "focus_d": c["focus_d"], "af_auto": c["af_auto"],
+                              "exposure_us": c["exposure_us"], "iso": c["iso"], "torch": c["torch"],
+                              "zoom": c["zoom"],
+                              "raw_preview": str(ex.get("raw_preview", "true")).lower() == "true",
+                              "shading_map": str(ex.get("shading_map", "false")).lower() == "true"})
+        raise ActionFailed("raw: this camera has no usable RAW_SENSOR stream")
 
     def do_calibrate(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
         """MainActivity.runCalibrate: reset, a host-fitted lens, or a truth length on a new photo."""
