@@ -1,0 +1,43 @@
+{
+ "settings_before": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "sensor_rotation": {
+  "phys-lockon": null,
+  "phys-lockoff": null
+ },
+ "sensor_lines": {
+  "phys-lockon": [
+   "mCurrentRotation=ROTATION_0",
+   "mProposedRotation=-1"
+  ],
+  "phys-lockoff": [
+   "mCurrentRotation=ROTATION_0",
+   "mProposedRotation=-1"
+  ]
+ },
+ "scale_bar": {
+  "rot-0": "12-04 15:41:37.776 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294",
+  "rot-90": "12-04 15:43:06.546 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=96 image_long_px=701 view=701x918",
+  "rot-180": "12-04 15:43:17.641 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294",
+  "rot-270": "12-04 15:43:31.288 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=96 image_long_px=701 view=701x918"
+ },
+ "persisted_before": "",
+ "t_base": "12-04 15:41:24.000",
+ "orient_line": {
+  "phys-lockon": "12-04 15:41:24.555 14304 14304 I holoscope.ui: orient g=0.67,3.18,9.25 angle=11.9 rot=0",
+  "phys-lockoff": "12-04 15:42:44.467 14304 14304 I holoscope.ui: orient g=0.68,3.19,9.25 angle=12.1 rot=0"
+ },
+ "new_activity_creates": 0,
+ "new_camera_opens": 1,
+ "opened_lines": [
+  "12-04 15:41:37.523 14304 14304 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+ ],
+ "settings_after": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ }
+}
