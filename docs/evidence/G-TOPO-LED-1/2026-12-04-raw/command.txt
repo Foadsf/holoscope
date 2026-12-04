@@ -1,0 +1,5 @@
+adb install -r holoscope-lights-e94ec75.apk   # under the phone lock
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id tled2-unlit --ei frames 8 --ei exposure_us 10000 --ei iso 64 --ef focus_d 8.7 --ez torch false --ez merge false --ez align false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id tled2-lit --ei frames 8 --ei exposure_us 10000 --ei iso 64 --ef focus_d 8.7 --ez torch true --ez merge false --ez align false
+python python/tools/topo_led.py preview <dir> --unlit tled2-unlit --out mask_on_unlit.jpg --mask mask.json
+python python/tools/topo_led.py score <dir> --raw --lit tled2-lit --unlit tled2-unlit --mask mask.json --out <evidence>

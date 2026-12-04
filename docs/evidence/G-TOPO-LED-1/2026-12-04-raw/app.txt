@@ -1,0 +1,4 @@
+versionCode=1 minSdk=21 targetSdk=35
+versionName=0.1.0
+lastUpdateTime=2026-12-04 18:30:08
+sha256=332898711216abbffa782a24bcb298fd132962ad3b85faa3b534fe1b146ff25d

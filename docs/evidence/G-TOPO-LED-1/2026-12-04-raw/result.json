@@ -1,0 +1,39 @@
+{
+ "gate": "G-TOPO-LED-1",
+ "source": "phone",
+ "device": "SM-N950F camera 0",
+ "commit": "23b5a82",
+ "threshold": 0.95,
+ "value": 0.6033057851239669,
+ "pass": false,
+ "score": {
+  "cells_metal": 73,
+  "cells_diffuse": 48,
+  "metal_correct": 0.3424657534246575,
+  "diffuse_correct": 1.0,
+  "accuracy": 0.6033057851239669,
+  "threshold": 0.95,
+  "pass": false,
+  "card_unscored": {
+   "cells": 19,
+   "glossy_fraction": 0.0
+  }
+ },
+ "cell_px": 64,
+ "robust_sd_log_q": 0.2647940450200281,
+ "glossy_fraction": 0.08476865923674434,
+ "truth": "hand-drawn mask (mask.json): metal = blade and steel ruler; diffuse = paper; card unscored",
+ "saturated_fraction_lit": 0.0419638920382968,
+ "input": {
+  "raw": true,
+  "frames": [
+   8,
+   8
+  ],
+  "units": "DN above black, 2 x 2 CFA mean",
+  "white_dn": 1023.0,
+  "sat_level_dn": 1015.0,
+  "min_unlit_dn": 8.0
+ },
+ "truth_uncertainty": "cells with < 90 % of one label are not scored"
+}
