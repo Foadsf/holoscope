@@ -41,9 +41,25 @@ else()
   target_compile_options(holoscope_static PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# Multi-view reconstruction ported from holoscan-core (pose stage and CPU dense stage), namespace holoscope_mv.
+add_library(holoscope_topo_mv STATIC
+  src/topo_mv/linalg.cpp src/topo_mv/lm.cpp src/topo_mv/json.cpp src/topo_mv/imu.cpp src/topo_mv/tracker.cpp
+  src/topo_mv/keyframes.cpp src/topo_mv/sfm.cpp src/topo_mv/viba.cpp src/topo_mv/scale.cpp src/topo_mv/geometry.cpp
+  src/topo_mv/census.cpp src/topo_mv/sgm.cpp src/topo_mv/dense_fill.cpp src/topo_mv/image_ops.cpp src/topo_mv/tsdf.cpp
+  src/topo_mv/ply.cpp src/topo_mv/micro.cpp
+)
+target_include_directories(holoscope_topo_mv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(holoscope_topo_mv PUBLIC Threads::Threads)
+set_target_properties(holoscope_topo_mv PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(WIN32)
+  target_compile_definitions(holoscope_topo_mv PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
+endif()
+# c_api.cpp calls into holoscope_mv, and builds that compile c_api.cpp themselves (the app's JNI library) link only
+# holoscope_static: carry the multi-view library with it.
+target_link_libraries(holoscope_static PUBLIC holoscope_topo_mv)
 if(HOLOSCOPE_BUILD_CAPI)
   add_library(holoscope SHARED src/c_api.cpp)
-  target_link_libraries(holoscope PRIVATE holoscope_static)
+  target_link_libraries(holoscope PRIVATE holoscope_static holoscope_topo_mv)
   target_compile_definitions(holoscope PRIVATE HOLOSCOPE_BUILDING_CAPI)
   set_target_properties(holoscope PROPERTIES CXX_VISIBILITY_PRESET hidden)
 endif()

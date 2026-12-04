@@ -1,0 +1,1 @@
+python -c "from holoscope.topo import mv; mv.twin_mv_burst(seed=S, scale_from=M)"  # S = 0..3, M = card, imu

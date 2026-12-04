@@ -1,0 +1,44 @@
+{
+ "gate": "G-TOPO-TWIN-2",
+ "source": "twin",
+ "sim3d_twin": true,
+ "renderer": "holoscope.topo.mv",
+ "mode": "burst: ported pose stage + plane sweep",
+ "seed": 0,
+ "frames": 38,
+ "pose": {
+  "rms_px": 0.019842879130867234,
+  "inliers": 1.0,
+  "scale": 0.10600533298723108,
+  "sigma_s": 0.002163537846046957,
+  "tracks": 482,
+  "scale_loose": 0.10600173760416755
+ },
+ "scale_from": "imu",
+ "card_factor": 1.0,
+ "baseline_mm": 26.780589856659326,
+ "path_median_mm": 19.9706773519231,
+ "true_over_estimated_baseline": 0.9651732926072303,
+ "delta_d_px": 0.1,
+ "valid_fraction": 0.9846484375,
+ "steps": [
+  {
+   "truth_mm": 0.1,
+   "measured_mm": 0.10280170973391012,
+   "tolerance_mm": 0.036472433107390276,
+   "evaluable": true,
+   "cells": 38301,
+   "pass": true
+  },
+  {
+   "truth_mm": 0.5,
+   "measured_mm": 0.5158086161244357,
+   "tolerance_mm": 0.036472433107390276,
+   "evaluable": true,
+   "cells": 36473,
+   "pass": true
+  }
+ ],
+ "pass": true,
+ "commit": "f11855a"
+}
