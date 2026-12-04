@@ -1,0 +1,44 @@
+device: Mali-G71 (integrated, Vulkan 1.0.97)
+  test0 1x1 tile 0: 0 mismatches of 4
+  test0 1x1 tile 100: 0 mismatches of 4
+  test0 17x9 tile 0: 0 mismatches of 612
+  test0 17x9 tile 100: 0 mismatches of 612
+  test0 64x48 tile 0: 0 mismatches of 12288
+  test0 64x48 tile 100: 0 mismatches of 12288
+  test0 333x211 tile 0: 0 mismatches of 281052
+  test0 333x211 tile 100: 0 mismatches of 281052
+  test0 640x480 tile 0: 0 mismatches of 1228800
+  test0 640x480 tile 100: 0 mismatches of 1228800
+  test1 1x1 tile 0: 0 mismatches of 3
+  test1 1x1 tile 100: 0 mismatches of 3
+  test1 17x9 tile 0: 0 mismatches of 459
+  test1 17x9 tile 100: 0 mismatches of 459
+  test1 64x48 tile 0: 0 mismatches of 9216
+  test1 64x48 tile 100: 0 mismatches of 9216
+  test1 333x211 tile 0: 0 mismatches of 210789
+  test1 333x211 tile 100: 0 mismatches of 210789
+  test1 640x480 tile 0: 0 mismatches of 921600
+  test1 640x480 tile 100: 0 mismatches of 921600
+  test2 1x1 tile 0: 0 mismatches of 1
+  test2 1x1 tile 100: 0 mismatches of 1
+  test2 17x9 tile 0: 0 mismatches of 153
+  test2 17x9 tile 100: 0 mismatches of 153
+  test2 64x48 tile 0: 0 mismatches of 3072
+  test2 64x48 tile 100: 0 mismatches of 3072
+  test2 333x211 tile 0: 0 mismatches of 70263
+  test2 333x211 tile 100: 0 mismatches of 70263
+  test2 640x480 tile 0: 0 mismatches of 307200
+  test2 640x480 tile 100: 0 mismatches of 307200
+  test3 1x1 tile 0: 0 mismatches of 1
+  test3 1x1 tile 100: 0 mismatches of 1
+  test3 17x9 tile 0: 0 mismatches of 153
+  test3 17x9 tile 100: 0 mismatches of 153
+  test3 64x48 tile 0: 0 mismatches of 3072
+  test3 64x48 tile 100: 0 mismatches of 3072
+  test3 333x211 tile 0: 0 mismatches of 70263
+  test3 333x211 tile 100: 0 mismatches of 70263
+  test3 640x480 tile 0: 0 mismatches of 307200
+  test3 640x480 tile 100: 0 mismatches of 307200
+{"nn_parity":"pass","mismatches":0,"values":6852402,"cases":20,"device":"Mali-G71","device_type":"integrated","api":"1.0.97"}
+NN-PARITY PASS: 0 mismatching values of 6852402
+exit=0

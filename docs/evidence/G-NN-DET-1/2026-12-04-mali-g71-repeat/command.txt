@@ -1,0 +1,2 @@
+Same commands as ../2026-12-04-mali-g71/command.txt (test_vk_nn --selftest, test_vk_nn --inject-error, taskset f0 test_nn, taskset f0 test_nn --perturb), NDK arm64-v8a android-24 Release build, run over adb under the phone lock with no other session on the phone.
+Source paths in the logs are shortened to repository-relative paths.
