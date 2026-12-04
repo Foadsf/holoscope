@@ -709,6 +709,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
                             : peak).put("steps", s).put("scores", v));
                 } catch (JSONException ignored) {
                 }
+                if (steps.length == 0) report.warn((cam.manualFocus() ? "no analysis stream" : "fixed-focus camera")
+                        + ": no focus search; photo at the current focus");
+                else if (Double.isNaN(peak)) report.warn("no focus peak found; photo at the current focus");
             }
             refreshButtons();
             ui.postDelayed(next, 300);
@@ -738,6 +741,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 report.timing("search_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
             } catch (JSONException ignored) {
             }
+            if (steps.length == 0) report.warn(cam.manualFocus() ? "no focus search: no analysis stream on this camera"
+                    : "fixed-focus camera: no focus search");
+            else if (Double.isNaN(peak)) report.warn("no focus peak between lo and hi (too little texture, or out of range)");
             setStatus(Double.isNaN(peak) ? "no focus peak found (texture? range?)"
                     : String.format(Locale.US, "focus peak %.2f D (%.1f mm)", peak, 1000 / peak));
             refreshButtons();
