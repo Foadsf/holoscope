@@ -13,7 +13,7 @@ import android.view.View;
  */
 final class LevelView extends View implements io.github.foadsf.holoscope.ui.MicroscopeScreen.Turnable {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG),
-            text = new Paint(Paint.ANTI_ALIAS_FLAG);
+            text = new Paint(Paint.ANTI_ALIAS_FLAG), pill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float bx, by, tilt = Float.NaN;
     private int turn;
     private String lastLog = "";
@@ -39,6 +39,7 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         text.setColor(Color.WHITE);
         text.setTextSize(30f);
         text.setShadowLayer(3f, 0, 0, Color.BLACK);
+        pill.setColor(io.github.foadsf.holoscope.ui.Style.SURFACE);
     }
 
     /** Gravity in screen axes (x right, y down) as a unit vector's horizontal part, and the tilt in degrees. */
@@ -64,11 +65,15 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         // the square turns onto itself about its centre, so the text keeps the viewer's bottom-left corner
         m.reset();
         m.postRotate(turn, cx, cy);
+        float d = getResources().getDisplayMetrics().density, pad = 4 * d;
+        float x = 2f + pad, base = getHeight() - 2f - pad - text.descent();
+        tr.set(2f, base - text.getTextSize() - pad, x + text.measureText(s) + pad, getHeight() - 2f);
         c.save();
         c.concat(m);
-        c.drawText(s, 4f, getHeight() - 6f, text);
+        // on a dark pill like the other readouts, so it reads over any part of the scene (G-UX-3)
+        c.drawRoundRect(tr, 8 * d, 8 * d, pill);
+        c.drawText(s, x, base, text);
         c.restore();
-        tr.set(4f, getHeight() - 6f - text.getTextSize(), 4f + text.measureText(s), getHeight() - 6f + text.descent());
         m.mapRect(tr);
         int[] at = new int[2];
         getLocationOnScreen(at);
