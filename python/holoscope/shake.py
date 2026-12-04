@@ -45,7 +45,8 @@ class Blur:
 def path(g: Gyro, t0: int, t1: int, f_px: float, sensor_orientation: int = 90, max_gap_ns: int = 15_000_000
          ) -> Blur | None:
     """ShakeModel.path: trapezoid-integrated rotation over [t0, t1] (samples linear in between), mapped to the
-    sensor: +f theta_x along columns, -f theta_y along rows for a sensor at 90 degrees, rotated by (orientation - 90)."""
+    sensor: +f theta_x along columns, -f theta_y along rows for a sensor at 90 degrees, rotated by
+    (orientation - 90)."""
     t = g.t
     if len(t) < 2 or t1 <= t0 or t[0] > t0 or t[-1] < t1:
         return None
@@ -58,7 +59,8 @@ def path(g: Gyro, t0: int, t1: int, f_px: float, sensor_orientation: int = 90, m
     tt = np.concatenate([[t0], t[inside], [t1]]).astype(np.int64)
     wx = np.interp(tt.astype(np.float64), t.astype(np.float64), g.w[:, 0])
     wy = np.interp(tt.astype(np.float64), t.astype(np.float64), g.w[:, 1])
-    if np.any(np.diff(tt) > max_gap_ns) or t[i] - t[i - 1] > max_gap_ns or (0 < e < len(t) and t[e] - t[e - 1] > max_gap_ns):
+    gap_end = 0 < e < len(t) and t[e] - t[e - 1] > max_gap_ns
+    if np.any(np.diff(tt) > max_gap_ns) or t[i] - t[i - 1] > max_gap_ns or gap_end:
         return None
     dt = np.diff(tt) * 1e-9
     thx = np.concatenate([[0.0], np.cumsum(0.5 * (wx[1:] + wx[:-1]) * dt)])
