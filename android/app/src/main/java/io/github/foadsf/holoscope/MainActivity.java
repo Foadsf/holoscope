@@ -86,6 +86,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
         // not draw the UI sideways): OrientationFollower requests the orientation itself. The camera session
         // survives a turn (configChanges); a crossfade hides the window relayout.
         orientation = new OrientationFollower(this);
+        orientation.setListener((source, pin) -> {
+            if (screen != null) screen.setOrientationPin(pin);
+        });
         orientation.restore();
         WindowManager.LayoutParams wlp = getWindow().getAttributes();
         wlp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE;
@@ -302,6 +305,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setScaleBar(scaleBar);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+        screen.setOrientationPin(orientation.pin());
         refreshButtons();
     }
 
@@ -538,6 +542,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (mz <= 1.01f) return;
         cam.controls.zoom = cam.controls.zoom > 1.5f ? 1f : Math.min(2f, mz);
         cam.applyControls();
+    }
+
+    @Override
+    public void onCycleOrientation() {
+        screen.setOrientationPin(orientation.cyclePin());
     }
 
     @Override

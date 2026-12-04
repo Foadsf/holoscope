@@ -15,7 +15,7 @@ import io.github.foadsf.holoscope.R;
 public final class Chip extends FrameLayout {
     private final TextView label;
     private final boolean toggle;
-    private boolean on;
+    private boolean on, badge;
     private String descName;
 
     public Chip(Context c, String text, boolean toggle) {
@@ -52,6 +52,13 @@ public final class Chip extends FrameLayout {
         refresh();
     }
 
+    /** Amber like an active toggle, for a state shown on an action chip (e.g. a pinned orientation). */
+    public void setBadge(boolean b) {
+        if (badge == b) return;
+        badge = b;
+        refresh();
+    }
+
     public boolean isOn() {
         return on;
     }
@@ -64,7 +71,7 @@ public final class Chip extends FrameLayout {
 
     private void refresh() {
         Context c = getContext();
-        boolean lit = toggle && on && isEnabled();
+        boolean lit = (toggle && on || badge) && isEnabled();
         setBackground(Style.pressable(c, lit ? Style.ACCENT : Style.SURFACE_HI, 24));
         Style.text(label, Style.TEXT_LABEL_SP, !isEnabled() ? Style.TEXT_DISABLED : lit ? Style.ON_ACCENT : Style.TEXT);
         if (toggle) {

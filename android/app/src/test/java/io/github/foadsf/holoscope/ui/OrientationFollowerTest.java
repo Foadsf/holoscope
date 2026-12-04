@@ -61,6 +61,16 @@ public class OrientationFollowerTest {
     }
 
     @Test
+    public void pinCycle() {
+        int p = OrientationFollower.AUTO;
+        int[] want = {0, 90, 180, 270, OrientationFollower.AUTO};
+        for (int w : want) {
+            p = OrientationFollower.nextPin(p);
+            assertEquals(w, p);
+        }
+    }
+
+    @Test
     public void phoneMapping() {
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, OrientationFollower.screenOrientation(0, false));
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, OrientationFollower.screenOrientation(90, false));

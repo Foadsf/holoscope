@@ -57,6 +57,27 @@ Every system setting changed for this gate is read first and restored afterwards
 - The same `live` dumps pass G-UX-1, -2 and -7, the G-UX-4 geometry checks, and G-UX-9's no-sideways-text check. A screenshot of each is committed.
 - G-UX-9 parts B, C and D are run again on the same build and must pass.
 
+*G-UX-9 retired 2026-12-04, FAIL as measured, text and thresholds unchanged.* Part A has no reference on the test stand: the platform's orientation sensor proposes nothing at the stand's tilt (`mProposedRotation=-1`). Part B's forced rotation letterboxes an app that requests its own orientation instead of turning it. Evidence: `docs/evidence/G-UX/2026-12-04-orientation-g9/`. *G-UX-10 is kept as a component check of the gravity rule only*: on the stand gravity says portrait while the viewer sits at the phone's long side, which no sensor can see. G-UX-11 judges the user-facing behaviour.
+
+**G-UX-11, orientation: pin, then system lock, then gravity.** Added 2026-12-04 before its first run. The rule is:
+
+1. The in-app pin, if set, always wins.
+2. Otherwise, if the system rotation lock is on, the system's `user_rotation` applies, and gravity never overrides it.
+3. Otherwise gravity decides, as in G-UX-10, keeping the last orientation while flat.
+
+The phone stays on its stand, where gravity says portrait. Every system setting changed is read first and restored afterwards, and the run log records both values. The pin control is tapped through its content description.
+
+- Pin: the pin is cycled to 0, 90, 180 and 270° with the system lock on, then again with it off. In all eight states the window rotation (the dump's `rotation`) equals the pin, and the control shows its badge (`selected="true"`) with a description naming the angle.
+- System lock: with the pin on Auto and the lock on with `user_rotation` 3, and then 1, the window rotation is 270°, and then 90°.
+- Gravity: with the pin on Auto and the lock off, the window rotation follows G-UX-10's rule from the logged gravity.
+- Persistence: with the pin at 90°, the app is force-stopped and started again; its first dump shows rotation 90° and the badge.
+- In every state above, the `live` state passes G-UX-1, -2 and -7 and the G-UX-4 geometry checks, and no single-line text node is taller than it is wide.
+- The four pinned states with the lock on also have to pass two comparisons with pin 0:
+  - Preview: the central 60 % of the preview, turned clockwise by the window rotation into phone coordinates, correlates with pin 0's at ≥ 0.90, and that quarter turn matches best of the four.
+  - Scale: the scale bar's field of view and the µm/px readout agree with pin 0 within 3 %.
+- No restart: from the first camera open (the capture waits for it and records its time) through every state except the deliberate restart, the event log has no `am_create_activity` for the app and the app logs no new camera `opened` line.
+- Live rate: G-LIVE-1, judged as in G-UX-5, passes in a 60 s `live_bench` with the pin on Auto, the lock on and `user_rotation` 3 (the test bench's setting).
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
