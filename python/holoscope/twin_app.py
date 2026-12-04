@@ -7,11 +7,18 @@ Same intents, file names and report keys as android/app (MainActivity):
         [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0] \
         [--es stream_size WxH]   (the size of a single-stream camera's one YUV stream; the twin's cameras take every stream set,
                                   so it has no effect here)
+    ... --es action record|led_interleave [--ei frames N] [--ei period 4] [--ei exposure_us E --ei iso I] \
+        [--ef focus_d D] [--ez torch false] [--es tonemap default|linear] [--ez imu true] [--ez anti_flicker true]
 
 writes ``report_<run>.json`` (schema holoscope.report/1) plus, per action, ``device_<run>.json``,
-``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. Images come from sim3d's camera physics (thin
-lens with focus breathing, defocus and motion blur, shot and read noise, rolling shutter) at the size of the twin
-profile's camera, not the phone's 4032x3024. Live-view timing is a model whose stage delays are the medians measured on
+``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. ``record`` and ``led_interleave``
+(CaptureRecord) write N frames of the analysis stream (640x480 on the SM-N950F; the twin scales its camera's geometry
+to that size) with the IMU (gyro, accelerometer, uncalibrated gyro at 500 Hz from the twin's rig) into
+``capture_<run>.mcap``. Twin simplifications: the torch lights a whole frame (no switch during readout), and the
+linear tonemap inverts the twin's 1/2.2 gamma on 8-bit values, which coarsens the darkest levels. Images come from
+sim3d's camera physics (thin lens with focus breathing, defocus and motion blur, shot and read noise, rolling shutter)
+at the size of the twin profile's camera, not the phone's 4032x3024. Live-view timing is a model whose stage delays
+are the medians measured on
 the SM-N950F (run glive-fit2); the twin has no compositor. Every report carries a ``sim3d_twin`` block: twin numbers
 check that the pipeline and the gate tools agree, and never count as phone measurements (docs/GATES.md, G-TWIN-1).
 """
@@ -21,12 +28,14 @@ import json
 import math
 import struct
 import zlib
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
 from . import __version__
-from .capture import CaptureWriter, FrameHeader
+from .capture import (FLAG_FLASH_FIRED, FLAG_FOCUS_HELD, FLAG_LIT_REQUESTED, FLAG_MANUAL_EXPOSURE, FLAG_OIS_ON,
+                      FLAG_TORCH, CaptureWriter, FrameHeader, SensorEvent)
 from .measure import PlaneModel, camera_down, rotate_like, tilt_deg, unit
 
 try:  # sim3d is only present where the twin runs; importing this module elsewhere must still work
@@ -39,7 +48,42 @@ except ImportError:  # pragma: no cover
 PACKAGE = "io.github.foadsf.holoscope"
 TAG = "holoscope"
 REPORT_SCHEMA = "holoscope.report/1"
-ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate")
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate", "record", "led_interleave")
+ANALYSIS_WIDTH = 640  # CameraController's analysis stream on the SM-N950F (640x480)
+FLASH_PERIOD_MIN, FLASH_PERIOD_MAX, FLASH_PERIOD_DEFAULT = 3, 8, 4  # FlashPlan
+RECORD_SETTLE_S = 0.5  # CaptureRecord: held controls settle before the first recorded frame
+SENSOR_ACCELEROMETER, SENSOR_GYROSCOPE, SENSOR_GYROSCOPE_UNCALIBRATED = 1, 4, 16  # Recorder.IMU
+IMU_RATE_HZ = 500.0
+LINEAR_LUT = np.clip(np.rint(255.0 * (np.arange(256) / 255.0) ** 2.2), 0, 255).astype(np.uint8)
+
+
+class ActionFailed(Exception):
+    """An action that ends with status "failed" and its message as the last warning (Host.finishRun("failed"))."""
+
+
+def flag(ex: dict[str, Any], key: str, default: bool) -> bool:
+    v = ex.get(key)
+    return default if v is None else str(v).lower() == "true"
+
+
+def anti_flicker_ns(exposure_ns: int, mains_hz: int) -> int:
+    """CameraController.antiFlicker: a manual exposure of at least one flicker period, floored to a multiple of it."""
+    if mains_hz <= 0:
+        return exposure_ns
+    period = 1_000_000_000 // (2 * mains_hz)
+    return (exposure_ns // period) * period if exposure_ns >= period else exposure_ns
+
+
+def flash_period(requested: int) -> int:
+    """FlashPlan.period."""
+    return min(max(requested, FLASH_PERIOD_MIN), FLASH_PERIOD_MAX)
+
+
+def analysis_spec(spec: Any) -> Any:
+    """The camera at the analysis stream's size: the same field of view, geometry in pixels scaled."""
+    s = ANALYSIS_WIDTH / spec.width
+    return replace(spec, width=ANALYSIS_WIDTH, height=int(round(spec.height * s)), fx=spec.fx * s, fy=spec.fy * s,
+                   cx=spec.cx * s, cy=spec.cy * s, psf_sigma_px=spec.psf_sigma_px * s)
 GRAVITY_WINDOW_MS = 500.0
 FOCUS_MATCH_D = 0.02  # Calibration.FOCUS_MATCH_D
 THIN_LENS_MARGIN_D = 1.0  # ScaleGate.THIN_LENS_MARGIN_D
@@ -253,6 +297,9 @@ class HoloscopeApp(VirtualApp):
             else:
                 getattr(self, "do_" + action)(ex, rep)
                 rep["status"] = "ok"
+        except ActionFailed as e:
+            rep["status"] = "failed"
+            rep["warnings"].append(str(e))
         except Exception as e:  # MainActivity: a failed action still writes its report
             rep["status"] = "failed"
             rep["warnings"].append(f"{type(e).__name__}: {e}")
@@ -261,6 +308,18 @@ class HoloscopeApp(VirtualApp):
 
     # -- actions -------------------------------------------------------------------------------
     def do_probe(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        dev, ranking = self.device_info()
+        name = f"device_{rep['run_id']}.json"
+        self.write_json(name, dev)
+        rep["files"]["device"] = name
+        # The activity opens the best camera at launch; probe does not wait for it, so a cold start reports {}.
+        rep["camera"] = self.camera_json(CamSpec.from_profile(self.device.profile, ranking[0]["id"])) if ranking else {}
+        rep["camera_ranking"] = ranking
+        rep["native"] = False
+        rep["png_compressed"] = True
+
+    def device_info(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """DeviceInfo.device and CameraChooser's ranking."""
         cams, ranking = {}, []
         for cid in self.device.camera_ids():
             try:
@@ -277,14 +336,101 @@ class HoloscopeApp(VirtualApp):
         ranking.sort(key=lambda r: (r["tier"], r["closest_object_pixel_um"] or math.inf))
         dev = {"schema": "holoscope.device/1", "manufacturer": "sim3d", "model": self.device.profile.model,
                "sdk": 28, "cameras": cams, "chosen_camera": ranking[0]["id"] if ranking else None}
-        name = f"device_{rep['run_id']}.json"
-        self.write_json(name, dev)
-        rep["files"]["device"] = name
-        # The activity opens the best camera at launch; probe does not wait for it, so a cold start reports {}.
-        rep["camera"] = self.camera_json(CamSpec.from_profile(self.device.profile, ranking[0]["id"])) if ranking else {}
-        rep["camera_ranking"] = ranking
-        rep["native"] = False
-        rep["png_compressed"] = True
+        return dev, ranking
+
+    def do_record(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        self.record(ex, rep, led=False)
+
+    def do_led_interleave(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        self.record(ex, rep, led=True)
+
+    def record(self, ex: dict[str, Any], rep: dict[str, Any], led: bool) -> None:
+        """CaptureRecord: N analysis frames at held controls with the IMU; led lights request 0 of each period."""
+        spec0, _ = self.camera(ex)
+        spec = analysis_spec(spec0)
+        cam = Camera(spec, self.world, Rig(self.world))
+        frames = max(1, int(ex.get("frames", 200 if led else 100)))
+        period = flash_period(int(ex.get("period", FLASH_PERIOD_DEFAULT))) if led else 0
+        imu = flag(ex, "imu", True)
+        anti_flicker = flag(ex, "anti_flicker", True)
+        tm = ex.get("tonemap")
+        linear = led if tm is None else str(tm).lower() == "linear"
+        torch = not led and flag(ex, "torch", False)
+        c = self.controls(ex)
+        dist_mm = float(self.world["distance_m"]) * 1000.0
+        # held: the requested exposure, else the live view's last (auto, anti-flicker) one; the requested focus, else
+        # where autofocus left it
+        true_d, reported_d = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
+        t0 = self.device.boottime_s()
+        exp_ns, iso = self.expose(cam, {**c, "torch": False}, t0)
+        applied_ns = min(anti_flicker_ns(exp_ns, 50 if anti_flicker else 0), spec.exposure_max_ns)
+        us = exp_ns / 1000.0
+        rep["params"].update({"frames": frames, "period": period, "imu": imu,
+                              "tonemap": "linear" if linear else "default", "tonemap_supported": True,
+                              "exposure_us": int(us) if us.is_integer() else us,
+                              "applied_exposure_us": applied_ns / 1000.0, "iso": iso, "focus_d": reported_d,
+                              "anti_flicker": anti_flicker, "torch": torch})
+        rep["camera"] = self.camera_json(spec0)
+        if led and spec0.facing != "back":
+            raise ActionFailed("led interleave refused: this camera has no flash unit")
+        run = rep["run_id"]
+        name = f"capture_{run}.mcap"
+        mode = "interleave" if led else "torch" if torch else "off"
+        session = {"schema": "holoscope.session/1", "mode": rep["action"], "run_id": run,
+                   "controls": {"flash": {"mode": mode, "period": period}, "exposure_ns": applied_ns, "iso": iso,
+                                "focus_d": reported_d, "tonemap": "linear" if linear else "default",
+                                "flicker_hz": 50 if anti_flicker else 0},
+                   "size": f"{spec.width}x{spec.height}"}
+        frame_ns = max(cam.frame_duration_ns(applied_ns), int(1e9 / spec.stream_fps_cap))
+        settle = int(round(RECORD_SETTLE_S * 1e9 / frame_ns)) if led else 0  # interleave frames before the first
+        t_first = t0 + RECORD_SETTLE_S
+        t_end = t_first + frames * frame_ns / 1e9
+        events: list[tuple[int, SensorEvent]] = []
+        if imu:
+            ts, gyro, acc = cam.rig.imu(t0, t_end, IMU_RATE_HZ)
+            for t, g, a in zip(ts, gyro, acc):
+                tn = int(t * 1e9)
+                events += [(tn, SensorEvent(tn, SENSOR_GYROSCOPE, 3, tuple(g))),
+                           (tn, SensorEvent(tn, SENSOR_ACCELEROMETER, 3, tuple(a))),
+                           (tn, SensorEvent(tn, SENSOR_GYROSCOPE_UNCALIBRATED, 3, (*g, 0.0, 0.0, 0.0)))]
+        w = CaptureWriter(self.device.vfs.host(self.path(name)), f"holoscope-twin {__version__}",
+                          json.dumps(self.device_info()[0]), json.dumps(session), int(t0 * 1e9), {"run_id": run})
+        lit_total = sum(1 for j in range(settle) if j % period == 0) if led else 0
+        e = 0
+        for k in range(frames):
+            t_ns = int(t_first * 1e9) + k * frame_ns
+            lit = led and (settle + k) % period == 0
+            lit_total += lit
+            on = torch or lit
+            while e < len(events) and events[e][0] <= t_ns:
+                w.write_sensor(events[e][1], events[e][0])
+                e += 1
+            y = cam.capture(t_ns / 1e9, applied_ns, iso, true_d, on)
+            if linear:
+                y = LINEAR_LUT[y]
+            flags = FLAG_MANUAL_EXPOSURE | (FLAG_FOCUS_HELD if spec.af else 0) | (FLAG_OIS_ON if spec.ois else 0)
+            if on:
+                flags |= FLAG_TORCH | FLAG_FLASH_FIRED | FLAG_LIT_REQUESTED
+            h = FrameHeader(t_sensor_ns=t_ns, exposure_ns=applied_ns, frame_duration_ns=frame_ns,
+                            rolling_shutter_skew_ns=spec.skew_ns, frame_number=settle + k + 1, iso=iso,
+                            focus_distance_diopters=reported_d, focal_length_mm=spec.f_mm, aperture=spec.f_number,
+                            width=spec.width, height=spec.height, row_stride=spec.width, pixel_format=1, cfa=255,
+                            lens_state=0, white_level=255, flags=flags, payload_bytes=spec.width * spec.height,
+                            timestamp_source=1)
+            w.write_frame(spec.id, h, y.tobytes(), t_ns)
+        for tn, ev in events[e:]:
+            w.write_sensor(ev, tn)
+        w.close(json.dumps({"frames": frames, "dropped": 0}), int(t_end * 1e9))
+        self.sleep(t_end - t0)
+        r: dict[str, Any] = {"file": name, "frames_written": frames, "frames_wanted": frames,
+                             "sensor_events": len(events), "write_errors": 0, "close_rc": 0, "dropped": 0}
+        if led:
+            r["led"] = {"period": period, "tally_during_run": {
+                "frames": settle + frames, "lit_requested": lit_total, "lit_reported": lit_total,
+                "fired_on_lit": lit_total, "fired_on_unlit": 0, "mismatch": 0}, "note": None}
+        rep["record"] = r
+        rep["files"]["capture"] = name
+        rep["timings_ms"]["record_ms"] = (self.device.boottime_s() - t0) * 1000.0
 
     def do_selftest(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
         spec, _ = self.camera(ex)

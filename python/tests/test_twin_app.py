@@ -86,7 +86,8 @@ def reports(tmp_path_factory):
                            ("calibrate", {"f_px": 1150.0, "width": 1440, "k1": 0.0, "k2": 0.0, "nx": 0.0, "ny": 0.0,
                                           "nz": 1.0, "gx": 0.0, "gy": 0.0, "gz": 1.0}),
                            ("calibrate", {"length_mm": 10.0, "x0": 600.0, "y0": 540.0, "x1": 900.0, "y1": 540.0,
-                                          "focus_d": 9.0})]:
+                                          "focus_d": 9.0}),
+                           ("record", {"frames": 30}), ("led_interleave", {})]:
         run_id = "g" + action + ("_len" if "length_mm" in extras else "")
         app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
                                     extras={"action": action, "run_id": run_id, **extras}))
@@ -95,13 +96,19 @@ def reports(tmp_path_factory):
     return out
 
 
-@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len"])
+@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
+                                    "led_interleave"])
 def test_report_keys_match_phone(reports, action):
     twin, _ = reports[action]
     ref = phone(action.removesuffix("_len"))
     assert twin["status"] == "ok", twin["warnings"]
     assert twin["sim3d_twin"]["twin"] is True and twin["sim3d_twin"]["counts_as_phone_measurement"] is False
     assert set(twin) - {"sim3d_twin"} == set(ref)
+    if "record" in ref:
+        assert set(twin["record"]) == set(ref["record"])
+        if "led" in ref["record"]:
+            led_t, led_r = twin["record"]["led"], ref["record"]["led"]
+            assert set(led_t) == set(led_r) and set(led_t["tally_during_run"]) == set(led_r["tally_during_run"])
     for block in ("files", "params", "camera", "image", "live", "calibration"):
         if block in ref and isinstance(ref[block], dict) and ref[block]:
             assert set(twin[block]) == set(ref[block]), block
@@ -113,6 +120,54 @@ def test_default_parameters_match_phone(reports, action):
     twin, ref = reports[action][0]["params"], phone(action)["params"]
     differ = {k for k in ref if k not in ("preview", "seconds", "egl_timestamp_support") and twin[k] != ref[k]}
     assert not differ, {k: (twin[k], ref[k]) for k in differ}
+
+
+def test_led_interleave_defaults_match_phone(reports):
+    # the phone run (ledA1) gave exposure, ISO and tonemap explicitly; frames, period and the switches are defaults
+    twin, ref = reports["led_interleave"][0]["params"], phone("led_interleave")["params"]
+    for k in ("frames", "period", "imu", "tonemap", "anti_flicker", "torch"):
+        assert twin[k] == ref[k], k
+    assert reports["record"][0]["params"]["tonemap"] == "default" and reports["record"][0]["params"]["period"] == 0
+
+
+def test_led_interleave_twin_passes_g_led_1_and_carries_imu(reports):
+    """Pipeline check on the twin (never a phone measurement): the judge reads the twin's capture as the phone's."""
+    from holoscope.capture import read_capture
+    from holoscope.gates import led
+
+    rep, files = reports["led_interleave"]
+    cap = read_capture(files[rep["files"]["capture"]])
+    assert len(cap.frames) == 200 and (cap.frames[0].image().shape == (480, 640))
+    r = led.g_led_1(cap, rep)
+    assert r["pass"] and r["requested_lit"] == 50, r
+    tally = rep["record"]["led"]["tally_during_run"]
+    assert tally["frames"] > 200 and tally["lit_requested"] == tally["fired_on_lit"] and tally["mismatch"] == 0
+    assert rep["record"]["sensor_events"] > 0 and rep["record"]["sensor_events"] % 3 == 0
+    assert {e.type for e in cap.sensors} == {1, 4, 16}
+
+
+def test_led_interleave_refused_without_flash(tmp_path):
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import HoloscopeApp
+
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+    front = next((c for c in dev.camera_ids() if facing_of(dev, c) == "front"), None)
+    if front is None:
+        pytest.skip("profile has no front camera")
+    app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                extras={"action": "led_interleave", "run_id": "lf", "camera": front, "frames": 8}))
+    rep = json.loads(dev.vfs.read(f"{app.files_dir}/report_lf.json"))
+    assert rep["status"] == "failed" and rep["warnings"][-1].startswith("led interleave refused")
+    assert "capture" not in rep["files"]
+
+
+def facing_of(dev, cam_id):
+    from sim3d.twin.camera import CamSpec
+    try:
+        return CamSpec.from_profile(dev.profile, cam_id).facing
+    except KeyError:
+        return None
 
 
 def test_file_names_follow_run_id(reports):
