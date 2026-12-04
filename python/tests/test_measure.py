@@ -1,6 +1,7 @@
 """Object-plane model: Python vs the C ABI, gravity mapping, ruler ticks, the camera fit and the scale judge."""
 from __future__ import annotations
 
+import json
 import math
 import os
 from dataclasses import replace
@@ -127,3 +128,13 @@ def test_ruler_ticks_on_synthetic_image():
     assert len(r.index) == len(expected)
     assert (r.index == expected).all()
     assert np.abs(r.points[:, 0] - xs).max() < 0.25
+
+
+def test_unknown_values_round_trip_as_null():
+    """Focus at infinity has no plane distance: JSON null, as Plane.toJson writes it, and NaN again on reading."""
+    m = PlaneModel.for_image(4032, 3024, 3400.0)
+    m.height_mm = math.nan
+    d = json.loads(json.dumps(m.to_dict(), allow_nan=False))
+    assert d["height_mm"] is None
+    back = PlaneModel.from_dict(d)
+    assert math.isnan(back.height_mm) and back.f == 3400.0

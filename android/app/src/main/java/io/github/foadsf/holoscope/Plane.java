@@ -58,8 +58,14 @@ final class Plane {
         return v * 1000.0 / pitchUm;
     }
 
+    /** Unknown values (no focal length, focus at infinity: no plane distance) are JSON null; JSON has no NaN. */
     JSONObject toJson() throws JSONException {
-        return new JSONObject().put("k1", k1).put("k2", k2).put("cx", cx).put("cy", cy).put("norm", norm).put("f", f)
-                .put("down", new JSONArray().put(down[0]).put(down[1]).put(down[2])).put("height_mm", heightMm);
+        return new JSONObject().put("k1", k1).put("k2", k2).put("cx", cx).put("cy", cy).put("norm", norm)
+                .put("f", json(f)).put("down", new JSONArray().put(json(down[0])).put(json(down[1])).put(json(down[2])))
+                .put("height_mm", json(heightMm));
+    }
+
+    static Object json(double v) {
+        return Double.isNaN(v) || Double.isInfinite(v) ? JSONObject.NULL : (Object) v;
     }
 }

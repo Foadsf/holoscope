@@ -34,7 +34,20 @@ class PlaneModel:
         return [self.k1, self.k2, self.cx, self.cy, self.norm, self.f, *self.down, self.height_mm]
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        """JSON-safe: unknown values (NaN) are None, as the app writes them (Plane.toJson)."""
+        def safe(v):
+            if isinstance(v, (list, tuple)):
+                return [safe(x) for x in v]
+            return None if isinstance(v, float) and not math.isfinite(v) else v
+        return {k: safe(v) for k, v in asdict(self).items()}
+
+    @classmethod
+    def from_dict(cls, pm: dict) -> "PlaneModel":
+        """The plane_model of an image's metadata; null (unknown) becomes NaN."""
+        def num(v):
+            return math.nan if v is None else float(v)
+        return cls(num(pm["k1"]), num(pm["k2"]), num(pm["cx"]), num(pm["cy"]), num(pm["norm"]), num(pm["f"]),
+                   [num(v) for v in pm["down"]], num(pm["height_mm"]))
 
     def undistort(self, pts) -> np.ndarray:
         p = np.asarray(pts, dtype=np.float64).reshape(-1, 2)

@@ -229,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     img, _, text = read_png(a.photo)
     meta = json.loads(text["holoscope"])
     pm = meta["plane_model"]
-    model = PlaneModel(pm["k1"], pm["k2"], pm["cx"], pm["cy"], pm["norm"], pm["f"], list(pm["down"]), pm["height_mm"])
+    model = PlaneModel.from_dict(pm)
     gray = luma(img)
     truth = json.loads(a.truth.read_text(encoding="utf-8"))
     rulers = [ruler_ticks(gray, s["p0"], s["p1"], s["half_width"], s["pitch_px"], s["pitch_mm"], s.get("name", ""),

@@ -33,7 +33,7 @@ def model_from_meta(meta: dict) -> PlaneModel:
     pm = meta.get("plane_model")
     if not pm:
         raise ValueError("the photo has no plane_model metadata (app older than the scale PR?)")
-    return PlaneModel(pm["k1"], pm["k2"], pm["cx"], pm["cy"], pm["norm"], pm["f"], list(pm["down"]), pm["height_mm"])
+    return PlaneModel.from_dict(pm)
 
 
 def judge(gray: np.ndarray, meta: dict, truth: dict, step: int = 1) -> dict[str, Any]:

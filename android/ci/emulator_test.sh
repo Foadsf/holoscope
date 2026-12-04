@@ -71,12 +71,17 @@ check "$OUT/report_fs$API.json" 'True'
 run_action live_bench "lv$API" --ei seconds 5
 check "$OUT/report_lv$API.json" 'd["status"] != "ok" or d["live"]["frames"] > 0'
 
-run_action calibrate "ca$API" --ef f_px 1000 --ei width 640 --ef k1 0.01
-check "$OUT/report_ca$API.json" 'd["status"] == "ok" and d["calibration"]["lens"]["f_px"] == 1000'
-run_action calibrate "cl$API" --ef length_mm 10 --ef x0 100 --ef y0 100 --ef x1 300 --ef y1 100 --ef focus_d 0
-check "$OUT/report_cl$API.json" 'd["status"] != "ok" or d["calibration"]["new_height_mm"] > 0'
-run_action calibrate "cr$API" --ez reset true
-check "$OUT/report_cr$API.json" 'd["status"] == "ok" and "lens" not in d["calibration"]'
+# calibrate replaces the stored calibration: on a real phone (KEEP_LOGCAT=1) that is the user's, so skip it there.
+if [ -z "${KEEP_LOGCAT:-}" ]; then
+  run_action calibrate "ca$API" --ef f_px 1000 --ei width 640 --ef k1 0.01
+  check "$OUT/report_ca$API.json" 'd["status"] == "ok" and d["calibration"]["lens"]["f_px"] == 1000'
+  run_action calibrate "cl$API" --ef length_mm 10 --ef x0 100 --ef y0 100 --ef x1 300 --ef y1 100 --ef focus_d 0
+  check "$OUT/report_cl$API.json" 'd["status"] != "ok" or d["calibration"]["new_height_mm"] > 0'
+  run_action calibrate "cr$API" --ez reset true
+  check "$OUT/report_cr$API.json" 'd["status"] == "ok" and "lens" not in d["calibration"]'
+else
+  echo "real phone: calibrate skipped (it would replace the phone's calibration)"
+fi
 
 # Still usable after every mode: a second probe must succeed.
 run_action probe "pr2$API"

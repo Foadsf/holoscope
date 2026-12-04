@@ -285,7 +285,7 @@ class HoloscopeApp(VirtualApp):
             if c["af_auto"]:
                 rep["warnings"].append("calibrating with autofocus: the height applies only at the focus AF chose")
             m, focus_d = self.take_photo(spec, cam, c, False, rep)
-            unit = PlaneModel(**{**m.to_dict(), "height_mm": 1.0}).distance(pts[:2], pts[2:])
+            unit = PlaneModel.from_dict({**m.to_dict(), "height_mm": 1.0}).distance(pts[:2], pts[2:])
             if not unit > 0:
                 raise ValueError("segment does not meet the object plane")
             h = length / unit
