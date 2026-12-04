@@ -596,7 +596,8 @@ def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90)
     scores = {str(k * 90): ncc(np.rot90(prev, k=-k), ph) for k in range(4)}
     best = max(scores, key=lambda k: scores[k])
     verdicts = {"G-UX-11-world-transform": "PASS" if ang <= WORLD_MAX_DEG else "FAIL",
-                "G-UX-11-world-preview": "PASS" if best == "0" and scores["0"] >= WORLD_MIN_NCC else "FAIL"}
+                "G-UX-11-world-preview": "PASS" if best == "0" and scores["0"] >= WORLD_MIN_NCC else "FAIL",
+                "G-UX-11-world-upright": "PASS" if rot == 270 else "FAIL"}  # top along the phone's left side
     return {"schema": "holoscope.gate/1", "gate": "G-UX-11-world", "verdicts": verdicts,
             "transform": {"normal_vs_gravity_deg": ang, "max_deg": WORLD_MAX_DEG,
                           "gravity_down": fi.get("gravity_down"), "image_down": fi.get("image_down")},

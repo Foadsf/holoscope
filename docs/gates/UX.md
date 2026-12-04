@@ -82,7 +82,8 @@ The phone stays on its stand, where gravity says portrait. Every system setting 
     - On the stand gravity is tilted about 16° in the camera frame, so a transform 90° off would give about 23° and a sign error about 32°. Card flatness and accelerometer bias are expected to stay within a few degrees.
     - The threshold is set from that separation. The scale work had already reported 1.6° for this bench before this part was written.
   - Preview: in the bench state (pin on Auto, lock on, `user_rotation` 3), the central 60 % of the preview, turned into phone coordinates as in the pin comparison, is compared with that photo turned clockwise by `SENSOR_ORIENTATION` (the transform the photo was checked with). Both are reduced to the same scale. Of the four quarter turns, the zero turn must correlate best, at ≥ 0.70. That shows the preview uses the same transform.
-  - The screenshot of the bench state is committed. A failure of either check means the buffer rotation is wrong.
+  - Upright for the viewer: Foad's bench photo is used only to tell which edge of the phone faces him. It is not committed. In the photo the nav bar and USB cable are on his left and the top edge on his right, with the screen towards him, so the phone's right side (portrait terms) is nearest him. In the bench state the UI must draw with its top along the phone's left side, the edge away from him: the dump's window rotation is 270°, whose top edge is the phone's left side.
+  - The screenshot of the bench state is committed. A failure of the transform or preview check means the buffer rotation is wrong. A failure of the upright check means the screen's rotation does not match the viewer's seat.
 
 ## Not covered by these gates
 
