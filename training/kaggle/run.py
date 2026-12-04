@@ -23,7 +23,8 @@ def run(cmd, **kw):
 run(["git", "clone", "-q", "https://github.com/Foadsf/holoscope", SRC])
 run(["git", "-C", SRC, "fetch", "-q", "origin", REF])
 run(["git", "-C", SRC, "checkout", "-q", "FETCH_HEAD"])
-run(["nvidia-smi", "-L"])
+subprocess.call(["nvidia-smi", "-L"])
+subprocess.call(["nproc"])
 run(["cmake", "-S", "core", "-B", "build/core", "-DCMAKE_BUILD_TYPE=Release", "-DHOLOSCOPE_VULKAN=OFF",
      "-DHOLOSCOPE_BUILD_TESTS=OFF"], cwd=SRC)
 run(["cmake", "--build", "build/core", "--parallel", "4"], cwd=SRC)
