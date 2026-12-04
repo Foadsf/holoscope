@@ -56,23 +56,26 @@ def reports(tmp_path_factory):
     dev = sim3d_device.Device("SM-N950F", tmp_path_factory.mktemp("twin") / "state", time_scale=50.0)
     app = HoloscopeApp(dev)
     out = {}
-    for action, extras in [("probe", {}), ("selftest", {}), ("photo", {}), ("live_bench", {"seconds": 5})]:
-        run_id = "g" + action
+    for action, extras in [("probe", {}), ("selftest", {}), ("photo", {}), ("live_bench", {"seconds": 5}),
+                           ("calibrate", {"f_px": 1150.0, "width": 1440, "k1": 0.0, "k2": 0.0}),
+                           ("calibrate", {"length_mm": 10.0, "x0": 600.0, "y0": 540.0, "x1": 900.0, "y1": 540.0,
+                                          "focus_d": 9.0})]:
+        run_id = "g" + action + ("_len" if "length_mm" in extras else "")
         app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
                                     extras={"action": action, "run_id": run_id, **extras}))
         rep = json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
-        out[action] = (rep, {n: dev.vfs.host(f"{app.files_dir}/{n}") for n in rep["files"].values()})
+        out[run_id[1:]] = (rep, {n: dev.vfs.host(f"{app.files_dir}/{n}") for n in rep["files"].values()})
     return out
 
 
-@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench"])
+@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len"])
 def test_report_keys_match_phone(reports, action):
     twin, _ = reports[action]
-    ref = phone(action)
+    ref = phone(action.removesuffix("_len"))
     assert twin["status"] == "ok", twin["warnings"]
     assert twin["sim3d_twin"]["twin"] is True and twin["sim3d_twin"]["counts_as_phone_measurement"] is False
     assert set(twin) - {"sim3d_twin"} == set(ref)
-    for block in ("files", "params", "camera", "image", "live"):
+    for block in ("files", "params", "camera", "image", "live", "calibration"):
         if block in ref and isinstance(ref[block], dict) and ref[block]:
             assert set(twin[block]) == set(ref[block]), block
     assert set(twin["timings_ms"]) <= set(ref["timings_ms"])
@@ -87,7 +90,9 @@ def test_default_parameters_match_phone(reports, action):
 
 def test_file_names_follow_run_id(reports):
     for action, (rep, files) in reports.items():
-        ref = phone(action)
+        if action == "calibrate":
+            continue  # the lens-only run writes no files
+        ref = phone(action.removesuffix("_len"))
         for key, name in rep["files"].items():
             assert name == ref["files"][key].replace(ref["run_id"], rep["run_id"])
             assert Path(files[name]).is_file()

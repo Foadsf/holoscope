@@ -148,6 +148,16 @@ final class CameraController {
         return previewSize;
     }
 
+    int sensorOrientation() {
+        Integer o = chars == null ? null : chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        return o == null ? 90 : o;
+    }
+
+    boolean backFacing() {
+        Integer f = chars == null ? null : chars.get(CameraCharacteristics.LENS_FACING);
+        return f == null || f != CameraCharacteristics.LENS_FACING_FRONT;
+    }
+
     Size photoSize() {
         return photoSize;
     }

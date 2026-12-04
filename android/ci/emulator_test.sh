@@ -1,6 +1,6 @@
 #!/bin/sh
 # G-CRASH-1 (docs/GATES.md): on a booted emulator, install the APK, then run every action once (probe, selftest,
-# photo, focus_search, live_bench), polling report_<run>.json written by the app. Every action must end with a
+# photo, focus_search, live_bench, calibrate), polling report_<run>.json written by the app. Every action must end with a
 # report; a mode the emulated camera cannot run must say so in its report (status failed + a warning) and the app
 # must stay usable. At the end logcat must hold no FATAL EXCEPTION or ANR for the package.
 # Usage: emulator_test.sh <apk> [out-dir]. Pattern from holoscan-core's android/ci/emulator_test.sh (Apache-2.0).
@@ -70,6 +70,13 @@ check "$OUT/report_fs$API.json" 'True'
 
 run_action live_bench "lv$API" --ei seconds 5
 check "$OUT/report_lv$API.json" 'd["status"] != "ok" or d["live"]["frames"] > 0'
+
+run_action calibrate "ca$API" --ef f_px 1000 --ei width 640 --ef k1 0.01
+check "$OUT/report_ca$API.json" 'd["status"] == "ok" and d["calibration"]["lens"]["f_px"] == 1000'
+run_action calibrate "cl$API" --ef length_mm 10 --ef x0 100 --ef y0 100 --ef x1 300 --ef y1 100 --ef focus_d 0
+check "$OUT/report_cl$API.json" 'd["status"] != "ok" or d["calibration"]["new_height_mm"] > 0'
+run_action calibrate "cr$API" --ez reset true
+check "$OUT/report_cr$API.json" 'd["status"] == "ok" and "lens" not in d["calibration"]'
 
 # Still usable after every mode: a second probe must succeed.
 run_action probe "pr2$API"

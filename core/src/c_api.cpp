@@ -8,6 +8,7 @@
 #include "holoscope/capture.hpp"
 #include "holoscope/focus.hpp"
 #include "holoscope/image_io.hpp"
+#include "holoscope/measure.hpp"
 #include "holoscope/parallel.hpp"
 
 using namespace holoscope;
@@ -120,5 +121,40 @@ int hsp_write_png(const char* path, const void* pixels, int w, int h, int channe
 }
 
 int hsp_png_compressed(void) { return png_compressed() ? 1 : 0; }
+
+namespace {
+bool plane_model(const double* p, holoscope::PlaneModel* m) {
+    if (!p) return false;
+    m->k1 = p[0];
+    m->k2 = p[1];
+    m->cx = p[2];
+    m->cy = p[3];
+    m->norm = p[4];
+    m->f = p[5];
+    m->down[0] = p[6];
+    m->down[1] = p[7];
+    m->down[2] = p[8];
+    m->height_mm = p[9];
+    return m->norm > 0 && m->f > 0;
+}
+}  // namespace
+
+int hsp_plane_map(const double* params, int n, const double* xy_in, double* xy_out) {
+    holoscope::PlaneModel m;
+    if (!plane_model(params, &m) || n < 0 || (n > 0 && (!xy_in || !xy_out))) return HSP_ERR_ARG;
+    for (int i = 0; i < n; ++i) holoscope::to_plane(m, xy_in[2 * i], xy_in[2 * i + 1], &xy_out[2 * i], &xy_out[2 * i + 1]);
+    return HSP_OK;
+}
+
+double hsp_plane_distance(const double* params, double x0, double y0, double x1, double y1) {
+    holoscope::PlaneModel m;
+    if (!plane_model(params, &m)) return -1.0;
+    return holoscope::plane_distance(m, x0, y0, x1, y1);
+}
+
+int hsp_camera_down(int sensor_orientation_deg, int back, const double* accel_device3, double* down_cam3) {
+    if (!accel_device3 || !down_cam3) return HSP_ERR_ARG;
+    return holoscope::camera_down(sensor_orientation_deg, back != 0, accel_device3, down_cam3) ? HSP_OK : HSP_ERR_ARG;
+}
 
 }  // extern "C"

@@ -38,16 +38,63 @@ final class PhotoSaver {
         return new Object[]{ScaleModel.objectPixelUm(fl, pitch, fd), "focus_model"};
     }
 
-    static void save(CameraController cam, CameraController.Photo p, File dir, String runId, JSONObject device,
-                     JSONObject sessionParams, Report rep) throws IOException, JSONException {
+    /** Gravity averaged over this window before the shutter: long enough to average hand tremor, short enough to be now. */
+    static final long GRAVITY_WINDOW_NS = 500_000_000L;
+
+    /**
+     * The object-plane model of a photo (docs/MEASURE.md): gravity from the accelerometer, focal length and plane
+     * distance from the thin lens at the reported focus, replaced by the per-camera calibration where there is one.
+     */
+    static Plane plane(CameraController cam, CameraController.Photo p, double[] gravity, Calibration cal)
+            throws JSONException {
+        CameraCharacteristics cc = cam.characteristics();
+        Float fd = p.result.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        Float fl = p.result.get(CaptureResult.LENS_FOCAL_LENGTH);
+        Rect crop = p.result.get(CaptureResult.SCALER_CROP_REGION);
+        android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+        double focusD = fd == null ? 0 : fd;
+        double fPx = Double.NaN;
+        if (fl != null && phys != null && arr != null) {
+            double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), p.width, crop == null ? 0 : crop.width());
+            fPx = Plane.thinLensFocalPx(fl, pitch, focusD);
+        }
+        Plane pl = Plane.forImage(p.width, p.height, fPx);
+        Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+        if (gravity != null && Native.LOADED) {
+            double[] d = Native.cameraDown(orient == null ? 90 : orient,
+                    facing == null || facing != CameraCharacteristics.LENS_FACING_FRONT, new double[]{gravity[0],
+                            gravity[1], gravity[2]});
+            if (d != null) pl.down = d;
+        }
+        pl.heightMm = focusD > 0 ? 1000.0 / focusD * pl.down[2] : Double.NaN;
+        if (cal != null) cal.apply(cam.cameraId(), pl, p.width, focusD);
+        return pl;
+    }
+
+    /** Writes the photo and its capture file; returns the plane model recorded in its metadata. */
+    static Plane save(CameraController cam, CameraController.Photo p, File dir, String runId, JSONObject device,
+                      JSONObject sessionParams, Report rep, GravityMeter gm, Calibration cal)
+            throws IOException, JSONException {
         long t0 = SystemClock.elapsedRealtimeNanos();
-        Object[] sc = scale(cam.characteristics(), p.result, p.width);
-        double umPerPx = (Double) sc[0];
+        double[] g = gm == null ? null : gm.mean(GRAVITY_WINDOW_NS);
+        Plane pl = plane(cam, p, g, cal);
+        double[] um = pl.umPerPx(pl.cx, pl.cy);
+        double umPerPx = Math.sqrt(um[0] * um[1]);
         JSONObject meta = new JSONObject();
         meta.put("schema", "holoscope.image/1").put("run_id", runId).put("camera", cam.cameraId())
                 .put("width", p.width).put("height", p.height)
                 .put("um_per_px", Double.isNaN(umPerPx) ? JSONObject.NULL : umPerPx)
-                .put("scale_source", sc[1]).put("scale_approximate", true)
+                .put("um_per_px_x", Double.isNaN(um[0]) ? JSONObject.NULL : um[0])
+                .put("um_per_px_y", Double.isNaN(um[1]) ? JSONObject.NULL : um[1])
+                .put("scale_source", pl.source).put("scale_approximate", !"ruler_calibration".equals(pl.source))
+                .put("tilt_deg", g == null ? JSONObject.NULL : pl.tiltDeg())
+                .put("gravity", g == null ? JSONObject.NULL : new JSONObject()
+                        .put("accel_device", new org.json.JSONArray().put(g[0]).put(g[1]).put(g[2]))
+                        .put("std", new org.json.JSONArray().put(g[3]).put(g[4]).put(g[5])).put("samples", (int) g[6])
+                        .put("window_ms", GRAVITY_WINDOW_NS / 1e6))
+                .put("plane_model", pl.toJson())
                 .put("focus_diopters", p.header.focusDiopters).put("exposure_ns", p.header.exposureNs)
                 .put("iso", p.header.iso).put("focal_length_mm", p.header.focalMm).put("aperture", p.header.aperture)
                 .put("flags", p.header.flags).put("t_sensor_ns", p.header.tSensorNs)
@@ -61,12 +108,16 @@ final class PhotoSaver {
                     device.toString(), session.toString(), p.shutterNs, runId);
             if (h == 0) throw new IOException("capture open failed");
             int rc = Native.captureWriteFrame(h, cam.cameraId(), p.header.encode(), p.nv21, p.imageNs);
+            if (gm != null)  // the accelerometer samples the gravity came from, for the host to recompute it
+                for (double[] s : gm.between(p.header.tSensorNs - GRAVITY_WINDOW_NS - 200_000_000L,
+                        p.header.tSensorNs + 200_000_000L))
+                    if (rc == 0) rc = Native.captureWriteSensor(h, sensorEvent((long) s[0], 1, s), p.imageNs);
             int rc2 = Native.captureClose(h, new JSONObject().put("frames", rc == 0 ? 1 : 0).toString(),
                     SystemClock.elapsedRealtimeNanos());
             if (rc != 0 || rc2 != 0) throw new IOException("capture write failed " + rc + "/" + rc2);
             rep.file("capture", capName);
             long t1 = SystemClock.elapsedRealtimeNanos();
-            double ppm = Double.isNaN(umPerPx) ? 0 : 1e6 / umPerPx;
+            double ppm = Double.isNaN(umPerPx) ? 0 : 1e6 / umPerPx;  // centre scale; plane_model in iTXt is exact
             int prc = Native.writePngNv21(new File(dir, pngName).getPath(), p.nv21, p.width, p.height, ppm,
                     new String[]{"holoscope", meta.toString(), "Software", "holoscope " + Report.BuildConfigShim.VERSION},
                     1);
@@ -91,5 +142,14 @@ final class PhotoSaver {
         rep.put("image", meta);
         rep.timing("save_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - p.shutterNs) / 1e6);
+        return pl;
+    }
+
+    /** holoscope.SensorEventV1 (docs/FORMAT.md): t_ns, Android sensor type, accuracy, six float values. */
+    static byte[] sensorEvent(long tNs, int type, double[] row) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(40).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putLong(tNs).putInt(type).putInt(3);
+        for (int i = 0; i < 6; i++) b.putFloat(i + 1 < row.length && i < 3 ? (float) row[i + 1] : 0f);
+        return b.array();
     }
 }
