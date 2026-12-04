@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -106,6 +107,17 @@ int main(int argc, char** argv) {
             for (size_t i = 0; i < out_cpu.size(); ++i) mm += out_cpu[i] != out_vk[i];
             std::printf("{\"cpu_vs_vk_mismatches\":%lld,\"device\":\"%s\"}\n", mm, vk->device_name().c_str());
         }
+    }
+    // G-NN-LAT peak resident memory: the whole process (input, every backend's output and working buffers).
+    if (std::FILE* f = std::fopen("/proc/self/status", "r")) {
+        char line[256];
+        while (std::fgets(line, sizeof line, f))
+            if (!std::strncmp(line, "VmHWM:", 6)) {
+                std::printf("{\"peak_rss_mb\":%.1f,\"scope\":\"whole process, all backends run\"}\n",
+                            std::atof(line + 6) / 1024.0);
+                break;
+            }
+        std::fclose(f);
     }
     return 0;
 }
