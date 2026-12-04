@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.18)
+project(holoscope_core VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(HOLOSCOPE_BUILD_TESTS "Build the core unit tests" ON)
+option(HOLOSCOPE_BUILD_CAPI "Build the shared C API library used by the Python tools" ON)
+option(HOLOSCOPE_VULKAN "Build the Vulkan compute backend (needs Vulkan headers; the loader is opened at run time)" ON)
+
+add_library(holoscope_static STATIC
+  src/crc32.cpp
+  src/mcap_writer.cpp
+  src/capture.cpp
+  src/focus.cpp
+)
+target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+find_package(Threads REQUIRED)
+target_link_libraries(holoscope_static PUBLIC Threads::Threads)
+set_target_properties(holoscope_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(WIN32)
+  target_compile_definitions(holoscope_static PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
+endif()
+if(MSVC)
+  target_compile_options(holoscope_static PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(holoscope_static PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+if(HOLOSCOPE_BUILD_CAPI)
+  add_library(holoscope SHARED src/c_api.cpp)
+  target_link_libraries(holoscope PRIVATE holoscope_static)
+  target_compile_definitions(holoscope PRIVATE HOLOSCOPE_BUILDING_CAPI)
+  set_target_properties(holoscope PROPERTIES CXX_VISIBILITY_PRESET hidden)
+endif()
+
+if(HOLOSCOPE_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+if(HOLOSCOPE_VULKAN)
+  add_subdirectory(vulkan)
+endif()

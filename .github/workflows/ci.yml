@@ -48,4 +48,4 @@ jobs:
           fi
           python -m pip install -e "./python[test]" ruff
           ruff check --select F,E9 python
-          python -m pytest -q python/tests -m "not twin"
+          HOLOSCOPE_REQUIRE_NATIVE=1 python -m pytest -q python/tests -m "not twin"

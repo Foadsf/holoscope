@@ -1,0 +1,49 @@
+name: vulkan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lavapipe:
+    # Builds the core with the Vulkan backend and runs every GPU-vs-CPU parity test on Mesa lavapipe (software
+    # Vulkan). A skipped parity test fails the job, and each negative control must fail.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - name: Install toolchain and software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libvulkan-dev mesa-vulkan-drivers vulkan-tools glslc
+      - name: SPIR-V headers match the shader sources
+        run: python3 core/vulkan/compile_shaders.py --check
+      - name: Build
+        run: |
+          cmake -S core -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=ON
+          cmake --build build
+      - name: Test on lavapipe (a skip is a failure)
+        run: |
+          ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
+          export VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD"
+          ctest --test-dir build --output-on-failure -V 2>&1 | tee ctest.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -Eqi 'skipped|SKIP:|Not Run' ctest.log
+          grep -q 'device: llvmpipe' ctest.log
+          grep -q 'PASS: 0 total mismatches' ctest.log
+          grep -q 'FAIL: 5 total mismatches' ctest.log
+          ./build/vulkan/test_vk_focus --selftest | tee selftest.txt
+          grep -q '"parity":"pass"' selftest.txt
+      - name: Regenerate SPIR-V with this runner's glslc and re-test
+        run: |
+          python3 core/vulkan/compile_shaders.py
+          cmake -S core -B build2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=ON
+          cmake --build build2
+          ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
+          export VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD"
+          ctest --test-dir build2 --output-on-failure 2>&1 | tee ctest2.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -Eqi 'skipped|Not Run' ctest2.log
