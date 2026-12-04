@@ -15,6 +15,8 @@ The depth map itself (same run) is reported here but not gated: 6.5 % of cells a
 | low contrast (4) | 18 % | Too little signal above noise. |
 | valid (1) | 6.5 % | Mostly the printed card. Median σ is 0.25 mm. |
 
+In short: about **68 %** of cells fail because their focus curve is flat or weak (bad fit plus low contrast: too little texture at this sampling), and about **26 %** because the surface is out of the stack's 7–10 D range (edge peak). The rest (0.7 %) carry both flags. The split by cause rests on these flags and on focus-curve widths measured in four sample regions (card print 0.66 D, paper 2.2 D, blade 2.2 D, ruler peaking at 7.0 D); no per-cell cause was otherwise checked.
+
 Files: `results.json`, `stack.json` (the capture log), `aif_s1_quarter.jpg` (the fused image at quarter size; the full-resolution PNG is not committed), `height_s1.png` and `depth_s1.png` (colour maps, ±3 mm and ±15 mm), `command.txt`.
 
 Still open: G-TOPO-DFF-1, the repeatability gate, needs a second identical stack and was not captured, to keep the phone hold short. G-HEIGHT-1 and G-HEIGHT-2 stay unmeasured, because no caliper-measured step of 2 mm or more and no known flat surface is in view.
