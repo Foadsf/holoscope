@@ -65,9 +65,12 @@ final class ModeStrip extends LinearLayout {
         int g = Style.dp(getContext(), 2);
         for (Mode m : Mode.values()) {
             FrameLayout t = tabs.get(m);
-            float w = isAvailable(m) ? WORKING_WEIGHT : 1f;
-            LayoutParams lp = v ? new LayoutParams(LayoutParams.MATCH_PARENT, 0, w)
-                    : new LayoutParams(0, LayoutParams.MATCH_PARENT, w);
+            boolean ok = isAvailable(m);
+            // Horizontal: a not-yet tab is as wide as its one-line label (at least a touch target), the working modes
+            // share the rest. Vertical: weights, working modes taller.
+            LayoutParams lp = v ? new LayoutParams(LayoutParams.MATCH_PARENT, 0, ok ? WORKING_WEIGHT : 1f)
+                    : ok ? new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                    : new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, 0f);
             lp.setMargins(g, g, g, g);
             t.setLayoutParams(lp);
             t.setPadding(g, g, g, g);

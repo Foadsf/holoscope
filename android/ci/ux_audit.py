@@ -248,7 +248,7 @@ class LogStream:
         self.fh.close()
 
 
-def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
+def g11_run(adb: Adb, out: Path, bench_s: int, on_start=None) -> None:
     """G-UX-11: pin states (lock on, lock off), Auto with gravity, Auto with the system lock (user_rotation 3 and 1),
     persistence across a restart and a live bench; every setting restored in finally, the pin left on Auto."""
     before = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
@@ -290,6 +290,8 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
                 break
             time.sleep(1)
         time.sleep(2)
+        if on_start:
+            on_start()
         base_opens, base_creates = opens(), creates()
         log["first_open"] = base_opens[n_open0:]
         log["t_base"] = phone_stamp(adb)
@@ -332,6 +334,8 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
         adb.sh(f"am force-stop {PKG}")
         adb.sh(f"am start -W -n {PKG}/.MainActivity")
         time.sleep(4)
+        if on_start:
+            on_start()
         xml = shot("persist-pin90")
         for _ in range(3):  # 180, 270, Auto
             tap_pin(xml)
@@ -367,21 +371,33 @@ def tap_any(adb: Adb, xml: str, prefix: str) -> bool:
     return True
 
 
-def p12_run(adb: Adb, out: Path) -> None:
+def light_on(adb: Adb, out: Path) -> None:
+    """Turns the app's own light (the flash LED as a torch) on through the settings sheet, for a dark bench."""
+    xml = dump(adb, out, "light-sheet")
+    if tap_desc(adb, xml, "Camera settings"):
+        xml = dump(adb, out, "light-sheet")
+        tap_desc(adb, xml, "Light, off")
+        xml = dump(adb, out, "light-sheet")
+        tap_desc(adb, xml, "Hide camera settings")
+        time.sleep(1)
+
+
+def p12_run(adb: Adb, out: Path, light: bool = False) -> None:
     """G-UX-12: one photo of the bench through the app (so the gallery button shows it), G-UX-11's states, then the
     gallery grid and that photo full screen. Settings are read and restored inside g11_run."""
     d = f"/sdcard/Android/data/{PKG}/files"
     adb.sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(8)
     adb.sh(f"rm -f {d}/report_ux12-photo.json", check=False)
-    adb.sh(f"am start -n {PKG}/.MainActivity --es action photo --es run_id ux12-photo")
+    adb.sh(f"am start -n {PKG}/.MainActivity --es action photo --es run_id ux12-photo"
+           + (" --ez torch true" if light else ""))
     for _ in range(60):
         if adb.sh(f"ls {d}/report_ux12-photo.json", check=False).endswith("report_ux12-photo.json"):
             break
         time.sleep(1)
     time.sleep(2)
     (out / "report_ux12-photo.json").write_bytes(adb.out(f"cat {d}/report_ux12-photo.json"))
-    g11_run(adb, out, 0)
+    g11_run(adb, out, 0, on_start=(lambda: light_on(adb, out)) if light else None)
     adb.sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(4)
     xml = dump(adb, out, "live-gallery")
@@ -412,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bench-s", type=int, default=60, help="G-UX-9 D / G-UX-11 live bench length (0 = skip)")
     ap.add_argument("--g11", action="store_true", help="G-UX-11: orientation pin, system lock and gravity")
     ap.add_argument("--p12", action="store_true", help="G-UX-12: portrait layout, turning labels, thumbnails")
+    ap.add_argument("--light", action="store_true", help="G-UX-12: light the bench with the app's torch")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -427,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         g11_run(adb, a.out, a.bench_s)
         return 0
     if a.p12:
-        p12_run(adb, a.out)
+        p12_run(adb, a.out, a.light)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)
