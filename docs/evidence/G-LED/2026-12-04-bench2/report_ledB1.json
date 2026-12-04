@@ -1,0 +1,58 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "ledB1",
+ "action": "led_interleave",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_ledB1.mcap"
+ },
+ "params": {
+  "frames": 200,
+  "period": 4,
+  "imu": true,
+  "tonemap": "linear",
+  "tonemap_supported": true,
+  "exposure_us": 1000,
+  "applied_exposure_us": 1000,
+  "iso": 64,
+  "focus_d": 8.889374,
+  "anti_flicker": true,
+  "torch": false
+ },
+ "timings_ms": {
+  "record_ms": 7190.3
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "record": {
+  "file": "capture_ledB1.mcap",
+  "frames_written": 200,
+  "frames_wanted": 200,
+  "sensor_events": 10782,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0,
+  "led": {
+   "period": 4,
+   "tally_during_run": {
+    "frames": 216,
+    "lit_requested": 53,
+    "lit_reported": 53,
+    "fired_on_lit": 53,
+    "fired_on_unlit": 0,
+    "mismatch": 0
+   },
+   "note": null
+  }
+ }
+}

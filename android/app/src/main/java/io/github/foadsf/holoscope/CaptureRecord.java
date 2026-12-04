@@ -1,0 +1,189 @@
+package io.github.foadsf.holoscope;
+
+import android.content.Context;
+import android.content.Intent;
+import android.hardware.SensorManager;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
+import android.os.SystemClock;
+import android.util.Size;
+
+import org.json.JSONObject;
+
+import java.io.File;
+
+/**
+ * Actions record and led_interleave: N frames of the analysis stream (luma) at a held exposure, ISO and focus, with
+ * the IMU, into capture_&lt;run&gt;.mcap; led_interleave lights one frame in `period` (FlashPlan).
+ *
+ * <pre>
+ * --es action led_interleave [--ei period 4] [--ei frames 200] [--ei exposure_us E --ei iso I] [--ef focus_d D]
+ *     [--es tonemap linear|default] [--ez imu true]
+ * --es action record [--ei frames 100] [--ei exposure_us E --ei iso I] [--ef focus_d D] [--ez torch false]
+ *     [--es tonemap default|linear] [--ez imu true] [--ez anti_flicker true]
+ * </pre>
+ * Without exposure_us and iso the auto exposure's last values are held (rounded to the flicker period); with
+ * anti_flicker false a requested exposure is used as given (to show what flicker does).
+ */
+final class CaptureRecord {
+    private final CaptureActions.Host host;
+    private final String runId, action;
+    private final Intent it;
+    private final Context ctx;
+    private final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+
+    CaptureRecord(Context ctx, CaptureActions.Host host, String runId, String action, Intent it) {
+        this.ctx = ctx;
+        this.host = host;
+        this.runId = runId;
+        this.action = action;
+        this.it = it;
+    }
+
+    void start() {
+        host.begin(runId, action);
+        final Report rep = host.report();
+        final CameraController cam = host.cam();
+        final CameraController.Controls c = cam.controls;
+        final boolean led = "led_interleave".equals(action);
+        final int frames = Math.max(1, (int) CaptureActions.num(it, "frames", led ? 200 : 100));
+        final int period = led ? FlashPlan.period((int) CaptureActions.num(it, "period", FlashPlan.DEFAULT_PERIOD)) : 0;
+        final boolean imu = CaptureActions.bool(it, "imu", true);
+        final boolean antiFlicker = CaptureActions.bool(it, "anti_flicker", true);
+        String tm = it == null ? null : it.getStringExtra("tonemap");
+        final boolean linear = tm == null ? led : "linear".equalsIgnoreCase(tm);
+        double eUs = CaptureActions.num(it, "exposure_us", -1), iso = CaptureActions.num(it, "iso", -1);
+        double fd = CaptureActions.num(it, "focus_d", -1);
+        TotalCaptureResult last = cam.lastResult();
+        Float lastFd = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        final int savedFlicker = c.flickerHz;
+        // a scripted run starts from the defaults, as MainActivity's actions do
+        c.torch = !led && CaptureActions.bool(it, "torch", false);
+        c.linearTonemap = linear;
+        c.ledPeriod = 0;
+        if (!antiFlicker) c.flickerHz = 0;
+        if (eUs > 0 && iso > 0) {
+            c.aeAuto = false;
+            c.exposureNs = (long) (eUs * 1000);
+            c.iso = (int) iso;
+        } else {
+            Long e = last == null ? null : last.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            Integer s = last == null ? null : last.get(CaptureResult.SENSOR_SENSITIVITY);
+            if (e != null && s != null) {
+                c.aeAuto = false;
+                c.exposureNs = e;
+                c.iso = s;
+            }
+        }
+        if (fd >= 0 && cam.manualFocus()) {
+            c.afAuto = false;
+            c.focusDiopters = (float) fd;
+        } else if (lastFd != null && cam.manualFocus()) {
+            c.afAuto = false;
+            c.focusDiopters = lastFd;
+        }
+        rep.param("frames", frames).param("period", period).param("imu", imu).param("tonemap", linear ? "linear" : "default")
+                .param("tonemap_supported", cam.supportsTonemapCurve()).param("exposure_us", c.aeAuto ? -1 : c.exposureNs / 1000.0)
+                .param("applied_exposure_us", c.aeAuto ? -1 : cam.appliedExposure(c.exposureNs) / 1000.0)
+                .param("iso", c.aeAuto ? -1 : c.iso).param("focus_d", c.afAuto ? -1 : c.focusDiopters)
+                .param("anti_flicker", antiFlicker).param("torch", c.torch);
+        if (led && !cam.setLedInterleave(period)) {
+            rep.warn("led interleave refused: " + cam.ledNote());
+            c.flickerHz = savedFlicker;
+            host.finishRun("failed");
+            return;
+        }
+        if (!led) cam.applyControls();
+        Size s = cam.analysisSize();
+        if (s == null) {
+            rep.warn("no analysis stream to record");
+            c.flickerHz = savedFlicker;
+            host.finishRun("failed");
+            return;
+        }
+        final String name = "capture_" + runId + ".mcap";
+        final JSONObject session = new JSONObject();
+        final Recorder rec;
+        try {
+            CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+            JSONObject dev = DeviceInfo.device(cm, cam.cameraId());
+            JSONObject ledJ = new JSONObject().put("mode", led ? FlashPlan.INTERLEAVE : c.torch ? FlashPlan.TORCH : FlashPlan.OFF)
+                    .put("period", period);
+            session.put("schema", "holoscope.session/1").put("mode", action).put("run_id", runId)
+                    .put("controls", new JSONObject().put("flash", ledJ).put("exposure_ns", cam.appliedExposure(c.exposureNs))
+                            .put("iso", c.iso).put("focus_d", c.afAuto ? JSONObject.NULL : c.focusDiopters)
+                            .put("tonemap", linear ? "linear" : "default").put("flicker_hz", c.flickerHz))
+                    .put("size", s.getWidth() + "x" + s.getHeight());
+            rec = new Recorder(new File(host.outDir(), name).getPath(), dev.toString(), session.toString(), runId);
+        } catch (Exception e) {
+            rep.warn("recorder: " + e);
+            c.flickerHz = savedFlicker;
+            host.finishRun("failed");
+            return;
+        }
+        if (!rec.isOpen()) {
+            rep.warn("capture file could not be opened");
+            c.flickerHz = savedFlicker;
+            host.finishRun("failed");
+            return;
+        }
+        if (imu) rec.startImu((SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE));
+        host.setStatus(led ? "LED interleave…" : "recording…");
+        final long t0 = SystemClock.elapsedRealtimeNanos();
+        final int[] tally0 = snapshot(cam.ledTally);
+        // let the held controls (and the burst pattern) settle for half a second before the first recorded frame
+        host.ui(() -> new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> cam.record(rec, frames,
+                () -> new Thread(() -> done(rec, name, frames, t0, tally0, led, savedFlicker)).start()), 500));
+        final long timeoutMs = 10_000 + frames * 100L;
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (rec.isOpen() && host.report() == rep) {
+                cam.record(null, 0, null);
+                new Thread(() -> {
+                    rep.warn("timeout: " + rec.frames() + " of " + frames + " frames written");
+                    done(rec, name, frames, t0, tally0, led, savedFlicker);
+                }).start();
+            }
+        }, timeoutMs);
+    }
+
+    private static int[] snapshot(FlashPlan.Tally t) {
+        synchronized (t) {
+            return new int[]{t.frames, t.litRequested, t.litReported, t.firedOnLit, t.firedOnUnlit, t.mismatch};
+        }
+    }
+
+    private void done(Recorder rec, String name, int want, long t0, int[] tally0, boolean led, int savedFlicker) {
+        if (!finished.compareAndSet(false, true)) return;
+        CameraController cam = host.cam();
+        int[] tally1 = snapshot(cam.ledTally);
+        int[] st = rec.close("\"dropped\":" + cam.recordDropped());
+        Report rep = host.report();
+        if (rep == null) return;
+        String status = st[3] == 0 && st[0] >= want ? "ok" : "failed";
+        try {
+            JSONObject r = new JSONObject().put("file", name).put("frames_written", st[0]).put("frames_wanted", want)
+                    .put("sensor_events", st[1]).put("write_errors", st[2]).put("close_rc", st[3])
+                    .put("dropped", cam.recordDropped());
+            if (led) {
+                r.put("led", new JSONObject().put("period", cam.controls.ledPeriod)
+                        .put("tally_during_run", new JSONObject().put("frames", tally1[0] - tally0[0])
+                                .put("lit_requested", tally1[1] - tally0[1]).put("lit_reported", tally1[2] - tally0[2])
+                                .put("fired_on_lit", tally1[3] - tally0[3]).put("fired_on_unlit", tally1[4] - tally0[4])
+                                .put("mismatch", tally1[5] - tally0[5]))
+                        .put("note", cam.ledNote() == null ? JSONObject.NULL : cam.ledNote()));
+            }
+            rep.put("record", r).file("capture", name);
+        } catch (Exception e) {
+            rep.warn("record report: " + e);
+            status = "failed";
+        }
+        rep.timing("record_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
+        if (st[0] < want) rep.warn(st[0] + " of " + want + " frames written");
+        final String fs = status;
+        cam.controls.flickerHz = savedFlicker;
+        cam.controls.linearTonemap = false;
+        if (led) cam.setLedInterleave(0);
+        host.ui(() -> host.finishRun(fs));
+    }
+}

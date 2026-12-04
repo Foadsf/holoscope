@@ -1,0 +1,46 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "flk10",
+ "action": "record",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_flk10.mcap"
+ },
+ "params": {
+  "frames": 100,
+  "period": 0,
+  "imu": true,
+  "tonemap": "linear",
+  "tonemap_supported": true,
+  "exposure_us": 10000,
+  "applied_exposure_us": 10000,
+  "iso": 400,
+  "focus_d": 8.889374,
+  "anti_flicker": true,
+  "torch": false
+ },
+ "timings_ms": {
+  "record_ms": 3834.8
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "record": {
+  "file": "capture_flk10.mcap",
+  "frames_written": 100,
+  "frames_wanted": 100,
+  "sensor_events": 5732,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0
+ }
+}

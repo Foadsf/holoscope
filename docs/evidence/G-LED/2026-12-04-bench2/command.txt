@@ -1,0 +1,5 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id flk10 --ei frames 100 --ei exposure_us 10000 --ei iso 400 --es tonemap linear --ez anti_flicker true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id flk300 --ei frames 100 --ei exposure_us 3333 --ei iso 1200 --es tonemap linear --ez anti_flicker false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action led_interleave --es run_id ledA1 --ei period 4 --ei frames 200 --ei exposure_us 1000 --ei iso 64 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action led_interleave --es run_id ledB1 --ei period 4 --ei frames 200 --es tonemap linear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id ledprobe1 

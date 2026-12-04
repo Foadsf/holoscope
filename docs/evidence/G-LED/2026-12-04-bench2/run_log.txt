@@ -1,0 +1,6 @@
+rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
