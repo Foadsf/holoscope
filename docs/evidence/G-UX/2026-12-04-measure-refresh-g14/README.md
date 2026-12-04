@@ -1,9 +1,9 @@
 # G-UX-14 (the Measure readout follows the engine without a touch), 2026-12-04, test phone on its stand
 
-The gate in `docs/gates/UX.md` was committed (a6a0da1) before any run. It was amended twice, as the gate text records; the thresholds never changed:
+The gate in `docs/gates/UX.md` was committed (94ea461) before any run. It was amended twice, as the gate text records; the thresholds never changed:
 
-- before the first run, the zoom step changed from a double tap to the sheet's slider (9d041eb);
-- after run 2, the zoom is read from the slider row's value text, and a failed dump counts as not captured (d693543).
+- before the first run, the zoom step changed from a double tap to the sheet's slider (2c2b9e6);
+- after run 2, the zoom is read from the slider row's value text, and a failed dump counts as not captured (3a5d712).
 
 Capture: `android/ci/ux_audit.py <run> --g14 --light`. The room was dark, so the app's torch lit the bench. Judge: `python -m holoscope.gates.ux <run> --g14`.
 
