@@ -158,6 +158,10 @@ int hsp_burst_add(void* bp, const uint16_t* pixels, int stride, const float* bla
 
 int hsp_burst_count(void* b) { return b ? static_cast<int>(B(b)->frames.size()) : HSP_ERR_ARG; }
 
+int hsp_burst_width(void* b) { return b ? B(b)->w : HSP_ERR_ARG; }
+
+int hsp_burst_height(void* b) { return b ? B(b)->h : HSP_ERR_ARG; }
+
 const uint16_t* hsp_burst_frame(void* b, int i) {
     return valid_frame(B(b), i) ? B(b)->frames[static_cast<size_t>(i)].px.data() : nullptr;
 }

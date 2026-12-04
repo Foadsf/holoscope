@@ -568,6 +568,90 @@ final class CameraController {
         return DeviceInfo.has(modes, CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE);
     }
 
+    // ---------------------------------------------------------------- shake (gyro motion blur)
+
+    private volatile float lastShakePx = Float.NaN;
+    private volatile long lastShakeTs;
+    /** Gyro clock minus camera clock (ns), measured by G-SHAKE-1 and loaded from shake_cal.json; 0 until then. */
+    volatile long gyroOffsetNs;
+    private final java.util.ArrayDeque<TotalCaptureResult> shakePending = new java.util.ArrayDeque<>();
+
+    /**
+     * The live shake value for the UI: predicted motion blur (RMS radius, sensor pixels) of the latest frame whose
+     * exposure the gyro has fully covered, over the current exposure; NaN without a gyroscope. Updated once per frame.
+     */
+    float shakePx() {
+        return lastShakePx;
+    }
+
+    /** Sensor timestamp of the frame shakePx() belongs to. */
+    long shakeTimestampNs() {
+        return lastShakeTs;
+    }
+
+    /** Focal length in sensor pixels (characteristics), NaN if unknown. */
+    double focalPx() {
+        if (chars == null) return Double.NaN;
+        float[] fl = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        android.util.SizeF ph = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        Size arr = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+        if (fl == null || fl.length == 0 || ph == null || arr == null || arr.getWidth() <= 0) return Double.NaN;
+        return fl[0] / (ph.getWidth() / arr.getWidth());
+    }
+
+    long gyroNewest() {
+        return gyro == null ? Long.MIN_VALUE : gyro.newest();
+    }
+
+    /** Gyro samples (gyro clock) over [t0, t1], or null without a gyroscope. */
+    GyroRing.Samples gyroWindow(long t0, long t1) {
+        return gyro == null ? null : gyro.window(t0, t1, 0);
+    }
+
+    int sensorOrientation() {
+        Integer o = chars == null ? null : chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        return o == null ? 90 : o;
+    }
+
+    /**
+     * Predicted blur of a frame from its result: the gyro path over the exposure of its middle row (start = sensor
+     * timestamp + skew / 2 + gyroOffsetNs). Null when the gyro does not cover that window (yet).
+     */
+    ShakeModel.Blur blurOf(TotalCaptureResult res, long offsetNs) {
+        if (gyro == null) return null;
+        Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP), e = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Long skew = Build.VERSION.SDK_INT >= 23 ? res.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) : null;
+        if (ts == null || e == null || e <= 0) return null;
+        long t0 = ts + (skew == null ? 0 : skew / 2) + offsetNs, t1 = t0 + e;
+        if (gyro.newest() < t1) return null;
+        GyroRing.Samples s = gyro.window(t0, t1, 30_000_000L);
+        return ShakeModel.path(s.t, s.x, s.y, s.n, t0, t1, focalPx(), sensorOrientation(), 15_000_000L);
+    }
+
+    private void updateShake(TotalCaptureResult res) {
+        if (gyro == null) return;
+        shakePending.addLast(res);
+        while (shakePending.size() > 30) shakePending.removeFirst();
+        TotalCaptureResult done = null;
+        java.util.Iterator<TotalCaptureResult> it = shakePending.iterator();
+        while (it.hasNext()) {
+            TotalCaptureResult r = it.next();
+            ShakeModel.Blur b = blurOf(r, gyroOffsetNs);
+            if (b == null) break;  // later frames are not covered either
+            it.remove();
+            done = r;
+            lastShakePx = (float) b.rmsPx;
+        }
+        if (done != null) {
+            Long ts = done.get(CaptureResult.SENSOR_TIMESTAMP);
+            lastShakeTs = ts == null ? 0 : ts;
+            if (shakeLog != null) shakeLog.add(new long[]{lastShakeTs, Float.floatToIntBits(lastShakePx)});
+        }
+    }
+
+    /** While non-null, every live shake value is appended (sensor timestamp, float bits): the G-SHAKE-5 record. */
+    volatile java.util.List<long[]> shakeLog;
+
     // ---------------------------------------------------------------- LED interleave (ported from holoscan-core #18)
 
     final FlashPlan.Tally ledTally = new FlashPlan.Tally();
@@ -765,6 +849,7 @@ final class CameraController {
                     matchBurst();
                 }
             }
+            updateShake(res);
             if (controls.ledPeriod > 0)
                 ledTally.add(r.get(CaptureRequest.FLASH_MODE), res.get(CaptureResult.FLASH_MODE),
                         res.get(CaptureResult.FLASH_STATE));

@@ -81,15 +81,23 @@ JNIEXPORT jlong JNICALL JFN(burstNew)(JNIEnv*, jclass, jint w, jint h, jint whit
 
 JNIEXPORT void JNICALL JFN(burstFree)(JNIEnv*, jclass, jlong b) { hsp_burst_free(reinterpret_cast<void*>(b)); }
 
-JNIEXPORT jint JNICALL JFN(burstAdd)(JNIEnv* env, jclass, jlong b, jobject plane, jint row_stride_bytes,
-                                     jfloatArray black, jdouble exposure_s, jint iso) {
-    if (!b || !plane || !black || env->GetArrayLength(black) < 4 || (row_stride_bytes & 1)) return HSP_ERR_ARG;
-    const void* p = env->GetDirectBufferAddress(plane);
-    if (!p) return HSP_ERR_ARG;
+JNIEXPORT jint JNICALL JFN(burstAdd)(JNIEnv* env, jclass, jlong b, jobject plane, jint row_stride_bytes, jint x0,
+                                     jint y0, jfloatArray black, jdouble exposure_s, jint iso) {
+    if (!b || !plane || !black || env->GetArrayLength(black) < 4 || (row_stride_bytes & 1) || x0 < 0 || y0 < 0 ||
+        ((x0 | y0) & 1))
+        return HSP_ERR_ARG;
+    const uint8_t* p = static_cast<const uint8_t*>(env->GetDirectBufferAddress(plane));
+    const jlong cap = env->GetDirectBufferCapacity(plane);
+    if (!p || cap <= 0) return HSP_ERR_ARG;
+    const int w = hsp_burst_width(reinterpret_cast<void*>(b)), h = hsp_burst_height(reinterpret_cast<void*>(b));
+    // the window must lie inside the plane: last byte of its last row
+    const jlong last = static_cast<jlong>(y0 + h - 1) * row_stride_bytes + static_cast<jlong>(x0 + w) * 2;
+    if (w <= 0 || h <= 0 || last > cap) return HSP_ERR_ARG;
     float bl[4];
     env->GetFloatArrayRegion(black, 0, 4, bl);
-    return hsp_burst_add(reinterpret_cast<void*>(b), static_cast<const uint16_t*>(p), row_stride_bytes / 2, bl,
-                         exposure_s, iso);
+    const uint16_t* origin =
+        reinterpret_cast<const uint16_t*>(p + static_cast<size_t>(y0) * row_stride_bytes + static_cast<size_t>(x0) * 2);
+    return hsp_burst_add(reinterpret_cast<void*>(b), origin, row_stride_bytes / 2, bl, exposure_s, iso);
 }
 
 JNIEXPORT jint JNICALL JFN(burstDrop)(JNIEnv*, jclass, jlong b, jint i) {
