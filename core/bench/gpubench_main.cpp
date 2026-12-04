@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
     FocusProblem fp = o.small ? make_focus(320, 240) : make_focus(1440, 1080);
 
     std::map<std::string, std::string> info;
+    std::fprintf(stderr, "gpubench: problems ready\n");
 #if GPUBENCH_HAVE_AHB
     auto cam = std::make_unique<CameraBuffer>();
     if (cam->create(fp.rgba.data(), fp.w, fp.h)) {
@@ -57,10 +58,13 @@ int main(int argc, char** argv) {
     info["repeat"] = std::to_string(o.repeat);
 
     std::vector<Timing> out;
-    if (want("cpu")) bench_cpu(o, cp, mp, sp, fp, out);
-    if (want("vulkan")) bench_vulkan(o, cp, mp, sp, fp, out, info);
-    if (want("opencl")) bench_opencl(o, cp, mp, sp, fp, out, info);
-    if (want("gles")) bench_gles(o, cp, mp, sp, fp, out, info);
+    // Progress on stderr (unbuffered), so a crash in a vendor driver still says where it happened.
+    auto stage = [&](const char* b) { std::fprintf(stderr, "gpubench: %s\n", b); };
+    if (want("cpu")) stage("cpu"), bench_cpu(o, cp, mp, sp, fp, out);
+    if (want("vulkan")) stage("vulkan"), bench_vulkan(o, cp, mp, sp, fp, out, info);
+    if (want("opencl")) stage("opencl"), bench_opencl(o, cp, mp, sp, fp, out, info);
+    if (want("gles")) stage("gles"), bench_gles(o, cp, mp, sp, fp, out, info);
+    stage("done");
 
     std::string js = "{\"info\":{";
     bool first = true;
