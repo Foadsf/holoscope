@@ -1,0 +1,65 @@
+{
+ "gate": "G-TOPO-TWIN-1",
+ "source": "twin",
+ "sim3d_twin": true,
+ "renderer": "holoscope.topo.synth",
+ "slices": 20,
+ "fit_half": 7,
+ "focus_d": [
+  8.389096546368119,
+  8.45098187159109,
+  8.51286719681406,
+  8.57475252203703,
+  8.636637847260001,
+  8.698523172482972,
+  8.760408497705942,
+  8.822293822928913,
+  8.884179148151883,
+  8.946064473374854,
+  9.007949798597824,
+  9.069835123820795,
+  9.131720449043765,
+  9.193605774266736,
+  9.255491099489706,
+  9.317376424712677,
+  9.379261749935647,
+  9.441147075158618,
+  9.503032400381588,
+  9.564917725604559
+ ],
+ "dof_d": 0.4950826017837583,
+ "tolerance_dof_mm": 0.6195976838843811,
+ "steps": [
+  {
+   "truth_mm": 2.0,
+   "measured_mm": 2.0534122245388176,
+   "tolerance_mm": 0.6195976838843811,
+   "cells": 499,
+   "pass": true
+  },
+  {
+   "truth_mm": 0.5,
+   "measured_mm": 0.3855318473494904,
+   "tolerance_mm": 0.6195976838843811,
+   "cells": 548,
+   "pass": true
+  }
+ ],
+ "flat_rms_mm": 0.1590634511932217,
+ "flat_pass": true,
+ "reported_fraction": 0.9279338123231003,
+ "reported_pass": true,
+ "sigma_calibration_robust_std": 1.4514892834849635,
+ "sigma_pass": true,
+ "blank_cells": 126,
+ "blank_reported": 0,
+ "median_abs_error_mm": 0.12529268638998303,
+ "aif": {
+  "pass": true,
+  "textured_tiles": 16
+ },
+ "pass": true,
+ "commit": "285c6de",
+ "seed": 1,
+ "slices_per_dof": 8.0
+}

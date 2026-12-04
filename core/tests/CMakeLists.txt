@@ -1,4 +1,4 @@
-foreach(t test_capture test_focus)
+foreach(t test_capture test_focus test_topo_dff)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_static)
   add_test(NAME ${t} COMMAND ${t} ${CMAKE_CURRENT_BINARY_DIR})
@@ -15,3 +15,7 @@ target_link_libraries(test_nn PRIVATE holoscope_static)
 add_test(NAME test_nn COMMAND test_nn)
 add_test(NAME test_nn_negative COMMAND test_nn --perturb)
 set_tests_properties(test_nn_negative PROPERTIES WILL_FAIL TRUE)
+
+# Depth from focus: reversed focus distances must fail the depth check.
+add_test(NAME test_topo_dff_negative COMMAND test_topo_dff --swap)
+set_tests_properties(test_topo_dff_negative PROPERTIES WILL_FAIL TRUE)

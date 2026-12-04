@@ -19,6 +19,7 @@ add_library(holoscope_static STATIC
   src/focus.cpp
   src/nn_model.cpp
   src/nn_cpu.cpp
+  src/topo_dff.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)
