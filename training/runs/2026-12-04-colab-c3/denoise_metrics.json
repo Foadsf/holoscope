@@ -1,0 +1,15 @@
+{
+ "task": "denoise",
+ "name": "hs_denoise_v1",
+ "sha256": "a22d120d53db49c0086f2bc79700680fdffa26d5a879a894fb291a1dc0f4c8b1",
+ "val_samples": 300,
+ "int_backend": "native core",
+ "psnr_db_baseline": 45.90961856842041,
+ "psnr_db_float": 46.18141323725383,
+ "psnr_db_int": 46.164166918658296,
+ "max_abs_float_minus_int_dn": 4.78961181640625,
+ "macs_per_pixel": 6368,
+ "radius": 4,
+ "parameters": 6388,
+ "label": "synthetic validation (simraw twin); not a phone measurement"
+}

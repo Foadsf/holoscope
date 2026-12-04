@@ -1,0 +1,9 @@
+cpu0 1456000 max 1456000
+cpu4 1807000 max 2158000
+/sys/class/devfreq/17000010.devfreq_mif 1540000 max 1794000
+/sys/class/devfreq/17000020.devfreq_int 267000 max 667000
+/sys/class/devfreq/17000030.devfreq_intcam 680000 max 690000
+/sys/class/devfreq/17000040.devfreq_disp 214000 max 533000
+/sys/class/devfreq/17000050.devfreq_cam 690000 max 690000
+gpu_clock 0
+78000 80000 75000 76000 58300 42400 

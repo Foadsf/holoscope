@@ -1,0 +1,36 @@
+{
+ "gate": "G-NN-LAT",
+ "value": {
+  "G-NN-LAT-1": {
+   "model": "hs_denoise_v1",
+   "model_sha256": "a22d120d53db49c0086f2bc79700680fdffa26d5a879a894fb291a1dc0f4c8b1",
+   "size": "2016x1512",
+   "runs": 5,
+   "cpu_median_ms": 1547.6,
+   "vulkan_median_ms": 1000.6,
+   "faster_ms": 1000.6,
+   "budget_ms": 2500,
+   "cpu_vs_vulkan_mismatches": 0,
+   "peak_rss_mb": 238.1,
+   "pass": true
+  },
+  "G-NN-LAT-2": {
+   "model": "hs_sr_v1",
+   "model_sha256": "e28e7b6c5d96efc600410d4f7bd74af0a444d4197935f83d044acddd74e8b71d",
+   "size": "4032x3024",
+   "runs": 5,
+   "cpu_median_ms": 2878.4,
+   "vulkan_median_ms": 1759.7,
+   "faster_ms": 1759.7,
+   "budget_ms": 10000,
+   "cpu_vs_vulkan_mismatches": 0,
+   "peak_rss_mb": 305.0,
+   "pass": true
+  }
+ },
+ "pass": true,
+ "thermal_state": "NOT cool: the phone did not fall below 45 C in 20 min of waiting (cooldown.txt), so the run started at 67-69 C on the CPU zones and ended at 78-80 C. Before the denoiser run the big cores ran at 1807 MHz (cap 2314 MHz) and the GPU at 455 MHz; after the SR run the big-core cap had dropped to 2158 MHz and the little-core cap to 1456 MHz (freq_*.txt). The numbers are therefore from a warm, partly throttled phone, which can only make them slower than a cool run.",
+ "device": "SM-N950F (Android 13, API 33), Exynos 8895, Mali-G71 (Vulkan 1.0.97); CPU runs pinned to the 4 big cores",
+ "binaries": "NDK arm64-v8a android-24 Release, NN engine sources identical to main b77914b",
+ "run": "2026-12-04 16:14-16:17, phone lock held, native binaries only"
+}

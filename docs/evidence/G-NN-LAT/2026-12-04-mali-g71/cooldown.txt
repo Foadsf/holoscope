@@ -1,0 +1,5 @@
+15:44:56 max CPU zone 61000
+15:47:18 max CPU zone 62000
+15:49:20 max CPU zone 61000
+16:01:34 max CPU zone 64000
+16:14:45 max CPU zone 67000

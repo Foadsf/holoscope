@@ -1,0 +1,15 @@
+{
+ "task": "sr",
+ "name": "hs_sr_v1",
+ "sha256": "e28e7b6c5d96efc600410d4f7bd74af0a444d4197935f83d044acddd74e8b71d",
+ "val_samples": 300,
+ "int_backend": "native core",
+ "psnr_db_baseline": 40.80214444796244,
+ "psnr_db_float": 43.071976318359376,
+ "psnr_db_int": 43.03348574267246,
+ "max_abs_float_minus_int_dn": 11.3792724609375,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic validation (simraw twin); not a phone measurement"
+}

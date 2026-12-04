@@ -22,6 +22,9 @@ holoscope-gate-live = "holoscope.gates.live:main"
 [tool.setuptools.packages.find]
 include = ["holoscope*"]
 
+[tool.setuptools.package-data]
+"holoscope.nn" = ["models/*.hsnn", "models/*.json"]
+
 [tool.pytest.ini_options]
 markers = ["twin: needs a running sim3d twin"]
 
