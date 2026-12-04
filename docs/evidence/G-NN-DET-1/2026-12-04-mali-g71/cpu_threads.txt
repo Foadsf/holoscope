@@ -1,0 +1,3 @@
+{"test":"nn_cpu_determinism","runs":736,"mismatches":0}
+test_nn: PASS
+exit=0
