@@ -10,7 +10,7 @@
 #if !defined(__ANDROID__)
 
 namespace gpubench {
-void bench_gles(const Options&, const ConvProblem&, const MergeProblem&, const SgmProblem&, const FocusProblem&,
+void bench_gles(const Options&, const ConvProblem&, const MergeProblem&, const std::vector<SgmProblem>&, const FocusProblem&,
                 std::vector<Timing>& out, std::map<std::string, std::string>&) {
     for (const char* k : {"conv", "merge", "sgm", "focus"}) {
         Timing t;
@@ -178,16 +178,20 @@ bool gl_ok(std::string* err, const char* where) {
 template <typename Fn>
 bool timed(const Options& o, Timing& t, Fn&& fn, std::string* err) {
     std::vector<double> a, b;
+    bool slow = false;  // over 1 s per run: skip the 3-repetition runs (kernel time not estimated)
     for (int i = 0; i <= o.repeat; ++i) {
         auto t0 = Clock::now();
         if (!fn(1, err)) return false;
-        if (i) a.push_back(ms_since(t0));
+        const double ms = ms_since(t0);
+        if (i) a.push_back(ms);
+        else slow = ms > 1000;
+        if (slow) continue;
         t0 = Clock::now();
         if (!fn(3, err)) return false;
         if (i) b.push_back(ms_since(t0));
     }
     t.e2e_ms = median(a);
-    t.kernel_ms = std::max(0.0, (median(b) - t.e2e_ms) / 2);
+    t.kernel_ms = slow ? -1 : std::max(0.0, (median(b) - t.e2e_ms) / 2);
     return true;
 }
 
@@ -198,7 +202,7 @@ bool has_ext(const std::string& list, const char* e) {
 
 }  // namespace
 
-void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const SgmProblem& sp,
+void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const std::vector<SgmProblem>& sps,
                 const FocusProblem& fp, std::vector<Timing>& out, std::map<std::string, std::string>& info) {
     std::string err;
     auto base = [&](const char* kernel, const char* variant) {
@@ -208,6 +212,8 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         t.variant = variant;
         return t;
     };
+    auto tr = [](const char* what) { std::fprintf(stderr, "gpubench: gles %s\n", what); };
+    tr("egl init");
     Egl egl;
     if (!egl.init()) {
         for (const char* k : {"conv", "merge", "sgm", "focus"}) {
@@ -217,6 +223,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         }
         return;
     }
+    tr("context current");
     const char* ren = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     const char* ver = reinterpret_cast<const char*>(glGetString(GL_VERSION));
     info["gles_renderer"] = ren ? ren : "";
@@ -249,6 +256,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         return;
     }
 
+    tr("conv");
     // ---- conv
     {
         Timing t = base("conv", "int");
@@ -294,6 +302,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
                 for (GLuint x : P) del({x});
                 return ok;
             };
+            tr("conv compiled");
             t.available = timed(o, t, run, &err);
             if (!t.available) {
                 t.note = err;
@@ -308,6 +317,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         out.push_back(t);
     }
 
+    tr("merge");
     // ---- merge
     {
         Timing t = base("merge", "int");
@@ -353,45 +363,90 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         out.push_back(t);
     }
 
-    // ---- sgm
+    tr("sgm");
+    // ---- sgm (hs-topo's shape): the Vulkan GLSL, one program per step.
     {
-        Timing t = base("sgm", "int");
-        GLuint prog = compile(to_es(holoscope_glsl::kBenchSgm, ""), &err);
-        std::vector<uint32_t> res(sp.cost.size() / 2);
-        if (!prog) {
-            t.note = err;
-        } else {
-            auto run = [&](int reps, std::string* e) {
-                GLuint c = ssbo(sp.cost.data(), sp.cost.size()), r = ssbo(nullptr, res.size() * 4, GL_DYNAMIC_COPY);
-                GLuint u = ubo({sp.w, sp.h, sp.p1, sp.p2});
-                glUseProgram(prog);
-                glBindBufferBase(GL_UNIFORM_BUFFER, 7, u);
-                glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, c);
-                glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, r);
-                for (int i = 0; i < reps; ++i) {
-                    glDispatchCompute(static_cast<GLuint>(sp.h), 1, 1);
-                    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
-                }
-                glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
-                bool ok = gl_ok(e, "sgm dispatch") && read_back(r, res.data(), res.size() * 4, e);
-                del({c, r, u});
-                return ok;
-            };
-            t.available = timed(o, t, run, &err);
-            if (!t.available) {
+        GLuint pc = compile(to_es(holoscope_glsl::kBenchSgmCensus, ""), &err);
+        GLuint pv = pc ? compile(to_es(holoscope_glsl::kBenchSgmCost, ""), &err) : 0;
+        GLuint pa = pv ? compile(to_es(holoscope_glsl::kBenchSgmAgg, ""), &err) : 0;
+        GLuint pw = pa ? compile(to_es(holoscope_glsl::kBenchSgmWta, ""), &err) : 0;
+        for (const auto& sp : sps) {
+            Timing t = base(sp.name.c_str(), "int");
+            const size_t wh = static_cast<size_t>(sp.w) * sp.h;
+            std::vector<uint32_t> lab(wh);
+            const GLuint groups = static_cast<GLuint>((wh + 63) / 64);
+            const GLuint gx = std::min<GLuint>(groups, 65535u), gy = (groups + gx - 1) / gx;
+            if (!pw) {
                 t.note = err;
             } else {
-                const std::vector<uint16_t> ref = ref_sgm(sp);
-                t.mismatches = 0;
-                for (size_t i = 0; i < ref.size(); ++i)
-                    t.mismatches += ref[i] != static_cast<uint16_t>(res[i / 2] >> ((i & 1) * 16));
-                t.exact = t.mismatches == 0;
+                auto run = [&](int reps, std::string* e) {
+                    GLuint img = ssbo(sp.luma.data(), sp.luma.size()),
+                           code = ssbo(nullptr, wh * (1 + sp.ns) * 4, GL_DYNAMIC_COPY),
+                           aff = ssbo(sp.aff.data(), sp.aff.size() * 4), cost = ssbo(nullptr, wh * sp.d, GL_DYNAMIC_COPY),
+                           S = ssbo(nullptr, wh * sp.d * 2, GL_DYNAMIC_COPY),
+                           st = ssbo(sp.starts.data(), sp.starts.size() * 4), lb = ssbo(nullptr, wh * 4, GL_DYNAMIC_COPY);
+                    std::vector<GLuint> u;
+                    bool ok = gl_ok(e, "sgm buffers");
+                    for (int r = 0; ok && r < reps; ++r) {
+                        glUseProgram(pc);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, img);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, code);
+                        for (int v = 0; v <= sp.ns; ++v) {
+                            u.push_back(ubo({sp.w, sp.h, v}));
+                            glBindBufferBase(GL_UNIFORM_BUFFER, 7, u.back());
+                            glDispatchCompute(static_cast<GLuint>((sp.w + 7) / 8), static_cast<GLuint>((sp.h + 7) / 8), 1);
+                        }
+                        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+                        glUseProgram(pv);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, code);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, aff);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, cost);
+                        u.push_back(ubo({sp.w, sp.h, sp.d, sp.ns}));
+                        glBindBufferBase(GL_UNIFORM_BUFFER, 7, u.back());
+                        glDispatchCompute(gx, gy, 1);
+                        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+                        glUseProgram(pa);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, cost);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, S);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, st);
+                        for (int k = 0; k < 8; ++k) {
+                            u.push_back(ubo({sp.w, sp.h, sp.d, kSgmDirs[k][0], kSgmDirs[k][1], sp.p1 + (o.perturb ? 5 : 0), sp.p2, k == 0 ? 1 : 0,
+                                             sp.start_off[k]}));
+                            glBindBufferBase(GL_UNIFORM_BUFFER, 7, u.back());
+                            glDispatchCompute(static_cast<GLuint>(sp.start_n[k]), 1, 1);
+                            glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+                        }
+                        glUseProgram(pw);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, S);
+                        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, lb);
+                        u.push_back(ubo({sp.w, sp.h, sp.d}));
+                        glBindBufferBase(GL_UNIFORM_BUFFER, 7, u.back());
+                        glDispatchCompute(gx, gy, 1);
+                        glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+                    }
+                    glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+                    ok = ok && gl_ok(e, "sgm dispatch") && read_back(lb, lab.data(), wh * 4, e);
+                    del({img, code, aff, cost, S, st, lb});
+                    for (GLuint x : u) del({x});
+                    return ok;
+                };
+                t.available = timed(o, t, run, &err);
+                if (!t.available) {
+                    t.note = err;
+                } else {
+                    t.mismatches = 0;
+                    for (size_t i = 0; i < wh; ++i) t.mismatches += sp.ref_labels[i] != lab[i];
+                    t.exact = t.mismatches == 0;
+                }
             }
-            glDeleteProgram(prog);
+            t.detail["volume_mb"] = std::to_string(wh * sp.d * 3 / 1000000);
+            out.push_back(t);
         }
-        out.push_back(t);
+        for (GLuint pr : {pc, pv, pa, pw})
+            if (pr) glDeleteProgram(pr);
     }
 
+    tr("focus");
     // ---- focus: copy (SSBO upload from the camera buffer's CPU mapping) and in-place texture reads.
     {
         const int tx = fp.w / fp.tile, ty = fp.h / fp.tile;
@@ -441,6 +496,7 @@ void bench_gles(const Options& o, const ConvProblem& cp, const MergeProblem& mp,
         auto targetTex = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(
             eglGetProcAddress("glEGLImageTargetTexture2DOES"));
         for (const bool external : {false, true}) {
+            tr(external ? "focus external texture" : "focus texture");
             Timing t = base("focus", external ? "zero-copy-external" : "zero-copy");
             if (!fp.cam) {
                 t.note = "no camera buffer";
