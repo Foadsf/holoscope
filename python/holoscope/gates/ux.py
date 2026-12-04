@@ -566,6 +566,8 @@ def judge_g11(run: Path) -> dict[str, Any]:
 
 WORLD_MAX_DEG = 5.0
 WORLD_MIN_NCC = 0.70
+WORLD_MIN_MARGIN = 0.2
+WORLD_STATES = tuple(f"pin{p}-{lk}" for p in ORIENT_ROTATIONS for lk in ("lockon", "lockoff")) + ("lock3",)
 
 
 def _square(x: np.ndarray) -> np.ndarray:
@@ -574,35 +576,77 @@ def _square(x: np.ndarray) -> np.ndarray:
     return x[y0:y0 + s, x0:x0 + s]
 
 
-def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90) -> dict[str, Any]:
-    """G-UX-11 world part. Transform: the card normal fitted from the photo's perspective (``holoscope.calib --pose``
-    output ``fit``) against gravity through the standard transform. Preview: the bench-state preview (bench.png and
-    bench.xml in ``run``) in phone coordinates against the photo turned clockwise by the sensor orientation; central
-    squares of the central 60 % are compared so all four quarter turns can be scored."""
+def _cw(v: tuple[float, float], deg: int) -> tuple[float, float]:
+    """A vector in image axes (x right, y down) after the image is turned clockwise by deg (a multiple of 90)."""
+    x, y = v
+    for _ in range((deg // 90) % 4):
+        x, y = -y, x
+    return x, y
+
+
+def to_device(v_cam: list[float], phi: int) -> np.ndarray:
+    """A camera-frame vector (x along photo pixels right, y down, z forward) in the device's natural frame (x right,
+    y up, z out of the screen), when the photo appears on the glass turned clockwise by phi."""
+    sx, sy = _cw((v_cam[0], v_cam[1]), phi)
+    return np.array([sx, -sy, -v_cam[2]], dtype=np.float64)
+
+
+def _angle(a: np.ndarray, b: np.ndarray) -> float:
+    c = float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def register(glass: np.ndarray, photo_sq: np.ndarray) -> dict[str, Any]:
+    """Turn phi (clockwise, degrees) that brings photo pixels onto the glass image: NCC per candidate."""
+    scores = {phi: ncc(glass, np.rot90(photo_sq, k=-(phi // 90))) for phi in ORIENT_ROTATIONS}
+    order = sorted(scores, key=lambda k: -scores[k] if scores[k] == scores[k] else 9)
+    best, second = order[0], order[1]
+    ok = scores[best] >= WORLD_MIN_NCC and scores[best] - scores[second] >= WORLD_MIN_MARGIN
+    return {"phi": best, "ok": ok, "ncc": {str(k): v for k, v in scores.items()}}
+
+
+def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90,
+                extra_turn: int = 0) -> dict[str, Any]:
+    """G-UX-11 world part: is the displayed preview a window onto the scene? For each state (screenshot + dump in
+    `run`) the preview, in the device's natural frame, is registered to the gravity photo; the photo's image-fitted
+    plane normal (`holoscope.calib --pose` output `fit`) is carried onto the glass by that turn and compared with the
+    photo's gravity in device coordinates. `extra_turn` turns every screenshot further (the negative control)."""
     f = json.loads(fit.read_text())
     fi = f.get("fit", f)
-    ang = float(fi["normal_vs_gravity_deg"])
-    xml = (run / "bench.xml").read_text(encoding="utf-8")
-    nodes, _ = parse_dump(xml)
-    rot = dump_rotation(xml) or 0
-    shot = read_screencap(run / "bench.png")
-    crop = preview_crop(shot, nodes)
-    if crop is None:
-        raise SystemExit("bench.xml has no preview area")
-    prev = _square(to_phone(crop, rot))
-    ph = np.rot90(read_screencap(photo), k=-(sensor_orientation // 90) % 4)
+    normal_cam = [float(v) for v in fi["image_down"]]
+    g_dev = to_device([float(v) for v in fi["gravity_down"]], sensor_orientation)  # the documented transform
+    ph = read_screencap(photo)
     h, w = ph.shape[:2]
-    ph = _square(ph[int(h * 0.2):int(h * 0.8), int(w * 0.2):int(w * 0.8)])
-    scores = {str(k * 90): ncc(np.rot90(prev, k=-k), ph) for k in range(4)}
-    best = max(scores, key=lambda k: scores[k])
-    verdicts = {"G-UX-11-world-transform": "PASS" if ang <= WORLD_MAX_DEG else "FAIL",
-                "G-UX-11-world-preview": "PASS" if best == "0" and scores["0"] >= WORLD_MIN_NCC else "FAIL",
-                "G-UX-11-world-upright": "PASS" if rot == 270 else "FAIL"}  # top along the phone's left side
-    return {"schema": "holoscope.gate/1", "gate": "G-UX-11-world", "verdicts": verdicts,
-            "transform": {"normal_vs_gravity_deg": ang, "max_deg": WORLD_MAX_DEG,
-                          "gravity_down": fi.get("gravity_down"), "image_down": fi.get("image_down")},
-            "preview": {"window_rotation": rot, "ncc_by_extra_turn": scores, "best": best, "min_ncc": WORLD_MIN_NCC,
-                        "sensor_orientation": sensor_orientation}}
+    ph_sq = _square(ph[int(h * 0.2):int(h * 0.8), int(w * 0.2):int(w * 0.8)])
+    log = json.loads((run / "g11.json").read_text()) if (run / "g11.json").exists() else {}
+    states: dict[str, Any] = {}
+    for key in WORLD_STATES:
+        if not (run / f"{key}.png").exists():
+            continue
+        xml = (run / f"{key}.xml").read_text(encoding="utf-8")
+        nodes, _ = parse_dump(xml)
+        rot = dump_rotation(xml) or 0
+        crop = preview_crop(read_screencap(run / f"{key}.png"), nodes)
+        if crop is None:
+            states[key] = {"pass": False, "error": "no preview area"}
+            continue
+        glass = _square(np.rot90(to_phone(crop, rot), k=-(extra_turn // 90)))
+        reg = register(glass, ph_sq)
+        ang = _angle(to_device(normal_cam, reg["phi"]), g_dev)
+        live = None
+        m = _ORIENT_LOG.search(((log.get("states") or {}).get(key) or {}).get("orient") or "")
+        if m:
+            live_down = -np.array([float(m.group(i)) for i in (1, 2, 3)])
+            live = {"photo_vs_live_gravity_deg": _angle(g_dev, live_down),
+                    "normal_vs_live_gravity_deg": _angle(to_device(normal_cam, reg["phi"]), live_down)}
+        states[key] = {"window_rotation": rot, "registration": reg, "normal_vs_gravity_deg": ang, "live": live,
+                       "pass": bool(reg["ok"] and ang <= WORLD_MAX_DEG)}
+    ok = bool(states) and all(s["pass"] for s in states.values())
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-11-world", "extra_turn": extra_turn,
+            "verdicts": {"G-UX-11-world": "PASS" if ok else "FAIL"},
+            "photo_fit": {"normal_vs_gravity_deg": fi.get("normal_vs_gravity_deg"), "image_down": normal_cam,
+                          "gravity_down": fi.get("gravity_down"), "gravity_device": g_dev.tolist()},
+            "max_deg": WORLD_MAX_DEG, "min_ncc": WORLD_MIN_NCC, "min_margin": WORLD_MIN_MARGIN, "states": states}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -613,9 +657,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g11", action="store_true", help="judge G-UX-11 (a g11 run directory)")
     ap.add_argument("--world", nargs=2, type=Path, metavar=("PHOTO", "FIT"),
                     help="judge the G-UX-11 world part: the gravity photo and its calib --pose output")
+    ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
     a = ap.parse_args(argv)
     if a.world:
-        res = judge_world(a.run, *a.world)
+        res = judge_world(a.run, *a.world, extra_turn=a.extra_turn)
     else:
         res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)
     js = json.dumps(res, indent=1)

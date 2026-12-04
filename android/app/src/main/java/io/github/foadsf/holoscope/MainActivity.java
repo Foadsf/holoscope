@@ -231,6 +231,17 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 : (sensorOrientation - displayDeg + 360) % 360;
     }
 
+    /**
+     * The turn the preview quad must still apply. Camera2 already sets the preview stream's buffer transform from
+     * SENSOR_ORIENTATION (upright in the device's natural orientation), and SurfaceTexture.getTransformMatrix carries
+     * it, so only the display rotation remains. Applying the full bufferRotation on top turned the picture twice (an
+     * extra 90° on the glass; G-UX-11 world part).
+     */
+    static int textureTurn(int sensorOrientation, boolean front, int displayDeg) {
+        return (bufferRotation(sensorOrientation, front, displayDeg)
+                - bufferRotation(sensorOrientation, front, 0) + 360) % 360;
+    }
+
     private void applyRotation() {
         int deg = displayDegrees();
         boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -241,10 +252,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         CameraCharacteristics cc = cam.characteristics();
         Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
         Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
-        int rot = bufferRotation(orient == null ? 90 : orient,
-                facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT, deg);
+        int so = orient == null ? 90 : orient;
+        boolean front = facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT;
+        int rot = bufferRotation(so, front, deg);  // raw buffer (photo pixels) to the display
         int w = cam.previewSize().getWidth(), h = cam.previewSize().getHeight();
-        renderer.setBufferGeometry(w, h, rot);
+        renderer.setBufferGeometry(w, h, rot, textureTurn(so, front, deg));
         screen.setImageGeometry(w, h, rot);
     }
 
