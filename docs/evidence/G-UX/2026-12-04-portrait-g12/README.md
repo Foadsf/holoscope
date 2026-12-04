@@ -11,6 +11,7 @@ Each run covers 11 states. Nine are G-UX-11's: pin 0/90/180/270° with the lock 
 | Thumbnail, zero turn best | FAIL in the 90/180/270 pins: the button turned with the labels | FAIL: room went dark | PASS, 0.90–0.91 | PASS, 0.93 | FAIL |
 | Gallery grid | PASS, 0.99 (after the first-cell fix) | FAIL: dark | PASS, 0.89 | PASS, 0.99 | FAIL |
 | Full-screen view | not captured | FAIL: dark | FAIL: best 0°, NCC 0.50 | **FAIL: best 0°, NCC 0.65** (next 0.18) | FAIL |
+| Full-screen against the grid's rendering of the same photo (orientation only; written after run4, before its first evaluation) | not captured | not judged (dark) | PASS: 0° 0.78, others ≤ 0.29 | **PASS: 0° 0.77, others ≤ 0.27** | FAIL |
 | Preview: G-UX-11 world part | PASS, 0.98, 1.64° | FAIL from pin270-lockoff on (dark) | FAIL: φ 90° everywhere, NCC 0.60 | **FAIL: φ 90° everywhere, 1.6°, NCC 0.45** | FAIL, 21.4° |
 
 Layout negative control: the same judge applied to run3 of G-UX-11, whose layout rotates, fails layout in 7 of its 11 states. Its unrotated thumbnail also matches best at 90° (0.81).
