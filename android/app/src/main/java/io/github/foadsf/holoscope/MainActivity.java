@@ -80,6 +80,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The manifest asks for fullSensor: the UI follows gravity whatever the system rotation lock says (a phone
+        // on a desk stand in landscape must not draw the UI sideways). The camera session survives a turn
+        // (configChanges); a crossfade hides the window relayout.
+        WindowManager.LayoutParams wlp = getWindow().getAttributes();
+        wlp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE;
+        getWindow().setAttributes(wlp);
         // Usable over the lock screen (adb runs on a PIN-locked phone; the keyguard itself stays untouched).
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -363,7 +369,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
         ImageGeometry g = screen.geometry();
-        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true);
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true,
+                g == null ? Float.NaN : Math.max(g.width, g.height));
     }
 
     // ---------------------------------------------------------------- MicroscopeScreen.Listener

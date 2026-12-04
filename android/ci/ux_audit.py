@@ -121,6 +121,85 @@ def haptics(adb: Adb, out: Path) -> None:
     for k in ("shutter", "focus_lock_manual", "focus_lock_search"):
         print(f"  haptics {k}: {log[k]['delay_s']}")  # type: ignore[index]
 
+def sensor_rotation(adb: Adb) -> tuple[int | None, list[str]]:
+    """Rotation the platform's orientation sensor proposes (dumpsys window), with the lines it came from."""
+    out = adb.sh("dumpsys window", check=False)
+    lines = [ln.strip() for ln in out.splitlines()
+             if re.search(r"mLastSensorRotation|mProposedRotation|mCurrentRotation|mSensorRotation", ln)]
+    for pat in (r"mLastSensorRotation=(-?\d)", r"mProposedRotation=(-?\d)", r"mSensorRotation=(-?\d)"):
+        m = re.search(pat, out)
+        if m and int(m.group(1)) >= 0:
+            return int(m.group(1)) * 90, lines
+    return None, lines
+
+
+def phone_stamp(adb: Adb) -> str:
+    """Phone time in logcat -T format."""
+    return adb.sh("date '+%m-%d %H:%M:%S.000'")
+
+
+def orientation_run(adb: Adb, out: Path, bench_s: int) -> None:
+    """G-UX-9: real gravity with the lock on and off, then four forced rotations; settings restored in finally."""
+    before = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+              "user_rotation": adb.sh("settings get system user_rotation", check=False),
+              "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+    log: dict[str, object] = {"settings_before": before, "sensor_rotation": {}, "sensor_lines": {}, "scale_bar": {}}
+    print("  settings before:", before)
+    try:
+        # A: lock on (portrait), real gravity.
+        adb.sh("cmd window user-rotation lock 0")
+        adb.sh(f"am force-stop {PKG}")
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        time.sleep(6)
+        t_base = phone_stamp(adb)
+        log["t_base"] = t_base
+        rot, lines = sensor_rotation(adb)
+        log["sensor_rotation"]["phys-lockon"], log["sensor_lines"]["phys-lockon"] = rot, lines  # type: ignore[index]
+        dump(adb, out, "phys-lockon")
+        if bench_s > 0:  # D: live rate in the stand's orientation, lock on
+            adb.sh(f"am start -n {PKG}/.MainActivity --es action live_bench --es run_id ux9-bench "
+                   f"--ei seconds {bench_s}")
+            time.sleep(bench_s + 6)
+            d = f"/sdcard/Android/data/{PKG}/files"
+            (out / "report_ux9-bench.json").write_bytes(adb.out(f"cat {d}/report_ux9-bench.json"))
+            (out / "live_ux9-bench.csv").write_bytes(adb.out(f"cat {d}/live_ux9-bench.csv"))
+        # A: lock off.
+        adb.sh("cmd window user-rotation free")
+        time.sleep(4)
+        rot, lines = sensor_rotation(adb)
+        log["sensor_rotation"]["phys-lockoff"], log["sensor_lines"]["phys-lockoff"] = rot, lines  # type: ignore[index]
+        dump(adb, out, "phys-lockoff")
+        # B: four forced rotations.
+        adb.sh("cmd window fixed-to-user-rotation enabled")
+        for r in (0, 90, 180, 270):
+            t = phone_stamp(adb)
+            adb.sh(f"cmd window user-rotation lock {r // 90}")
+            time.sleep(5)
+            dump(adb, out, f"rot-{r}")
+            sb = [ln for ln in adb.sh(f"logcat -d -s holoscope.ui -T '{t}'", check=False).splitlines()
+                  if "scale_bar" in ln]
+            log["scale_bar"][f"rot-{r}"] = sb[-1].strip() if sb else None  # type: ignore[index]
+        # C: no activity recreate, no camera reopen since the app started.
+        ev = adb.sh(f"logcat -b events -d -T '{t_base}'", check=False)
+        log["new_activity_creates"] = sum(1 for ln in ev.splitlines() if "am_create_activity" in ln and PKG in ln)
+        app = adb.sh(f"logcat -d -s holoscope -T '{t_base}'", check=False)
+        log["new_camera_opens"] = sum(1 for ln in app.splitlines() if " opened " in ln or ln.rstrip().endswith("opened"))
+        log["opened_lines"] = [ln for ln in app.splitlines() if "opened" in ln]
+    finally:
+        fixed = before["fixed_to_user_rotation"].strip().lower()
+        adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
+               check=False)
+        if before["accelerometer_rotation"].strip() == "1":
+            adb.sh("cmd window user-rotation free", check=False)
+        else:
+            adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
+        log["settings_after"] = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+                                 "user_rotation": adb.sh("settings get system user_rotation", check=False),
+                                 "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+        print("  settings after:", log["settings_after"])
+        (out / "orient.json").write_text(json.dumps(log, indent=1) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -129,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--orientations", default="portrait,landscape")
     ap.add_argument("--haptics", action="store_true", help="G-UX-8: shutter tap and focus lock, read dumpsys vibrator")
     ap.add_argument("--gallery", action="store_true", help="screenshot of the gallery after the captures")
+    ap.add_argument("--orientation", action="store_true", help="G-UX-9 only: lock on/off and four forced rotations")
+    ap.add_argument("--bench-s", type=int, default=60, help="G-UX-9 D live bench length (0 = skip)")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -140,6 +221,9 @@ def main(argv: list[str] | None = None) -> int:
             "font_scale": adb.sh("settings get system font_scale", check=False),
             "haptic_feedback_enabled": adb.sh("settings get system haptic_feedback_enabled", check=False)}
     (a.out / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    if a.orientation:
+        orientation_run(adb, a.out, a.bench_s)
+        return 0
     try:
         for o in a.orientations.split(","):
             print(f"== {o}")

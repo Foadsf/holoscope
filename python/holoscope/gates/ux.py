@@ -301,12 +301,145 @@ def judge_dir(run: Path) -> dict[str, Any]:
             "states": states}
 
 
+# ---------------------------------------------------------------------------------------------------------- G-UX-9
+
+ORIENT_ROTATIONS = (0, 90, 180, 270)
+GESTURE_DESC = "Drag up or down to focus"
+NCC_MIN, FOV_TOL = 0.90, 0.03
+_SCALE_LOG = re.compile(r"scale_bar um=([\d.]+) px=([\d.]+) image_long_px=([\d.]+)")
+_UMPX = re.compile(r"([\d.]+) µm/px")
+
+
+def dump_rotation(text: str) -> int | None:
+    m = re.search(r'<hierarchy[^>]*rotation="(\d)"', text)
+    return int(m.group(1)) * 90 if m else None
+
+
+def preview_crop(img: np.ndarray, nodes: list[Node], aspect: float = 4 / 3, frac: float = 0.6) -> np.ndarray | None:
+    """Central `frac` of the displayed preview: the image fitted (letterboxed) in the gesture layer's bounds."""
+    area = [n for n in nodes if n.desc.startswith(GESTURE_DESC)]
+    if not area:
+        return None
+    x0, y0, x1, y1 = area[0].bounds
+    w, h = x1 - x0, y1 - y0
+    iw, ih = (w, w / aspect) if w >= h else (h / aspect, h)
+    s = min(w / iw, h / ih)
+    iw, ih = iw * s, ih * s
+    cx, cy = x0 + w / 2, y0 + h / 2
+    return img[int(cy - ih * frac / 2):int(cy + ih * frac / 2), int(cx - iw * frac / 2):int(cx + iw * frac / 2)]
+
+
+def to_phone(img: np.ndarray, display_rot: int) -> np.ndarray:
+    """A screenshot (display coordinates) turned clockwise by the display rotation, i.e. into phone coordinates."""
+    return np.rot90(img, k=-(display_rot // 90) % 4)
+
+
+def ncc(a: np.ndarray, b: np.ndarray) -> float:
+    """Normalised cross-correlation of two crops, compared as 96 x 72 (or 72 x 96) grey images."""
+    def prep(x: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+        g = x.astype(np.float64) @ np.array([0.299, 0.587, 0.114]) if x.ndim == 3 else x.astype(np.float64)
+        # block-average resize without OpenCV
+        ys = np.linspace(0, g.shape[0], shape[0] + 1).astype(int)
+        xs = np.linspace(0, g.shape[1], shape[1] + 1).astype(int)
+        out = np.array([[g[ys[i]:max(ys[i + 1], ys[i] + 1), xs[j]:max(xs[j + 1], xs[j] + 1)].mean() for j in range(shape[1])]
+                        for i in range(shape[0])])
+        return out - out.mean()
+    if (a.shape[0] >= a.shape[1]) != (b.shape[0] >= b.shape[1]):
+        return float("nan")
+    shape = (96, 72) if a.shape[0] >= a.shape[1] else (72, 96)
+    pa, pb = prep(a, shape), prep(b, shape)
+    den = float(np.sqrt((pa * pa).sum() * (pb * pb).sum()))
+    return float((pa * pb).sum() / den) if den > 0 else float("nan")
+
+
+def judge_orientation(run: Path) -> dict[str, Any]:
+    """G-UX-9 from rot-<deg>.xml/.png (forced rotations), phys-lockon / phys-lockoff (real gravity) and orient.json."""
+    meta = json.loads((run / "meta.json").read_text())
+    orient = json.loads((run / "orient.json").read_text())
+    density = float(meta["density"])
+    states: dict[str, dict[str, Any]] = {}
+    crops: dict[int, np.ndarray] = {}
+    for key in [f"rot-{r}" for r in ORIENT_ROTATIONS] + ["phys-lockon", "phys-lockoff"]:
+        xml = run / f"{key}.xml"
+        if not xml.exists():
+            states[key] = {"missing": True, "pass": False}
+            continue
+        text = xml.read_text(encoding="utf-8")
+        nodes, screen = parse_dump(text)
+        png = xml.with_suffix(".png")
+        img = read_screencap(png) if png.exists() else None
+        st = judge_state(nodes, screen, density, img)
+        rot = dump_rotation(text)
+        tabs = mode_tabs(nodes, screen)
+        sideways = [n.text for n in nodes if n.text.strip() and "\n" not in n.text and n.h > n.w]
+        umpx = [float(m.group(1)) for n in nodes for m in [_UMPX.search(n.text)] if m]
+        res: dict[str, Any] = {
+            "window_rotation": rot, "small_targets": st["small_targets"], "unlabeled": st["unlabeled"],
+            "offscreen": st["offscreen"], "overlaps": st["overlaps"], "modes_on_screen": sum(1 for b in tabs.values() if b),
+            "sideways_text": sideways, "um_per_px_readout": umpx[0] if umpx else None,
+        }
+        ok = not (st["small_targets"] or st["unlabeled"] or st["offscreen"] or st["overlaps"] or sideways) \
+            and res["modes_on_screen"] == len(MODES)
+        if key.startswith("rot-"):
+            want = int(key[4:])
+            res["rotation_ok"] = rot == want
+            ok = ok and rot == want
+            if img is not None and rot is not None:
+                c = preview_crop(img, nodes)
+                if c is not None:
+                    crops[want] = to_phone(c, rot)
+            line = orient.get("scale_bar", {}).get(key)
+            m = _SCALE_LOG.search(line or "")
+            res["scale_bar_log"] = line
+            res["fov_um"] = float(m.group(1)) / float(m.group(2)) * float(m.group(3)) if m else None
+        else:
+            want = orient.get("sensor_rotation", {}).get(key)
+            res["sensor_rotation"] = want
+            res["rotation_ok"] = want is not None and rot == want
+            ok = ok and res["rotation_ok"]
+        res["pass_layout"] = ok
+        states[key] = res
+    # Preview upright (vs rotation 0) and field of view (vs rotation 0).
+    ref = crops.get(0)
+    fov0 = states.get("rot-0", {}).get("fov_um")
+    um0 = states.get("rot-0", {}).get("um_per_px_readout")
+    for r in ORIENT_ROTATIONS:
+        st = states[f"rot-{r}"]
+        if st.get("missing"):
+            continue
+        if ref is not None and r in crops:
+            # Candidates: the crop at this rotation turned by each extra quarter turn; the expected one is k = 0.
+            scores = {k * 90: ncc(np.rot90(crops[r], k=-k), ref) for k in range(4)}
+            best = max(scores, key=lambda k: -1 if scores[k] != scores[k] else scores[k])
+            st["ncc"] = scores[0]
+            st["ncc_by_extra_turn"] = scores
+            st["preview_ok"] = scores[0] >= NCC_MIN and best == 0
+        else:
+            st["preview_ok"] = False
+        fov = st.get("fov_um")
+        st["fov_ok"] = bool(fov and fov0 and abs(fov / fov0 - 1) <= FOV_TOL)
+        um = st.get("um_per_px_readout")
+        st["um_per_px_ok"] = bool(um and um0 and abs(um / um0 - 1) <= FOV_TOL)
+        st["pass"] = st["pass_layout"] and st["preview_ok"] and st["fov_ok"] and st["um_per_px_ok"]
+    for k in ("phys-lockon", "phys-lockoff"):
+        if not states[k].get("missing"):
+            states[k]["pass"] = states[k]["pass_layout"]
+    a = all(states[k].get("pass") for k in ("phys-lockon", "phys-lockoff"))
+    b = all(states[f"rot-{r}"].get("pass") for r in ORIENT_ROTATIONS)
+    c = orient.get("new_activity_creates") == 0 and orient.get("new_camera_opens") == 0
+    verdicts = {"G-UX-9-A": "PASS" if a else "FAIL", "G-UX-9-B": "PASS" if b else "FAIL",
+                "G-UX-9-C": "PASS" if c else "FAIL"}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-9", "verdicts": verdicts, "states": states,
+            "restart": {k: orient.get(k) for k in ("new_activity_creates", "new_camera_opens")},
+            "settings_before": orient.get("settings_before"), "settings_after": orient.get("settings_after")}
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--orientation", action="store_true", help="judge G-UX-9 (an orientation run directory)")
     a = ap.parse_args(argv)
-    res = judge_dir(a.run)
+    res = judge_orientation(a.run) if a.orientation else judge_dir(a.run)
     js = json.dumps(res, indent=1)
     if a.out:
         a.out.write_text(js + "\n")

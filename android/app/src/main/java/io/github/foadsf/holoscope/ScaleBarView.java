@@ -20,6 +20,8 @@ final class ScaleBarView extends View {
     private final RectF r = new RectF();
     private double umPerScreenPx = Double.NaN;
     private boolean approximate = true;
+    private float imageLongPx = Float.NaN;
+    private String lastLog = "";
 
     ScaleBarView(Context c) {
         super(c);
@@ -33,10 +35,13 @@ final class ScaleBarView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    void set(double umPerScreenPx, boolean approximate) {
-        if (umPerScreenPx == this.umPerScreenPx && approximate == this.approximate) return;
+    /** imageLongPx: the displayed image's long side on screen, for the G-UX-9 log line only. */
+    void set(double umPerScreenPx, boolean approximate, float imageLongPx) {
+        if (umPerScreenPx == this.umPerScreenPx && approximate == this.approximate && imageLongPx == this.imageLongPx)
+            return;
         this.umPerScreenPx = umPerScreenPx;
         this.approximate = approximate;
+        this.imageLongPx = imageLongPx;
         postInvalidate();
     }
 
@@ -70,6 +75,13 @@ final class ScaleBarView extends View {
         c.drawLine(x0, yBar - 5 * d, x0, yBar + 2 * d, bar);
         c.drawLine(x0 + len, yBar - 5 * d, x0 + len, yBar + 2 * d, bar);
         c.drawText(lbl, x0, yText, text);
+        // G-UX-9: what was drawn, once per visible change (bar px rounded), so a judge can check the field of view.
+        String log = String.format(java.util.Locale.US, "scale_bar um=%.1f px=%.0f image_long_px=%.0f view=%dx%d",
+                um, len, imageLongPx, getWidth(), getHeight());
+        if (!log.equals(lastLog)) {
+            lastLog = log;
+            android.util.Log.i("holoscope.ui", log);
+        }
         String desc = "Scale bar " + lbl;
         if (!desc.contentEquals(getContentDescription() == null ? "" : getContentDescription()))
             setContentDescription(desc);

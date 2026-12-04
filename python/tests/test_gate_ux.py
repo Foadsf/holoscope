@@ -110,3 +110,15 @@ def test_mode_tab_too_small_fails(tmp_path: Path) -> None:
     (tmp_path / "meta.json").write_text(json.dumps({"density": 480}))
     (tmp_path / "live_portrait.xml").write_text(dump(live_nodes(tab_h=120)))  # 40 dp tall
     assert ux.judge_dir(tmp_path)["verdicts"]["G-UX-1"] == "FAIL"
+
+
+def test_orientation_helpers() -> None:
+    rng = np.random.default_rng(2)
+    phone = rng.integers(0, 256, (90, 60, 3), dtype=np.uint8)
+    for r in (0, 90, 180, 270):
+        shown = np.rot90(phone, k=r // 90)  # what the display shows when the graphics turn by r
+        assert np.array_equal(ux.to_phone(shown, r), phone)
+    assert ux.ncc(phone, phone) > 0.999
+    assert ux.ncc(phone, np.rot90(phone, 2)) < 0.5
+    assert ux.ncc(phone, np.rot90(phone)) != ux.ncc(phone, np.rot90(phone))  # NaN: aspect differs
+    assert ux.dump_rotation('<hierarchy rotation="3"><node/></hierarchy>') == 270
