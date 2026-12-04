@@ -1,0 +1,10 @@
+adb -s <phone> install -r app-debug.apk        # build of commit 2e0e1f8
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id e2raw1 --ei n 8    # also e2raw2..e2raw5
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id e2snrA --ei n 8 --ef focus_d 0 --ei exposure_us 20000 --ei iso 160    # and e2snrB
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id e2afmove --ei n 8
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id e2dark --ei n 8 --ef focus_d 8.5 --ei exposure_us 100 --ei iso 100
+adb -s <phone> pull /sdcard/Android/data/io.github.foadsf.holoscope/files/<each file of these runs> runs/
+python -m holoscope.gates.raw runs --runs e2raw1 e2raw2 e2raw3 e2raw4 e2raw5 --snr e2snrA e2snrB --out gate_raw.json
+python -m holoscope.gates.raw runs --runs e2snrA e2snrB e2afmove e2dark --out gate_raw_other.json
+python dark_stats.py runs e2dark dark_stats.json
+(the 81 DNGs, 24 MB each, are not committed; the reports hold every per-frame number the gates use)

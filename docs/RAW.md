@@ -35,4 +35,4 @@ Measured on the SM-N950F (camera 0, 4032 × 3024, GRBG, white 1023), and built i
 - **Uncached buffers.** Camera buffers are mapped uncached for the CPU, where 2-byte reads each cost a bus transaction: writing one DNG took 1.9 s, the merge 2.2 s, and a 640 × 480 focus score 36 ms. Every reader of camera memory now copies whole rows first (one `memcpy` per row): 92 ms per DNG, 0.2 s for the merge.
 - **Camera thread.** The focus and exposure statistics of the analysis stream ran on the camera thread and, at 36 ms a frame, left it no idle time: capture results and the burst request waited behind them (0.25 s). They now run on their own thread; the camera thread spends under 1 ms per callback.
 
-With these, eight frames come 33.3 ms apart, the last is received 0.3 s after the shutter, and all files are written 1.3 s after it.
+With these, eight frames come 33.3 ms apart, the last is received 0.3 s after the shutter, and all files are written 1.3–1.5 s after it ([evidence](evidence/G-RAW/2026-12-04-cam0-4032x3024-burst8/)).

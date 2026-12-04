@@ -1,0 +1,30 @@
+{
+ "gate": "G-TIME-4",
+ "threshold": {
+  "capture_ms_max": 500.0,
+  "result_ms_max": 5000.0
+ },
+ "value": {
+  "capture_ms": [
+   328.9,
+   295.6,
+   310,
+   308.8,
+   328.2
+  ],
+  "result_ms": [
+   1484.9,
+   1364.3,
+   1356.6,
+   1341.1,
+   1383.2
+  ],
+  "capture_max": 328.9,
+  "result_max": 1484.9
+ },
+ "pass": true,
+ "commit": "2e0e1f8",
+ "device": "SM-N950F (Android 13, API 33), camera 0",
+ "truth": "SystemClock.elapsedRealtimeNanos at the burst request (shutter), when the last frame's image and capture result have both reached the app, and after the 8 DNGs and the merge are closed",
+ "truth_uncertainty": "< 1 ms"
+}

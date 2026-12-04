@@ -1,0 +1,74 @@
+{
+ "run": "e2dark",
+ "exposure_ns": 100000,
+ "iso": 100,
+ "black_level_reported": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "black_level_source": "static",
+ "files": {
+  "raw_e2dark_00.dng": {
+   "00": {
+    "mean_dn": 0.9544,
+    "median_dn": 0.0,
+    "std_dn": 1.329,
+    "zero_fraction": 0.507,
+    "p99_dn": 5.0
+   },
+   "01": {
+    "mean_dn": 0.7681,
+    "median_dn": 0.0,
+    "std_dn": 1.1626,
+    "zero_fraction": 0.5646,
+    "p99_dn": 5.0
+   },
+   "10": {
+    "mean_dn": 0.7215,
+    "median_dn": 0.0,
+    "std_dn": 1.1072,
+    "zero_fraction": 0.5789,
+    "p99_dn": 5.0
+   },
+   "11": {
+    "mean_dn": 0.957,
+    "median_dn": 0.0,
+    "std_dn": 1.3192,
+    "zero_fraction": 0.5039,
+    "p99_dn": 5.0
+   }
+  },
+  "rawmerge_e2dark.dng": {
+   "00": {
+    "mean_dn": 0.9585,
+    "median_dn": 0.875,
+    "std_dn": 0.687,
+    "zero_fraction": 0.0216,
+    "p99_dn": 3.0
+   },
+   "01": {
+    "mean_dn": 0.7677,
+    "median_dn": 0.625,
+    "std_dn": 0.5286,
+    "zero_fraction": 0.0249,
+    "p99_dn": 2.375
+   },
+   "10": {
+    "mean_dn": 0.7252,
+    "median_dn": 0.625,
+    "std_dn": 0.4753,
+    "zero_fraction": 0.0271,
+    "p99_dn": 2.125
+   },
+   "11": {
+    "mean_dn": 0.9577,
+    "median_dn": 0.875,
+    "std_dn": 0.673,
+    "zero_fraction": 0.0204,
+    "p99_dn": 2.875
+   }
+  }
+ }
+}

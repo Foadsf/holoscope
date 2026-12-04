@@ -1,0 +1,62 @@
+{
+ "gate": "G-RAW",
+ "threshold": {
+  "G-RAW-1": "consecutive sensor timestamps <= 1.2 x min frame duration (33.33 ms -> 40.0 ms); exposure as requested (0.1 %), sensitivity exactly",
+  "G-RAW-2": "every DNG opens in LibRaw with the report's CFA, black, white, AsShotNeutral, matrices and orientation",
+  "G-RAW-3": {
+   "gain_min": 2.4041630560342617,
+   "rule": "0.85 sqrt(8)"
+  }
+ },
+ "value": {
+  "G-RAW-1": {
+   "bursts": 9,
+   "interval_max_ms": 33.330577,
+   "interval_min_ms": 33.26273,
+   "frames_with_other_settings": 0
+  },
+  "G-RAW-2": {
+   "dngs": 81,
+   "passed": 81
+  },
+  "G-RAW-3": {
+   "gain_per_channel": [
+    2.8208,
+    2.8232,
+    2.8193,
+    2.8192
+   ],
+   "gain_min": 2.8192,
+   "signal_dn": [
+    345.6,
+    218.8,
+    194.0,
+    345.2
+   ]
+  },
+  "black_level": {
+   "reported": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "source": "static",
+   "dark_frame_zero_fraction": [
+    0.507,
+    0.5646,
+    0.5789,
+    0.5039
+   ]
+  }
+ },
+ "pass": {
+  "G-RAW-1": true,
+  "G-RAW-2": true,
+  "G-RAW-3": true
+ },
+ "commit": "2e0e1f8",
+ "device": "SM-N950F (Android 13, API 33), camera 0, 4032x3024 RAW_SENSOR GRBG, white 1023",
+ "truth": "G-RAW-1: sensor timestamps (SENSOR_INFO_TIMESTAMP_SOURCE REALTIME) and capture results; G-RAW-2: the report's camera characteristics and capture results, LibRaw 0.22.2 via rawpy 0.28.0 and the file's own tags; G-RAW-3: temporal differences of two independent bursts of the same static, defocused scene (focus 0 D, 20 ms, ISO 160) in the central half of the frame",
+ "truth_uncertainty": "G-RAW-3 gain: statistical, about 0.1 % for 1.5 M samples per channel; vibration (accelerometer std <= 0.026 m/s^2 in both bursts) adds motion to the differences, which can only lower the measured gain"
+}

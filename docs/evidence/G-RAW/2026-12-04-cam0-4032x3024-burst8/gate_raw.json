@@ -1,0 +1,837 @@
+{
+ "schema": "holoscope.gate/1",
+ "runs": {
+  "e2raw1": {
+   "status": "ok",
+   "G-RAW-1": {
+    "frames": 8,
+    "min_frame_duration_ms": 33.33176,
+    "limit_ms": 39.998112,
+    "interval_max_ms": 33.320115,
+    "interval_min_ms": 33.288,
+    "frames_with_other_settings": [],
+    "pass": true
+   },
+   "G-TIME-4": {
+    "capture_ms": 328.9,
+    "result_ms": 1484.9,
+    "capture_limit_ms": 500.0,
+    "result_limit_ms": 5000.0,
+    "pass": true
+   },
+   "G-RAW-2": [
+    {
+     "file": "raw_e2raw1_00.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_01.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_02.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_03.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_04.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_05.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_06.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw1_07.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "rawmerge_e2raw1.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "e2raw2": {
+   "status": "ok",
+   "G-RAW-1": {
+    "frames": 8,
+    "min_frame_duration_ms": 33.33176,
+    "limit_ms": 39.998112,
+    "interval_max_ms": 33.314539,
+    "interval_min_ms": 33.26273,
+    "frames_with_other_settings": [],
+    "pass": true
+   },
+   "G-TIME-4": {
+    "capture_ms": 295.6,
+    "result_ms": 1364.3,
+    "capture_limit_ms": 500.0,
+    "result_limit_ms": 5000.0,
+    "pass": true
+   },
+   "G-RAW-2": [
+    {
+     "file": "raw_e2raw2_00.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_01.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_02.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_03.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_04.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_05.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_06.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw2_07.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "rawmerge_e2raw2.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "e2raw3": {
+   "status": "ok",
+   "G-RAW-1": {
+    "frames": 8,
+    "min_frame_duration_ms": 33.33176,
+    "limit_ms": 39.998112,
+    "interval_max_ms": 33.315269,
+    "interval_min_ms": 33.297,
+    "frames_with_other_settings": [],
+    "pass": true
+   },
+   "G-TIME-4": {
+    "capture_ms": 310,
+    "result_ms": 1356.6,
+    "capture_limit_ms": 500.0,
+    "result_limit_ms": 5000.0,
+    "pass": true
+   },
+   "G-RAW-2": [
+    {
+     "file": "raw_e2raw3_00.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_01.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_02.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_03.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_04.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_05.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_06.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw3_07.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "rawmerge_e2raw3.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "e2raw4": {
+   "status": "ok",
+   "G-RAW-1": {
+    "frames": 8,
+    "min_frame_duration_ms": 33.33176,
+    "limit_ms": 39.998112,
+    "interval_max_ms": 33.330577,
+    "interval_min_ms": 33.277923,
+    "frames_with_other_settings": [],
+    "pass": true
+   },
+   "G-TIME-4": {
+    "capture_ms": 308.8,
+    "result_ms": 1341.1,
+    "capture_limit_ms": 500.0,
+    "result_limit_ms": 5000.0,
+    "pass": true
+   },
+   "G-RAW-2": [
+    {
+     "file": "raw_e2raw4_00.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_01.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_02.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_03.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_04.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_05.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_06.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw4_07.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "rawmerge_e2raw4.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "e2raw5": {
+   "status": "ok",
+   "G-RAW-1": {
+    "frames": 8,
+    "min_frame_duration_ms": 33.33176,
+    "limit_ms": 39.998112,
+    "interval_max_ms": 33.315077,
+    "interval_min_ms": 33.297808,
+    "frames_with_other_settings": [],
+    "pass": true
+   },
+   "G-TIME-4": {
+    "capture_ms": 328.2,
+    "result_ms": 1383.2,
+    "capture_limit_ms": 500.0,
+    "result_limit_ms": 5000.0,
+    "pass": true
+   },
+   "G-RAW-2": [
+    {
+     "file": "raw_e2raw5_00.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_01.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_02.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_03.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_04.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_05.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_06.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "raw_e2raw5_07.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    },
+    {
+     "file": "rawmerge_e2raw5.dng",
+     "checks": {
+      "opens": true,
+      "cfa": true,
+      "black_level": true,
+      "white_level": true,
+      "as_shot_neutral": true,
+      "orientation": true,
+      "color_matrices": true,
+      "libraw_uses_matrix": true,
+      "black_level_tag": true
+     },
+     "pass": true
+    }
+   ],
+   "pass": true
+  }
+ },
+ "G-RAW-3": {
+  "n": 8,
+  "roi": [
+   1008,
+   756,
+   3024,
+   2268
+  ],
+  "channels": [
+   {
+    "channel": 0,
+    "mean_dn": 345.63137295813385,
+    "noise_single_dn": 14.07346571746575,
+    "noise_merged_dn": 4.989257551990138,
+    "gain": 2.8207535030642106
+   },
+   {
+    "channel": 1,
+    "mean_dn": 218.80048566494497,
+    "noise_single_dn": 11.22467258950625,
+    "noise_merged_dn": 3.975857580697741,
+    "gain": 2.8232079146900384
+   },
+   {
+    "channel": 2,
+    "mean_dn": 194.03564276790962,
+    "noise_single_dn": 10.556435291632207,
+    "noise_merged_dn": 3.744300898238934,
+    "gain": 2.819334123653695
+   },
+   {
+    "channel": 3,
+    "mean_dn": 345.2192571858991,
+    "noise_single_dn": 14.059212988308753,
+    "noise_merged_dn": 4.986908676001095,
+    "gain": 2.8192240728142957
+   }
+  ],
+  "gain_min": 2.8192240728142957,
+  "threshold": 2.4041630560342617,
+  "pass": true,
+  "runs": [
+   "e2snrA",
+   "e2snrB"
+  ]
+ },
+ "pass": true
+}
