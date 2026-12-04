@@ -1,0 +1,404 @@
+{
+ "schema": "holoscope.device\/1",
+ "manufacturer": "samsung",
+ "model": "SM-N950F",
+ "device": "greatlte",
+ "sdk": 33,
+ "release": "13",
+ "abis": [
+  "arm64-v8a",
+  "armeabi-v7a",
+  "armeabi"
+ ],
+ "cores": 8,
+ "cameras": {
+  "0": {
+   "id": "0",
+   "facing": "back",
+   "hardware_level": 2,
+   "capabilities": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    9
+   ],
+   "manual_sensor": true,
+   "raw": true,
+   "per_frame_control": true,
+   "focal_length_mm": 4.300000190734863,
+   "aperture": 1.7000000476837158,
+   "min_focus_diopters": 10,
+   "hyperfocal_diopters": 0.2777778,
+   "focus_calibration": "calibrated",
+   "sensor_mm": [
+    5.644999980926514,
+    4.234000205993652
+   ],
+   "pixel_array": [
+    4032,
+    3024
+   ],
+   "active_array": [
+    0,
+    0,
+    4032,
+    3024
+   ],
+   "pixel_pitch_um": 1.4000495984440757,
+   "sensor_orientation": 90,
+   "timestamp_source": "realtime",
+   "exposure_ns": [
+    60000,
+    100000000
+   ],
+   "iso": [
+    50,
+    1250
+   ],
+   "max_frame_duration_ns": 142857142,
+   "cfa": 1,
+   "white_level": 1023,
+   "black_level_pattern": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "color_matrix1": [
+    0.6748046875,
+    -0.0888671875,
+    -0.1123046875,
+    -0.50390625,
+    1.40625,
+    0.0673828125,
+    -0.2197265625,
+    0.4951171875,
+    0.4833984375
+   ],
+   "color_matrix2": [
+    1.24609375,
+    -0.517578125,
+    -0.1650390625,
+    -0.4130859375,
+    1.412109375,
+    0.1162109375,
+    -0.0654296875,
+    0.322265625,
+    0.693359375
+   ],
+   "forward_matrix1": [
+    0.7158203125,
+    0.0234375,
+    0.2255859375,
+    0.2578125,
+    0.7421875,
+    0,
+    0.044921875,
+    -0.56640625,
+    1.3466796875
+   ],
+   "forward_matrix2": [
+    0.60546875,
+    0.091796875,
+    0.2666015625,
+    0.150390625,
+    0.8369140625,
+    0.013671875,
+    -0.0576171875,
+    -0.90625,
+    1.7890625
+   ],
+   "calibration_transform1": [
+    0.9892578125,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "reference_illuminant1": 21,
+   "reference_illuminant2": 17,
+   "ois": true,
+   "flash": true,
+   "torch_strength_levels": 1,
+   "max_digital_zoom": 10,
+   "intrinsics_published": false,
+   "yuv_max": [
+    4032,
+    3024
+   ],
+   "raw_max": [
+    4032,
+    3024
+   ],
+   "jpeg_max": [
+    4032,
+    3024
+   ]
+  },
+  "1": {
+   "id": "1",
+   "facing": "front",
+   "hardware_level": 1,
+   "capabilities": [
+    0,
+    4,
+    6
+   ],
+   "manual_sensor": false,
+   "raw": false,
+   "per_frame_control": true,
+   "focal_length_mm": 2.950000047683716,
+   "aperture": 1.7000000476837158,
+   "min_focus_diopters": 10,
+   "hyperfocal_diopters": 0,
+   "focus_calibration": "calibrated",
+   "sensor_mm": [
+    4.001999855041504,
+    3.00600004196167
+   ],
+   "pixel_array": [
+    3264,
+    2448
+   ],
+   "active_array": [
+    0,
+    0,
+    3264,
+    2448
+   ],
+   "pixel_pitch_um": 1.2261028967651666,
+   "sensor_orientation": 270,
+   "timestamp_source": "realtime",
+   "exposure_ns": [
+    60000,
+    100000000
+   ],
+   "iso": [
+    50,
+    1250
+   ],
+   "max_frame_duration_ns": 142857142,
+   "cfa": 0,
+   "white_level": 1023,
+   "black_level_pattern": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "color_matrix1": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "color_matrix2": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "forward_matrix1": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "forward_matrix2": [
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "calibration_transform1": [
+    0.9892578125,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "reference_illuminant1": 21,
+   "reference_illuminant2": 1,
+   "ois": false,
+   "flash": false,
+   "max_digital_zoom": 4,
+   "intrinsics_published": false,
+   "yuv_max": [
+    3264,
+    2448
+   ],
+   "raw_max": [
+    3264,
+    2448
+   ],
+   "jpeg_max": [
+    3264,
+    2448
+   ]
+  },
+  "2": {
+   "id": "2",
+   "facing": "back",
+   "hardware_level": 2,
+   "capabilities": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    9
+   ],
+   "manual_sensor": true,
+   "raw": true,
+   "per_frame_control": true,
+   "focal_length_mm": 4.199999809265137,
+   "aperture": 1.7000000476837158,
+   "min_focus_diopters": 10,
+   "hyperfocal_diopters": 0.2777778,
+   "focus_calibration": "calibrated",
+   "sensor_mm": [
+    3.200000047683716,
+    2.4000000953674316
+   ],
+   "pixel_array": [
+    4032,
+    3024
+   ],
+   "active_array": [
+    0,
+    0,
+    4032,
+    3024
+   ],
+   "pixel_pitch_um": 0.7936508054771121,
+   "sensor_orientation": 90,
+   "timestamp_source": "realtime",
+   "exposure_ns": [
+    22000,
+    100000000
+   ],
+   "iso": [
+    64,
+    1600
+   ],
+   "max_frame_duration_ns": 125000000,
+   "cfa": 1,
+   "white_level": 1023,
+   "black_level_pattern": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "color_matrix1": [
+    0.5791015625,
+    0.076171875,
+    -0.115234375,
+    -0.4794921875,
+    1.37890625,
+    0.0703125,
+    -0.1337890625,
+    0.4072265625,
+    0.41796875
+   ],
+   "color_matrix2": [
+    1.0078125,
+    -0.169921875,
+    -0.26953125,
+    -0.431640625,
+    1.4599609375,
+    0.0380859375,
+    -0.07421875,
+    0.3251953125,
+    0.599609375
+   ],
+   "forward_matrix1": [
+    0.8720703125,
+    -0.1953125,
+    0.287109375,
+    0.3095703125,
+    0.6806640625,
+    0.009765625,
+    -0.015625,
+    -0.5439453125,
+    1.384765625
+   ],
+   "forward_matrix2": [
+    0.732421875,
+    -0.146484375,
+    0.3779296875,
+    0.181640625,
+    0.73046875,
+    0.087890625,
+    -0.0537109375,
+    -0.9638671875,
+    1.8427734375
+   ],
+   "calibration_transform1": [
+    0.9892578125,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "reference_illuminant1": 21,
+   "reference_illuminant2": 17,
+   "ois": true,
+   "flash": true,
+   "torch_strength_levels": 1,
+   "max_digital_zoom": 10,
+   "intrinsics_published": false,
+   "yuv_max": [
+    2560,
+    1440
+   ],
+   "raw_max": [
+    4032,
+    3024
+   ],
+   "jpeg_max": [
+    4032,
+    3024
+   ]
+  }
+ },
+ "chosen_camera": "0"
+}

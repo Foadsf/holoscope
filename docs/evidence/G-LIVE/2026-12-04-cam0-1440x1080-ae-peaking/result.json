@@ -1,0 +1,34 @@
+[
+ {
+  "gate": "G-LIVE-1",
+  "threshold": {
+   "displayed_fps_median_min": 29.123679590164375,
+   "interval_p95_ms_max": 39.9674772
+  },
+  "value": {
+   "displayed_fps_median": 30.0889012694688,
+   "interval_p95_ms": 37.150384
+  },
+  "pass": true,
+  "commit": "925960b",
+  "device": "SM-N950F (Android 13, API 33), camera 0, Mali-G71",
+  "truth": "camera SENSOR_TIMESTAMP (REALTIME) and buffer swap time on one clock; DISPLAY_PRESENT unsupported (EGL mask 447)",
+  "truth_uncertainty": "clock read jitter < 0.1 ms"
+ },
+ {
+  "gate": "G-LIVE-2",
+  "threshold": {
+   "latency_median_ms_max": 70.0,
+   "latency_p95_ms_max": 100.0
+  },
+  "value": {
+   "latency_median_ms": 98.205423,
+   "latency_p95_ms": 106.777077
+  },
+  "pass": false,
+  "commit": "925960b",
+  "device": "SM-N950F (Android 13, API 33), camera 0, Mali-G71",
+  "truth": "camera SENSOR_TIMESTAMP (REALTIME) and buffer swap time on one clock; DISPLAY_PRESENT unsupported (EGL mask 447)",
+  "truth_uncertainty": "swap precedes display; composition start (a lower bound of present) is 110.2 ms median, so the fail is certain"
+ }
+]
