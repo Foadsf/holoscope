@@ -47,6 +47,9 @@ public:
     // device scratch. Returns false with *err on any failure. Never throws.
     bool run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<VkStep>& steps, std::string* err);
 
+    // Device extension names (capability probes, e.g. VK_KHR_shader_float16_int8).
+    std::vector<std::string> device_extensions() const;
+
     std::string device_name() const;
     std::string api_version() const;
     // "discrete", "integrated", "virtual", "cpu" or "other".

@@ -1,0 +1,45 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md): live-view focus measure, the modified Laplacian of the luma (R channel of RGBA8, edges
+// replicated) summed over 16x16 tiles; an 8x8 work group per tile, 2x2 pixels per invocation, shared-memory integer
+// atomics (order-independent, so exact). Equals gpubench::ref_focus. Built for OpenGL ES 3.1 with FROM_TEXTURE the
+// luma comes from a texture (an AHardwareBuffer imported through an EGLImage: no copy).
+layout(local_size_x = 8, local_size_y = 8) in;
+#ifdef FROM_TEXTURE
+#ifndef FOCUS_SAMPLER
+#define FOCUS_SAMPLER sampler2D  // samplerExternalOES for a camera's external texture
+#endif
+uniform highp FOCUS_SAMPLER img;
+#else
+layout(std430, binding = 0) readonly buffer Img { uint px[]; };  // RGBA8, one pixel per uint
+#endif
+layout(std430, binding = 1) writeonly buffer O { int tiles[]; };
+layout(push_constant) uniform P { int w; int h; int tiles_x; } pc;
+
+shared int acc;
+
+int lum(int x, int y) {
+    x = clamp(x, 0, pc.w - 1);
+    y = clamp(y, 0, pc.h - 1);
+#ifdef FROM_TEXTURE
+    return int(texelFetch(img, ivec2(x, y), 0).r * 255.0 + 0.5);
+#else
+    return int(px[y * pc.w + x] & 0xFFu);
+#endif
+}
+
+void main() {
+    if (gl_LocalInvocationIndex == 0u) acc = 0;
+    barrier();
+    int s = 0;
+    for (int j = 0; j < 2; ++j)
+        for (int i = 0; i < 2; ++i) {
+            int x = int(gl_WorkGroupID.x) * 16 + int(gl_LocalInvocationID.x) * 2 + i;
+            int y = int(gl_WorkGroupID.y) * 16 + int(gl_LocalInvocationID.y) * 2 + j;
+            int c2 = 2 * lum(x, y);
+            s += abs(c2 - lum(x - 1, y) - lum(x + 1, y)) + abs(c2 - lum(x, y - 1) - lum(x, y + 1));
+        }
+    atomicAdd(acc, s);
+    barrier();
+    if (gl_LocalInvocationIndex == 0u) tiles[int(gl_WorkGroupID.y) * pc.tiles_x + int(gl_WorkGroupID.x)] = acc;
+}

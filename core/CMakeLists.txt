@@ -48,3 +48,9 @@ endif()
 if(HOLOSCOPE_VULKAN)
   add_subdirectory(vulkan)
 endif()
+
+# GPU backend benchmark (docs/COMPUTE.md); off by default, built for the phone run.
+option(HOLOSCOPE_GPUBENCH "Build gpubench (Vulkan vs OpenCL vs OpenGL ES compute)" OFF)
+if(HOLOSCOPE_GPUBENCH AND TARGET holoscope_vk)
+  add_subdirectory(bench)
+endif()
