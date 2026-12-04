@@ -1,0 +1,2 @@
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action selftest --es run_id est1
+thread-count determinism (1, 2, 4, 8 threads) is checked by ctest in CI

@@ -55,6 +55,9 @@ def lib() -> C.CDLL:
         "hsp_capture_close": (i, [vp, cp, u64]),
         "hsp_modified_laplacian": (i, [vp, i, i, i, vp]),
         "hsp_focus_score": (d, [vp, i, i, i, i, i, i, i]),
+        "hsp_nv21_to_rgb": (i, [vp, i, vp, i, i, i, vp]),
+        "hsp_write_png": (i, [cp, vp, i, i, i, i, d, cp, i]),
+        "hsp_png_compressed": (i, []),
     }
     for name, (res, args) in sigs.items():
         fn = getattr(L, name)
@@ -98,3 +101,25 @@ def modified_laplacian(img: np.ndarray) -> np.ndarray:
     if lib().hsp_modified_laplacian(a.ctypes.data, w, h, w, out.ctypes.data) != 0:
         raise ValueError("hsp_modified_laplacian failed")
     return out
+
+
+def nv21_to_rgb(nv21: bytes, w: int, h: int) -> np.ndarray:
+    buf = np.frombuffer(nv21, dtype=np.uint8)
+    cw = 2 * ((w + 1) // 2)
+    out = np.empty((h, w, 3), dtype=np.uint8)
+    if lib().hsp_nv21_to_rgb(buf.ctypes.data, w, buf[w * h:].ctypes.data, cw, w, h, out.ctypes.data) != 0:
+        raise ValueError("hsp_nv21_to_rgb failed")
+    return out
+
+
+def write_png(path: str | Path, img: np.ndarray, pixels_per_metre: float = 0.0,
+              text: dict[str, str] | None = None, level: int = 1) -> None:
+    a = np.ascontiguousarray(img)
+    if a.dtype not in (np.uint8, np.uint16):
+        raise ValueError("uint8 or uint16 only")
+    ch = 1 if a.ndim == 2 else a.shape[2]
+    blob = b"".join(k.encode() + b"\0" + v.encode() + b"\0" for k, v in (text or {}).items()) + b"\0"
+    rc = lib().hsp_write_png(str(path).encode(), a.ctypes.data, a.shape[1], a.shape[0], ch, a.dtype.itemsize * 8,
+                             pixels_per_metre, blob, level)
+    if rc != 0:
+        raise OSError(f"hsp_write_png failed ({rc})")
