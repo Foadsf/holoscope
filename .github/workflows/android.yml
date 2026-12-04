@@ -31,9 +31,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "cmake;3.22.1" \
             "build-tools;$BUILD_TOOLS" "platforms;android-37.0"
-      - name: Build debug APK and run unit tests
+      - name: Build debug APK, run unit tests and the lint gate (NewApi is an error)
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintGate
       - name: Manifest checks (package, SDK levels, ABIs, camera, no INTERNET)
         run: |
           AAPT2="$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt2"

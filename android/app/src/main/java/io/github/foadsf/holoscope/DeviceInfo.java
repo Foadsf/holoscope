@@ -154,7 +154,7 @@ final class DeviceInfo {
         }
         Float zoom = cc.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
         if (zoom != null) j.put("max_digital_zoom", zoom);
-        float[] fr = cc.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION);
+        float[] fr = Build.VERSION.SDK_INT >= 23 ? cc.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION) : null;
         j.put("intrinsics_published", fr != null);
         StreamConfigurationMap map = cc.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         if (map != null) {

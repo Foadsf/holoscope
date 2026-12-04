@@ -50,6 +50,14 @@ android {
         }
     }
 
+    // Every API above minSdk must be guarded: NewApi is an error, so an unguarded Camera2 key fails the build
+    // before an old emulator crashes on it (API 21: LENS_INTRINSIC_CALIBRATION, PR #3). lintGate below enforces it.
+    lint {
+        error += "NewApi"
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -74,4 +82,18 @@ android {
 dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.orgjson)
+}
+
+// AGP 9.4's lintDebug writes error-level findings to its report but still succeeds (abortOnError was observed not to
+// stop it), so lintGate reads the SARIF report and fails on any error. CI runs it; run it before pushing app changes.
+tasks.register("lintGate") {
+    dependsOn("lintDebug")
+    val sarif = layout.buildDirectory.file("reports/lint-results-debug.sarif")
+    inputs.file(sarif)
+    doLast {
+        val text = sarif.get().asFile.readText()
+        val errors = Regex("\"level\"\\s*:\\s*\"error\"").findAll(text).count()
+        if (errors > 0) throw GradleException("lint: $errors error(s); see app/build/reports/lint-results-debug.txt")
+        println("lintGate: no lint errors")
+    }
 }
