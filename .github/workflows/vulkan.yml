@@ -37,6 +37,10 @@ jobs:
           grep -q 'FAIL: 5 total mismatches' ctest.log
           ./build/vulkan/test_vk_focus --selftest | tee selftest.txt
           grep -q '"parity":"pass"' selftest.txt
+          grep -q 'NN-PARITY PASS: 0 mismatching values' ctest.log
+          grep -q 'NN-PARITY FAIL: 1 mismatching values' ctest.log
+          ./build/vulkan/test_vk_nn --selftest | tee nn_selftest.txt
+          grep -q '"nn_parity":"pass"' nn_selftest.txt
       - name: Regenerate SPIR-V with this runner's glslc and re-test
         run: |
           python3 core/vulkan/compile_shaders.py
