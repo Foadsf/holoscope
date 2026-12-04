@@ -115,6 +115,17 @@ Negative controls, both of which must fail:
 
 Every system setting changed is read first and restored afterwards, and the run log records both values. The screenshots are committed.
 
+**G-UX-13, every gallery cell in the accessibility tree.** With at least four photos in the app's folder, the capture opens the gallery from Live by its button and takes a uiautomator dump and a screenshot. Then it taps the centre of the first cell node and dumps again. Judged by `python -m holoscope.gates.ux <run> --g13`. All of these must pass:
+
+- **Lattice.** Under the GridView node, the image nodes whose content description ends in `.png` form a complete row-major lattice from the grid's top-left.
+  - The columns are the distinct left edges of those nodes, within 2 px, and c is their count.
+  - The first node in tree order has the smallest left and the smallest top.
+  - Every row but the last has c nodes, in tree order, with no gaps.
+- **Tap.** Tapping the first node's centre opens the full-screen view. The second dump has a text node that starts with the first node's content description.
+- **Labels.** G-UX-7 passes in the gallery state.
+
+Negative control, which must fail: the same lattice check applied to `gallery.xml` of G-UX-12 run4 (`docs/evidence/G-UX/2026-12-04-portrait-g12/run4-torch-no-overlays/`), from the build merged as 5cb56bf.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

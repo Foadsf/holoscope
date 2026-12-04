@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
-from holoscope.gates.ux import MODES, SHEET_HANDLE_DESC, first_grid_cell, parse_dump  # noqa: E402
+from holoscope.gates.ux import MODES, SHEET_HANDLE_DESC, first_grid_cell, grid_lattice, parse_dump  # noqa: E402
 
 PKG = "io.github.foadsf.holoscope"
 ROT = {"portrait": 0, "landscape": 1}
@@ -420,6 +420,27 @@ def p12_run(adb: Adb, out: Path, light: bool = False) -> None:
         time.sleep(1)
 
 
+def g13_run(adb: Adb, out: Path) -> None:
+    """G-UX-13: the gallery from Live by its button, then the first cell node in tree order tapped. No inferred
+    bounds: a cell missing from the tree is not tapped in its place. No system setting is changed."""
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(6)
+    xml = dump(adb, out, "live")
+    if not tap_desc(adb, xml, "Gallery"):
+        return
+    time.sleep(2)
+    lat = grid_lattice(dump(adb, out, "gallery"))
+    b = lat.get("first_bounds")
+    if b:
+        adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+        time.sleep(4)
+        dump(adb, out, "gallery-viewer")
+        adb.sh("input keyevent 4")
+        time.sleep(1)
+    adb.sh("input keyevent 4")
+    time.sleep(1)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -433,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g11", action="store_true", help="G-UX-11: orientation pin, system lock and gravity")
     ap.add_argument("--p12", action="store_true", help="G-UX-12: portrait layout, turning labels, thumbnails")
     ap.add_argument("--light", action="store_true", help="G-UX-12: light the bench with the app's torch")
+    ap.add_argument("--g13", action="store_true", help="G-UX-13: gallery cells in the accessibility tree")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -449,6 +471,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.p12:
         p12_run(adb, a.out, a.light)
+        return 0
+    if a.g13:
+        g13_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

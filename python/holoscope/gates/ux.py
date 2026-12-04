@@ -824,6 +824,65 @@ def judge_p12(run: Path, extra_turn: int = 0, photo: Path | None = None, fit: Pa
             "settings_before": log.get("settings_before"), "settings_after": log.get("settings_after"), **out}
 
 
+def grid_lattice(text: str, tol: int = 2) -> dict[str, Any]:
+    """G-UX-13 lattice: the photo nodes under the GridView, in tree order, fill the grid row-major from its top-left."""
+    root = ET.fromstring(text)
+    grid = next((el for el in root.iter("node") if el.get("class") == "android.widget.GridView"), None)
+    if grid is None:
+        return {"pass": False, "error": "no GridView node"}
+    cells = []
+    for el in grid.iter("node"):
+        m = _BOUNDS.fullmatch(el.get("bounds", ""))
+        if m and el.get("content-desc", "").endswith(".png"):
+            cells.append((el.get("content-desc"), tuple(int(v) for v in m.groups())))
+    if not cells:
+        return {"pass": False, "error": "no photo nodes under the GridView"}
+    lefts: list[int] = []
+    for _, b in sorted(cells, key=lambda c: c[1][0]):
+        if not lefts or b[0] - lefts[-1] > tol:
+            lefts.append(b[0])
+    tops: list[int] = []
+    for _, b in sorted(cells, key=lambda c: c[1][1]):
+        if not tops or b[1] - tops[-1] > tol:
+            tops.append(b[1])
+    c = len(lefts)
+
+    def slot(b: tuple[int, ...]) -> int:
+        col = min(range(c), key=lambda i: abs(b[0] - lefts[i]))
+        row = min(range(len(tops)), key=lambda i: abs(b[1] - tops[i]))
+        return row * c + col
+
+    slots = [slot(b) for _, b in cells]
+    first = cells[0][1]
+    first_ok = abs(first[0] - lefts[0]) <= tol and abs(first[1] - tops[0]) <= tol
+    ok = first_ok and slots == list(range(len(cells)))
+    return {"pass": ok, "columns": c, "rows": len(tops), "cells": len(cells), "first": cells[0][0],
+            "first_bounds": list(first), "first_at_top_left": first_ok, "slots": slots}
+
+
+def judge_g13(run: Path) -> dict[str, Any]:
+    """G-UX-13: every gallery cell is in the accessibility tree, and the first one opens its photo."""
+    gx = run / "gallery.xml"
+    if not gx.exists():
+        return {"verdicts": {"G-UX-13": "FAIL"}, "error": "gallery.xml not captured"}
+    text = gx.read_text(encoding="utf-8")
+    lat = grid_lattice(text)
+    nodes, _ = parse_dump(text)
+    unlabelled = [list(n.bounds) for n in nodes if n.interactive and not (n.desc or n.text)]
+    tap: dict[str, Any] = {"pass": False, "error": "gallery-viewer.xml not captured"}
+    vx = run / "gallery-viewer.xml"
+    if vx.exists() and lat.get("first"):
+        vn, _ = parse_dump(vx.read_text(encoding="utf-8"))
+        hit = [n.text for n in vn if n.text.startswith(lat["first"])]
+        tap = {"pass": bool(hit), "viewer_text": hit[:1]}
+    v = {
+        "G-UX-13-lattice": "PASS" if lat["pass"] else "FAIL",
+        "G-UX-13-tap": "PASS" if tap["pass"] else "FAIL",
+        "G-UX-13-labels": "PASS" if not unlabelled else "FAIL",
+    }
+    return {"verdicts": v, "lattice": lat, "tap": tap, "unlabelled": unlabelled}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -834,8 +893,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="judge the G-UX-11 world part: the gravity photo and its calib --pose output")
     ap.add_argument("--p12", action="store_true", help="judge G-UX-12 (a p12 run directory)")
     ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
+    ap.add_argument("--g13", action="store_true", help="judge G-UX-13 (a run directory with gallery.xml)")
     a = ap.parse_args(argv)
-    if a.p12:
+    if a.g13:
+        res = judge_g13(a.run)
+    elif a.p12:
         res = judge_p12(a.run, a.extra_turn, *(a.world or (None, None)))
     elif a.world:
         res = judge_world(a.run, *a.world, extra_turn=a.extra_turn)
