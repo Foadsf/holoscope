@@ -1,0 +1,24 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md), SGM stand-in step 4: winner-take-all, the lowest label with the minimum aggregated
+// cost (hs-topo's uniqueness test and parabolic refinement follow on this label map and are not benchmarked here).
+// Also compiled for GLES 3.1.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) readonly buffer S { uint sum[]; };   // [y][x][D] uint16, two per uint
+layout(std430, binding = 1) writeonly buffer O { uint label[]; };
+layout(push_constant) uniform P { int w; int h; int D; } pc;
+
+void main() {
+    int i = int((gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x) * 64u + gl_LocalInvocationID.x);
+    if (i >= pc.w * pc.h) return;
+    int base = (i * pc.D) >> 1;
+    uint best = 0xFFFFFFFFu;
+    int bl = 0;
+    for (int k = 0; k < pc.D / 2; ++k) {
+        uint v = sum[base + k];
+        uint a = v & 0xFFFFu, b = v >> 16;
+        if (a < best) { best = a; bl = 2 * k; }
+        if (b < best) { best = b; bl = 2 * k + 1; }
+    }
+    label[i] = uint(bl);
+}

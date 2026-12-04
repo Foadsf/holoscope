@@ -1,7 +1,7 @@
 // gpubench, OpenCL side. OpenCL is not in the NDK: the vendor ICD is opened with dlopen and only the small ABI
 // subset below is used. Loader, device discovery and the per-kernel work-group check are ported from android-hpc's
 // core/src/opencl_backend.cpp (https://github.com/Foadsf/android-hpc, Apache-2.0); the kernels are holoscope's
-// (OpenCL C twins of core/vulkan/nn_conv.comp, bench_merge.comp, bench_sgm.comp, bench_focus.comp).
+// (OpenCL C twins of core/vulkan/nn_conv.comp, bench_merge.comp, bench_sgm_*.comp, bench_focus.comp).
 // SPDX-License-Identifier: Apache-2.0
 #include <algorithm>
 #include <cmath>
@@ -183,33 +183,103 @@ __kernel void merge(__global const uint* fr, __global uint* outp, int pairs, int
     outp[i] = (uint)((na + da / 2) / da) | ((uint)((nb + db / 2) / db) << 16);
 }
 
-__kernel void sgm(__global const uchar* cost, __global uint* outp, int w, int h, int p1, int p2) {
-    __local int Lp[64];
-    __local int red[64];
-    int y = get_group_id(0), d = get_local_id(0);
-    int base = y * w * 64;
-    for (int x = 0; x < w; ++x) {
-        int c = cost[base + x * 64 + d];
-        int cur = c;
-        if (x > 0) {
-            red[d] = Lp[d];
-            barrier(CLK_LOCAL_MEM_FENCE);
-            for (int s = 32; s > 0; s >>= 1) {
-                if (d < s) red[d] = min(red[d], red[d + s]);
-                barrier(CLK_LOCAL_MEM_FENCE);
+// Twins of core/vulkan/bench_sgm_{census,cost,agg,wta}.comp (hs-topo's SGM shape).
+int lpx(__global const uchar* img, int base, int w, int x, int y) { return img[base + y * w + x]; }
+
+__kernel void sgm_census(__global const uchar* img, __global uint* code, int w, int h, int view) {
+    int x = get_global_id(0), y = get_global_id(1);
+    if (x >= w || y >= h) return;
+    int base = view * w * h;
+    uint bits = 0u;
+    if (x >= 2 && y >= 2 && x < w - 2 && y < h - 2) {
+        int c = lpx(img, base, w, x, y), k = 0;
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                if (lpx(img, base, w, x + dx, y + dy) < c) bits |= 1u << k;
+                ++k;
             }
-            int mp = red[0];
-            int best = Lp[d];
-            if (d > 0) best = min(best, Lp[d - 1] + p1);
-            if (d < 63) best = min(best, Lp[d + 1] + p1);
-            best = min(best, mp + p2);
-            cur = c + best - mp;
+    }
+    code[base + y * w + x] = bits;
+}
+
+int fshift16(int p) { return p >= 0 ? (p >> 16) : ~((~p) >> 16); }
+
+__kernel void sgm_cost(__global const uint* code, __global const int* aff, __global uchar* cost, int w, int h, int D,
+                       int ns) {
+    int i = get_global_id(0), wh = w * h;
+    if (i >= wh) return;
+    int x = i % w, y = i / w;
+    bool inside = x >= 2 && y >= 2 && x < w - 2 && y < h - 2;
+    uint c0 = code[i];
+    for (int d = 0; d < D; ++d) {
+        int cst = 192;
+        if (inside) {
+            int sum = 0, n = 0;
+            for (int s = 0; s < ns; ++s) {
+                int o = (d * ns + s) * 6;
+                int u = fshift16(aff[o] * x + aff[o + 1] * y + aff[o + 2] + 32768);
+                int v = fshift16(aff[o + 3] * x + aff[o + 4] * y + aff[o + 5] + 32768);
+                if (u < 2 || v < 2 || u >= w - 2 || v >= h - 2) continue;
+                sum += popcount(c0 ^ code[(1 + s) * wh + v * w + u]);
+                ++n;
+            }
+            if (n > 0) cst = (sum * 8 + n / 2) / n;
+        }
+        cost[i * D + d] = (uchar)cst;
+    }
+}
+
+__kernel void sgm_agg(__global const uchar* cost, __global ushort* S, __global const int* starts, int w, int h, int D,
+                      int dx, int dy, int p1, int p2, int first, int start_off) {
+    __local int Lp[512];
+    __local int red[32];
+    int sid = get_group_id(0), lid = get_local_id(0), per = D / 32;
+    int x = starts[2 * (start_off + sid)], y = starts[2 * (start_off + sid) + 1];
+    int mprev = 0;
+    bool head = true;
+    int lv[16];
+    while (x >= 0 && y >= 0 && x < w && y < h) {
+        int p = y * w + x, lmin = 1 << 30;
+        for (int j = 0; j < per; ++j) {
+            int d = lid * per + j;
+            int c = cost[p * D + d], l = c;
+            if (!head) {
+                int v = Lp[d];
+                if (d > 0) v = min(v, Lp[d - 1] + p1);
+                if (d + 1 < D) v = min(v, Lp[d + 1] + p1);
+                v = min(v, mprev + p2);
+                l = c + v - mprev;
+            }
+            lv[j] = l;
+            lmin = min(lmin, l);
+            int idx = p * D + d;
+            int old = first ? 0 : S[idx];
+            S[idx] = (ushort)min(old + l, 65535);
+        }
+        barrier(CLK_LOCAL_MEM_FENCE);
+        for (int j = 0; j < per; ++j) Lp[lid * per + j] = lv[j];
+        red[lid] = lmin;
+        barrier(CLK_LOCAL_MEM_FENCE);
+        for (int s = 16; s > 0; s >>= 1) {
+            if (lid < s) red[lid] = min(red[lid], red[lid + s]);
             barrier(CLK_LOCAL_MEM_FENCE);
         }
-        Lp[d] = cur;
-        barrier(CLK_LOCAL_MEM_FENCE);
-        if (d < 32) outp[(base + x * 64) / 2 + d] = (uint)Lp[2 * d] | ((uint)Lp[2 * d + 1] << 16);
+        mprev = red[0];
+        head = false;
+        x += dx;
+        y += dy;
     }
+}
+
+__kernel void sgm_wta(__global const ushort* S, __global uint* label, int w, int h, int D) {
+    int i = get_global_id(0);
+    if (i >= w * h) return;
+    __global const ushort* s = S + (size_t)i * D;
+    int best = s[0], bl = 0;
+    for (int d = 1; d < D; ++d)
+        if (s[d] < best) { best = s[d]; bl = d; }
+    label[i] = (uint)bl;
 }
 
 int lum(__global const uchar* px, int w, int h, int stride, int x, int y) {
@@ -355,22 +425,26 @@ size_t round_up(size_t v, size_t m) { return (v + m - 1) / m * m; }
 template <typename Fn>
 bool timed(const Options& o, Timing& t, Fn&& fn, std::string* err) {
     std::vector<double> a, b;
+    bool slow = false;  // over 1 s per run: skip the 3-repetition runs (kernel time not estimated)
     for (int i = 0; i <= o.repeat; ++i) {
         auto t0 = Clock::now();
         if (!fn(1, err)) return false;
-        if (i) a.push_back(ms_since(t0));
+        const double ms = ms_since(t0);
+        if (i) a.push_back(ms);
+        else slow = ms > 1000;
+        if (slow) continue;
         t0 = Clock::now();
         if (!fn(3, err)) return false;
         if (i) b.push_back(ms_since(t0));
     }
     t.e2e_ms = median(a);
-    t.kernel_ms = std::max(0.0, (median(b) - t.e2e_ms) / 2);
+    t.kernel_ms = slow ? -1 : std::max(0.0, (median(b) - t.e2e_ms) / 2);
     return true;
 }
 
 }  // namespace
 
-void bench_opencl(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const SgmProblem& sp,
+void bench_opencl(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const std::vector<SgmProblem>& sps,
                   const FocusProblem& fp, std::vector<Timing>& out, std::map<std::string, std::string>& info) {
     Cl cl;
     std::string err;
@@ -650,36 +724,58 @@ void bench_opencl(const Options& o, const ConvProblem& cp, const MergeProblem& m
         out.push_back(t);
     }
 
-    // ---- sgm
-    {
-        Timing t = base("sgm", "int");
-        Kernel k;
-        std::vector<uint32_t> res(sp.cost.size() / 2);
-        if (!k.make(cl, prog, "sgm", 64, &err)) {
+    // ---- sgm (hs-topo's shape): census of every view, cost, 8 aggregation paths, winner-take-all.
+    for (const auto& sp : sps) {
+        Timing t = base(sp.name.c_str(), "int");
+        Kernel kc, kv, ka, kw;
+        const size_t wh = static_cast<size_t>(sp.w) * sp.h;
+        std::vector<uint32_t> lab(wh);
+        if (!kc.make(cl, prog, "sgm_census", 64, &err) || !kv.make(cl, prog, "sgm_cost", 64, &err) ||
+            !ka.make(cl, prog, "sgm_agg", 32, &err) || !kw.make(cl, prog, "sgm_wta", 64, &err)) {
             t.note = err;
         } else {
-            const size_t gws = static_cast<size_t>(sp.h) * 64, lws = 64;
+            const size_t g2[2] = {round_up(static_cast<size_t>(sp.w), 8), round_up(static_cast<size_t>(sp.h), 8)};
+            const size_t l2[2] = {8, 8};
+            const size_t g1 = round_up(wh, 64), l1 = 64, la = 32;
             auto run = [&](int reps, std::string* e2) {
-                cl_mem c = cl.buf(CL_MEM_READ_ONLY, sp.cost.size(), sp.cost.data(), e2);
-                cl_mem r = cl.buf(CL_MEM_WRITE_ONLY, res.size() * 4, nullptr, e2);
-                bool ok = c && r && k.arg(0, c) && k.arg(1, r) && k.arg(2, sp.w) && k.arg(3, sp.h) && k.arg(4, sp.p1) &&
-                          k.arg(5, sp.p2);
-                for (int i = 0; ok && i < reps; ++i) ok = k.run(1, &gws, &lws, e2);
-                ok = ok && rd(r, res.data(), res.size() * 4, e2);
-                rel_all({c, r});
+                cl_mem img = cl.buf(CL_MEM_READ_ONLY, sp.luma.size(), sp.luma.data(), e2);
+                cl_mem code = cl.buf(CL_MEM_READ_WRITE, wh * (1 + sp.ns) * 4, nullptr, e2);
+                cl_mem aff = cl.buf(CL_MEM_READ_ONLY, sp.aff.size() * 4, sp.aff.data(), e2);
+                cl_mem cost = cl.buf(CL_MEM_READ_WRITE, wh * sp.d, nullptr, e2);
+                cl_mem S = cl.buf(CL_MEM_READ_WRITE, wh * sp.d * 2, nullptr, e2);
+                cl_mem st = cl.buf(CL_MEM_READ_ONLY, sp.starts.size() * 4, sp.starts.data(), e2);
+                cl_mem lb = cl.buf(CL_MEM_WRITE_ONLY, wh * 4, nullptr, e2);
+                bool ok = img && code && aff && cost && S && st && lb;
+                for (int r = 0; ok && r < reps; ++r) {
+                    for (int v = 0; ok && v <= sp.ns; ++v)
+                        ok = kc.arg(0, img) && kc.arg(1, code) && kc.arg(2, sp.w) && kc.arg(3, sp.h) && kc.arg(4, v) &&
+                             kc.run(2, g2, l2, e2);
+                    ok = ok && kv.arg(0, code) && kv.arg(1, aff) && kv.arg(2, cost) && kv.arg(3, sp.w) &&
+                         kv.arg(4, sp.h) && kv.arg(5, sp.d) && kv.arg(6, sp.ns) && kv.run(1, &g1, &l1, e2);
+                    for (int k = 0; ok && k < 8; ++k) {
+                        const size_t ga = static_cast<size_t>(sp.start_n[k]) * 32;
+                        ok = ka.arg(0, cost) && ka.arg(1, S) && ka.arg(2, st) && ka.arg(3, sp.w) && ka.arg(4, sp.h) &&
+                             ka.arg(5, sp.d) && ka.arg(6, kSgmDirs[k][0]) && ka.arg(7, kSgmDirs[k][1]) &&
+                             ka.arg(8, sp.p1 + (o.perturb ? 5 : 0)) && ka.arg(9, sp.p2) && ka.arg(10, k == 0 ? 1 : 0) &&
+                             ka.arg(11, sp.start_off[k]) && ka.run(1, &ga, &la, e2);
+                    }
+                    ok = ok && kw.arg(0, S) && kw.arg(1, lb) && kw.arg(2, sp.w) && kw.arg(3, sp.h) && kw.arg(4, sp.d) &&
+                         kw.run(1, &g1, &l1, e2);
+                }
+                ok = ok && rd(lb, lab.data(), wh * 4, e2);
+                rel_all({img, code, aff, cost, S, st, lb});
                 return ok;
             };
             t.available = timed(o, t, run, &err);
             if (!t.available) {
                 t.note = err;
             } else {
-                const std::vector<uint16_t> ref = ref_sgm(sp);
                 t.mismatches = 0;
-                for (size_t i = 0; i < ref.size(); ++i)
-                    t.mismatches += ref[i] != static_cast<uint16_t>(res[i / 2] >> ((i & 1) * 16));
+                for (size_t i = 0; i < wh; ++i) t.mismatches += sp.ref_labels[i] != lab[i];
                 t.exact = t.mismatches == 0;
             }
         }
+        t.detail["volume_mb"] = std::to_string(wh * sp.d * 3 / 1000000);
         out.push_back(t);
     }
 

@@ -4,7 +4,8 @@
 # same GLSL as the Vulkan SPIR-V, embedded here as text.
 set(_gb_glsl "${CMAKE_CURRENT_BINARY_DIR}/gpubench_glsl.h")
 set(_gb_text "// generated from core/vulkan/*.comp by core/bench/CMakeLists.txt\n#pragma once\nnamespace holoscope_glsl {\n")
-foreach(_pair "kNnConv=nn_conv" "kBenchMerge=bench_merge" "kBenchSgm=bench_sgm" "kBenchFocus=bench_focus")
+foreach(_pair "kNnConv=nn_conv" "kBenchMerge=bench_merge" "kBenchSgmCensus=bench_sgm_census" "kBenchSgmCost=bench_sgm_cost"
+         "kBenchSgmAgg=bench_sgm_agg" "kBenchSgmWta=bench_sgm_wta" "kBenchFocus=bench_focus")
   string(REPLACE "=" ";" _kv "${_pair}")
   list(GET _kv 0 _name)
   list(GET _kv 1 _file)

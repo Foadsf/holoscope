@@ -1,0 +1,61 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md), SGM stand-in step 3: one aggregation path direction (hs-topo's aggregate_path in
+// core/src/topo_mv/sgm.cpp): L(p,d) = C(p,d) + min(L(q,d), L(q,d-1)+P1, L(q,d+1)+P1, min_k L(q,k)+P2) - min_k L(q,k),
+// q the predecessor along (dx, dy); S += L (uint16, two per uint). One work group walks one scanline; its 32
+// invocations own D/32 labels each and exchange the previous pixel's L and its minimum through shared memory.
+// Integer and sequential along the scanline, so it equals the CPU reference. Also compiled for GLES 3.1.
+layout(local_size_x = 32) in;
+layout(std430, binding = 0) readonly buffer C { uint cost[]; };   // [y][x][D] uint8, four per uint
+layout(std430, binding = 1) buffer S { uint sum[]; };             // [y][x][D] uint16, two per uint
+layout(std430, binding = 2) readonly buffer T { int starts[]; };  // scanline starts (x, y), all directions
+layout(push_constant) uniform P { int w; int h; int D; int dx; int dy; int p1; int p2; int first; int start_off; } pc;
+
+shared int Lp[512];
+shared int red[32];
+
+void main() {
+    int sid = int(gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x);
+    int lid = int(gl_LocalInvocationID.x);
+    int per = pc.D / 32;  // labels per invocation: 2 (D = 64) .. 16 (D = 512)
+    int x = starts[2 * (pc.start_off + sid)], y = starts[2 * (pc.start_off + sid) + 1];
+    int mprev = 0;
+    bool head = true;
+    int lv[16];
+    while (x >= 0 && y >= 0 && x < pc.w && y < pc.h) {
+        int p = y * pc.w + x, lmin = 1 << 30;
+        for (int j = 0; j < per; ++j) {
+            int d = lid * per + j;
+            int idx = p * pc.D + d;
+            int c = int((cost[idx >> 2] >> uint((idx & 3) * 8)) & 0xFFu);
+            int l = c;
+            if (!head) {
+                int v = Lp[d];
+                if (d > 0) v = min(v, Lp[d - 1] + pc.p1);
+                if (d + 1 < pc.D) v = min(v, Lp[d + 1] + pc.p1);
+                v = min(v, mprev + pc.p2);
+                l = c + v - mprev;
+            }
+            lv[j] = l;
+            lmin = min(lmin, l);
+        }
+        for (int j = 0; j < per; j += 2) {
+            int idx = (p * pc.D + lid * per + j) >> 1;
+            uint old = pc.first != 0 ? 0u : sum[idx];
+            uint lo = min((old & 0xFFFFu) + uint(lv[j]), 65535u), hi = min((old >> 16) + uint(lv[j + 1]), 65535u);
+            sum[idx] = lo | (hi << 16);
+        }
+        barrier();  // every invocation has read the previous pixel's L
+        for (int j = 0; j < per; ++j) Lp[lid * per + j] = lv[j];
+        red[lid] = lmin;
+        barrier();
+        for (int s = 16; s > 0; s >>= 1) {
+            if (lid < s) red[lid] = min(red[lid], red[lid + s]);
+            barrier();
+        }
+        mprev = red[0];
+        head = false;
+        x += pc.dx;
+        y += pc.dy;
+    }
+}

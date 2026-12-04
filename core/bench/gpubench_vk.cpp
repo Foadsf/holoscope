@@ -7,7 +7,10 @@
 
 #include "bench_focus_spv.h"
 #include "bench_merge_spv.h"
-#include "bench_sgm_spv.h"
+#include "bench_sgm_agg_spv.h"
+#include "bench_sgm_census_spv.h"
+#include "bench_sgm_cost_spv.h"
+#include "bench_sgm_wta_spv.h"
 #include "gpubench.hpp"
 #include "nn_conv_spv.h"
 #include "vk_compute.hpp"
@@ -27,22 +30,26 @@ std::vector<uint8_t> bytes_of(std::initializer_list<T> v) {
 template <typename Fn>
 bool timed(const Options& o, Timing& t, Fn&& fn, std::string* err) {
     std::vector<double> a, b;
+    bool slow = false;  // over 1 s per run: skip the 3-repetition runs (kernel time not estimated)
     for (int i = 0; i <= o.repeat; ++i) {
         auto t0 = Clock::now();
         if (!fn(1, err)) return false;
-        if (i) a.push_back(ms_since(t0));
+        const double ms = ms_since(t0);
+        if (i) a.push_back(ms);
+        else slow = ms > 1000;
+        if (slow) continue;
         t0 = Clock::now();
         if (!fn(3, err)) return false;
         if (i) b.push_back(ms_since(t0));
     }
     t.e2e_ms = median(a);
-    t.kernel_ms = std::max(0.0, (median(b) - t.e2e_ms) / 2);
+    t.kernel_ms = slow ? -1 : std::max(0.0, (median(b) - t.e2e_ms) / 2);
     return true;
 }
 
 }  // namespace
 
-void bench_vulkan(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const SgmProblem& sp,
+void bench_vulkan(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const std::vector<SgmProblem>& sps,
                   const FocusProblem& fp, std::vector<Timing>& out, std::map<std::string, std::string>& info) {
     std::string err;
     auto vk = holoscope::VkCompute::create(&err);
@@ -175,27 +182,70 @@ void bench_vulkan(const Options& o, const ConvProblem& cp, const MergeProblem& m
         out.push_back(t);
     }
 
-    // ---- sgm
-    {
-        Timing t = base("sgm", "int");
+    // ---- sgm (hs-topo's shape): census of every view, plane-sweep cost, 8 aggregation paths, winner-take-all;
+    // luma views in, label map out, one command sequence.
+    for (const auto& sp : sps) {
+        Timing t = base(sp.name.c_str(), "int");
         t.available = true;
-        std::vector<uint32_t> cost((sp.cost.size() + 3) / 4, 0), res(sp.cost.size() / 2);
-        std::memcpy(cost.data(), sp.cost.data(), sp.cost.size());
+        const size_t wh = static_cast<size_t>(sp.w) * sp.h;
+        std::vector<uint32_t> luma((sp.luma.size() + 3) / 4, 0), lab(wh);
+        std::memcpy(luma.data(), sp.luma.data(), sp.luma.size());
+        std::vector<int32_t> aff(sp.aff), starts(sp.starts);
+        const uint32_t px_groups = static_cast<uint32_t>((wh + 63) / 64);
+        const uint32_t pgx = std::min<uint32_t>(px_groups, 65535u), pgy = (px_groups + pgx - 1) / pgx;
         auto run = [&](int reps, std::string* e) {
-            std::vector<holoscope::VkBufferArg> bufs(2);
-            bufs[0].host = cost.data();
-            bufs[0].bytes = cost.size() * 4;
-            bufs[1].host = res.data();
-            bufs[1].bytes = res.size() * 4;
-            bufs[1].upload = false;
-            bufs[1].download = true;
-            std::vector<holoscope::VkStep> steps(static_cast<size_t>(reps));
-            for (auto& s : steps) {
-                s.spirv = holoscope_vk_spv::kBenchSgm;
-                s.words = holoscope_vk_spv::kBenchSgmWords;
-                s.bindings = {0, 1};
-                s.push = bytes_of<int32_t>({sp.w, sp.h, sp.p1, sp.p2});
-                s.gx = static_cast<uint32_t>(sp.h);
+            std::vector<holoscope::VkBufferArg> bufs(7);
+            bufs[0].host = luma.data();
+            bufs[0].bytes = luma.size() * 4;
+            bufs[1].bytes = wh * (1 + sp.ns) * 4;
+            bufs[2].host = aff.data();
+            bufs[2].bytes = aff.size() * 4;
+            bufs[3].bytes = wh * sp.d;
+            bufs[4].bytes = wh * sp.d * 2;
+            bufs[5].host = starts.data();
+            bufs[5].bytes = starts.size() * 4;
+            bufs[6].host = lab.data();
+            bufs[6].bytes = wh * 4;
+            bufs[1].upload = bufs[3].upload = bufs[4].upload = bufs[6].upload = false;
+            bufs[6].download = true;
+            std::vector<holoscope::VkStep> steps;
+            for (int r = 0; r < reps; ++r) {
+                for (int v = 0; v <= sp.ns; ++v) {
+                    holoscope::VkStep st;
+                    st.spirv = holoscope_vk_spv::kBenchSgmCensus;
+                    st.words = holoscope_vk_spv::kBenchSgmCensusWords;
+                    st.bindings = {0, 1};
+                    st.push = bytes_of<int32_t>({sp.w, sp.h, v});
+                    st.gx = static_cast<uint32_t>((sp.w + 7) / 8);
+                    st.gy = static_cast<uint32_t>((sp.h + 7) / 8);
+                    steps.push_back(st);
+                }
+                holoscope::VkStep c;
+                c.spirv = holoscope_vk_spv::kBenchSgmCost;
+                c.words = holoscope_vk_spv::kBenchSgmCostWords;
+                c.bindings = {1, 2, 3};
+                c.push = bytes_of<int32_t>({sp.w, sp.h, sp.d, sp.ns});
+                c.gx = pgx;
+                c.gy = pgy;
+                steps.push_back(c);
+                for (int k = 0; k < 8; ++k) {
+                    holoscope::VkStep g;
+                    g.spirv = holoscope_vk_spv::kBenchSgmAgg;
+                    g.words = holoscope_vk_spv::kBenchSgmAggWords;
+                    g.bindings = {3, 4, 5};
+                    g.push = bytes_of<int32_t>({sp.w, sp.h, sp.d, kSgmDirs[k][0], kSgmDirs[k][1], sp.p1 + (o.perturb ? 5 : 0), sp.p2,
+                                                k == 0 ? 1 : 0, sp.start_off[k]});
+                    g.gx = static_cast<uint32_t>(sp.start_n[k]);
+                    steps.push_back(g);
+                }
+                holoscope::VkStep wt;
+                wt.spirv = holoscope_vk_spv::kBenchSgmWta;
+                wt.words = holoscope_vk_spv::kBenchSgmWtaWords;
+                wt.bindings = {4, 6};
+                wt.push = bytes_of<int32_t>({sp.w, sp.h, sp.d});
+                wt.gx = pgx;
+                wt.gy = pgy;
+                steps.push_back(wt);
             }
             return vk->run_sequence(bufs, steps, e);
         };
@@ -203,12 +253,11 @@ void bench_vulkan(const Options& o, const ConvProblem& cp, const MergeProblem& m
             t.available = false;
             t.note = err;
         } else {
-            const std::vector<uint16_t> ref = ref_sgm(sp);
             t.mismatches = 0;
-            for (size_t i = 0; i < ref.size(); ++i)
-                t.mismatches += ref[i] != static_cast<uint16_t>(res[i / 2] >> ((i & 1) * 16));
+            for (size_t i = 0; i < wh; ++i) t.mismatches += sp.ref_labels[i] != lab[i];
             t.exact = t.mismatches == 0;
         }
+        t.detail["volume_mb"] = std::to_string(wh * sp.d * 3 / 1000000);
         out.push_back(t);
     }
 

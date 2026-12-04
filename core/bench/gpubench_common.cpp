@@ -80,19 +80,59 @@ MergeProblem make_merge(int w, int h, int n) {
     return p;
 }
 
-SgmProblem make_sgm(int w, int h) {
+SgmProblem make_sgm(int w, int h, int d) {
     SgmProblem p;
-    p.w = w;
+    p.w = w & ~3;
     p.h = h;
+    p.d = d;
+    p.name = "sgm D" + std::to_string(d) + " " + std::to_string(p.w) + "x" + std::to_string(h);
+    w = p.w;
     Rng r(3);
-    p.cost.resize(static_cast<size_t>(w) * h * p.d);
+    const size_t wh = static_cast<size_t>(w) * h;
+    p.luma.resize(wh * (1 + p.ns));
+    auto ref = [&](int x, int y) -> int {
+        x = std::clamp(x, 0, w - 1);
+        y = std::clamp(y, 0, h - 1);
+        return p.luma[static_cast<size_t>(y) * w + x];
+    };
     for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const int best = (x / 7 + y / 11) % p.d;
-            for (int d = 0; d < p.d; ++d)
-                p.cost[(static_cast<size_t>(y) * w + x) * p.d + d] =
-                    static_cast<uint8_t>(std::min(255, std::abs(d - best) * 6 + r.range(0, 40)));
+        for (int x = 0; x < w; ++x)
+            p.luma[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(std::clamp(
+                128 + static_cast<int>(60 * std::sin(x * 0.3) * std::cos(y * 0.21)) + r.range(-20, 20), 0, 255));
+    // A slanted surface: the true label grows across the image; each source sees the reference displaced by its
+    // label's disparity (opposite directions), with a slight scale and a rolling-shutter-like row stretch.
+    auto disp = [&](int s, int lbl) { return (s == 0 ? 1.0 : -1.0) * (1.0 + 8.0 * lbl / d); };
+    p.aff.resize(static_cast<size_t>(d) * p.ns * 6);
+    for (int l = 0; l < d; ++l)
+        for (int s = 0; s < p.ns; ++s) {
+            int32_t* a = &p.aff[(static_cast<size_t>(l) * p.ns + s) * 6];
+            a[0] = 65536 + (s == 0 ? 30 : -30);
+            a[1] = 0;
+            a[2] = static_cast<int32_t>(std::lround(disp(s, l) * 65536));
+            a[3] = 0;
+            a[4] = 65536 + (s == 0 ? 20 : -20);
+            a[5] = 0;
         }
+    for (int s = 0; s < p.ns; ++s)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const int lt = (x * d / 2 / w + y * d / 3 / h) % d;
+                p.luma[wh * (1 + s) + static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(
+                    std::clamp(ref(x - static_cast<int>(std::lround(disp(s, lt))), y) + r.range(-6, 6), 0, 255));
+            }
+    // Scanline starts per direction: pixels whose predecessor lies outside the image (hs-topo's order).
+    for (int k = 0; k < 8; ++k) {
+        p.start_off[k] = static_cast<int>(p.starts.size() / 2);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const int px = x - kSgmDirs[k][0], py = y - kSgmDirs[k][1];
+                if (px < 0 || py < 0 || px >= w || py >= h) {
+                    p.starts.push_back(x);
+                    p.starts.push_back(y);
+                }
+            }
+        p.start_n[k] = static_cast<int>(p.starts.size() / 2) - p.start_off[k];
+    }
     return p;
 }
 
@@ -188,28 +228,86 @@ std::vector<uint16_t> ref_merge(const MergeProblem& p) {
     return out;
 }
 
-std::vector<uint16_t> ref_sgm(const SgmProblem& p) {
-    std::vector<uint16_t> out(p.cost.size());
-    std::vector<int32_t> prev(static_cast<size_t>(p.d)), cur(static_cast<size_t>(p.d));
-    for (int y = 0; y < p.h; ++y) {
-        for (int x = 0; x < p.w; ++x) {
-            const uint8_t* c = &p.cost[(static_cast<size_t>(y) * p.w + x) * p.d];
-            if (x == 0) {
-                for (int d = 0; d < p.d; ++d) cur[static_cast<size_t>(d)] = c[d];
-            } else {
-                const int32_t mp = *std::min_element(prev.begin(), prev.end());
-                for (int d = 0; d < p.d; ++d) {
-                    int32_t best = prev[static_cast<size_t>(d)];
-                    if (d > 0) best = std::min(best, prev[static_cast<size_t>(d - 1)] + p.p1);
-                    if (d + 1 < p.d) best = std::min(best, prev[static_cast<size_t>(d + 1)] + p.p1);
-                    best = std::min(best, mp + p.p2);
-                    cur[static_cast<size_t>(d)] = c[d] + best - mp;
-                }
-            }
-            for (int d = 0; d < p.d; ++d)
-                out[(static_cast<size_t>(y) * p.w + x) * p.d + d] = static_cast<uint16_t>(cur[static_cast<size_t>(d)]);
-            std::swap(prev, cur);
+namespace {
+uint32_t census_at(const uint8_t* img, int w, int x, int y) {  // hs-topo census5x5
+    const uint8_t c = img[static_cast<size_t>(y) * w + x];
+    uint32_t bits = 0;
+    int k = 0;
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx) {
+            if (dx == 0 && dy == 0) continue;
+            if (img[static_cast<size_t>(y + dy) * w + x + dx] < c) bits |= 1u << k;
+            ++k;
         }
+    return bits;
+}
+int32_t fshift16(int32_t p) { return p >= 0 ? (p >> 16) : ~((~p) >> 16); }
+int popcount32(uint32_t v) {
+    int n = 0;
+    for (; v; v &= v - 1) ++n;
+    return n;
+}
+}  // namespace
+
+std::vector<uint16_t> ref_sgm(const SgmProblem& p) {
+    const int w = p.w, h = p.h, D = p.d;
+    const size_t wh = static_cast<size_t>(w) * h;
+    std::vector<uint32_t> code(wh * (1 + p.ns), 0);
+    for (int v = 0; v <= p.ns; ++v)
+        for (int y = 2; y < h - 2; ++y)
+            for (int x = 2; x < w - 2; ++x)
+                code[wh * v + static_cast<size_t>(y) * w + x] = census_at(&p.luma[wh * v], w, x, y);
+    std::vector<uint8_t> cost(wh * D, 192);
+    for (int y = 2; y < h - 2; ++y)
+        for (int x = 2; x < w - 2; ++x) {
+            const uint32_t c0 = code[static_cast<size_t>(y) * w + x];
+            for (int d = 0; d < D; ++d) {
+                int sum = 0, n = 0;
+                for (int s = 0; s < p.ns; ++s) {
+                    const int32_t* a = &p.aff[(static_cast<size_t>(d) * p.ns + s) * 6];
+                    const int u = fshift16(a[0] * x + a[1] * y + a[2] + 32768);
+                    const int v = fshift16(a[3] * x + a[4] * y + a[5] + 32768);
+                    if (u < 2 || v < 2 || u >= w - 2 || v >= h - 2) continue;
+                    sum += popcount32(c0 ^ code[wh * (1 + s) + static_cast<size_t>(v) * w + u]);
+                    ++n;
+                }
+                if (n > 0) cost[(static_cast<size_t>(y) * w + x) * D + d] = static_cast<uint8_t>((sum * 8 + n / 2) / n);
+            }
+        }
+    std::vector<uint16_t> S(wh * D, 0);
+    std::vector<int32_t> prev(static_cast<size_t>(D)), cur(static_cast<size_t>(D));
+    for (int k = 0; k < 8; ++k) {
+        const int dx = kSgmDirs[k][0], dy = kSgmDirs[k][1];
+        for (int si = 0; si < p.start_n[k]; ++si) {
+            int x = p.starts[2 * (p.start_off[k] + si)], y = p.starts[2 * (p.start_off[k] + si) + 1];
+            int32_t mprev = 0;
+            for (bool head = true; x >= 0 && y >= 0 && x < w && y < h; x += dx, y += dy, head = false) {
+                const size_t q = static_cast<size_t>(y) * w + x;
+                const uint8_t* c = &cost[q * D];
+                int32_t best = 1 << 30;
+                for (int d = 0; d < D; ++d) {
+                    int32_t l = c[d];
+                    if (!head) {
+                        int32_t v = prev[static_cast<size_t>(d)];
+                        if (d > 0) v = std::min(v, prev[static_cast<size_t>(d - 1)] + p.p1);
+                        if (d + 1 < D) v = std::min(v, prev[static_cast<size_t>(d + 1)] + p.p1);
+                        v = std::min(v, mprev + p.p2);
+                        l = c[d] + v - mprev;
+                    }
+                    cur[static_cast<size_t>(d)] = l;
+                    best = std::min(best, l);
+                    uint16_t& s = S[q * D + d];
+                    s = static_cast<uint16_t>(std::min<int32_t>(s + l, 65535));
+                }
+                mprev = best;
+                std::swap(prev, cur);
+            }
+        }
+    }
+    std::vector<uint16_t> out(wh);
+    for (size_t q = 0; q < wh; ++q) {
+        const uint16_t* s = &S[q * D];
+        out[q] = static_cast<uint16_t>(std::min_element(s, s + D) - s);
     }
     return out;
 }
@@ -288,9 +386,9 @@ std::string to_json(const Timing& t) {
     return s + "}";
 }
 
-void bench_cpu(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const SgmProblem& sp,
+void bench_cpu(const Options& o, const ConvProblem& cp, const MergeProblem& mp, const std::vector<SgmProblem>& sps,
                const FocusProblem& fp, std::vector<Timing>& out) {
-    auto time = [&](const char* kernel, auto&& fn) {
+    auto time = [&](const std::string& kernel, auto&& fn) {
         Timing t;
         t.backend = "cpu";
         t.kernel = kernel;
@@ -304,12 +402,12 @@ void bench_cpu(const Options& o, const ConvProblem& cp, const MergeProblem& mp, 
             if (i) v.push_back(ms_since(t0));
         }
         t.e2e_ms = t.kernel_ms = median(v);
-        t.note = kernel == std::string("conv") ? "4 big-core threads, NEON" : "single thread reference";
+        t.note = kernel == "conv" ? "4 big-core threads, NEON" : "single thread reference";
         out.push_back(t);
     };
     time("conv", [&] { ref_conv(cp); });
     time("merge", [&] { ref_merge(mp); });
-    time("sgm", [&] { ref_sgm(sp); });
+    for (const auto& sp : sps) time(sp.name, [&] { ref_sgm(sp); });
     time("focus", [&] { ref_focus(fp); });
 }
 
