@@ -1,0 +1,132 @@
+{
+ "gate": "G-TOPO-TWIN-4",
+ "source": "twin",
+ "sim3d_twin": true,
+ "split": "control-noink",
+ "seed": 51,
+ "method": "A",
+ "renderer": "light_synth.render(make_bench(rng, gap_mm=(0.0, 0.3)), rig, rng, ss=3), rng = default_rng(seed)",
+ "sources_mm": {
+  "flash": [
+   8.0,
+   0.0,
+   0.0
+  ]
+ },
+ "ratio": "UNMEASURED: one rear source",
+ "depth_edges": {
+  "need_px": 661,
+  "detected_px": 915,
+  "recall": 1.0,
+  "precision": 0.9989071038251366,
+  "sign": 1.0,
+  "sign_n": 664,
+  "sign_all": 0.8916849015317286,
+  "sign_per_source": {
+   "flash": {
+    "sign": 1.0,
+    "starts_in_scope": 664,
+    "sign_all": 0.8916849015317286,
+    "starts_matched": 914,
+    "excluded": 250,
+    "excluded_share": 0.2735229759299781
+   }
+  },
+  "gate_min_recall": 0.9,
+  "gate_min_precision": 0.9,
+  "gate_min_sign": 0.95,
+  "pass": true,
+  "sign_scope": "starts on edges whose predicted shadow from that source is at least 0.1 px (the gate's scope); sign_all: every matched start"
+ },
+ "shadow_height_per_start": {
+  "flash": {
+   "starts": 664,
+   "bias_median_mm": 0.021067972951719957,
+   "robust_sd_mm": 0.05112562197828659,
+   "truth_median_mm": 0.20076791609426434,
+   "T_s_mm": 0.08112387111714281,
+   "within_T_s_fraction": 0.8644578313253012,
+   "truth": "plateau step",
+   "bias_start_pixel_truth_mm": 0.07937606045420721
+  }
+ },
+ "shadow_height_per_segment": {
+  "flash": {
+   "segments": [
+    {
+     "component": 1,
+     "index": 0,
+     "length_px": 119.78157032975813,
+     "x_px": 76.96666666666667,
+     "y_px": 59.5,
+     "starts": 120,
+     "height_mm": 0.21738762292381578,
+     "truth_mm": 0.2007419846669248,
+     "diff_mm": 0.01664563825689097,
+     "T_s_mm": 0.08112127797440885,
+     "pass": true
+    },
+    {
+     "component": 1,
+     "index": 1,
+     "length_px": 119.78157032975813,
+     "x_px": 74.11666666666666,
+     "y_px": 179.5,
+     "starts": 118,
+     "height_mm": 0.20222761200377598,
+     "truth_mm": 0.20074186530480198,
+     "diff_mm": 0.0014857466989739911,
+     "T_s_mm": 0.08112126603819657,
+     "pass": true
+    },
+    {
+     "component": 1,
+     "index": 2,
+     "length_px": 119.78157032975813,
+     "x_px": 71.38333333333334,
+     "y_px": 299.5,
+     "starts": 121,
+     "height_mm": 0.2207809703155081,
+     "truth_mm": 0.20075683182332574,
+     "diff_mm": 0.02002413849218237,
+     "T_s_mm": 0.08112276269004895,
+     "pass": true
+    },
+    {
+     "component": 1,
+     "index": 3,
+     "length_px": 119.78157032975813,
+     "x_px": 68.625,
+     "y_px": 419.5,
+     "starts": 120,
+     "height_mm": 0.2019851499403034,
+     "truth_mm": 0.20074506897123987,
+     "diff_mm": 0.001240080969063548,
+     "T_s_mm": 0.08112158640484037,
+     "pass": true
+    },
+    {
+     "component": 2,
+     "index": 0,
+     "length_px": 180.00276660587252,
+     "x_px": 257.2486187845304,
+     "y_px": 236.0,
+     "starts": 185,
+     "height_mm": 0.3428331462525616,
+     "truth_mm": 0.2564672429243914,
+     "diff_mm": 0.08636590332817022,
+     "T_s_mm": 0.08669380380015551,
+     "pass": true
+    }
+   ],
+   "n_segments": 5,
+   "n_pass": 5,
+   "starts_unassigned": 0,
+   "pass": true
+  },
+  "pass": true
+ },
+ "shadow_height_note": "part (3) is scored per segment (docs/gates/TOPO.md, per-segment addendum); the per-start figures are kept beside it",
+ "photometric_stereo": "UNMEASURED: one rear source",
+ "highlight_sweep": "UNMEASURED: one rear source, static phone"
+}
