@@ -35,6 +35,19 @@ Orientation is set with `adb shell cmd window user-rotation lock <0|1>` (the pho
 
 **G-UX-8, haptics.** A shutter tap and a focus lock (end of a focus search, or locking manual focus) each request haptic feedback. Measured on the phone with `adb shell dumpsys vibrator_manager`, which lists recent vibrations with their package: each action adds one entry for `io.github.foadsf.holoscope` within 2 s of the tap. Where the platform's touch-feedback setting is off the app follows it; the run records that setting.
 
+**G-UX-9, orientation follows the phone, not the system lock.** Added 2026-12-04 before its first evaluated run. The UI must read upright however the phone is placed, whether the system rotation lock is on or off, without restarting the camera session. The test phone stays on its stand and is never moved. All four parts must pass.
+
+- A, real gravity: with the system rotation lock on (`accelerometer_rotation` 0, `user_rotation` 0) and then off (`accelerometer_rotation` 1), the app is started in the `live` state. Its window rotation (the dump's `rotation` attribute) equals the rotation the platform's orientation sensor proposes, as read from `adb shell dumpsys window`. The `live` state passes G-UX-1, -2 and -7 and the G-UX-4 geometry checks. A screenshot of each case is committed.
+- B, four rotations: with `cmd window fixed-to-user-rotation enabled` and the user rotation set to 0, 90, 180 and 270° in turn, the platform draws the app as if the phone had been turned that way. In each rotation:
+  - G-UX-1, -2 and -7 and the geometry checks pass.
+  - Every single-line text node is wider than it is tall, so no text is drawn sideways.
+  - The preview region, turned back into phone coordinates by the display rotation, matches the rotation-0 preview with a normalised cross-correlation of at least 0.90, so the preview stays upright relative to the world.
+  - The field of view implied by the scale bar, (bar length in µm ÷ bar length in px) × the displayed image's long side in px, agrees with rotation 0 within 3 %.
+- C, no restart: across all of A and B, the event log shows no new `am_create_activity` for the app and the app logs no new camera `opened` line.
+- D, live rate: G-LIVE-1, judged as in G-UX-5, passes in a 60 s `live_bench` in the stand's orientation with the system rotation lock on.
+
+Every system setting changed for this gate is read first and restored afterwards; the run log records both values. Keeping the last orientation while the phone lies flat, and the hysteresis between orientations, are done by the platform's orientation listener, which this gate cannot exercise without moving the phone; they stay unmeasured.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
