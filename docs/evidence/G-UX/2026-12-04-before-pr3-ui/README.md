@@ -1,0 +1,3 @@
+# G-UX before the redesign (PR #3 build, 2026-12-04)
+
+The UI of `app/live-view` at 0d7a106 on the test phone, captured with `android/ci/ux_audit.py --states live` and judged with `python -m holoscope.gates.ux` after the gates were written. Only the `live` state exists in this build (no sheet, no modes) and the activity is locked to portrait, so the landscape capture shows the portrait layout. Result: G-UX-1 FAIL (four sliders 29.7 dp tall), G-UX-2 FAIL (no modes), G-UX-4 FAIL, G-UX-6 FAIL (no control labelled as a shutter; the photo button is 110 × 48 dp at the right edge), G-UX-7 FAIL (sliders unlabelled); on-screen contrast passed.

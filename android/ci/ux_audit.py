@@ -11,7 +11,9 @@ the rotation lock, which it restores.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
+import re
 import subprocess
 import sys
 import time
@@ -73,35 +75,51 @@ def vibrations(adb: Adb) -> list[str]:
     return [ln.strip() for ln in out.splitlines() if PKG in ln]
 
 
+def phone_time(adb: Adb) -> datetime.datetime:
+    return datetime.datetime.strptime(adb.sh("date +%Y-%m-%dT%H:%M:%S.%N")[:26], "%Y-%m-%dT%H:%M:%S.%f")
+
+
+def created(entry: str, year: int) -> datetime.datetime | None:
+    m = re.search(r"createTime: (\d\d-\d\d \d\d:\d\d:\d\d\.\d+)", entry)
+    return datetime.datetime.strptime(f"{year}-{m.group(1)}", "%Y-%m-%d %H:%M:%S.%f") if m else None
+
+
+def haptic_after(adb: Adb, before: list[str], t0: datetime.datetime, wait_s: float) -> dict[str, object]:
+    """Wait up to wait_s for a new vibration entry of the app; its delay from t0 on the phone's clock."""
+    end = time.time() + wait_s
+    new: list[str] = []
+    while time.time() < end and not new:
+        time.sleep(0.5)
+        new = [x for x in vibrations(adb) if x not in before]
+    delays = [(created(x, t0.year) - t0).total_seconds() for x in new if created(x, t0.year)]
+    return {"t0_phone": t0.isoformat(), "new_entries": new, "delay_s": delays}
+
+
 def haptics(adb: Adb, out: Path) -> None:
-    """G-UX-8: one shutter tap and one focus lock; record the app's vibration entries before and after each."""
+    """G-UX-8: shutter tap, manual-focus lock (AF -> MF) and focus-search lock; one app vibration entry each."""
     log: dict[str, object] = {"haptic_feedback_enabled": adb.sh("settings get system haptic_feedback_enabled",
                                                                  check=False)}
-    xml = (out / "live_portrait.xml").read_text(encoding="utf-8") if (out / "live_portrait.xml").exists() else ""
-    if not xml:
-        xml = dump(adb, out, "live_portrait")
-    before = vibrations(adb)
-    t0 = time.time()
+    xml = dump(adb, out, "haptics-live_portrait")
+    before, t0 = vibrations(adb), phone_time(adb)
     tap_desc(adb, xml, "Shutter")
-    time.sleep(2)
-    after_shutter = vibrations(adb)
-    log["shutter"] = {"tap_unix_s": t0, "before": before, "after": after_shutter,
-                      "new_entries": [x for x in after_shutter if x not in before]}
+    log["shutter"] = haptic_after(adb, before, t0, 3)
     time.sleep(3)  # let the photo finish saving
     tap_desc(adb, xml, "Camera settings")
     sheet = dump(adb, out, "haptics-sheet_portrait")
-    before = vibrations(adb)
-    t0 = time.time()
+    before, t0 = vibrations(adb), phone_time(adb)
+    tap_desc(adb, sheet, "Focus mode: auto")  # locks manual focus where the lens is
+    log["focus_lock_manual"] = haptic_after(adb, before, t0, 3)
+    sheet = dump(adb, out, "haptics-sheet-mf_portrait")
+    tap_desc(adb, sheet, "Focus mode: manual")  # back to AF
+    time.sleep(1)
+    before, t0 = vibrations(adb), phone_time(adb)
     tap_desc(adb, sheet, "Find focus")
-    time.sleep(10)  # 21-step search
-    after_focus = vibrations(adb)
-    log["focus_lock"] = {"tap_unix_s": t0, "before": before, "after": after_focus,
-                         "new_entries": [x for x in after_focus if x not in before]}
+    log["focus_lock_search"] = haptic_after(adb, before, t0, 40)
+    log["focus_lock_search"]["note"] = "delay counts from the tap; the lock comes at the end of the search"  # type: ignore[index]
     tap_desc(adb, sheet, "Hide camera settings")
     (out / "haptics.json").write_text(json.dumps(log, indent=1) + "\n")
-    print(f"  haptics: shutter +{len(log['shutter']['new_entries'])}, "  # type: ignore[index]
-          f"focus +{len(log['focus_lock']['new_entries'])}")  # type: ignore[index]
-
+    for k in ("shutter", "focus_lock_manual", "focus_lock_search"):
+        print(f"  haptics {k}: {log[k]['delay_s']}")  # type: ignore[index]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
