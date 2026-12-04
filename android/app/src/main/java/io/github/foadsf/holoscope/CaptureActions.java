@@ -35,7 +35,60 @@ final class CaptureActions {
     private final Host host;
 
     CaptureActions(Host host) {
-        this.host = host;
+        this.host = new Logged(host);
+    }
+
+    /** The activity's host, plus what every capture run logs: the ambient light level (report block "ambient"). */
+    private static final class Logged implements Host {
+        private final Host h;
+        private Ambient ambient;
+
+        Logged(Host h) {
+            this.h = h;
+        }
+
+        @Override
+        public CameraController cam() {
+            return h.cam();
+        }
+
+        @Override
+        public File outDir() {
+            return h.outDir();
+        }
+
+        @Override
+        public void begin(String runId, String action) {
+            h.begin(runId, action);
+            if (ambient != null) ambient.stop();
+            ambient = Ambient.start(h.cam() == null ? null : h.cam().context());
+        }
+
+        @Override
+        public Report report() {
+            return h.report();
+        }
+
+        @Override
+        public void finishRun(String status) {
+            Report r = h.report();
+            if (ambient != null) {
+                org.json.JSONObject a = ambient.stop();
+                ambient = null;
+                if (r != null) r.put("ambient", a);
+            }
+            h.finishRun(status);
+        }
+
+        @Override
+        public void setStatus(String s) {
+            h.setStatus(s);
+        }
+
+        @Override
+        public void ui(Runnable r) {
+            h.ui(r);
+        }
     }
 
     static boolean handles(String action) {
