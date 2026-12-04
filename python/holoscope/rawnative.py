@@ -38,12 +38,14 @@ def to_c(m: DngMeta) -> DngMetaC:
     c.width, c.height, c.cfa = m.width, m.height, m.cfa
     c.black[:] = list(m.black)
     c.white = m.white
-    for name in ("color_matrix1", "color_matrix2", "forward_matrix1", "forward_matrix2", "calibration1", "calibration2"):
+    for name in ("color_matrix1", "color_matrix2", "forward_matrix1", "forward_matrix2", "calibration1",
+                 "calibration2"):
         getattr(c, name)[:] = list(getattr(m, name))
     c.illuminant1, c.illuminant2 = m.illuminant1, m.illuminant2
     c.has_matrix2, c.has_forward = int(m.has_matrix2), int(m.has_forward)
     c.as_shot_neutral[:] = list(m.as_shot_neutral)
-    c.orientation, c.exposure_s, c.fnumber, c.focal_mm, c.iso = m.orientation, m.exposure_s, m.fnumber, m.focal_mm, m.iso
+    c.orientation, c.exposure_s, c.fnumber = m.orientation, m.exposure_s, m.fnumber
+    c.focal_mm, c.iso = m.focal_mm, m.iso
     c.baseline_exposure = m.baseline_exposure
     c.noise_n = 3 if len(m.noise_profile) == 6 else 0
     if c.noise_n:

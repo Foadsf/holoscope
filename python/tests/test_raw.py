@@ -92,7 +92,7 @@ def test_dng_opens_in_libraw(tmp_path):
         assert np.array_equal(r.raw_image, px)
         assert "".join(chr(r.color_desc[c]) for c in r.raw_pattern.ravel()) in ("GRBG",)
         assert r.white_level == 1023
-        assert list(r.black_level_per_channel) == [64, 64, 63, 64] or list(r.black_level_per_channel) == [64, 65, 63, 64]
+        assert list(r.black_level_per_channel) in ([64, 64, 63, 64], [64, 65, 63, 64])  # 64.5 rounds either way
 
 
 def test_twin_merge_gain_and_alignment():
