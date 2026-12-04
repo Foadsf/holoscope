@@ -168,7 +168,7 @@ def line_from_ticks(pts: np.ndarray, ts: np.ndarray, lens: dict, f: float, pitch
     x = vt[-1]
     u = x[n + 3:]
     x = x / np.linalg.norm(u)
-    if x[n + 3:][0] < 0:
+    if np.median(x[:n]) < 0:  # the null vector's sign is arbitrary: depths are positive
         x = -x
     lam, P0, u = x[:n], x[n:n + 3], x[n + 3:]
     pts3 = lam[:, None] * m
@@ -186,6 +186,34 @@ def line_from_depth(pts: np.ndarray, z_mm: np.ndarray, lens: dict, f: float) -> 
     _, _, vt = np.linalg.svd(P - c)
     u = vt[0] if vt[0][0] > 0 else -vt[0]
     return {"n": int(ok.sum()), "u": u.tolist(), "angle_to_image_plane_deg": float(math.degrees(math.asin(abs(u[2]))))}
+
+
+def line_from_card_plane(pts: np.ndarray, r: dict, lens: dict, f: float, poly: str, shape: tuple) -> dict:
+    """The card as depth from focus sees it: a 3D plane fitted (PCA, clipped at 3 robust SD) to the valid cells
+    inside the card outline, then the ruler's pixels intersected with it; the line through those points."""
+    res, z, X, Y = r["_res"], r["_z"], r["_X"], r["_Y"]
+    m = np.zeros(shape, np.uint8)
+    cv2.fillPoly(m, [np.array([float(v) for v in poly.split(",")]).reshape(-1, 2).round().astype(np.int32)], 1)
+    xi = np.clip(np.round(X).astype(int), 0, shape[1] - 1)
+    yi = np.clip(np.round(Y).astype(int), 0, shape[0] - 1)
+    sel = res.valid & np.isfinite(z) & (m[yi, xi] > 0)
+    P = rays(np.column_stack([X[sel], Y[sel]]).astype(float), lens, f) * z[sel, None]
+    keep = np.ones(len(P), bool)
+    for _ in range(5):
+        c = P[keep].mean(0)
+        nrm = np.linalg.svd(P[keep] - c)[2][2]
+        d = (P - c) @ nrm
+        s = robust_std(d[keep])
+        keep = np.abs(d) <= 3 * s
+    rm = rays(pts, lens, f)
+    lam = (c @ nrm) / (rm @ nrm)
+    Q = rm * lam[:, None]
+    q0 = Q.mean(0)
+    u = np.linalg.svd(Q - q0)[2][0]
+    u = u if u[1] > 0 else -u
+    return {"n": int(len(pts)), "cells": int(sel.sum()), "cells_kept": int(keep.sum()), "plane_normal": nrm.tolist(),
+            "plane_rms_mm": float(np.sqrt(np.mean(d[keep] ** 2))), "u": u.tolist(),
+            "angle_to_image_plane_deg": float(math.degrees(math.asin(abs(u[2])))), "depth_mm": lam.tolist()}
 
 
 def colour_height(h_mm: np.ndarray, lim: float) -> np.ndarray:
@@ -232,6 +260,10 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--second", type=Path)
     ap.add_argument("--ruler", type=str, help="x0,y0,x1,y1 of the card's 0-50 mm ruler ticks in the image")
+    ap.add_argument("--ruler-pitch-mm", type=float, default=0.5, help="tick spacing of that ruler, mm")
+    ap.add_argument("--ruler-pitch-px", type=float, default=13.0, help="approximate tick spacing in the image")
+    ap.add_argument("--card-poly", type=str, help="x0,y0,x1,y1,... outline of the card (inside its edges); with "
+                    "--ruler, depth from focus enters CARD-1 as a 3D plane fitted to the valid cells inside it")
     ap.add_argument("--twin", action="store_true", help="the stack is rendered: label every result as twin")
     a = ap.parse_args()
     repo = Path(__file__).resolve().parents[2]
@@ -258,17 +290,21 @@ def main() -> int:
     if a.ruler:
         x0, y0, x1, y1 = (float(v) for v in a.ruler.split(","))
         gray = cv2.imread(str(a.out / "aif_s1.png"), cv2.IMREAD_GRAYSCALE)
-        pts, ts = ruler_ticks(gray, (x0, y0), (x1, y1))
+        pts, ts = ruler_ticks(gray, (x0, y0), (x1, y1), pitch_px=a.ruler_pitch_px)
         fd = np.array(r1["focus_d"])
         dref = fd[r1["ref_slice"]]
         v = lambda d: 1.0 / (1.0 / F_M - d)  # noqa: E731
         f_ref = LENS["f"] * v(dref) / v(LENS["focus_d"])  # the lens fit's f carried to the reference slice's focus
-        geo = line_from_ticks(pts, ts, LENS, f_ref)
+        geo = line_from_ticks(pts, ts, LENS, f_ref, pitch_mm=a.ruler_pitch_mm)
         res, z = r1["_res"], r1["_z"]
         gx = np.clip(np.round((pts[:, 0] - res.stride // 2) / res.stride).astype(int), 0, z.shape[1] - 1)
         gy = np.clip(np.round((pts[:, 1] - res.stride // 2) / res.stride).astype(int), 0, z.shape[0] - 1)
         zt = z[gy, gx]
-        dff_line = line_from_depth(pts, zt, LENS, f_ref)
+        if a.card_poly:
+            dff_line = line_from_card_plane(pts, r1, LENS, f_ref, a.card_poly, gray.shape)
+            zt = np.array(dff_line.pop("depth_mm"))
+        else:
+            dff_line = line_from_depth(pts, zt, LENS, f_ref)
         ang = math.degrees(math.acos(min(1.0, abs(float(np.dot(geo["u"], dff_line["u"]))))))
         dz = zt - np.array(geo["depth_mm"])
         results["G-TOPO-CARD-1"] = {

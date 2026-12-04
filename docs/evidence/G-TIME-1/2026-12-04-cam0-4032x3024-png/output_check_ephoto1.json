@@ -1,0 +1,42 @@
+{
+ "png": {
+  "shape": [
+   3024,
+   4032,
+   3
+  ],
+  "dtype": "uint8",
+  "pixels_per_metre": 27770.0,
+  "um_per_px": 36.010082823190494,
+  "metadata": {
+   "schema": "holoscope.image/1",
+   "run_id": "ephoto1",
+   "camera": "0",
+   "width": 4032,
+   "height": 3024,
+   "um_per_px": 36.010694509463775,
+   "scale_source": "focus_model",
+   "scale_approximate": true,
+   "focus_diopters": 8.703192710876465,
+   "exposure_ns": 19990000,
+   "iso": 160,
+   "focal_length_mm": 4.300000190734863,
+   "aperture": 1.7000000476837158,
+   "flags": 0,
+   "t_sensor_ns": 103913441050962,
+   "model": "SM-N950F",
+   "app_version": "0.1.0"
+  }
+ },
+ "capture": {
+  "frames": 1,
+  "width": 4032,
+  "height": 3024,
+  "pixel_format": 3,
+  "exposure_ns": 19990000,
+  "iso": 160,
+  "focus_distance_diopters": 8.703192710876465,
+  "flags": 0,
+  "timestamp_source": 1
+ }
+}

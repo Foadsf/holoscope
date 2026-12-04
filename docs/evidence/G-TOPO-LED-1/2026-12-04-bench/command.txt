@@ -1,0 +1,2 @@
+python python/tools/topo_led.py capture --serial <phone> --prefix tled1 --out <dir>   # focus_d 8.7, exposure_us 10000, iso 100 (defaults)
+python python/tools/topo_led.py score <dir> --mask docs/evidence/G-TOPO-LED-1/2026-12-04-bench/mask.json --out docs/evidence/G-TOPO-LED-1/2026-12-04-bench

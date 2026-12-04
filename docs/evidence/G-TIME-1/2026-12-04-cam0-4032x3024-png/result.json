@@ -1,0 +1,19 @@
+{
+ "gate": "G-TIME-1",
+ "threshold": {
+  "shutter_to_saved_ms_max": 2000.0
+ },
+ "value": {
+  "shutter_to_saved_ms": [
+   1409.3,
+   1467.6,
+   1379.1
+  ],
+  "max": 1467.6
+ },
+ "pass": true,
+ "commit": "925960b",
+ "device": "SM-N950F (Android 13, API 33), camera 0, Mali-G71",
+ "truth": "SystemClock.elapsedRealtimeNanos at shutter press and after the PNG and capture file are closed",
+ "truth_uncertainty": "< 1 ms"
+}
