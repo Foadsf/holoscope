@@ -1,0 +1,2 @@
+python python/tools/topo_stack.py --serial <phone> --prefix tdff1 --lo 7.0 --hi 10.0 --step 0.06 --out <dir> --clean   # exposure 20 ms, ISO 160 (defaults)
+python python/tools/topo_phone.py <dir> --out <out> --ruler 1734,2015,1651,530 --ruler-pitch-mm 0.25 --ruler-pitch-px 7.42 --card-poly 720,540,1860,520,1880,2900,760,2940
