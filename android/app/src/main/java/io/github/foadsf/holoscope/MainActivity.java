@@ -408,6 +408,14 @@ public final class MainActivity extends Activity implements CameraController.Lis
         panel.addView(status);
 
         root.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        // keep the scale bar above the control panel, whatever height the panel takes on this screen
+        panel.addOnLayoutChangeListener((v, l, tp, r, btm, ol, ot, or, ob) -> {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) scaleBar.getLayoutParams();
+            if (lp.bottomMargin != btm - tp) {
+                lp.bottomMargin = btm - tp;
+                scaleBar.setLayoutParams(lp);
+            }
+        });
         setContentView(root);
         refreshButtons();
     }
