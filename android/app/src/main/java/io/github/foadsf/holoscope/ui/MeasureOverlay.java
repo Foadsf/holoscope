@@ -125,7 +125,28 @@ final class MeasureOverlay extends FrameLayout {
         if (!force && now - lastMeasure < 100) return;
         lastMeasure = now;
         String why = engine.unavailableReason();
-        show(why != null ? why : format(engine.measureSegment(pa[0], pa[1], pb[0], pb[1])));
+        if (why != null) {
+            shown = null;
+            show(why);
+            return;
+        }
+        MeasureEngine.Result r = engine.measureSegment(pa[0], pa[1], pb[0], pb[1]);
+        if (!force && steady(shown, r)) return;
+        shown = r;
+        show(format(r));
+    }
+
+    /** The result on screen, or null when the readout shows a reason. */
+    private MeasureEngine.Result shown;
+    /** A refresh changes the readout only past this relative change, so frame-to-frame jitter does not churn it. */
+    static final double STEADY = 0.005;
+
+    /** True when r would show the same kind of value as s and its length moved by less than {@link #STEADY}. */
+    static boolean steady(MeasureEngine.Result s, MeasureEngine.Result r) {
+        if (s == null || r == null || s.calibrated != r.calibrated) return false;
+        if (s.note == null ? r.note != null : !s.note.equals(r.note)) return false;
+        if (Double.isNaN(s.lengthUm) || Double.isNaN(r.lengthUm)) return Double.isNaN(s.lengthUm) && Double.isNaN(r.lengthUm);
+        return Math.abs(r.lengthUm - s.lengthUm) <= STEADY * Math.abs(s.lengthUm);
     }
 
     /** Sets the readout only when it changes, so the 4 Hz refresh does not relayout or re-announce it. */
