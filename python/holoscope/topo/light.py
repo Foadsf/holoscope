@@ -180,10 +180,12 @@ def noise_map(D: np.ndarray, U: np.ndarray | None, n_bins: int = 16) -> np.ndarr
     return np.interp(np.where(ok, U, cu[0]), cu, cs)
 
 
-def shadows(q: np.ndarray, source_cam: np.ndarray, along: int = 3, k_sig: float = 5.0, reach_px: int = 10,
+def shadows(q: np.ndarray, source_cam: np.ndarray, along: int = 3, k_sig: float = 7.0, reach_px: int = 10,
             lit_k: float = 5.0) -> Shadows:
     """Shadow dips of one source. source_cam: its position in the camera frame (x right, y down, z forward), metres;
-    a source in the lens plane has its epipole at infinity along (x, y), and shadows point the other way."""
+    a source in the lens plane has its epipole at infinity along (x, y), and shadows point the other way. k_sig is the
+    start threshold in line-filter sigmas: 7 since the torch-only rig (5 up to the two-source held-out runs; at 5,
+    false starts on printed ink lay just above it)."""
     d = -np.asarray(source_cam[:2], float)
     d = d / np.linalg.norm(d)
     ok = np.isfinite(q)

@@ -87,25 +87,35 @@ def evaluate(d, rig=None, det_sources=None, depth=None, depth_seed=0) -> dict:
     out.update({"need_px": int(need.sum()), "detected_px": int(det.sum()), "recall": float(rec),
                 "precision": float(prec), "sign": ok_sign / max(n_sign, 1), "sign_n": n_sign,
                 "sign_all": ok_all / max(n_all, 1), "sign_per_source": per_source})
-    # shadow heights against the truth step at each start: the highest truth surface within 3 px toward the source,
-    # minus the start's own height (the start is on the low side)
+    # Shadow heights against the truth step at each start. The truth is the plateau step, the "rendered step" of the
+    # gate: the highest truth height within 3 px toward the true source minus the lowest within 3 px away from it. The
+    # old truth (minus the start pixel's own height, which on a mixed edge pixel understates the step) is kept as
+    # bias_start_pixel_truth_mm. The estimate uses the position the detector was told (the true one unless a control).
     heights = {}
+    cl = (lambda y, x: (min(max(y, 0), H - 1), min(max(x, 0), W - 1)))
     for k, s in sh.items():
         m = s.start & np.isfinite(s.area_px) & dil(need)
         ys, xs = np.nonzero(m)
         if not len(ys):
             continue
         b = np.linalg.norm(rig.sources[k][:2])
-        est = L.step_from_shadow(s.area_px[ys, xs], b, rig.z0, rig.f_px)
+        b_told = np.linalg.norm(np.asarray(det_sources[k])[:2])
+        est = L.step_from_shadow(s.area_px[ys, xs], b_told, rig.z0, rig.f_px)
+        dt = -np.asarray(rig.sources[k][:2], float)
+        dt /= np.linalg.norm(dt)
         tow = [(dy, dx) for dy in range(-3, 4) for dx in range(-3, 4)
-               if dy * dy + dx * dx <= 9 and -(dx * s.direction[0] + dy * s.direction[1]) > 0.3]
-        tru = np.array([max(z[min(max(y + dy, 0), H - 1), min(max(x + dx, 0), W - 1)] for dy, dx in tow) - z[y, x]
-                        for y, x in zip(ys, xs)])
+               if dy * dy + dx * dx <= 9 and -(dx * dt[0] + dy * dt[1]) > 0.3]
+        awy = [(dy, dx) for dy in range(-3, 4) for dx in range(-3, 4)
+               if dy * dy + dx * dx <= 9 and (dx * dt[0] + dy * dt[1]) >= 0.0]
+        hi = np.array([max(z[cl(y + dy, x + dx)] for dy, dx in tow) for y, x in zip(ys, xs)])
+        tru = hi - np.array([min(z[cl(y + dy, x + dx)] for dy, dx in awy) for y, x in zip(ys, xs)])
+        old = hi - z[ys, xs]
         Ts = L.shadow_tolerance(rig.z0, rig.f_px, b, np.median(tru))
         r = est - tru
         heights[k] = {"starts": int(len(ys)), "bias_median_mm": float(np.median(r) * 1e3),
                       "robust_sd_mm": float(L._robust_sd(r) * 1e3), "truth_median_mm": float(np.median(tru) * 1e3),
-                      "T_s_mm": float(Ts * 1e3), "within_T_s_fraction": float(np.mean(np.abs(r) <= Ts))}
+                      "T_s_mm": float(Ts * 1e3), "within_T_s_fraction": float(np.mean(np.abs(r) <= Ts)),
+                      "truth": "plateau step", "bias_start_pixel_truth_mm": float(np.median(est - old) * 1e3)}
     out["shadow_height_per_start"] = heights
     return out
 
