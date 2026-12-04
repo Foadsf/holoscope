@@ -34,24 +34,38 @@ def dil(m, r=2):
 
 rec = (need & dil(det)).sum() / max(need.sum(), 1)
 prec = (det & dil(edge)).sum() / max(det.sum(), 1)
-# sign: one step toward the source must be the higher side
+# sign: uphill must point toward the source. The truth height, smoothed over 5 x 5 px, has its gradient at the start
+# pointing uphill; the detector claims the higher side lies toward the source, so the gradient . (-d) must be > 0.
+# (A label-based test fails on mixed pixels: the edge runs through the start pixel, which a majority label puts on
+# the higher side although the shadow begins inside it.)
+zs = L._box(z, 2)
+gy, gx = np.gradient(zs)
 ok_sign, n_sign = 0, 0
 for k, s in sh.items():
-    ys, xs = np.nonzero(s.start & np.nan_to_num(s.area_px > 0.08, nan=False) & dil(edge))
-    for y, x in zip(ys, xs):
-        hy = [int(round(y - j * s.direction[1])) for j in (1, 2)]
-        hx = [int(round(x - j * s.direction[0])) for j in (1, 2)]
-        n_sign += 1
-        ok_sign += any(0 <= a < H and 0 <= b < W and higher[a, b] for a, b in zip(hy, hx))
-print(f"need {need.sum()} det {det.sum()} recall {rec:.3f} precision {prec:.3f} sign {ok_sign / max(n_sign, 1):.3f}")
-# shadow heights along the blade's left edge, per source, against the truth step there
+    ys, xs = np.nonzero(s.start & dil(edge))
+    up = -(gx[ys, xs] * s.direction[0] + gy[ys, xs] * s.direction[1])
+    tw = getattr(s, "toward", None)  # a per-start sign, if the detector gives one; else "toward the source"
+    claim = tw[ys, xs] if tw is not None else np.ones(len(ys), bool)
+    n_sign += len(ys)
+    ok_sign += int(((up > 0) == claim).sum())
+print(f"need {need.sum()} det {det.sum()} recall {rec:.3f} precision {prec:.3f} "
+      f"sign {ok_sign / max(n_sign, 1):.3f}")
+# shadow heights against the truth step at each start: the highest truth surface within 3 px toward the source, minus
+# the start's own height (the start is on the low side)
 for k, s in sh.items():
     m = s.start & np.isfinite(s.area_px) & dil(need)
     ys, xs = np.nonzero(m)
     if not len(ys):
         continue
     b = np.linalg.norm(rig.sources[k][:2])
-    dzs = L.step_from_shadow(s.area_px[ys, xs], b, rig.z0, rig.f_px)
-    print(k, "n", len(ys), "dz est p25/50/75 (mm)", np.percentile(dzs * 1e3, [25, 50, 75]).round(3))
-print("truth dz at need px p25/50/75 (mm)",
-      np.percentile([0], [50]) if not need.any() else None)
+    est = L.step_from_shadow(s.area_px[ys, xs], b, rig.z0, rig.f_px)
+    tow = [(dy, dx) for dy in range(-3, 4) for dx in range(-3, 4)
+           if dy * dy + dx * dx <= 9 and -(dx * s.direction[0] + dy * s.direction[1]) > 0.3]
+    tru = np.array([max(z[min(max(y + dy, 0), H - 1), min(max(x + dx, 0), W - 1)] for dy, dx in tow) - z[y, x]
+                    for y, x in zip(ys, xs)])
+    Ts = L.shadow_tolerance(rig.z0, rig.f_px, b, np.median(tru))
+    r = est - tru
+    print(f"{k} n {len(ys)} step est-truth median {np.median(r) * 1e3:+.3f} mm,"
+          f" robust sd {L._robust_sd(r) * 1e3:.3f} mm,"
+          f" truth median {np.median(tru) * 1e3:.3f} mm, T_s {Ts * 1e3:.3f} mm,"
+          f" within T_s {np.mean(np.abs(r) <= Ts):.2f}")

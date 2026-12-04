@@ -245,7 +245,10 @@ def render(bench: Bench, rig: Rig, rng: np.random.Generator, ss: int = 3, ambien
     lab_acc = np.zeros((H, W, len(bench.slabs) + 1))
     for sy in range(ss):
         for sx in range(ss):
-            u, v = np.meshgrid(np.arange(W) + (sx + 0.5) / ss - 0.5, np.arange(H) + (sy + 0.5) / ss - 0.5)
+            # jittered: each sub-sample at a random place in its sub-cell, so a shadow narrower than the sub-sample
+            # spacing is still rendered with the right mean coverage
+            u = np.arange(W)[None, :] + (sx + rng.random((H, W))) / ss - 0.5
+            v = np.arange(H)[:, None] + (sy + rng.random((H, W))) / ss - 0.5
             d = np.stack([(u - cx) / fx, (v - cy) / fy, np.ones_like(u)], -1) @ R.T
             X, lab, wall = _hit(bench, C, d)
             Xf, labf, wf = X.reshape(-1, 3), lab.ravel(), wall.reshape(-1, 3)
