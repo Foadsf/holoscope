@@ -74,11 +74,26 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # API 21 is known-failing, from the emulator image, not the app; see its matrix entry. Its job still runs every
+    # action, reports, and keeps logcat; it just does not fail the workflow. A clean run shows "G-CRASH-1 PASS on API 21".
+    continue-on-error: ${{ matrix.known-failing == true }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {api-level: 21, target: default, arch: x86_64}
+          # KNOWN-FAILING. The API 21 image (generic_x86_64 5.0.2 LSY66K/4174711) crashes its own mediaserver on the
+          # first camera preview frame, before the app can do anything about it:
+          #   F libc: Fatal signal 11 (SIGSEGV) ... (mediaserver)
+          #   #00 libc.so memcpy
+          #   #01 libOpenglSystemCommon.so goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)
+          #   #02 libOpenglSystemCommon.so ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)
+          #   #04 hw/gralloc.ranchu.so
+          #   #05 libui.so android::GraphicBufferMapper::unlock(native_handle const*)
+          #   #06 hw/camera.ranchu.so android::PreviewWindow::onNextFrameAvailable(...)
+          # then "service 'media.camera' died", and every later camera call fails or runs on a restarted service.
+          # Measured 2026-12-04: main 0 of 8 green (16:32-17:59 UTC+1); with -feature -GLDMA 4 of 4 attempts had the
+          # death (2 of them green); with -gpu guest 1 of 5 clean (the image kept host GL and the same stack).
+          - {api-level: 21, target: default, arch: x86_64, known-failing: true}
           - {api-level: 24, target: default, arch: x86_64}
           - {api-level: 29, target: default, arch: x86_64}
           - {api-level: 34, target: default, arch: x86_64}
