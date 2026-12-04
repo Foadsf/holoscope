@@ -54,6 +54,9 @@ set_target_properties(holoscope_topo_mv PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
   target_compile_definitions(holoscope_topo_mv PUBLIC _CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES)
 endif()
+# c_api.cpp calls into holoscope_mv, and builds that compile c_api.cpp themselves (the app's JNI library) link only
+# holoscope_static: carry the multi-view library with it.
+target_link_libraries(holoscope_static PUBLIC holoscope_topo_mv)
 if(HOLOSCOPE_BUILD_CAPI)
   add_library(holoscope SHARED src/c_api.cpp)
   target_link_libraries(holoscope PRIVATE holoscope_static holoscope_topo_mv)
