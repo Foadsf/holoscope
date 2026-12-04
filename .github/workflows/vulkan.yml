@@ -34,7 +34,7 @@ jobs:
           ! grep -Eqi 'skipped|SKIP:|Not Run' ctest.log
           grep -q 'device: llvmpipe' ctest.log
           grep -q 'PASS: 0 total mismatches' ctest.log
-          grep -q 'FAIL: 1 total mismatches' ctest.log
+          grep -q 'FAIL: 5 total mismatches' ctest.log
           ./build/vulkan/test_vk_focus --selftest | tee selftest.txt
           grep -q '"parity":"pass"' selftest.txt
       - name: Regenerate SPIR-V with this runner's glslc and re-test
