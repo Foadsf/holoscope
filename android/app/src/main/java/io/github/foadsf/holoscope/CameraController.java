@@ -948,6 +948,8 @@ final class CameraController {
     private float rqFocus;
     private boolean rqFocusManual;
     volatile int rawWarmupFrames, rawRestarts;
+    /** What the first and the last warm-up frame carried: why they did not count. */
+    volatile String rawWarmupFirst, rawWarmupLast;
     volatile boolean rawPrepared;
     volatile double rawPrepareMs = Double.NaN;
     private long rawPrepareNs;
@@ -1062,6 +1064,7 @@ final class CameraController {
                 rqN = n;
                 rawWarmupFrames = 0;
                 rawRestarts = 0;
+                rawWarmupFirst = rawWarmupLast = null;
                 rawShutterNs = tCall;
                 final long tSet = SystemClock.elapsedRealtimeNanos();
                 session.setRepeatingRequest(b.build(), new CameraCaptureSession.CaptureCallback() {
@@ -1187,6 +1190,10 @@ final class CameraController {
             if (!settled(res)) {
                 img.close();
                 rawWarmupFrames++;
+                rawWarmupLast = String.format(java.util.Locale.US, "exposure_ns=%s iso=%s focus_d=%s",
+                        res.get(CaptureResult.SENSOR_EXPOSURE_TIME), res.get(CaptureResult.SENSOR_SENSITIVITY),
+                        res.get(CaptureResult.LENS_FOCUS_DISTANCE));
+                if (rawWarmupFirst == null) rawWarmupFirst = rawWarmupLast;
                 if (!rawPending.isEmpty()) restartRaw("settings changed");
                 continue;
             }
