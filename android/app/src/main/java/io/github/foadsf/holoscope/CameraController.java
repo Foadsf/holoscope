@@ -60,6 +60,8 @@ final class CameraController {
         volatile boolean ois;
         volatile int flickerHz = 50;   // 0: off; manual exposures ≥ one flicker period are rounded to a multiple
         volatile float evComp;         // AE compensation in EV (auto exposure only)
+        volatile int ledPeriod;        // LED interleave (FlashPlan): one lit frame in ledPeriod, 0 = off; manual exposure
+        volatile boolean linearTonemap;  // TONEMAP_MODE_CONTRAST_CURVE through (0,0) and (1,1) where offered
     }
 
     interface Listener {
@@ -151,6 +153,10 @@ final class CameraController {
 
     String cameraId() {
         return cameraId;
+    }
+
+    Context context() {
+        return ctx;
     }
 
     CameraCharacteristics characteristics() {
@@ -549,7 +555,143 @@ final class CameraController {
         // No sharpening: edge enhancement would raise the measured MTF and draw halos on edges being measured.
         int[] edge = chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES);
         if (DeviceInfo.has(edge, CaptureRequest.EDGE_MODE_OFF)) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF);
+        if (c.linearTonemap && supportsTonemapCurve()) {
+            float[] lin = {0f, 0f, 1f, 1f};
+            b.set(CaptureRequest.TONEMAP_MODE, CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE);
+            b.set(CaptureRequest.TONEMAP_CURVE, new android.hardware.camera2.params.TonemapCurve(lin, lin, lin));
+        }
         return b;
+    }
+
+    boolean supportsTonemapCurve() {
+        int[] modes = chars == null ? null : chars.get(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES);
+        return DeviceInfo.has(modes, CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE);
+    }
+
+    // ---------------------------------------------------------------- LED interleave (ported from holoscan-core #18)
+
+    final FlashPlan.Tally ledTally = new FlashPlan.Tally();
+    private volatile String ledNote;
+
+    String ledNote() {
+        return ledNote;
+    }
+
+    /**
+     * Lit/unlit interleave: the repeating request becomes a repeating burst of `period` requests (FlashPlan, clamped
+     * to 3..8), the first with FLASH_MODE TORCH. The light must not move the exposure, so auto exposure is switched
+     * off at what it last reported (anti-flicker rounded) when it is on. 0 turns it off. False without a flash unit or
+     * manual sensor control.
+     */
+    boolean setLedInterleave(int period) {
+        if (period <= 0) {
+            controls.ledPeriod = 0;
+            applyControls();
+            return true;
+        }
+        if (!hasFlash() || !manualSensor()) {
+            ledNote = !hasFlash() ? "no flash unit" : "no manual sensor control";
+            return false;
+        }
+        if (controls.aeAuto) {
+            TotalCaptureResult r = lastResult;
+            Long e = r == null ? null : r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            Integer s = r == null ? null : r.get(CaptureResult.SENSOR_SENSITIVITY);
+            if (e == null || s == null) {
+                ledNote = "no auto exposure result to hold";
+                return false;
+            }
+            controls.exposureNs = e;
+            controls.iso = s;
+            controls.aeAuto = false;
+        }
+        controls.torch = false;
+        controls.ledPeriod = FlashPlan.period(period);
+        applyControls();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- recording of the analysis stream
+
+    private volatile Recorder recorder;
+    private volatile int recordLeft;
+    private volatile Runnable recordDone;
+    private final java.util.Map<Long, byte[]> pendingY = new java.util.HashMap<>();
+    private final java.util.Map<Long, TotalCaptureResult> pendingRes = new java.util.HashMap<>();
+    private int recordDropped;
+
+    /** Size of the analysis stream (what record() writes), null without one. */
+    Size analysisSize() {
+        ImageReader r = analysisReader;
+        return r == null ? null : new Size(r.getWidth(), r.getHeight());
+    }
+
+    /**
+     * Writes the next `frames` analysis frames (luma, Y8) with their headers to rec, then runs done on the camera
+     * thread. Every frame is taken (acquireNextImage) while recording; a frame whose result never arrives is dropped
+     * and counted.
+     */
+    void record(Recorder rec, int frames, Runnable done) {
+        handler.post(() -> {
+            pendingY.clear();
+            pendingRes.clear();
+            recordDropped = 0;
+            recordLeft = frames;
+            recordDone = done;
+            recorder = rec;
+        });
+    }
+
+    int recordDropped() {
+        return recordDropped;
+    }
+
+    private void recordMatch(long ts) {
+        Recorder rec = recorder;
+        if (rec == null) return;
+        byte[] y = pendingY.get(ts);
+        TotalCaptureResult res = pendingRes.get(ts);
+        if (y == null || res == null) {
+            // keep the maps small: anything older than 10 frames will not be matched any more
+            if (pendingY.size() > 10 || pendingRes.size() > 10) {
+                long newest = Math.max(maxKey(pendingY), maxKey(pendingRes));
+                pruneOlder(pendingY, newest - 400_000_000L);
+                pruneOlder(pendingRes, newest - 400_000_000L);
+            }
+            return;
+        }
+        pendingY.remove(ts);
+        pendingRes.remove(ts);
+        Size s = analysisSize();
+        if (s == null) return;
+        FrameHeader h = header(res, s.getWidth(), s.getHeight(), FrameHeader.PIX_Y8);
+        if (rec.backlog() > 60) {
+            recordDropped++;
+        } else {
+            rec.frame(cameraId, h.encode(), y, SystemClock.elapsedRealtimeNanos());
+        }
+        if (--recordLeft <= 0) {
+            recorder = null;
+            Runnable d = recordDone;
+            recordDone = null;
+            if (d != null) d.run();
+        }
+    }
+
+    private static long maxKey(java.util.Map<Long, ?> m) {
+        long k = Long.MIN_VALUE;
+        for (Long x : m.keySet()) k = Math.max(k, x);
+        return k;
+    }
+
+    private void pruneOlder(java.util.Map<Long, ?> m, long t) {
+        java.util.Iterator<Long> it = m.keySet().iterator();
+        while (it.hasNext()) {
+            if (it.next() < t) {
+                it.remove();
+                if (m == pendingY) recordDropped++;
+            }
+        }
     }
 
     /** Exposure rounded down to a whole number of flicker half-periods (10 ms at 50 Hz) when at least one fits. */
@@ -577,6 +719,20 @@ final class CameraController {
             // RAW mode streams RAW all the time (dropped until a burst wants it), so a burst starts with frames already
             // flowing instead of a stream that has to start up
             if (rawReader != null && rawStreamOk) b.addTarget(rawReader.getSurface());
+            int period = controls.ledPeriod;
+            if (period > 0 && !controls.aeAuto && hasFlash()) {
+                // LED interleave: on a camera with per-frame control the HAL applies each request's flash to its frame
+                List<CaptureRequest> burst = new ArrayList<>();
+                for (int k = 0; k < period; k++) {
+                    b.set(CaptureRequest.FLASH_MODE, FlashPlan.requestFlashMode(k));
+                    burst.add(b.build());
+                }
+                session.setRepeatingBurst(burst, repeatingCb, handler);
+                Integer sync = chars.get(CameraCharacteristics.SYNC_MAX_LATENCY);
+                ledNote = sync != null && sync == CameraCharacteristics.SYNC_MAX_LATENCY_PER_FRAME_CONTROL ? null
+                        : "camera lacks per-frame control (sync.maxLatency " + sync + "): bit 0 follows the results";
+                return;
+            }
             session.setRepeatingRequest(b.build(), repeatingCb, handler);
         } catch (CameraAccessException | RuntimeException e) {
             listener.onError("request: " + e.getMessage());
@@ -609,6 +765,16 @@ final class CameraController {
                     matchBurst();
                 }
             }
+            if (controls.ledPeriod > 0)
+                ledTally.add(r.get(CaptureRequest.FLASH_MODE), res.get(CaptureResult.FLASH_MODE),
+                        res.get(CaptureResult.FLASH_STATE));
+            if (recorder != null) {
+                Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
+                if (ts != null) {
+                    pendingRes.put(ts, res);
+                    recordMatch(ts);
+                }
+            }
             listener.onResult(res);
         }
     };
@@ -619,11 +785,15 @@ final class CameraController {
      * images is read; the focus search steps on the camera thread with the results.
      */
     private void onAnalysis(ImageReader r) {
-        final double fs, mean, clip;
+        final boolean recording = recorder != null;
+        final byte[] copy;
+        final long ts;
+        double fs = Double.NaN, mean = Double.NaN, clip = Double.NaN;
         synchronized (analysisLock) {
             Image img;
             try {
-                img = r.acquireLatestImage();
+                // while recording every frame is taken, else the latest one
+                img = recording ? r.acquireNextImage() : r.acquireLatestImage();
             } catch (IllegalStateException e) {
                 return;
             }
@@ -632,21 +802,39 @@ final class CameraController {
                 Image.Plane y = img.getPlanes()[0];
                 int w = img.getWidth(), h = img.getHeight(), stride = y.getRowStride();
                 ByteBuffer buf = y.getBuffer();
-                if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
-                fs = Native.focusScore(buf, w, h, stride, w * 3 / 8, h * 3 / 8, w * 5 / 8, h * 5 / 8);
-                double[] st = Native.lumaStats(buf, w, h, stride);
-                mean = st[0];
-                clip = st[1];
+                ts = img.getTimestamp();
+                if (recording) {
+                    // copy only: the statistics (36 ms) would let a 30 fps recording fall behind
+                    copy = new byte[w * h];
+                    for (int row = 0; row < h; row++) {
+                        buf.position(row * stride);
+                        buf.get(copy, row * w, w);
+                    }
+                    buf.rewind();
+                } else {
+                    copy = null;
+                    if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
+                    fs = Native.focusScore(buf, w, h, stride, w * 3 / 8, h * 3 / 8, w * 5 / 8, h * 5 / 8);
+                    double[] st = Native.lumaStats(buf, w, h, stride);
+                    mean = st[0];
+                    clip = st[1];
+                }
             } catch (IllegalStateException e) {  // the reader closed under us
                 return;
             } finally {
                 img.close();
             }
         }
+        final double fs0 = fs, mean0 = mean, clip0 = clip;
         handler.post(() -> {
-            lastFocusScore = fs;
-            lastMeanLuma = mean;
-            lastClipped = clip;
+            if (copy != null) {
+                pendingY.put(ts, copy);
+                recordMatch(ts);
+                return;
+            }
+            lastFocusScore = fs0;
+            lastMeanLuma = mean0;
+            lastClipped = clip0;
             analysisFrames++;
             stepSearch();
         });
@@ -1257,7 +1445,8 @@ final class CameraController {
         f.height = h;
         f.rowStride = w;
         f.pixelFormat = pixelFormat;
-        f.payloadBytes = pixelFormat == FrameHeader.PIX_NV21 ? FrameHeader.nv21Bytes(w, h) : 0;
+        f.payloadBytes = pixelFormat == FrameHeader.PIX_NV21 ? FrameHeader.nv21Bytes(w, h)
+                : pixelFormat == FrameHeader.PIX_Y8 ? w * h : 0;
         Integer ls = res.get(CaptureResult.LENS_STATE);
         f.lensState = ls == null ? FrameHeader.LENS_UNKNOWN
                 : ls == CaptureResult.LENS_STATE_MOVING ? FrameHeader.LENS_MOVING : FrameHeader.LENS_STATIONARY;
@@ -1287,7 +1476,9 @@ final class CameraController {
                 && Math.abs(f.focusDiopters - controls.focusDiopters) <= 0.05f) flags |= FrameHeader.FLAG_FOCUS_HELD;
         Integer om = res.get(CaptureResult.LENS_OPTICAL_STABILIZATION_MODE);
         if (om != null && om == CaptureResult.LENS_OPTICAL_STABILIZATION_MODE_ON) flags |= FrameHeader.FLAG_OIS_ON;
-        if (controls.torch) flags |= FrameHeader.FLAG_LIT_REQUESTED;
+        // what this frame's own request asked for (an interleave lights one request in a burst)
+        Integer rqf = res.getRequest().get(CaptureRequest.FLASH_MODE);
+        if (rqf != null && rqf == CaptureRequest.FLASH_MODE_TORCH) flags |= FrameHeader.FLAG_LIT_REQUESTED;
         f.flags = flags;
         Integer tsrc = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
         f.timestampSource = tsrc != null && tsrc == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME ? 1 : 0;
