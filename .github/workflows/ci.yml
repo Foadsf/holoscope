@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# The product is the Android app. Host runners appear here only to test what the app ships:
+#  - core: the C++ core is the APK's native library; its unit tests run on Linux x86_64 because ctest cannot run
+#    on the device. The NDK build and the on-device tests are in android.yml.
+#  - python: the capture-format twin, the reference algorithms and the gate tools run next to the phone and the twin.
+# No macOS or other desktop targets.
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - name: Core unit tests (every test must run)
+        run: |
+          if [ ! -f core/CMakeLists.txt ]; then echo "no core/ yet"; exit 0; fi
+          cmake -S core -B build -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=OFF
+          cmake --build build --config Release --parallel
+          ctest --test-dir build -C Release --output-on-failure 2>&1 | tee ctest.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -Eqi 'skipped|Not Run' ctest.log
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build the core shared library, install, lint and test
+        run: |
+          if [ ! -f python/pyproject.toml ]; then echo "no python/ yet"; exit 0; fi
+          cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_BUILD_TESTS=OFF -DHOLOSCOPE_VULKAN=OFF
+          cmake --build build/core --config Release --parallel
+          python -m pip install -e "./python[test]" ruff
+          ruff check --select F,E9 python
+          python -m pytest -q python/tests -m "not twin"

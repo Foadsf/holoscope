@@ -1,0 +1,27 @@
+build/
+build-*/
+out/
+.gradle/
+local.properties
+*.iml
+.idea/
+.vscode/
+.cxx/
+.externalNativeBuild/
+android/app/build/
+android/build/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# captures and twin runs: commit JSON evidence and small crops only
+*.mcap
+*.dng
+!python/tests/data/*.mcap
+results-twin/runs/
+
+# shared signing key (see android/app/build.gradle.kts)
+*.keystore
+*.jks
