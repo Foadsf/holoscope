@@ -1,8 +1,8 @@
 # G-TOPO-TWIN-4, edge sign: method A on the gate's scope and method B from depth (TWIN ONLY, sim3d_twin), 2026-12-04
 
-**Held-out verdict: FAIL**, but no longer on sign.
+**Held-out verdict: FAIL**, but no longer on method A's sign. Method B fails the gate's negative control and cannot pass part (2).
 
-- **Sign passes** on every held-out seed with both methods, scored on the gate's scope: method A 0.999–1.000, method B 0.984–0.999. **The scope leaves out a large share of the matched starts: 21–22 % of the HR LED's and 27–28 % of the flash's on every seed.** Those starts lie on edges along which that source casts no shadow of 0.1 px; over every matched start the sign is 0.83 (method A).
+- **Sign passes** on every held-out seed with both methods, scored on the gate's scope: method A 0.999–1.000, method B 0.984–0.999. Only method A's counts: method B fails the gate's swapped-source control (below). **The scope leaves out a large share of the matched starts: 21–22 % of the HR LED's and 27–28 % of the flash's on every seed.** Those starts lie on edges along which that source casts no shadow of 0.1 px; over every matched start the sign is 0.83 (method A).
 - **Precision fails** on 2 of 4 seeds (0.8997 and 0.890, against 0.9). This stands as measured, whatever the sign result.
 - **The flash's shadow height fails** on all 4 seeds (bias +0.084 to +0.100 mm, against T_s 0.075–0.077 mm).
 - Photometric stereo (part 4) and the highlight sweep (part 5) are not implemented.
@@ -53,7 +53,7 @@ The control rig places the sources at (8, 0, 0) mm and (−14, −3, 0) mm, on o
 | Swapped | 1.000 | 0.832 | **0.000** | 0.951 | +0.224 mm | +0.263 mm |
 
 - **Method A meets its control criterion:** every sign flips (fixed in e30a51f: at least 90 %).
-- **Method B, judged by the criterion fixed before the run.** The addendum (e30a51f) says the control "must fail (2) through detection (recall or precision below 0.9)". Precision is 0.832, so the criterion is met as written. It is not evidence, though: on the same render, with the detector told the true positions, precision is also 0.832. The detector finds shadows whatever orientation it is told, so this criterion cannot tell a working control from a broken one.
+- **Method B FAILS the gate's negative control, so it cannot pass part (2) of TWIN-4 on this gate.** The gate (335d7ea, 15:16, before both freezes) says: "swapping the two sources' positions flips every edge sign and fails (2)". With the positions swapped, method B's sign is 0.951, not flipped. The method B addendum (e30a51f) had also set a weaker criterion for method B: that the control "must fail (2) through detection". That is met (precision 0.832), but it does not replace the gate's own control. It would not discriminate anyway, because precision is 0.832 on the same render with the true positions too. Method B's sign passing on the held-out seeds therefore does not count toward the gate. Only method A's does (method A meets the control: every sign flips). This is consistent with the finding above that method B adds nothing over method A here.
 - **Observation, not a pass: the shadow heights move.**
   - Flash: from +0.102 to +0.224 mm.
   - HR LED: from +0.023 to +0.263 mm.
@@ -62,7 +62,7 @@ The control rig places the sources at (8, 0, 0) mm and (−14, −3, 0) mm, on o
 
 ## The sign scope: where it comes from, what it is computed from, and what it leaves out
 
-- **Source of the scope.** The gate's sentence, part (2) of G-TOPO-TWIN-4: "depth edges reach recall and precision of at least 0.9 with the sign right on at least 95 % of matched edge length, on edges whose predicted shadow is at least 0.1 px". Commit 3492771 introduced it (authored 15:16 on 2026-12-04, "light-based shape gates … before any run"). That commit is an ancestor of the method-A freeze 7f39100 (17:56) and so predates #23's held-out run; on main it arrived with #23's squash, 5654b03. The scope is the gate as written. What changed is that the evaluator now applies it to sign as well as to recall. Until 11e8939 it applied it to recall only.
+- **Source of the scope.** The gate's sentence, part (2) of G-TOPO-TWIN-4: "depth edges reach recall and precision of at least 0.9 with the sign right on at least 95 % of matched edge length, on edges whose predicted shadow is at least 0.1 px". Commit 3492771 introduced it (335d7ea after the rebase onto main; authored 15:16 on 2026-12-04, "light-based shape gates … before any run"). That commit is an ancestor of the method-A freeze 7f39100 (17:56) and so predates #23's held-out run; on main it arrived with #23's squash, 5654b03. The scope is the gate as written. What changed is that the evaluator now applies it to sign as well as to recall. Until 11e8939 it applied it to recall only.
 - **How "predicted shadow" is computed** (`topo_light_eval.evaluate`, `pred_k`): only from the rendered truth and the true source positions. For each low-side truth edge pixel next to a higher pixel, it is f_px · (b · step direction) · Δz / z0². Δz is the truth height step, and b is the true source position, also in the swapped-source control. It never uses the detector's output or the positions the detector was told.
 - **Starts per source, held-out seeds 20–23, method A.** Starts in scope / matched; excluded share; sign on scope / sign over every matched start:
 
