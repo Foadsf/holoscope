@@ -1,0 +1,4 @@
+{"backend":"cpu","model":"hs_denoise_v1.hsnn","w":2016,"h":1512,"threads":4,"tile":0,"median_ms":1547.6,"min_ms":1442.4,"max_ms":1713.4,"runs":5,"gmac":19.411,"gmac_per_s":12.54}
+{"backend":"vk","model":"hs_denoise_v1.hsnn","w":2016,"h":1512,"threads":4,"tile":0,"median_ms":1000.6,"min_ms":972.0,"max_ms":1014.1,"runs":5,"gmac":19.411,"gmac_per_s":19.40}
+{"cpu_vs_vk_mismatches":0,"device":"Mali-G71"}
+{"peak_rss_mb":238.1,"scope":"whole process, all backends run"}

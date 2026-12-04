@@ -1,0 +1,25 @@
+{
+ "gate": "G-NN-DET-1",
+ "threshold": {
+  "mismatches_max": 0
+ },
+ "value": {
+  "hs_denoise_v1": {
+   "mismatches": 0,
+   "values": 8425266,
+   "model_sha256": "a22d120d53db49c0086f2bc79700680fdffa26d5a879a894fb291a1dc0f4c8b1"
+  },
+  "hs_sr_v1": {
+   "mismatches": 0,
+   "values": 8032050,
+   "model_sha256": "e28e7b6c5d96efc600410d4f7bd74af0a444d4197935f83d044acddd74e8b71d"
+  }
+ },
+ "pass": true,
+ "command": "./test_vk_nn --selftest --model <model>.hsnn --size 512x384 (Vulkan vs CPU on the model file)",
+ "device": "SM-N950F (Android 13, API 33), Exynos 8895, Mali-G71 (Vulkan 1.0.97); CPU runs pinned to the 4 big cores",
+ "binaries": "NDK arm64-v8a android-24 Release, NN engine sources identical to main b77914b",
+ "run": "2026-12-04 16:14-16:17, phone lock held, native binaries only",
+ "truth": "CPU engine, integer arithmetic",
+ "truth_uncertainty": "exact"
+}
