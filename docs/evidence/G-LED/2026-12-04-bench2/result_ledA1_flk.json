@@ -1,0 +1,70 @@
+{
+ "G-LED-1": {
+  "frames": 200,
+  "requested_lit": 50,
+  "reported_lit": 50,
+  "fired": 50,
+  "bright": 50,
+  "threshold_luma": 6.091,
+  "bright_vs_request_disagree": 0,
+  "result_vs_request_disagree": 0,
+  "agree": 200,
+  "agree_fraction": 1.0,
+  "lit_mean_luma": 11.798323828125001,
+  "unlit_mean_luma": 0.46618769531249993,
+  "lit_gaps": [
+   4
+  ],
+  "first_frames": "uuLuuuLuuuLuuuLuuuLuuuLu",
+  "pass": true,
+  "required_fraction": 0.99
+ },
+ "G-LED-2": {
+  "pairs": 49,
+  "led_only_mean_lit_region": 38.73021742876408,
+  "led_only_p99": 107.64387391201507,
+  "unlit_region_fraction": 0.1081695556640625,
+  "quantile": 0.9,
+  "method": "unlit_region",
+  "images": 49,
+  "residual_median": 0.03210127965020784,
+  "residual_max": 0.039734024393052556,
+  "residual": 0.03688180438729622,
+  "limit": 0.02,
+  "pass": false
+ },
+ "G-LED-3": {
+  "frames": 100,
+  "exposure_ms": 10.0,
+  "mean_rms_rel": 0.005754010987148684,
+  "limit": 0.01,
+  "bands": {
+   "flicker_hz": 100.0,
+   "row_time_us": 66.80262004175366,
+   "exposure_ms": 10.0,
+   "exposure_in_flicker_periods": 1.0,
+   "band_amplitude_rel_median": 0.00015878822124530128,
+   "ambient_luma": 44.760464388020836
+  },
+  "control": {
+   "frames": 100,
+   "exposure_ms": 3.3329999999999997,
+   "mean_rms_rel": 0.0001581555914348901,
+   "bands": {
+    "flicker_hz": 100.0,
+    "row_time_us": 66.80262004175366,
+    "exposure_ms": 3.3329999999999997,
+    "exposure_in_flicker_periods": 0.3333,
+    "band_amplitude_rel_median": 0.0002625370450695214,
+    "ambient_luma": 43.88242021484375
+   }
+  },
+  "control_detects_flicker": false,
+  "pass": false
+ },
+ "G-LED-4": {
+  "applicable": false,
+  "torch_strength_levels": 1,
+  "why": "the camera offers no torch strength levels (FLASH_INFO_STRENGTH_MAXIMUM_LEVEL absent or 1)"
+ }
+}

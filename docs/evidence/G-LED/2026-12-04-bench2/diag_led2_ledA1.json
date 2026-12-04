@@ -1,0 +1,12 @@
+{
+ "run": "ledA1",
+ "led_only_mean_lit_region_dn": 38.73021742876408,
+ "led_only_p99_dn": 107.64387391201507,
+ "unlit_region_fraction": 0.1081695556640625,
+ "floor_led_light_in_unlit_region": 0.03264478430675184,
+ "unlit_region_mean_dn_of_mean_led_only_image": 1.2643395941156041,
+ "unlit_frames_mean_dn": 0.46849221380471384,
+ "null_frames": 97,
+ "null_residual_lit_region_p90": 0.0003531798091604656,
+ "null_residual_unlit_region_p90": 0.0003728352566271622
+}

@@ -1,0 +1,36 @@
+{
+ "G-LED-1": {
+  "frames": 200,
+  "requested_lit": 50,
+  "reported_lit": 50,
+  "fired": 50,
+  "bright": 50,
+  "threshold_luma": 6.076,
+  "bright_vs_request_disagree": 0,
+  "result_vs_request_disagree": 0,
+  "agree": 200,
+  "agree_fraction": 1.0,
+  "lit_mean_luma": 11.7634375,
+  "unlit_mean_luma": 0.4651193142361111,
+  "lit_gaps": [
+   4
+  ],
+  "first_frames": "uuLuuuLuuuLuuuLuuuLuuuLu",
+  "pass": true,
+  "required_fraction": 0.99
+ },
+ "G-LED-2": {
+  "pairs": 49,
+  "led_only_mean_lit_region": 38.7009125157247,
+  "led_only_p99": 107.39407452423812,
+  "unlit_region_fraction": 0.1115570068359375,
+  "quantile": 0.9,
+  "method": "unlit_region",
+  "images": 49,
+  "residual_median": 0.02992485083351265,
+  "residual_max": 0.0406049941768301,
+  "residual": 0.038076714837878826,
+  "limit": 0.02,
+  "pass": false
+ }
+}
