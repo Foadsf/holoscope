@@ -21,7 +21,11 @@ shared int acc;
 int lum(int x, int y) {
     x = clamp(x, 0, pc.w - 1);
     y = clamp(y, 0, pc.h - 1);
-#ifdef FROM_TEXTURE
+#if defined(FROM_TEXTURE) && defined(EXTERNAL_SAMPLE)
+    // External textures: texture() at the texel centre with nearest filtering (texelFetch on samplerExternalOES
+    // crashed the Mali-G71 GLES compiler).
+    return int(texture(img, (vec2(x, y) + 0.5) / vec2(pc.w, pc.h)).r * 255.0 + 0.5);
+#elif defined(FROM_TEXTURE)
     return int(texelFetch(img, ivec2(x, y), 0).r * 255.0 + 0.5);
 #else
     return int(px[y * pc.w + x] & 0xFFu);
