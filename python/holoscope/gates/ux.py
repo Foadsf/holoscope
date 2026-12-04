@@ -649,6 +649,149 @@ def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90,
             "max_deg": WORLD_MAX_DEG, "min_ncc": WORLD_MIN_NCC, "min_margin": WORLD_MIN_MARGIN, "states": states}
 
 
+P12_STATES = WORLD_STATES + ("auto-lock0", "gravity-auto-lockoff")
+P12_PHOTO = "photo_ux12-photo"
+_TURN_LOG = re.compile(r"\bturn=(\d+)")
+
+
+def fitted_image(nodes: list[Node], aspect: float = 4 / 3) -> tuple[float, float, float, float] | None:
+    """(x0, y0, w, h) of the preview image fitted (letterboxed) in the gesture layer, as preview_crop places it."""
+    area = [n for n in nodes if n.desc.startswith(GESTURE_DESC)]
+    if not area:
+        return None
+    x0, y0, x1, y1 = area[0].bounds
+    w, h = x1 - x0, y1 - y0
+    iw, ih = (w, w / aspect) if w >= h else (h / aspect, h)
+    s = min(w / iw, h / ih)
+    iw, ih = iw * s, ih * s
+    return x0 + (w - iw) / 2, y0 + (h - ih) / 2, iw, ih
+
+
+def _centre_square(img: np.ndarray, cx: float, cy: float, side: float) -> np.ndarray:
+    h = side / 2
+    return img[max(int(cy - h), 0):int(cy + h), max(int(cx - h), 0):int(cx + h)]
+
+
+def match4(crop: np.ndarray, ref: np.ndarray, extra_turn: int = 0) -> dict[str, Any]:
+    """NCC of crop (turned clockwise by extra_turn, then by each quarter turn) against ref; the zero turn must win
+    at >= WORLD_MIN_NCC with WORLD_MIN_MARGIN over the next."""
+    c = _square(np.rot90(crop, k=-(extra_turn // 90) % 4))
+    r = _square(ref)
+    sc = {str(k * 90): ncc(np.rot90(c, k=-k), r) for k in range(4)}
+    order = sorted(sc, key=lambda k: -sc[k] if sc[k] == sc[k] else 9)
+    ok = order[0] == "0" and sc["0"] >= WORLD_MIN_NCC and sc["0"] - sc[order[1]] >= WORLD_MIN_MARGIN
+    return {"ncc": sc, "best": order[0], "pass": bool(ok)}
+
+
+def judge_p12(run: Path, extra_turn: int = 0, photo: Path | None = None, fit: Path | None = None) -> dict[str, Any]:
+    """G-UX-12 from a p12 run (ux_audit.py --p12): layout, label turn, thumbnail in each state, then the gallery
+    grid and the full-screen view; G-UX-11's world part when the gravity photo and its fit are given."""
+    meta = json.loads((run / "meta.json").read_text())
+    density = float(meta["density"])
+    log = json.loads((run / "g11.json").read_text()) if (run / "g11.json").exists() else {}
+    lstates = log.get("states") or {}
+    res: dict[str, Any] = {}
+    grav_prev = 0
+    for key in P12_STATES:
+        if not (run / f"{key}.png").exists():
+            continue
+        xml = (run / f"{key}.xml").read_text(encoding="utf-8")
+        nodes, screen = parse_dump(xml)
+        img = read_screencap(run / f"{key}.png")
+        rot = dump_rotation(xml)
+        sw, sh = screen[2] - screen[0], screen[3] - screen[1]
+        sh_nodes = [n for n in nodes if n.interactive and n.desc.startswith(SHUTTER_DESC)]
+        st = judge_state(nodes, screen, density, None)
+        tabs = mode_tabs(nodes, screen)
+        r: dict[str, Any] = {"window_rotation": rot, "small_targets": st["small_targets"],
+                             "unlabeled": st["unlabeled"], "modes_on_screen": sum(1 for v in tabs.values() if v)}
+        if sh_nodes:
+            b = sh_nodes[0].bounds
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            r["shutter_centre_frac"] = [round((cx - screen[0]) / sw, 3), round((cy - screen[1]) / sh, 3)]
+            r["layout_ok"] = bool(rot == 0 and cy >= screen[1] + 0.75 * sh
+                                   and screen[0] + 0.25 * sw <= cx <= screen[0] + 0.75 * sw)
+        else:
+            r["layout_ok"] = False
+        r["g_ux_1_2_7"] = not st["small_targets"] and not st["unlabeled"] and r["modes_on_screen"] == len(MODES)
+        # turn
+        orient = (lstates.get(key) or {}).get("orient") or ""
+        m = _TURN_LOG.search(orient)
+        logged = int(m.group(1)) if m else None
+        pm = re.match(r"pin(\d+)-", key)
+        if pm:
+            expected: int | None = int(pm.group(1))
+        else:
+            expected, _ = _gravity_expect(orient, grav_prev)
+            if expected is not None:
+                grav_prev = expected
+        um = [n for n in nodes if "µm/px" in n.text]
+        if um:
+            u = um[0]
+            r["umpx_wh"] = [u.w, u.h]
+            readout_ok = (u.h > u.w) if (expected or 0) % 180 else (u.w > u.h)
+        else:
+            readout_ok = False
+        r.update({"turn_logged": logged, "turn_expected": expected, "readout_ok": bool(readout_ok)})
+        r["turn_ok"] = bool(expected is not None and logged == expected and readout_ok)
+        # thumbnail
+        fi = fitted_image(nodes)
+        gal = [n for n in nodes if n.interactive and n.desc.startswith("Gallery")]
+        if fi and gal:
+            g = gal[0].bounds
+            thumb = _centre_square(img, (g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 0.7 * min(g[2] - g[0], g[3] - g[1]))
+            prev = _centre_square(img, fi[0] + fi[2] / 2, fi[1] + fi[3] / 2, 0.7 * fi[2])
+            r["thumbnail"] = match4(thumb, prev, extra_turn)
+        else:
+            r["thumbnail"] = {"pass": False, "error": "no gallery button or preview"}
+        res[key] = r
+    out: dict[str, Any] = {"states": res}
+    # gallery grid and full-screen view, against the preview just before the gallery opened
+    ref = None
+    if (run / "live-gallery.png").exists():
+        lx = (run / "live-gallery.xml").read_text(encoding="utf-8")
+        ln, _ = parse_dump(lx)
+        ref = (read_screencap(run / "live-gallery.png"), fitted_image(ln))
+    gal_res: dict[str, Any] = {"pass": False, "error": "not captured"}
+    view_res: dict[str, Any] = {"pass": False, "error": "not captured"}
+    if ref and ref[1] and (run / "gallery.png").exists():
+        gx = (run / "gallery.xml").read_text(encoding="utf-8")
+        gn, _ = parse_dump(gx)
+        cell = [n for n in gn if n.desc.startswith(P12_PHOTO)]
+        if cell:
+            b = cell[0].bounds
+            cw, ch = b[2] - b[0], b[3] - b[1]
+            side = 0.8 * min(cw, ch)
+            gimg = read_screencap(run / "gallery.png")
+            crop = _centre_square(gimg, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, side)
+            pimg, f = ref
+            prev = _centre_square(pimg, f[0] + f[2] / 2, f[1] + f[3] / 2, side * f[2] / cw)
+            gal_res = match4(crop, prev, extra_turn)
+            gal_res["cell"] = list(b)
+    if ref and ref[1] and (run / "gallery-viewer.png").exists():
+        vimg = read_screencap(run / "gallery-viewer.png")
+        vh, vw = vimg.shape[:2]
+        crop = _centre_square(vimg, vw / 2, vh / 2, 0.5 * vw)
+        pimg, f = ref
+        prev = _centre_square(pimg, f[0] + f[2] / 2, f[1] + f[3] / 2, 0.5 * f[2])
+        view_res = match4(crop, prev, extra_turn)
+    out["gallery"], out["viewer"] = gal_res, view_res
+    states = list(res.values())
+    verdicts = {
+        "G-UX-12-layout": "PASS" if states and all(s["layout_ok"] and s["g_ux_1_2_7"] for s in states) else "FAIL",
+        "G-UX-12-turn": "PASS" if states and all(s["turn_ok"] for s in states) else "FAIL",
+        "G-UX-12-thumbnail": "PASS" if states and all(s["thumbnail"]["pass"] for s in states) else "FAIL",
+        "G-UX-12-gallery": "PASS" if gal_res["pass"] else "FAIL",
+        "G-UX-12-viewer": "PASS" if view_res["pass"] else "FAIL",
+    }
+    if photo and fit:
+        w = judge_world(run, photo, fit, extra_turn=extra_turn)
+        out["world"] = w
+        verdicts["G-UX-12-preview"] = w["verdicts"]["G-UX-11-world"]
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-12", "extra_turn": extra_turn, "verdicts": verdicts,
+            "settings_before": log.get("settings_before"), "settings_after": log.get("settings_after"), **out}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -657,9 +800,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g11", action="store_true", help="judge G-UX-11 (a g11 run directory)")
     ap.add_argument("--world", nargs=2, type=Path, metavar=("PHOTO", "FIT"),
                     help="judge the G-UX-11 world part: the gravity photo and its calib --pose output")
+    ap.add_argument("--p12", action="store_true", help="judge G-UX-12 (a p12 run directory)")
     ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
     a = ap.parse_args(argv)
-    if a.world:
+    if a.p12:
+        res = judge_p12(a.run, a.extra_turn, *(a.world or (None, None)))
+    elif a.world:
         res = judge_world(a.run, *a.world, extra_turn=a.extra_turn)
     else:
         res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)

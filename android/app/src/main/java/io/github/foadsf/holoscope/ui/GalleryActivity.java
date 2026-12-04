@@ -65,8 +65,13 @@ public final class GalleryActivity extends Activity {
         return out;
     }
 
-    /** Thumbnail of about {@code px} pixels on its short side (subsampled decode). */
-    public static Bitmap thumbnail(File f, int px) {
+    /**
+     * Thumbnail of about {@code px} pixels on its short side (subsampled decode), turned upright in the device's
+     * natural frame. Photos are stored as the sensor delivers them (raw buffer, as the scale work expects), so the
+     * picture is turned by the sensor orientation of the camera that took it, the turn the live preview uses at the
+     * natural orientation (G-UX-12).
+     */
+    public static Bitmap thumbnail(Context c, File f, int px) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(f.getPath(), o);
@@ -74,7 +79,14 @@ public final class GalleryActivity extends Activity {
         while (Math.min(o.outWidth, o.outHeight) / (s * 2) >= px) s *= 2;
         o = new BitmapFactory.Options();
         o.inSampleSize = s;
-        return BitmapFactory.decodeFile(f.getPath(), o);
+        Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
+        int turn = bm == null ? 0 : PhotoOrientation.naturalTurn(c, f);
+        if (turn == 0) return bm;
+        Matrix m = new Matrix();
+        m.postRotate(turn);
+        Bitmap r = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+        if (r != bm) bm.recycle();
+        return r;
     }
 
     static File dir(Context c) {
@@ -179,7 +191,7 @@ public final class GalleryActivity extends Activity {
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
         int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
         io.execute(() -> {
-            Bitmap bm = thumbnail(f, px);
+            Bitmap bm = thumbnail(this, f, px);
             ui.post(() -> iv.setImageBitmap(bm));
         });
     }
@@ -214,7 +226,7 @@ public final class GalleryActivity extends Activity {
             iv.setImageBitmap(cached);
             if (cached == null) {
                 io.execute(() -> {
-                    Bitmap bm = thumbnail(f, w);
+                    Bitmap bm = thumbnail(GalleryActivity.this, f, w);
                     if (bm == null) return;
                     ui.post(() -> {
                         thumbs.put(f.getPath(), bm);

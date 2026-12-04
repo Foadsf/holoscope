@@ -82,12 +82,14 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // The UI follows gravity whatever the system rotation lock says (a phone on a desk stand in landscape must
-        // not draw the UI sideways): OrientationFollower requests the orientation itself. The camera session
-        // survives a turn (configChanges); a crossfade hides the window relayout.
+        // The layout stays in the phone's natural (portrait) orientation, like stock camera apps; the pin or gravity
+        // only turns labels, icons and readouts in place (OrientationFollower, G-UX-12). configChanges keeps the
+        // camera session through any configuration change.
         orientation = new OrientationFollower(this);
-        orientation.setListener((source, pin) -> {
-            if (screen != null) screen.setOrientationPin(pin);
+        orientation.setListener((source, pin, turn) -> {
+            if (screen == null) return;
+            screen.setOrientationPin(pin);
+            screen.setTurn(turn);
         });
         orientation.restore();
         WindowManager.LayoutParams wlp = getWindow().getAttributes();
@@ -318,6 +320,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
+        screen.setTurn(Math.max(orientation.turn(), 0));
         refreshButtons();
     }
 
@@ -339,7 +342,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private void refreshGallery() {
         new Thread(() -> {
             List<File> caps = GalleryActivity.captures(outDir);
-            Bitmap thumb = caps.isEmpty() ? null : GalleryActivity.thumbnail(caps.get(0), 160);
+            Bitmap thumb = caps.isEmpty() ? null : GalleryActivity.thumbnail(this, caps.get(0), 160);
             ui.post(() -> screen.setGallery(thumb, caps.size()));
         }, "thumb").start();
     }

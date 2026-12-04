@@ -85,6 +85,7 @@ public final class MicroscopeScreen extends FrameLayout {
     private boolean landscape, sheetOpen, busy, cameraReady;
     private ImageGeometry geo;
     private int bufW, bufH, rotation;
+    private int turn;
     private final Runnable hideStatus;
 
     public MicroscopeScreen(Context c, Listener listener) {
@@ -219,6 +220,10 @@ public final class MicroscopeScreen extends FrameLayout {
         setSheetOpen(false);
         layoutFor(false);
         updateModeUi();
+        OnLayoutChangeListener reanchor = (v, a, b, cc, d, e, f, g, h) -> post(this::anchorBlocks);
+        top.addOnLayoutChangeListener(reanchor);
+        rotate.addOnLayoutChangeListener(reanchor);
+        gestures.addOnLayoutChangeListener(reanchor);
     }
 
     private static TextView readout(Context c) {
@@ -283,6 +288,61 @@ public final class MicroscopeScreen extends FrameLayout {
         int m = Style.dp(c, 10);
         lp.setMargins(m, m, m + (landscape ? Style.dp(c, DOCK_SIDE_DP) : 0), m);
         return lp;
+    }
+
+    /**
+     * Turns labels, icons and readouts so they read upright for the viewer (clockwise degrees: 90 when the phone's
+     * right edge is up). The layout itself stays put, so the shutter never leaves the phone's bottom (G-UX-12): round
+     * icons and mode labels turn in place, and the readout block and the pin move to the viewer's top corners.
+     */
+    public void setTurn(int deg) {
+        int t = ((deg % 360) + 360) % 360;
+        if (t == turn && getWidth() > 0) return;
+        turn = t;
+        for (View v : new View[]{gallery, settings, shutter, notYet}) spin(v, t);
+        modes.setTurn(t);
+        anchorBlocks();
+    }
+
+    public int turn() {
+        return turn;
+    }
+
+    /** Animates a view's rotation to t the short way round. */
+    private static void spin(View v, int t) {
+        float cur = v.getRotation();
+        float d = ((t - cur) % 360 + 540) % 360 - 180;
+        v.animate().rotation(cur + d).setDuration(200).start();
+    }
+
+    /** Places the readout block at the viewer's top-left and the pin at the viewer's top-right of the image area. */
+    private void anchorBlocks() {
+        if (gestures.getWidth() == 0) return;
+        int m = Style.dp(getContext(), 10);
+        int l = gestures.getLeft(), tp = gestures.getTop(), r = gestures.getRight(), b = gestures.getBottom();
+        place(top, false, l, tp, r, b, m);
+        place(rotate, true, l, tp, r, b, m);
+    }
+
+    /** Pure geometry for {@link #place}: the screen corner (x, y) of the viewer's top-left or top-right corner. */
+    static int[] viewerCorner(int turn, boolean right, int l, int t, int r, int b) {
+        // corners clockwise from the screen's top-left; the viewer's top-left is k steps along for a turn of k * 90°
+        int[][] c = {{l, t}, {r, t}, {r, b}, {l, b}};
+        return c[((turn / 90) + (right ? 1 : 0)) % 4];
+    }
+
+    private void place(View v, boolean right, int l, int t, int r, int b, int m) {
+        int w = v.getWidth(), h = v.getHeight();
+        if (w == 0 || h == 0) return;
+        boolean swap = turn % 180 != 0;
+        int bw = swap ? h : w, bh = swap ? w : h;
+        int[] c = viewerCorner(turn, right, l, t, r, b);
+        float x0 = c[0] == l ? l + m : r - m - bw, y0 = c[1] == t ? t + m : b - m - bh;
+        v.setPivotX(w / 2f);
+        v.setPivotY(h / 2f);
+        v.setRotation(turn);
+        v.setTranslationX(x0 + bw / 2f - (v.getLeft() + w / 2f));
+        v.setTranslationY(y0 + bh / 2f - (v.getTop() + h / 2f));
     }
 
     /** Shows the orientation pin: "Auto", or the pinned angle on an amber badge. */

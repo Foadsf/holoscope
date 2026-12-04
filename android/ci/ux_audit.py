@@ -354,6 +354,49 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
         (out / "g11.json").write_text(json.dumps(log, indent=1) + "\n")
 
 
+def tap_any(adb: Adb, xml: str, prefix: str) -> bool:
+    """Taps the first node whose content description starts with prefix, interactive or not (grid cells)."""
+    nodes, _ = parse_dump(xml)
+    hit = [n for n in nodes if n.desc.startswith(prefix)]
+    if not hit:
+        print(f"  no node '{prefix}'")
+        return False
+    b = hit[0].bounds
+    adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+    time.sleep(2)
+    return True
+
+
+def p12_run(adb: Adb, out: Path) -> None:
+    """G-UX-12: one photo of the bench through the app (so the gallery button shows it), G-UX-11's states, then the
+    gallery grid and that photo full screen. Settings are read and restored inside g11_run."""
+    d = f"/sdcard/Android/data/{PKG}/files"
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(8)
+    adb.sh(f"rm -f {d}/report_ux12-photo.json", check=False)
+    adb.sh(f"am start -n {PKG}/.MainActivity --es action photo --es run_id ux12-photo")
+    for _ in range(60):
+        if adb.sh(f"ls {d}/report_ux12-photo.json", check=False).endswith("report_ux12-photo.json"):
+            break
+        time.sleep(1)
+    time.sleep(2)
+    (out / "report_ux12-photo.json").write_bytes(adb.out(f"cat {d}/report_ux12-photo.json"))
+    g11_run(adb, out, 0)
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(4)
+    xml = dump(adb, out, "live-gallery")
+    if tap_desc(adb, xml, "Gallery"):
+        time.sleep(2)
+        xml = dump(adb, out, "gallery")
+        if tap_any(adb, xml, "photo_ux12-photo"):
+            time.sleep(2)
+            dump(adb, out, "gallery-viewer")
+            adb.sh("input keyevent 4")
+            time.sleep(1)
+        adb.sh("input keyevent 4")
+        time.sleep(1)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -365,6 +408,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--orientation", action="store_true", help="G-UX-9 only: lock on/off and four forced rotations")
     ap.add_argument("--bench-s", type=int, default=60, help="G-UX-9 D / G-UX-11 live bench length (0 = skip)")
     ap.add_argument("--g11", action="store_true", help="G-UX-11: orientation pin, system lock and gravity")
+    ap.add_argument("--p12", action="store_true", help="G-UX-12: portrait layout, turning labels, thumbnails")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -378,6 +422,9 @@ def main(argv: list[str] | None = None) -> int:
     (a.out / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
     if a.g11:
         g11_run(adb, a.out, a.bench_s)
+        return 0
+    if a.p12:
+        p12_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)
