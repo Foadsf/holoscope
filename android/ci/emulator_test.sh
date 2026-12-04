@@ -14,6 +14,16 @@ mkdir -p "$OUT"
 
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 echo "== API $API"
+# Keep the device log however the run ends: a failed check exits here early (set -e), and the log explains it.
+on_exit() {
+  rc=$?
+  adb logcat -d -v threadtime > "$OUT/logcat.txt" 2>/dev/null || true
+  if [ "$rc" -ne 0 ]; then
+    echo "== camera and media server log (exit $rc)"
+    grep -iE "camera|mediaserver|cameraserver|DEBUG|tombstone|died" "$OUT/logcat.txt" | tail -120 || true
+  fi
+}
+trap on_exit EXIT
 [ -n "${KEEP_LOGCAT:-}" ] || adb logcat -c || true  # KEEP_LOGCAT=1 on a real phone: leave its log alone
 adb install -r "$APK"
 if [ "$API" -ge 23 ]; then adb shell pm grant "$PKG" android.permission.CAMERA; fi
