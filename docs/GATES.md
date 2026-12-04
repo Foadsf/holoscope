@@ -92,6 +92,12 @@ Edges: the blade edge and the outer edge of the card grid (b). The line ladder (
 - **G-SCALE-1 calibrated in view.** After one calibration on a truth length at a focus setting, every other truth interval of at least 300 px measured at that setting, anywhere in the central 80 % of the field and in both axes, is within **max(0.5 %, 1 object pixel)** of its truth length. Includes whatever distortion correction the app applies.
 - **G-SCALE-2 from focus, no reference in view.** After the one-time per-phone calibration of scale against focus distance (truth at three or more focus settings), and with the app's focus-peak search, the scale at a focus setting not used in the calibration is within **max(1.0 %, 0.2 · DOF / u)†** = **1.0 %**. Why: an object that looks sharp may lie anywhere within the depth of field, which changes the magnification by DOF/u (4.9 %); a sampled focus-curve peak locates it to a fifth of that.
 - The uncalibrated scale (thin lens from the reported focal length and focus distance) is measured and reported, not gated; the app marks it "≈".
+- **G-SCALE-0 no scale without a valid focus.** The app shows or records a scale only when all three hold:
+  - (a) the lens reports a finite focus distance above 0 D;
+  - (b) the focus has settled: manual focus (AF off), or autofocus in FOCUSED_LOCKED or PASSIVE_FOCUSED;
+  - (c) the focus setting lies where the scale model has support. On a camera with calibrated heights, that is within FOCUS_MATCH_D (0.02 D) of one of them, for a calibrated scale, or within M = 1.0 D of the calibrated settings' range, for the "≈" thin-lens scale. On a camera with no calibration, it is the lens's own focus range (0 D to LENS_INFO_MINIMUM_FOCUS_DISTANCE), provided the lens's focus distances are not UNCALIBRATED.
+
+The scale covers the µm/px readout, the scale bar, a Measure length, and a photo's `um_per_px` and plane distance. Otherwise the scale reads "unknown": no number, no bar and no length, and the photo records `um_per_px` null, `scale_source` "none" and the reason. Negative controls, both in a unit test of the decision and on the phone: focus at infinity, autofocus not locked, and a locked focus outside (c) each show no scale; a locked or manual focus at a calibrated setting shows one. Why: in the dark on 2026-12-04 the autofocus sat unlocked at 0.03 D, and the app showed "≈ 10208.0 µm/px" and a "≈ 5000 mm" bar for a specimen 118 mm away. A number that is far outside the scale's support is worse than none.
 
 ### G-HEIGHT: focus stack, extended depth of field and height map
 
