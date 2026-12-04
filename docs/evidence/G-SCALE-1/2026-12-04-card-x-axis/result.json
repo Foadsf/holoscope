@@ -1,0 +1,25 @@
+[
+ {
+  "gate": "G-SCALE-1",
+  "threshold": {
+   "rel_error_max": "max(0.5 %, 1 object px)",
+   "axes": "x and y",
+   "min_interval_px": 300,
+   "field": "central 80 %"
+  },
+  "value": {
+   "x": {
+    "intervals": 3162,
+    "max_abs_rel_error_pct": 0.49371710307323236,
+    "rms_pct": 0.19028911194437803,
+    "within_tolerance": 3162
+   },
+   "y": "no truth on the card plane"
+  },
+  "pass": false,
+  "commit": "4faa815",
+  "device": "SM-N950F (Android 13, API 33), camera 0, tilt 15.85 deg",
+  "truth": "printed calibration card, 0-50 mm scale at 0.5 mm ticks (uncertified; print vs flatbed scan agree within 0.02 %)",
+  "truth_uncertainty": "0.02 % scale, +-10 um print wave"
+ }
+]

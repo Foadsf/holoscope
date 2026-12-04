@@ -1,0 +1,70 @@
+{
+  "rulers": [
+    {
+      "name": "card_mm",
+      "role": "fit",
+      "p0": [
+        1085,
+        2081
+      ],
+      "p1": [
+        2495,
+        2121
+      ],
+      "half_width": 2,
+      "pitch_px": 13.0,
+      "pitch_mm": 0.5,
+      "min_depth": 0.35
+    },
+    {
+      "name": "grid_top",
+      "role": "fit",
+      "p0": [
+        1150,
+        1173.87
+      ],
+      "p1": [
+        1880,
+        1142.58
+      ],
+      "half_width": 2.5,
+      "pitch_px": 27.5,
+      "pitch_mm": 1.0,
+      "min_depth": 0.3
+    },
+    {
+      "name": "grid_left",
+      "role": "validate",
+      "p0": [
+        1166.52,
+        1170
+      ],
+      "p1": [
+        1172.08,
+        1905
+      ],
+      "half_width": 5,
+      "pitch_px": 27.5,
+      "pitch_mm": 1.0,
+      "min_depth": 0.3
+    },
+    {
+      "name": "card_inch",
+      "role": "validate",
+      "p0": [
+        1085,
+        2176.1
+      ],
+      "p1": [
+        2520,
+        2242.89
+      ],
+      "half_width": 2,
+      "pitch_px": 35.0,
+      "pitch_mm": 1.27,
+      "min_depth": 0.3
+    }
+  ],
+  "card_abs_uncertainty": 0.0036,
+  "card_abs_note": "k = 2, relative: the owner's 300 dpi scan puts 2.000 in at 598.91 px against 600.00 (0.18 %), and cannot separate the print's scale from the scanner's; that one observed difference is taken as one standard uncertainty"
+}

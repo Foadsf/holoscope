@@ -1,0 +1,140 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-SCALE-1",
+ "rulers": [
+  {
+   "name": "card_mm",
+   "role": "fit",
+   "ticks": 100,
+   "span_mm": 49.5,
+   "pitch_px": 15.685672647251799,
+   "tick_sigma_um": 8.785242023502366
+  },
+  {
+   "name": "grid_top",
+   "role": "fit",
+   "ticks": 26,
+   "span_mm": 25.0,
+   "pitch_px": 27.640792151270933,
+   "tick_sigma_um": 21.14532387120336
+  },
+  {
+   "name": "grid_left",
+   "role": "validate",
+   "ticks": 26,
+   "span_mm": 25.0,
+   "pitch_px": 28.322219714158212,
+   "tick_sigma_um": 36.96486604136544
+  },
+  {
+   "name": "card_inch",
+   "role": "validate",
+   "ticks": 40,
+   "span_mm": 49.53,
+   "pitch_px": 39.23213295231306,
+   "tick_sigma_um": 14.258525795488637
+  }
+ ],
+ "scale_source": "ruler_calibration",
+ "tilt_deg": 15.901313372074071,
+ "plane_model": {
+  "k1": -0.011349301406906195,
+  "k2": 0.0053964272421397706,
+  "cx": 2015.5,
+  "cy": 1511.5,
+  "norm": 2520.0,
+  "f": 3396.360107421875,
+  "down": [
+   0.2797090874904599,
+   0.013902257278699046,
+   0.9599841423783059
+  ],
+  "height_mm": 107.44402005416586
+ },
+ "intervals": 3812,
+ "window_mm": 3.0,
+ "card_rel_uncertainty": 0.0,
+ "card_abs_uncertainty": 0.0036,
+ "verdict_basis": "hold-out by feature: rulers with role 'validate'",
+ "x": {
+  "intervals": 498,
+  "evaluable": 0,
+  "span_mm": 49.53,
+  "rulers": [
+   "card_inch"
+  ],
+  "verdict": "UNMEASURED",
+  "reason": "truth uncertainty above a third of the tolerance on every interval"
+ },
+ "fit_x": {
+  "intervals": 3194,
+  "evaluable": 0,
+  "span_mm": 49.5,
+  "rulers": [
+   "card_mm",
+   "grid_top"
+  ],
+  "verdict": "UNMEASURED",
+  "reason": "truth uncertainty above a third of the tolerance on every interval"
+ },
+ "y": {
+  "intervals": 120,
+  "evaluable": 0,
+  "span_mm": 25.0,
+  "rulers": [
+   "grid_left"
+  ],
+  "verdict": "UNMEASURED",
+  "reason": "truth uncertainty above a third of the tolerance on every interval"
+ },
+ "fit_y": {
+  "intervals": 0,
+  "verdict": "NO TRUTH"
+ },
+ "relative": [
+  {
+   "ruler": "grid_left",
+   "against": "card_mm",
+   "nominal_ratio": 2.0,
+   "measured_ratio": 2.008532951926861,
+   "rel_deviation": 0.004266475963430549,
+   "u_rel_k2": 0.0021758884110390907
+  },
+  {
+   "ruler": "grid_left",
+   "against": "grid_top",
+   "nominal_ratio": 1.0,
+   "measured_ratio": 1.0036458456280413,
+   "rel_deviation": 0.0036458456280412666,
+   "u_rel_k2": 0.002460931372597084
+  },
+  {
+   "ruler": "card_inch",
+   "against": "card_mm",
+   "nominal_ratio": 2.54,
+   "measured_ratio": 2.5435043722817423,
+   "rel_deviation": 0.0013796741266702828,
+   "u_rel_k2": 0.0003923484742515206
+  },
+  {
+   "ruler": "card_inch",
+   "against": "grid_top",
+   "nominal_ratio": 1.27,
+   "measured_ratio": 1.2709662513270465,
+   "rel_deviation": 0.0007608278165720517,
+   "u_rel_k2": 0.001214755188746211
+  }
+ ],
+ "blocked_by": [
+  "axis_without_truth",
+  "offline_model"
+ ],
+ "verdict": "OFFLINE",
+ "input": {
+  "photo": "photo_rc2C.png",
+  "truth": "truth_rc2C.json",
+  "truth_note": null,
+  "truth_uncertainty": null,
+  "model": "model_rc2C.json"
+ }
+}

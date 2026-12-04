@@ -1,0 +1,135 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-SCALE-1",
+ "rulers": [
+  {
+   "name": "card_mm",
+   "role": "fit",
+   "ticks": 101,
+   "span_mm": 50.0,
+   "pitch_px": 14.93941025948217,
+   "tick_sigma_um": 4.389420075951001
+  },
+  {
+   "name": "grid_left",
+   "role": "fit",
+   "ticks": 26,
+   "span_mm": 25.0,
+   "pitch_px": 26.74494673771976,
+   "tick_sigma_um": 32.99591007410432
+  },
+  {
+   "name": "card_inch",
+   "role": "validate",
+   "ticks": 40,
+   "span_mm": 49.53,
+   "pitch_px": 38.127761481597474,
+   "tick_sigma_um": 3.410212004426736
+  },
+  {
+   "name": "grid_bottom",
+   "role": "validate",
+   "ticks": 26,
+   "span_mm": 25.0,
+   "pitch_px": 26.08406563839619,
+   "tick_sigma_um": 38.499345381714846
+  }
+ ],
+ "scale_source": "ruler_calibration",
+ "tilt_deg": 16.02193709508898,
+ "plane_model": {
+  "k1": -0.029312746329651872,
+  "k2": 0.07693761269573114,
+  "cx": 2015.5,
+  "cy": 1511.5,
+  "norm": 2520.0,
+  "f": 3396.360107421875,
+  "down": [
+   0.2781269970470589,
+   0.013530399853472727,
+   0.9604490105119535
+  ],
+  "height_mm": 107.52498659562204
+ },
+ "intervals": 3981,
+ "window_mm": 3.0,
+ "card_rel_uncertainty": 0.0,
+ "verdict_basis": "hold-out by feature: rulers with role 'validate'",
+ "x": {
+  "intervals": 100,
+  "evaluable": 0,
+  "span_mm": 25.0,
+  "rulers": [
+   "grid_bottom"
+  ],
+  "verdict": "UNMEASURED",
+  "reason": "truth uncertainty above a third of the tolerance on every interval"
+ },
+ "fit_x": {
+  "intervals": 0,
+  "verdict": "NO TRUTH"
+ },
+ "y": {
+  "intervals": 523,
+  "evaluable": 523,
+  "span_mm": 49.53,
+  "rulers": [
+   "card_inch"
+  ],
+  "max_abs_rel_error": 0.002302966176838117,
+  "rms_rel_error": 0.000608957674164058,
+  "mean_rel_error": 0.0002489671623857873,
+  "worst": {
+   "ruler": "card_inch",
+   "role": "validate",
+   "axis": "y",
+   "px": 305.1190763050796,
+   "true_mm": 10.16,
+   "measured_mm": 10.183398136356676,
+   "rel_error": 0.002302966176838117,
+   "tolerance": 0.005,
+   "truth_u_rel_k2": 0.0006823982212412671,
+   "evaluable": true
+  },
+  "within_tolerance": 523,
+  "verdict": "PASS"
+ },
+ "fit_y": {
+  "intervals": 3358,
+  "evaluable": 3240,
+  "span_mm": 50.0,
+  "rulers": [
+   "card_mm",
+   "grid_left"
+  ],
+  "max_abs_rel_error": 0.0021444690647145492,
+  "rms_rel_error": 0.0004936563075280178,
+  "mean_rel_error": -2.0162783807797757e-05,
+  "worst": {
+   "ruler": "card_mm",
+   "role": "fit",
+   "axis": "y",
+   "px": 313.027179481747,
+   "true_mm": 10.5,
+   "measured_mm": 10.522516925179502,
+   "rel_error": 0.0021444690647145492,
+   "tolerance": 0.005,
+   "truth_u_rel_k2": 0.0006150780990936319,
+   "evaluable": true
+  },
+  "within_tolerance": 3240,
+  "verdict": "PASS"
+ },
+ "blocked_by": [
+  "axis_without_truth",
+  "offline_model"
+ ],
+ "verdict": "OFFLINE",
+ "input": {
+  "photo": "photo_posP.png",
+  "truth": "truth_card_pose.json",
+  "truth_note": "printed calibration card as it lies, turned 90 deg on the bench: the 0-50 mm ruler (0.5 mm ticks, image y) and the grid's left edge ruler (1 mm, image y, 850 px away) fit the plane; the 0-2 in ruler (0.05 in, image y) and the grid's numbered edge ruler (1 mm, image x) are held out",
+  "truth_uncertainty": "per interval from the scatter of local line fits (k = 2); the card's relative scale between features is not yet established (0 used; the scan's 0.18 % is an absolute print-vs-scanner difference)",
+  "model": "model_posP.json"
+ }
+}

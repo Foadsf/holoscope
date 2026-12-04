@@ -34,6 +34,33 @@ public class LogicTest {
     }
 
     @Test
+    public void levelBubbleGoesToTheHighSideInEveryDisplayRotation() {
+        // the phone's right edge is low: the accelerometer reads up-and-left (-x) in device axes
+        double[] a = {-1, 0, 9.7};
+        // natural orientation: the high side is screen left
+        assertArrayEquals(new double[]{-1, 0}, MainActivity.screenGravity(a, 0), 1e-12);
+        // display at 90 (device turned counter-clockwise): the device's right edge is the screen's top, so low is up
+        // and the bubble goes down
+        assertArrayEquals(new double[]{0, 1}, MainActivity.screenGravity(a, 90), 1e-12);
+        assertArrayEquals(new double[]{1, 0}, MainActivity.screenGravity(a, 180), 1e-12);
+        // reverse landscape, as the test phone runs: the device's right edge is the screen's bottom
+        assertArrayEquals(new double[]{0, -1}, MainActivity.screenGravity(a, 270), 1e-12);
+        // the device's top edge low reads -y: in the natural orientation the bubble goes down (screen +y)
+        assertArrayEquals(new double[]{0, 1}, MainActivity.screenGravity(new double[]{0, -1, 9.7}, 0), 1e-12);
+    }
+
+    @Test
+    public void poseTurnsWithGravityAsTheTwinDoes() {
+        // python: rotate_like(unit([0.2, 0.1, 1]), unit([-0.1, 0.3, 1]), unit([0.25, 0, 1]))
+        double[] a = Calibration.unit(new double[]{0.2, 0.1, 1.0}), b = Calibration.unit(new double[]{-0.1, 0.3, 1.0});
+        double[] n = Calibration.unit(new double[]{0.25, 0.0, 1.0});
+        assertArrayEquals(new double[]{-0.04461040266746354, 0.19373967883532855, 0.9800381874287502},
+                Calibration.rotateLike(a, b, n), 1e-12);
+        assertArrayEquals(b, Calibration.rotateLike(a, b, a), 1e-12);
+        assertArrayEquals(n, Calibration.rotateLike(a, a, n), 1e-12);
+    }
+
+    @Test
     public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
         List<CameraChooser.Lens> l = new ArrayList<>();
         // A bridged camera that claims tiny pixels but has no manual sensor and an uncalibrated focuser.

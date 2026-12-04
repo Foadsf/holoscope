@@ -64,6 +64,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private PreviewRenderer renderer;
     private CameraController cam;
     private final GyroRing gyro = new GyroRing();
+    private final GravityMeter gravity = new GravityMeter();
+    private Calibration calibration;
+    private LevelView level;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
@@ -107,6 +110,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         //noinspection ResultOfMethodCallIgnored
         outDir.mkdirs();
         if (Native.LOADED) Native.setThreads(Math.min(4, Runtime.getRuntime().availableProcessors()));
+        calibration = new Calibration(this);
         buildUi();
         cam = new CameraController(this, this, gyro);
         pendingIntent = getIntent();
@@ -128,6 +132,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         resumed = true;
         gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
         orientation.start();
+        gravity.start((SensorManager) getSystemService(SENSOR_SERVICE));
         glView.onResume();
         watchDisplay(true);
         refreshGallery();
@@ -151,6 +156,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         glView.onPause();
         gyro.stop();
         orientation.stop();
+        gravity.stop();
         super.onPause();
     }
 
@@ -315,6 +321,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setPreview(glView);
         scaleBar = new ScaleBarView(this);
         screen.setScaleBar(scaleBar);
+        level = new LevelView(this);
+        screen.setCornerIndicator(level, 96);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -363,12 +371,23 @@ public final class MainActivity extends Activity implements CameraController.Lis
         Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
         Long e = r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
         Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
-        Object[] sc = PhotoSaver.scale(cam.characteristics(), r, cam.previewSize().getWidth());
-        double umPerPreviewPx = (Double) sc[0];
+        double[] gv = gravity.mean(PhotoSaver.GRAVITY_WINDOW_NS);
+        Plane pl = livePlane(r, gv);
+        double[] um = pl == null ? new double[]{Double.NaN, Double.NaN} : pl.umPerPx(pl.cx, pl.cy);
+        // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
+        ImageGeometry geo = screen.geometry();
+        boolean turned = (geo != null ? geo.rotation : cam.sensorOrientation()) % 180 != 0;
+        double umPerPreviewPx = turned ? um[1] : um[0];
+        if (gv != null) {
+            double[] s = screenGravity(gv, Math.max(0, displayRotation));
+            double n = Math.sqrt(gv[0] * gv[0] + gv[1] * gv[1] + gv[2] * gv[2]);
+            level.set(s[0] / n, s[1] / n, Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, Math.abs(gv[2]) / n)))));
+        }
         String scale = null;
         if (!Double.isNaN(umPerPreviewPx)) {
-            double photoUm = umPerPreviewPx * cam.previewSize().getWidth() / Math.max(1, cam.photoSize().getWidth());
-            scale = String.format(Locale.US, "≈ %.1f µm/px", photoUm);
+            double k = cam.previewSize().getWidth() / (double) Math.max(1, cam.photoSize().getWidth());
+            boolean cal = !"focus_model".equals(pl.source);  // ≈ marks the uncalibrated thin-lens estimate
+            scale = String.format(Locale.US, "%s%.1f × %.1f µm/px", cal ? "" : "≈ ", um[0] * k, um[1] * k);
         }
         String focus = null;
         if (fd != null) focus = fd > 0.01f ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : "Focus ∞";
@@ -390,9 +409,48 @@ public final class MainActivity extends Activity implements CameraController.Lis
         float mz = cam.maxZoom();
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
-        ImageGeometry g = screen.geometry();
-        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true,
-                g == null ? Float.NaN : Math.max(g.width, g.height));
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(), true,
+                geo == null ? Float.NaN : Math.max(geo.width, geo.height));
+    }
+
+    /**
+     * The accelerometer's reading (device axes: x right, y up in the natural orientation) in screen axes (x right, y
+     * down) for a display turned by {@code displayDeg}; the level's bubble goes where it points (the high side).
+     */
+    static double[] screenGravity(double[] a, int displayDeg) {
+        double ux, uy;  // screen axes, y up
+        switch (((displayDeg % 360) + 360) % 360) {
+            case 90: ux = -a[1]; uy = a[0]; break;
+            case 180: ux = -a[0]; uy = -a[1]; break;
+            case 270: ux = a[1]; uy = -a[0]; break;
+            default: ux = a[0]; uy = a[1];
+        }
+        return new double[]{ux, -uy};
+    }
+
+    /** The object-plane model of the preview stream now (same rules as PhotoSaver.plane, at the preview size). */
+    private Plane livePlane(TotalCaptureResult r, double[] g) {
+        try {
+            CameraCharacteristics cc = cam.characteristics();
+            Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            Float fl = r.get(CaptureResult.LENS_FOCAL_LENGTH);
+            android.graphics.Rect crop = r.get(CaptureResult.SCALER_CROP_REGION);
+            android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+            android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+            if (fd == null || fl == null || phys == null || arr == null || fd <= 0) return null;
+            int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
+            double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), pw, crop == null ? 0 : crop.width());
+            Plane pl = Plane.forImage(pw, ph, Plane.thinLensFocalPx(fl, pitch, fd));
+            if (g != null && Native.LOADED) {
+                double[] d = Native.cameraDown(cam.sensorOrientation(), cam.backFacing(), new double[]{g[0], g[1], g[2]});
+                if (d != null) pl.down = pl.gravityDown = d;
+            }
+            calibration.apply(cam.cameraId(), pl, pw, fd);
+            if ("focus_model".equals(pl.source)) pl.heightMm = 1000.0 / fd * pl.down[2];
+            return pl;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ---------------------------------------------------------------- MicroscopeScreen.Listener
@@ -608,6 +666,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             case "focus_search":
                 runFocusSearch(it);
                 break;
+            case "calibrate":
+                runCalibrate(runId, it);
+                break;
             default:
                 Report r = new Report(runId, action).status("failed").warn("unknown action");
                 writeReport(r, runId);
@@ -720,7 +781,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 .param("torch", c.torch).param("zoom", c.zoom).param("flicker_hz", c.flickerHz);
         boolean search = it != null ? it.getBooleanExtra("focus_search", false) : uiSearch;
         report.param("focus_search", search);
-        startPhotoNow(runId, it, search);
+        startPhotoNow(runId, it, search, null);
     }
 
     /** Intent extras shared by every camera action: focus_d (-1 = AF), exposure_us + iso, torch, zoom. */
@@ -764,7 +825,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
         return dflt;
     }
 
-    private void startPhotoNow(String runId, Intent it, boolean search) {
+    /** Runs on the save thread after the photo is written, with the plane model recorded in it. */
+    interface AfterSave {
+        void run(CameraController.Photo p, Plane plane) throws Exception;
+    }
+
+    private void startPhotoNow(String runId, Intent it, boolean search, AfterSave after) {
         Runnable shoot = () -> {
             final long t0 = SystemClock.elapsedRealtimeNanos();
             setStatus("capturing…");
@@ -777,7 +843,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
                             JSONObject dev = DeviceInfo.device(cm, cam.cameraId());
                             JSONObject params = new JSONObject(report.params.toString());
                             report.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
-                            PhotoSaver.save(cam, p, outDir, runId, dev, params, report);
+                            Plane pl = PhotoSaver.save(cam, p, outDir, runId, dev, params, report, gravity,
+                                    calibration);
+                            if (after != null) after.run(p, pl);
                             ui.post(() -> {
                                 setStatus("saved photo_" + runId + ".png");
                                 finishRun("ok");
@@ -799,6 +867,72 @@ public final class MainActivity extends Activity implements CameraController.Lis
             runFocusSearchThen(shoot);
         } else {
             ui.postDelayed(shoot, it != null ? 800 : 0);  // intent: let the new controls settle
+        }
+    }
+
+    /**
+     * calibrate: --ez reset true clears this camera's calibration; --ef f_px F [--ei width W] [--ef k1 --ef k2] stores
+     * a lens fitted on the host (holoscope.calib.fit_camera or fit_pose); --ef nx --ef ny --ef nz with --ef gx --ef gy
+     * --ef gz stores the plane normal fitted from a calibration photo's image and the gravity that photo recorded
+     * (holoscope.calib.fit_pose); --ef height_mm H --ef focus_d D stores a host-fitted plane distance at focus D;
+     * --ef length_mm L --ef x0 --ef y0 --ef x1 --ef y1 takes a photo with the usual controls and stores the plane
+     * distance that makes the photo's segment (x0, y0)-(x1, y1) measure L at its focus setting.
+     */
+    private void runCalibrate(String runId, Intent it) {
+        begin(runId, "calibrate");
+        String id = cam.cameraId();
+        try {
+            if (it.getBooleanExtra("reset", false)) {
+                calibration.reset(id);
+                report.param("reset", true);
+            }
+            double f = num(it, "f_px", -1);
+            if (f > 0) {
+                int w = (int) num(it, "width", cam.photoSize().getWidth());
+                double k1 = num(it, "k1", 0), k2 = num(it, "k2", 0);
+                calibration.setLens(id, f, w, k1, k2, runId);
+                report.param("f_px", f).param("width", w).param("k1", k1).param("k2", k2);
+            }
+            if (it.hasExtra("nz")) {
+                if (!it.hasExtra("gz")) throw new IllegalArgumentException("a plane normal needs its gravity gx gy gz");
+                double[] n = {num(it, "nx", 0), num(it, "ny", 0), num(it, "nz", 0)};
+                double[] g = {num(it, "gx", 0), num(it, "gy", 0), num(it, "gz", 0)};
+                calibration.setPose(id, n, g, runId);
+                report.param("normal", new org.json.JSONArray().put(n[0]).put(n[1]).put(n[2]))
+                        .param("gravity_ref", new org.json.JSONArray().put(g[0]).put(g[1]).put(g[2]));
+            }
+            double hmm = num(it, "height_mm", -1);
+            if (hmm > 0) {
+                double fd = num(it, "focus_d", -1);
+                if (fd < 0) throw new IllegalArgumentException("height_mm needs the focus setting focus_d it applies at");
+                calibration.addHeight(id, fd, hmm, runId);
+                report.param("height_mm", hmm).param("focus_d", fd);
+            }
+            double len = num(it, "length_mm", -1);
+            if (len > 0) {
+                double x0 = num(it, "x0", -1), y0 = num(it, "y0", -1), x1 = num(it, "x1", -1), y1 = num(it, "y1", -1);
+                report.param("length_mm", len).param("x0", x0).param("y0", y0).param("x1", x1).param("y1", y1);
+                applyIntentControls(it);
+                CameraController.Controls c = cam.controls;
+                report.param("focus_d", c.afAuto ? -1 : c.focusDiopters).param("af_auto", c.afAuto);
+                if (c.afAuto) report.warn("calibrating with autofocus: the height applies only at the focus AF chose");
+                startPhotoNow(runId, it, false, (p, pl) -> {
+                    double unit = pl.heightMm;
+                    pl.heightMm = 1.0;
+                    double d = pl.distance(x0, y0, x1, y1);
+                    pl.heightMm = unit;
+                    if (!(d > 0)) throw new IllegalStateException("segment does not meet the object plane");
+                    double h = len / d;
+                    calibration.addHeight(id, p.header.focusDiopters, h, runId);
+                    report.put("calibration", calibration.get(id).put("camera", id)
+                            .put("new_height_mm", h).put("focus_d", p.header.focusDiopters));
+                });
+                return;
+            }
+            report.put("calibration", calibration.get(id).put("camera", id));
+            finishRun("ok");
+        } catch (Exception e) {
+            failRun("calibrate: " + e);
         }
     }
 

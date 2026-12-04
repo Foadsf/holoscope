@@ -1,0 +1,73 @@
+{
+  "rulers": [
+    {
+      "name": "card_mm",
+      "role": "fit",
+      "p0": [
+        1646.3,
+        525
+      ],
+      "p1": [
+        1731.41,
+        2012
+      ],
+      "half_width": 1.5,
+      "pitch_px": 14.6,
+      "pitch_mm": 0.5,
+      "min_depth": 0.3
+    },
+    {
+      "name": "grid_left",
+      "role": "fit",
+      "p0": [
+        849.14,
+        1180
+      ],
+      "p1": [
+        891.46,
+        1920
+      ],
+      "half_width": 4,
+      "pitch_px": 28.0,
+      "pitch_mm": 1.0,
+      "min_depth": 0.3
+    },
+    {
+      "name": "card_inch",
+      "role": "validate",
+      "p0": [
+        1728.66,
+        500
+      ],
+      "p1": [
+        1816.88,
+        2030
+      ],
+      "half_width": 2,
+      "pitch_px": 37.0,
+      "pitch_mm": 1.27,
+      "min_depth": 0.3
+    },
+    {
+      "name": "grid_bottom",
+      "role": "validate",
+      "p0": [
+        890,
+        1943.71
+      ],
+      "p1": [
+        1550,
+        1916.98
+      ],
+      "half_width": 2,
+      "pitch_px": 28.0,
+      "pitch_mm": 1.0,
+      "min_depth": 0.3
+    }
+  ],
+  "card_rel_uncertainty": 0.0,
+  "truth": "printed calibration card as it lies, turned 90 deg on the bench: the 0-50 mm ruler (0.5 mm ticks, image y) and the grid's left edge ruler (1 mm, image y, 850 px away) fit the plane; the 0-2 in ruler (0.05 in, image y) and the grid's numbered edge ruler (1 mm, image x) are held out",
+  "truth_uncertainty": "per interval from the scatter of local line fits (k = 2); the card's relative scale between features is not yet established (0 used; the scan's 0.18 % is an absolute print-vs-scanner difference)",
+  "card_abs_uncertainty": 0.0036,
+  "card_abs_note": "k = 2, relative: the owner's 300 dpi scan puts 2.000 in at 598.91 px against 600.00 (0.18 %), and cannot separate the print's scale from the scanner's; that one observed difference is taken as one standard uncertainty"
+}

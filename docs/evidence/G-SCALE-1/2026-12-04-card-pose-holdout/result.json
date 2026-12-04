@@ -1,0 +1,16 @@
+{
+ "gate": "G-SCALE-1",
+ "threshold": "every truth interval >= 300 px in the central 80 % within max(0.5 %, 1 object pixel), both axes; a truth may carry at most a third of that (k = 2)",
+ "value": {"y": {"verdict": "UNMEASURED", "ruler": "card_inch (held out)", "intervals": 525, "evaluable": 0,
+                 "without_card_abs_term": {"max_abs_rel_error": 0.00282, "rms_rel_error": 0.00088, "all_within_0.5_percent": true}},
+           "x": {"verdict": "UNMEASURED", "ruler": "grid_bottom (held out)", "intervals": 85, "evaluable": 0, "full_span_truth_u_rel_k2_endpoints_only": 0.0057}},
+ "relative": {"inch_over_mm_deviation": 0.00031, "u_rel_k2": 0.00019, "bench1_offline_inch_over_mm_deviation": 0.00138, "bench1_u_rel_k2": 0.00039},
+ "pass": false,
+ "blocked_by": ["axis_without_truth"],
+ "verdict_basis": "hold-out by feature: fit on card_mm + grid_left, validate on card_inch + grid_bottom; card absolute scale 0.36 % (k = 2) in every interval",
+ "plane": {"source": "image_calibration", "normal_vs_gravity_deg": 1.64, "pose_moved_deg": 0.07},
+ "commit": "c908b7f (photos); judge with the absolute-scale term on the rebased branch",
+ "device": "SM-N950F, camera 0, 8.5 D, 4032x3024",
+ "truth": "printed calibration card as it lies (docs/GATES.md, card features (b) and (d))",
+ "truth_uncertainty": "per interval, k = 2: endpoint fits (+-3 mm), the card's absolute scale 0.36 % (scanner-limited); relative pitch ratios reported apart"
+}
