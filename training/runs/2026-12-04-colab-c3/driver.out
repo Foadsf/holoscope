@@ -1,0 +1,119 @@
++ git clone -q https://github.com/Foadsf/holoscope /content/hsnn/holoscope
++ git -C /content/hsnn/holoscope fetch -q origin e6f2aa2e0a667284e39620398521ebbab3657749
++ git -C /content/hsnn/holoscope checkout -q FETCH_HEAD
+/bin/sh: 1: nvidia-smi: not found
+no GPU
+8
+               total        used        free      shared  buff/cache   available
+Mem:              50           1          47           0           2          49
++ cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=OFF -DHOLOSCOPE_BUILD_TESTS=OFF
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (0.6s)
+-- Generating done (0.0s)
+-- Build files have been written to: /content/hsnn/holoscope/build/core
++ cmake --build build/core --parallel 4
+[ 11%] Building CXX object CMakeFiles/holoscope_static.dir/src/crc32.cpp.o
+[ 22%] Building CXX object CMakeFiles/holoscope_static.dir/src/mcap_writer.cpp.o
+[ 33%] Building CXX object CMakeFiles/holoscope_static.dir/src/capture.cpp.o
+[ 44%] Building CXX object CMakeFiles/holoscope_static.dir/src/focus.cpp.o
+[ 55%] Building CXX object CMakeFiles/holoscope_static.dir/src/nn_model.cpp.o
+[ 66%] Building CXX object CMakeFiles/holoscope_static.dir/src/nn_cpu.cpp.o
+[ 77%] Linking CXX static library libholoscope_static.a
+[ 77%] Built target holoscope_static
+[ 88%] Building CXX object CMakeFiles/holoscope.dir/src/c_api.cpp.o
+[100%] Linking CXX shared library libholoscope.so
+[100%] Built target holoscope
++ /usr/bin/python3 training/train.py --task denoise --out /content/hsnn/out/denoise --run-url colab runtime hs-nn-train-c3 (Colab Pro+, NONE), driven by training/kaggle/run.py at e6f2aa2e0a667284e39620398521ebbab3657749 --steps 20000
+task denoise name hs_denoise_v1 device cpu x86_64 torch 2.14.1+cpu commit e6f2aa2e0a667284e39620398521ebbab3657749
+generated 6000 denoise samples in 1116 s with 8 workers
+generated 300 denoise samples in 57 s with 8 workers
+parameters 6388
+step 0 loss_dn 42.336 t 0s
+step 1000 loss_dn 5.139 t 37s
+step 2000 loss_dn 4.633 t 75s
+step 3000 loss_dn 4.429 t 113s
+step 4000 loss_dn 4.640 t 151s
+step 5000 loss_dn 4.387 t 189s
+step 6000 loss_dn 4.791 t 227s
+step 7000 loss_dn 3.586 t 265s
+step 8000 loss_dn 4.505 t 303s
+step 9000 loss_dn 5.224 t 340s
+step 10000 loss_dn 4.817 t 378s
+step 11000 loss_dn 5.154 t 415s
+step 12000 loss_dn 6.132 t 452s
+step 13000 loss_dn 3.979 t 490s
+step 14000 loss_dn 4.377 t 529s
+step 15000 loss_dn 4.787 t 567s
+step 16000 loss_dn 4.924 t 605s
+step 17000 loss_dn 4.448 t 642s
+step 18000 loss_dn 10.560 t 680s
+step 19000 loss_dn 3.972 t 718s
+step 19999 loss_dn 4.424 t 756s
+hidden activation max (float units) [0.6159, 0.2864, 0.1629]
+{
+ "task": "denoise",
+ "name": "hs_denoise_v1",
+ "sha256": "a22d120d53db49c0086f2bc79700680fdffa26d5a879a894fb291a1dc0f4c8b1",
+ "val_samples": 300,
+ "int_backend": "native core",
+ "psnr_db_baseline": 45.90961856842041,
+ "psnr_db_float": 46.18141323725383,
+ "psnr_db_int": 46.164166918658296,
+ "max_abs_float_minus_int_dn": 4.78961181640625,
+ "macs_per_pixel": 6368,
+ "radius": 4,
+ "parameters": 6388,
+ "label": "synthetic validation (simraw twin); not a phone measurement"
+}
+wrote hs_denoise_v1
++ /usr/bin/python3 training/train.py --task sr --out /content/hsnn/out/sr --run-url colab runtime hs-nn-train-c3 (Colab Pro+, NONE), driven by training/kaggle/run.py at e6f2aa2e0a667284e39620398521ebbab3657749 --steps 20000
+task sr name hs_sr_v1 device cpu x86_64 torch 2.14.1+cpu commit e6f2aa2e0a667284e39620398521ebbab3657749
+generated 6000 sr samples in 1016 s with 8 workers
+generated 300 sr samples in 50 s with 8 workers
+parameters 1971
+step 0 loss_dn 52.951 t 0s
+step 1000 loss_dn 9.650 t 110s
+step 2000 loss_dn 9.019 t 219s
+step 3000 loss_dn 8.271 t 327s
+step 4000 loss_dn 8.759 t 435s
+step 5000 loss_dn 10.444 t 542s
+step 6000 loss_dn 6.655 t 651s
+step 7000 loss_dn 6.468 t 759s
+step 8000 loss_dn 6.798 t 867s
+step 9000 loss_dn 10.500 t 974s
+step 10000 loss_dn 8.675 t 1082s
+step 11000 loss_dn 7.812 t 1191s
+step 12000 loss_dn 10.627 t 1299s
+step 13000 loss_dn 12.096 t 1410s
+step 14000 loss_dn 7.004 t 1520s
+step 15000 loss_dn 7.995 t 1629s
+step 16000 loss_dn 9.136 t 1738s
+step 17000 loss_dn 6.229 t 1848s
+step 18000 loss_dn 12.199 t 1957s
+step 19000 loss_dn 5.896 t 2066s
+step 19999 loss_dn 10.219 t 2174s
+hidden activation max (float units) [1.3501, 1.1385]
+{
+ "task": "sr",
+ "name": "hs_sr_v1",
+ "sha256": "e28e7b6c5d96efc600410d4f7bd74af0a444d4197935f83d044acddd74e8b71d",
+ "val_samples": 300,
+ "int_backend": "native core",
+ "psnr_db_baseline": 40.80214444796244,
+ "psnr_db_float": 43.071976318359376,
+ "psnr_db_int": 43.03348574267246,
+ "max_abs_float_minus_int_dn": 11.3792724609375,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic validation (simraw twin); not a phone measurement"
+}
+wrote hs_sr_v1

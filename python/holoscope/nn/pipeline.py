@@ -9,6 +9,7 @@ model's sha256 (G-NN-USE-1): a measurement must not take them unless that model 
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,11 +28,29 @@ class Learned:
     learned: bool = True    # never a measurement input unless the model passed that measurement gate
 
 
+MODELS_DIR = Path(__file__).with_name("models")
+
+
+class ProvenanceError(ValueError):
+    """A model file disagrees with its provenance record (G-NN-PROV-1)."""
+
+
 class Model:
+    """An HSNN model file. A file in MODELS_DIR (a shipped model) must have its provenance record next to it, and a
+    record present anywhere must carry the file's sha256; otherwise loading fails (G-NN-PROV-1)."""
+
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.data = self.path.read_bytes()
         self.sha256 = hashlib.sha256(self.data).hexdigest()
+        rec_path = self.path.with_suffix(".json")
+        self.provenance: dict | None = None
+        if rec_path.exists():
+            self.provenance = json.loads(rec_path.read_text(encoding="utf-8"))
+            if self.provenance.get("sha256") != self.sha256:
+                raise ProvenanceError(f"{self.path.name}: sha256 {self.sha256} does not match its provenance record")
+        elif self.path.resolve().parent == MODELS_DIR.resolve():
+            raise ProvenanceError(f"{self.path.name}: shipped model without a provenance record")
         self.model = hsnn.parse(self.data)
         self._native = None
         try:

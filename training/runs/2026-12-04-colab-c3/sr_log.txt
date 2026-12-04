@@ -1,0 +1,42 @@
+task sr name hs_sr_v1 device cpu x86_64 torch 2.14.1+cpu commit e6f2aa2e0a667284e39620398521ebbab3657749
+generated 6000 sr samples in 1016 s with 8 workers
+generated 300 sr samples in 50 s with 8 workers
+parameters 1971
+step 0 loss_dn 52.951 t 0s
+step 1000 loss_dn 9.650 t 110s
+step 2000 loss_dn 9.019 t 219s
+step 3000 loss_dn 8.271 t 327s
+step 4000 loss_dn 8.759 t 435s
+step 5000 loss_dn 10.444 t 542s
+step 6000 loss_dn 6.655 t 651s
+step 7000 loss_dn 6.468 t 759s
+step 8000 loss_dn 6.798 t 867s
+step 9000 loss_dn 10.500 t 974s
+step 10000 loss_dn 8.675 t 1082s
+step 11000 loss_dn 7.812 t 1191s
+step 12000 loss_dn 10.627 t 1299s
+step 13000 loss_dn 12.096 t 1410s
+step 14000 loss_dn 7.004 t 1520s
+step 15000 loss_dn 7.995 t 1629s
+step 16000 loss_dn 9.136 t 1738s
+step 17000 loss_dn 6.229 t 1848s
+step 18000 loss_dn 12.199 t 1957s
+step 19000 loss_dn 5.896 t 2066s
+step 19999 loss_dn 10.219 t 2174s
+hidden activation max (float units) [1.3501, 1.1385]
+{
+ "task": "sr",
+ "name": "hs_sr_v1",
+ "sha256": "e28e7b6c5d96efc600410d4f7bd74af0a444d4197935f83d044acddd74e8b71d",
+ "val_samples": 300,
+ "int_backend": "native core",
+ "psnr_db_baseline": 40.80214444796244,
+ "psnr_db_float": 43.071976318359376,
+ "psnr_db_int": 43.03348574267246,
+ "max_abs_float_minus_int_dn": 11.3792724609375,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic validation (simraw twin); not a phone measurement"
+}
+wrote hs_sr_v1
