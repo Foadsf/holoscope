@@ -48,6 +48,15 @@ Orientation is set with `adb shell cmd window user-rotation lock <0|1>` (the pho
 
 Every system setting changed for this gate is read first and restored afterwards; the run log records both values. Keeping the last orientation while the phone lies flat, and the hysteresis between orientations, are done by the platform's orientation listener, which this gate cannot exercise without moving the phone; they stay unmeasured.
 
+**G-UX-10, orientation from gravity.** Added 2026-12-04, after G-UX-9's first run and before G-UX-10's own first run. G-UX-9 stays as written and is reported as measured. That first run showed that part A's reference does not exist on the test stand: the platform's orientation sensor proposes no rotation (`mProposedRotation=-1`) because the phone is tilted too far towards flat for it. G-UX-10 judges the same property against gravity itself.
+
+- On the test phone in its stand, with the system rotation lock on and then off, the app logs its gravity reading (`orient g=gx,gy,gz`, tag `holoscope.ui`, about once a second). The judge takes the last reading before each dump and computes the in-plane angle `atan2(gx, gy)` and the in-plane fraction `hypot(gx, gy) / |g|`.
+  - If the fraction is at least 0.2 and the angle lies within 25° of a quarter turn, the dump's window rotation must equal that quarter turn (0, 90, 180 or 270°, with 90° meaning the phone's right edge is up).
+  - If the fraction is below 0.2, the phone is too flat to tell, and the window rotation must equal the rotation the app had before.
+  - Between those two cases the gate is undecided and fails.
+- The same `live` dumps pass G-UX-1, -2 and -7, the G-UX-4 geometry checks, and G-UX-9's no-sideways-text check. A screenshot of each is committed.
+- G-UX-9 parts B, C and D are run again on the same build and must pass.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
