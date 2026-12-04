@@ -877,4 +877,3 @@ public final class MainActivity extends Activity implements CameraController.Lis
         return Double.isNaN(v) ? JSONObject.NULL : v;
     }
 }
-
