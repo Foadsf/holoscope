@@ -280,6 +280,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
         renderer = new PreviewRenderer(glView, this);
         glView.setRenderer(renderer);
         glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+        // A rotation or the dock resizes the view: size the GL surface for the new view, or it would be stretched.
+        glView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) renderer.fitSurfaceSize();
+        });
         screen = new MicroscopeScreen(this, this);
         screen.setPreview(glView);
         scaleBar = new ScaleBarView(this);

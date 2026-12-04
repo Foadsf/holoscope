@@ -74,7 +74,10 @@ public final class MicroscopeScreen extends FrameLayout {
     private final ControlSheet sheet;
     private final LinearLayout dock;
     private final LinearLayout controls;
-    private View scaleBar;
+    /** Docked strip + shutter row: portrait height (6 + 56 + 112 dp) and landscape width (96 + 112 dp). */
+    private static final int DOCK_BOTTOM_DP = 174, DOCK_SIDE_DP = 208;
+    private View scaleBar, preview, corner;
+    private int cornerDp;
     private boolean landscape, sheetOpen, busy, cameraReady;
     private ImageGeometry geo;
     private int bufW, bufH, rotation;
@@ -111,10 +114,13 @@ public final class MicroscopeScreen extends FrameLayout {
             public void onGestureEnd() {
             }
         });
-        addView(gestures, new LayoutParams(-1, -1));
+        addView(gestures, imageAreaParams());
+        gestures.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> {
+            if (cc - a != g - e || d - b != h - f) updateGeometry();
+        });
         measure = new MeasureOverlay(c);
         measure.setVisibility(GONE);
-        addView(measure, new LayoutParams(-1, -1));
+        addView(measure, imageAreaParams());
 
         // ---- readouts and status (top start): wrap on narrow screens, a column in landscape
         top = new LinearLayout(c);
@@ -216,25 +222,53 @@ public final class MicroscopeScreen extends FrameLayout {
 
     // ------------------------------------------------------------------ layout
 
-    /** Puts the activity's preview view behind everything. */
-    public void setPreview(View preview) {
-        addView(preview, 0, new LayoutParams(-1, -1));
+    /** Puts the activity's preview view behind everything, in the image area. */
+    public void setPreview(View v) {
+        preview = v;
+        addView(v, 0, imageAreaParams());
     }
 
-    /** The scale bar overlay; the screen keeps it clear of the dock. */
+    /** The scale bar overlay, drawn in the image area. */
     public void setScaleBar(View v) {
         scaleBar = v;
-        addView(v, indexOfChild(measure) + 1, new LayoutParams(-1, -1));
-        dock.addOnLayoutChangeListener((x, a, b, cc, d, e, f, g, h) -> insetScaleBar());
+        addView(v, indexOfChild(measure) + 1, imageAreaParams());
     }
 
-    private void insetScaleBar() {
-        if (scaleBar == null) return;
-        int pr = landscape ? dock.getWidth() : 0, pb = landscape ? 0 : dock.getHeight();
-        if (scaleBar.getPaddingRight() != pr || scaleBar.getPaddingBottom() != pb) {
-            scaleBar.setPadding(0, 0, pr, pb);
-            scaleBar.invalidate();
-        }
+    /**
+     * The image area: the screen minus the docked mode strip and shutter row (bottom in portrait, right in landscape),
+     * so the controls never cover the picture; the settings sheet, when open, does.
+     */
+    private LayoutParams imageAreaParams() {
+        Context c = getContext();
+        LayoutParams lp = new LayoutParams(-1, -1);
+        if (landscape) lp.rightMargin = Style.dp(c, DOCK_SIDE_DP);
+        else lp.bottomMargin = Style.dp(c, DOCK_BOTTOM_DP);
+        return lp;
+    }
+
+    /**
+     * A small square indicator (e.g. the level) pinned to the top-end corner of the image area; the readouts keep
+     * clear of it.
+     */
+    public void setCornerIndicator(View v, int sizeDp) {
+        corner = v;
+        cornerDp = sizeDp;
+        addView(v, indexOfChild(top), cornerParams());
+        layoutFor(landscape);
+    }
+
+    private LayoutParams cornerParams() {
+        Context c = getContext();
+        LayoutParams lp = new LayoutParams(Style.dp(c, cornerDp), Style.dp(c, cornerDp), Gravity.TOP | Gravity.END);
+        int m = Style.dp(c, 10);
+        lp.setMargins(m, m, m + (landscape ? Style.dp(c, DOCK_SIDE_DP) : 0), m);
+        return lp;
+    }
+
+    private void applyImageArea() {
+        if (corner != null) corner.setLayoutParams(cornerParams());
+        for (View v : new View[]{preview, gestures, measure, scaleBar})
+            if (v != null) v.setLayoutParams(imageAreaParams());
     }
 
     public void setLandscape(boolean land) {
@@ -290,8 +324,10 @@ public final class MicroscopeScreen extends FrameLayout {
         }
         // Readouts: wrap across the top in portrait, a narrow column at the left in landscape.
         LayoutParams tp = new LayoutParams(land ? Style.dp(c, 200) : -1, -2, Gravity.TOP | Gravity.START);
-        tp.setMargins(Style.dp(c, 10), Style.dp(c, 10), Style.dp(c, 10), 0);
+        tp.setMargins(Style.dp(c, 10), Style.dp(c, 10),
+                Style.dp(c, 10) + (corner != null && !land ? Style.dp(c, cornerDp + 10) : 0), 0);
         top.setLayoutParams(tp);
+        applyImageArea();
         requestLayout();
     }
 
@@ -309,11 +345,6 @@ public final class MicroscopeScreen extends FrameLayout {
         settings.setContentDescription(c.getString(open ? R.string.settings_hide_desc : R.string.settings_desc));
     }
 
-    @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) {
-        super.onSizeChanged(w, h, ow, oh);
-        updateGeometry();
-    }
 
     /** Preview buffer size and the clockwise rotation that makes it upright on the display. */
     public void setImageGeometry(int bufW, int bufH, int rotation) {
@@ -324,8 +355,8 @@ public final class MicroscopeScreen extends FrameLayout {
     }
 
     private void updateGeometry() {
-        if (bufW <= 0 || getWidth() <= 0) return;
-        geo = new ImageGeometry(getWidth(), getHeight(), bufW, bufH, rotation);
+        if (bufW <= 0 || gestures.getWidth() <= 0) return;
+        geo = new ImageGeometry(gestures.getWidth(), gestures.getHeight(), bufW, bufH, rotation);
         gestures.setGeometry(geo);
         measure.setGeometry(geo);
     }

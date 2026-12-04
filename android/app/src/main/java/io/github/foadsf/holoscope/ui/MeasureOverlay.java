@@ -126,14 +126,19 @@ final class MeasureOverlay extends FrameLayout {
     /** A 56 dp draggable end point with a crosshair at its centre. */
     private final class Handle extends View {
         final float[] p;
-        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), shade = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float dx, dy;
 
         Handle(Context c, float[] p, String desc) {
             super(c);
             this.p = p;
+            float d = c.getResources().getDisplayMetrics().density;
             ring.setStyle(Paint.Style.STROKE);
-            ring.setStrokeWidth(2 * c.getResources().getDisplayMetrics().density);
+            ring.setStrokeWidth(2 * d);
+            ring.setColor(Style.ACCENT);
+            shade.setStyle(Paint.Style.STROKE);
+            shade.setStrokeWidth(4 * d);
+            shade.setColor(0xAA000000);
             setContentDescription(desc);
             setClickable(true);
         }
@@ -141,11 +146,7 @@ final class MeasureOverlay extends FrameLayout {
         @Override
         protected void onDraw(Canvas c) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f, r = cx * 0.55f;
-            ring.setColor(0xAA000000);
-            ring.setStrokeWidth(ring.getStrokeWidth() + 2);
-            c.drawCircle(cx, cy, r, ring);
-            ring.setStrokeWidth(ring.getStrokeWidth() - 2);
-            ring.setColor(Style.ACCENT);
+            c.drawCircle(cx, cy, r, shade);
             c.drawCircle(cx, cy, r, ring);
             c.drawLine(cx - r * 0.5f, cy, cx + r * 0.5f, cy, ring);
             c.drawLine(cx, cy - r * 0.5f, cx, cy + r * 0.5f, ring);

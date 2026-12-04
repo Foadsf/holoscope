@@ -52,10 +52,8 @@ public final class Style {
     public static final float TEXT_READOUT_SP = 14f;
     public static final float TEXT_TITLE_SP = 16f;
     public static final float TEXT_SCALE_SP = 15f;
-    /** A glyph used as an icon (the gallery's back arrow). */
-    public static final float TEXT_ICON_SP = 28f;
     public static final float[] TEXT_SIZES_SP = {TEXT_CAPTION_SP, TEXT_LABEL_SP, TEXT_READOUT_SP, TEXT_TITLE_SP,
-            TEXT_SCALE_SP, TEXT_ICON_SP};
+            TEXT_SCALE_SP};
 
     // ------------------------------------------------------------------ sizes (dp)
     public static final int TOUCH_DP = 48;

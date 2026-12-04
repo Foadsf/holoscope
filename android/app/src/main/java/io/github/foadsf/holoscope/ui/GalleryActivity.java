@@ -90,10 +90,9 @@ public final class GalleryActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
-        back.setText("‹");
-        back.setGravity(Gravity.CENTER);
-        Style.text(back, Style.TEXT_ICON_SP, Style.TEXT);
+        ImageView back = new ImageView(this);
+        back.setImageResource(R.drawable.ic_back);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setContentDescription(getString(R.string.gallery_back_desc));
         back.setBackground(Style.pressable(this, 0x00000000, 24));
         back.setOnClickListener(v -> finish());

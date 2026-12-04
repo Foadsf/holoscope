@@ -94,7 +94,7 @@ final class GestureLayer extends View {
 
             @Override
             public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
-                if (scaling || b.getPointerCount() > 1 || !focusEnabled) return false;
+                if (a == null || scaling || b.getPointerCount() > 1 || !focusEnabled) return false;
                 if (!dragging && Math.abs(b.getY() - a.getY()) < 3 * Math.abs(b.getX() - a.getX())) return false;
                 dragging = true;
                 // A full-height drag sweeps half of the focus range: fine control near the subject.

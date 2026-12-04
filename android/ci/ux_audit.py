@@ -67,12 +67,50 @@ def tap_desc(adb: Adb, xml: str, prefix: str) -> bool:
     return True
 
 
+def vibrations(adb: Adb) -> list[str]:
+    """Lines of `dumpsys vibrator_manager` that name the app (recent vibrations carry the requesting package)."""
+    out = adb.sh("dumpsys vibrator_manager", check=False)
+    return [ln.strip() for ln in out.splitlines() if PKG in ln]
+
+
+def haptics(adb: Adb, out: Path) -> None:
+    """G-UX-8: one shutter tap and one focus lock; record the app's vibration entries before and after each."""
+    log: dict[str, object] = {"haptic_feedback_enabled": adb.sh("settings get system haptic_feedback_enabled",
+                                                                 check=False)}
+    xml = (out / "live_portrait.xml").read_text(encoding="utf-8") if (out / "live_portrait.xml").exists() else ""
+    if not xml:
+        xml = dump(adb, out, "live_portrait")
+    before = vibrations(adb)
+    t0 = time.time()
+    tap_desc(adb, xml, "Shutter")
+    time.sleep(2)
+    after_shutter = vibrations(adb)
+    log["shutter"] = {"tap_unix_s": t0, "before": before, "after": after_shutter,
+                      "new_entries": [x for x in after_shutter if x not in before]}
+    time.sleep(3)  # let the photo finish saving
+    tap_desc(adb, xml, "Camera settings")
+    sheet = dump(adb, out, "haptics-sheet_portrait")
+    before = vibrations(adb)
+    t0 = time.time()
+    tap_desc(adb, sheet, "Find focus")
+    time.sleep(10)  # 21-step search
+    after_focus = vibrations(adb)
+    log["focus_lock"] = {"tap_unix_s": t0, "before": before, "after": after_focus,
+                         "new_entries": [x for x in after_focus if x not in before]}
+    tap_desc(adb, sheet, "Hide camera settings")
+    (out / "haptics.json").write_text(json.dumps(log, indent=1) + "\n")
+    print(f"  haptics: shutter +{len(log['shutter']['new_entries'])}, "  # type: ignore[index]
+          f"focus +{len(log['focus_lock']['new_entries'])}")  # type: ignore[index]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
     ap.add_argument("-s", "--serial")
     ap.add_argument("--states", default="live,sheet,modes")
     ap.add_argument("--orientations", default="portrait,landscape")
+    ap.add_argument("--haptics", action="store_true", help="G-UX-8: shutter tap and focus lock, read dumpsys vibrator")
+    ap.add_argument("--gallery", action="store_true", help="screenshot of the gallery after the captures")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -101,6 +139,19 @@ def main(argv: list[str] | None = None) -> int:
                     if tap_desc(adb, cur, f"{m} mode"):
                         dump(adb, a.out, f"mode-{m.lower()}_{o}")
                 tap_desc(adb, xml, "Live mode")
+        if a.haptics or a.gallery:
+            adb.sh(f"cmd window user-rotation lock {ROT['portrait']}")
+            adb.sh(f"am force-stop {PKG}")
+            adb.sh(f"am start -W -n {PKG}/.MainActivity")
+            time.sleep(4)
+        if a.haptics:
+            haptics(adb, a.out)
+        if a.gallery:
+            xml = dump(adb, a.out, "live-after_portrait")
+            if tap_desc(adb, xml, "Gallery"):
+                time.sleep(1.5)
+                dump(adb, a.out, "gallery_portrait")
+                adb.sh("input keyevent 4")
     finally:
         if accel.strip() == "1":
             adb.sh("cmd window user-rotation free", check=False)
