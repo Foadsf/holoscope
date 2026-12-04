@@ -1,6 +1,30 @@
 # G-UX-11 (pin, then system lock, then gravity), 2026-12-04, test phone on its stand
 
-The gate is written in `docs/gates/UX.md` and was fixed before `run1`. Neither the gate text nor the capture order changed between the runs.
+The gate is written in `docs/gates/UX.md` and was fixed before `run1`. Neither the gate text nor the capture order changed between the runs. Its world part was written after run2 and before its own first run.
+
+## World part: the live preview was 90° off on the glass (fixed in run3)
+
+The world part registers each screenshot, turned into the device's natural frame, to a gravity-recording photo of the bench. That photo is the scale work's `photo_posP.png`, taken at 15:36 and not committed. The card normal fitted from the photo's perspective is then carried onto the glass and compared with gravity in device coordinates. The refit from `scale/level` is in `fit_posP_rerun.json`: 1.64°, rms 2.89 → 0.27 px.
+
+| Run | Build | Photo turn on the glass, every state | NCC | Normal vs gravity | Verdict | Control (+90°) |
+|---|---|---|---|---|---|---|
+| run2 | before the fix | 180° in all 9 states | 0.83 | 21.4° | FAIL | FAIL, 32.2° |
+| run3 | `fix(preview)` | 90° in all 9 states | 0.988–0.989 | 1.64° | **PASS** | FAIL, 21.4° |
+
+Each run has 9 states: pin 0/90/180/270 with the lock on and off, plus the system lock at `user_rotation` 3. The live gravity logged at each state is 3.5–3.6° from the photo's, so the stand has settled slightly since 15:36. The results are in `run2/world_x0.json`, `run2/world_x90.json` and the same names under `run3-preview-fix/`.
+
+**Cause:** Camera2 sets the preview stream's buffer transform from `SENSOR_ORIENTATION`, and `SurfaceTexture.getTransformMatrix` carries it. On the phone the matrix logs as (0, −1, −1, 0): the 90° turn plus the usual texture y-flip. `PreviewRenderer` also turned the quad by the full `bufferRotation` (sensor minus display), so the sensor turn was applied twice. The picture therefore sat 90° clockwise off on the glass in every UI rotation, and in main's #3 build too.
+
+**Fix:** the quad now turns only by `textureTurn`, which is what the matrix leaves: the display rotation. The letterbox aspect, tap and Measure geometry keep the raw-buffer rotation, so they now agree with what is drawn. Saved photos are not affected: they are stored as raw sensor-frame buffers with `sensor_orientation`, which is the frame the pose fit checks against gravity.
+
+**Text:** the card text in `run3-preview-fix/pin0-lockon.jpg` reads left to right, not mirrored. Foad's top-down photo of the bench, turned 180° into the phone's frame, shows the same arrangement as that screenshot: steel ruler on the right, blade below the card, crosshair on the left, eraser above.
+
+## run3 (fix build)
+
+- Pin, system lock, gravity and persistence: PASS.
+- No restart: FAIL, as in run2: 0 activity recreates and 1 camera reopen, from the bench's own intent.
+- G-LIVE-1: PASS at 30.11 fps, p95 36.8 ms.
+- Settings: the run started at accelerometer_rotation 1, user_rotation 0. The capture's restore left user_rotation at 3, because "free" alone does not put the old value back. The capture now restores user_rotation before freeing, and the phone was set back by hand.
 
 ## run2 (reported)
 

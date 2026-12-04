@@ -201,10 +201,10 @@ def orientation_run(adb: Adb, out: Path, bench_s: int) -> None:
         fixed = before["fixed_to_user_rotation"].strip().lower()
         adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
                check=False)
+        # Put user_rotation back first, then free rotation if it was free: "free" alone leaves the last locked value.
+        adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
         if before["accelerometer_rotation"].strip() == "1":
             adb.sh("cmd window user-rotation free", check=False)
-        else:
-            adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
         log["settings_after"] = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
                                  "user_rotation": adb.sh("settings get system user_rotation", check=False),
                                  "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
@@ -342,10 +342,10 @@ def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
         fixed = before["fixed_to_user_rotation"].strip().lower()
         adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
                check=False)
+        # Put user_rotation back first, then free rotation if it was free: "free" alone leaves the last locked value.
+        adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
         if before["accelerometer_rotation"].strip() == "1":
             adb.sh("cmd window user-rotation free", check=False)
-        else:
-            adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
         log["persisted_after"] = adb.sh(f"run-as {PKG} cat shared_prefs/ui.xml", check=False)
         log["settings_after"] = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
                                  "user_rotation": adb.sh("settings get system user_rotation", check=False),
