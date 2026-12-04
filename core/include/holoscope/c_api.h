@@ -51,6 +51,17 @@ HSP_API int hsp_nn_info(const void* model, int64_t* info4);
 HSP_API int hsp_nn_run(const void* model, const int16_t* in, int w, int h, int16_t* out, int threads, int tile);
 HSP_API void hsp_nn_free(void* model);
 
+/* Depth from focus (topo_dff.hpp): stream slices in focus order, then finish once. The grid is
+ * ceil(w/stride) x ceil(h/stride) cells; the all-in-focus image and slice index are w x h. Any output may be NULL. */
+HSP_API void* hsp_dff_create(int w, int h, int stride, int window_r, int aif_r, int fit_half, double threshold,
+                             double rel_noise, double min_ratio, double min_z);
+HSP_API int hsp_dff_add_slice(void* dff, const uint8_t* luma, int stride, double focus_d, double scale, double tx,
+                              double ty);
+HSP_API int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h);
+HSP_API int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
+                           uint8_t* index, double* noise_floor);
+HSP_API void hsp_dff_free(void* dff);
+
 #ifdef __cplusplus
 }
 #endif
