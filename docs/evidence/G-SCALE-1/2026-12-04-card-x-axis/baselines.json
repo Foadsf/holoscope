@@ -1,0 +1,17 @@
+{
+ "level, thin-lens f": {
+  "max_abs_rel_error_pct": 9.97409552318701,
+  "rms_pct": 4.083975385368075,
+  "verdict_x": "FAIL"
+ },
+ "gravity, thin-lens f": {
+  "max_abs_rel_error_pct": 0.9039893151911338,
+  "rms_pct": 0.2346399398913417,
+  "verdict_x": "FAIL"
+ },
+ "gravity, fitted f, k1, k2 (the app)": {
+  "max_abs_rel_error_pct": 0.4905259074816981,
+  "rms_pct": 0.18792651670309252,
+  "verdict_x": "PASS"
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-SCALE-1",
+ "rulers": [
+  {
+   "name": "card_mm",
+   "ticks": 101,
+   "span_mm": 50.0,
+   "pitch_px": 15.735634183244603
+  }
+ ],
+ "scale_source": "ruler_calibration",
+ "tilt_deg": 15.853181311477098,
+ "plane_model": {
+  "k1": 0.007621108088642359,
+  "k2": -0.017474137246608734,
+  "cx": 2015.5,
+  "cy": 1511.5,
+  "norm": 2520,
+  "f": 3396.36474609375,
+  "down": [
+   0.27233770754916736,
+   0.021349412985208687,
+   0.9619648515471089
+  ],
+  "height_mm": 107.90701295259781
+ },
+ "intervals": 3162,
+ "x": {
+  "intervals": 3162,
+  "max_abs_rel_error": 0.0049371710307323236,
+  "rms_rel_error": 0.0019028911194437803,
+  "worst": {
+   "ruler": "card_mm",
+   "axis": "x",
+   "px": 322.2217886283049,
+   "true_mm": 12.5,
+   "measured_mm": 12.438285362115845,
+   "rel_error": -0.0049371710307323236,
+   "tolerance": 0.005
+  },
+  "within_tolerance": 3162,
+  "verdict": "PASS"
+ },
+ "y": {
+  "intervals": 0,
+  "verdict": "NO TRUTH"
+ },
+ "blocked_by": [
+  "axis_without_truth"
+ ],
+ "verdict": "FAIL"
+}

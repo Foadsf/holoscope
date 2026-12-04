@@ -8,6 +8,7 @@ One directory per gate run, as [GATES.md](../GATES.md) fixes it: raw measurement
 | G-LIVE-2 latency | **FAIL** | median 98.2 ms, p95 106.8 ms | ≤ 70 ms, ≤ 100 ms | [2026-12-04](G-LIVE/2026-12-04-cam0-1440x1080-ae-peaking/) |
 | G-TIME-1 photo | PASS | 1.38–1.47 s (3 runs) | ≤ 2.0 s | [2026-12-04](G-TIME-1/2026-12-04-cam0-4032x3024-png/) |
 | G-DET-1 Vulkan on the phone | PASS | 0 mismatches, Mali-G71 | 0 | [2026-12-04](G-DET-1/2026-12-04-mali-g71-vulkan/) |
+| G-SCALE-1 calibrated in view | **FAIL** (y axis has no truth) | x: 3162 intervals, max 0.49 %, rms 0.19 %; y: none | max(0.5 %, 1 px), both axes | [2026-12-04](G-SCALE-1/2026-12-04-card-x-axis/) |
 
 G-LIVE uses the buffer swap as the display time because this phone has no `DISPLAY_PRESENT` timestamp (EGL mask 447); the last composition start, a lower bound of the present time, is 110 ms median, so G-LIVE-2 fails for certain. The frame reaches the app about 92 ms after its sensor timestamp (exposure, 32 ms readout, ISP), before any app code runs; at a manual 8 ms exposure the median is still 87.9 ms ([A/B runs](G-LIVE/2026-12-04-ab-surface-fit/)).
 

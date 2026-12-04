@@ -1,0 +1,1 @@
+{"rulers": [{"name": "card_mm", "p0": [1085, 2081], "p1": [2495, 2121], "half_width": 2, "pitch_px": 13.0, "pitch_mm": 0.5, "min_depth": 0.35}], "truth": "printed calibration card, 0-50 mm scale at 0.5 mm ticks (uncertified; print vs flatbed scan agree within 0.02 %)", "truth_uncertainty": "0.02 % scale, +-10 um print wave"}
