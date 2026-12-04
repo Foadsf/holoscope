@@ -107,3 +107,69 @@ def test_grain_check_fails_power_preserving_hardening():
     pairs, pitch = _grain_pairs(harden)
     r = hal.grain_check(pairs, pitch, sr=False)
     assert all(r["band_pass"]) and not r["kurtosis_pass"] and not r["pass"], r
+
+
+def _render_truth(sc_fn, size=32):
+    from holoscope.nn import simraw
+    cam = simraw.Camera()
+    with hal.fine(8):
+        n = (size + 16) * simraw.FINE
+        sc = sc_fn(n, cam.object_pixel_um / simraw.FINE)
+        b = simraw.make_burst(np.random.default_rng(0), size, 2, cam, simraw.Noise(a=0.4, b=4.0), scene=sc,
+                              motion_px=0.8, level_dn=500.0, defocus_px=0.0)
+    return b.clean_raw[4:-4, 4:-4].astype(np.float64)
+
+
+@pytest.mark.parametrize("f", [60.0, 80.0])
+def test_beyond_cutoff_grating_truth_is_blank_and_a_rasterised_square_wave_is_not(f):
+    # HAL-1 (b) target: beyond the 46 lp/mm cutoff the optics pass nothing, so the noise-free truth must be flat.
+    assert _render_truth(lambda n, um: hal.scene("grating", n, um, f)).std() < 0.1
+    # Negative control: the run-1 target (a square wave rasterised on the render grid) folds harmonics into the
+    # passband and is not blank.
+    def square(n, um):
+        xx = (np.arange(n) - n / 2)[None, :].repeat(n, 0)
+        period = 1000.0 / f / um
+        return np.repeat(np.where(np.mod(xx, period) < period / 2, 0.08, 0.85).astype(np.float32)[..., None], 3, 2)
+    assert _render_truth(square).std() > 5.0
+
+
+def test_band_limited_grating_keeps_the_low_frequency_bars():
+    xx = np.arange(4096, dtype=np.float64)[None, :]
+    g = hal.grating(xx, 31.0 / 8, 10.0, 0.85, 0.08)[0]
+    period = 1000.0 / 10.0 / (31.0 / 8)
+    sq = np.where(np.mod(xx[0], period) < period / 2, 0.08, 0.85)
+    assert abs(g.mean() - sq.mean()) < 0.01 and np.corrcoef(g, sq)[0, 1] > 0.97
+
+
+def test_beyond_cutoff_ratio_flags_an_alias_grating_and_passes_noise():
+    rng = np.random.default_rng(5)
+    flat = np.median([hal.power(rng.normal(0, 1, (128, 128))) for _ in range(5)], axis=0)
+    pitch = 0.031
+    fa = (60.0 * pitch) % 1.0
+    fa = min(fa, 1 - fa)  # 60 lp/mm folded on a 31 um grid: 0.14 cycles per pixel
+    # The gate averages the spectra of its 16 repetitions; a single periodogram's bins are exponential and would
+    # exceed 3x the median by chance.
+    blank = np.mean([hal.power(rng.normal(0, 1, (128, 128))) for _ in range(16)], axis=0)
+    assert hal.beyond_cutoff_ratio(blank, flat, 60.0, (pitch,), pitch) <= 3.0
+    x = np.arange(128)[None, :]
+    alias = np.mean([hal.power(rng.normal(0, 1, (128, 128)) + 0.5 * np.cos(2 * np.pi * fa * x + rng.uniform(0, 6)))
+                     for _ in range(16)], axis=0)
+    assert hal.beyond_cutoff_ratio(alias, flat, 60.0, (pitch,), pitch) > 3.0
+
+
+def test_paired_bursts_share_motion_and_differ_only_in_noise():
+    from holoscope.nn import simraw
+    rng = np.random.default_rng(2)
+    cam, nz = simraw.Camera(), simraw.Noise(a=0.4, b=4.0)
+    with hal.fine(4):
+        sc = hal.scene("bars", (32 + 16) * 4, cam.object_pixel_um / 4)
+        kw = dict(motion_px=0.8, level_dn=500.0, defocus_px=0.0, scene=sc)
+        a = simraw.make_burst(rng, 32, 4, cam, nz, **kw)
+        b = simraw.make_burst(rng, 32, 4, cam, nz, shifts=a.shifts, **kw)
+        c = simraw.make_burst(rng, 32, 4, cam, nz, **kw)
+    assert np.array_equal(a.shifts, b.shifts) and np.array_equal(a.clean_raw, b.clean_raw)
+    d_pair = (a.raw[1:].astype(np.float64) - b.raw[1:]).std()
+    d_indep = (a.raw[1:].astype(np.float64) - c.raw[1:]).std()
+    sigma = np.sqrt(0.4 * 500.0 + 4.0)
+    assert 0.8 * np.sqrt(2) * sigma < d_pair < 1.3 * np.sqrt(2) * sigma  # noise only
+    assert d_indep > 1.5 * d_pair  # independent motion adds texture differences (the run-1 bias)

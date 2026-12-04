@@ -182,9 +182,11 @@ def add_noise(rng: np.random.Generator, clean: np.ndarray, noise: Noise, cam: Ca
 
 def make_burst(rng: np.random.Generator, size: int = 64, frames: int = 8, cam: Camera | None = None,
                noise: Noise | None = None, scene: np.ndarray | None = None, motion_px: float = 1.5,
-               level_dn: float | None = None, defocus_px: float | None = None) -> Burst:
+               level_dn: float | None = None, defocus_px: float | None = None,
+               shifts: np.ndarray | None = None) -> Burst:
     """A burst of `frames` RAW frames of size x size sensor pixels (size even) with truths. motion_px is the std of
-    the per-frame shift in sensor pixels."""
+    the per-frame shift in sensor pixels; `shifts` ((frames, 2), frame 0 = (0, 0)) replaces the random draw, so two
+    bursts can share their motion and differ only in noise."""
     cam = cam or Camera()
     noise = noise or Noise()
     margin = 8  # sensor pixels of margin against the periodic FFT boundary
@@ -194,8 +196,11 @@ def make_burst(rng: np.random.Generator, size: int = 64, frames: int = 8, cam: C
         scene = random_scene(rng, n, fine_um)
     level = level_dn if level_dn is not None else float(np.exp(rng.uniform(np.log(40), np.log(900))))
     defocus = defocus_px if defocus_px is not None else float(rng.uniform(0, 0.6))
-    shifts = np.zeros((frames, 2))
-    shifts[1:] = rng.normal(0, motion_px, (frames - 1, 2))
+    if shifts is None:
+        shifts = np.zeros((frames, 2))
+        shifts[1:] = rng.normal(0, motion_px, (frames - 1, 2))
+    else:
+        shifts = np.array(shifts, np.float64).reshape(frames, 2)
     gain = level / max(float(scene.mean()), 1e-3)
     sl = slice(margin, margin + size)
     spec = scene_spectrum(scene)

@@ -3,7 +3,7 @@
   python -m holoscope.nn.hal --task sr --model hs_sr_v1.hsnn --out results-twin/G-NN-HAL-1/<run>
 
 Targets, rendered by simraw with a fine grid of 8 samples per pixel (so 80 lp/mm is represented): gratings at 10,
-24, 60 and 80 lp/mm (vertical bars), bars of width 0.01-0.50 mm, a reticle with 0.1 mm ticks, and flat patches.
+24, 60 and 80 lp/mm (vertical bars, band-limited to the render grid, so 60 and 80 lp/mm are sinusoids), bars of width 0.01-0.50 mm, a reticle with 0.1 mm ticks, and flat patches.
 For each target the baseline and the model run on the same bursts; the truth is the noise-free target through the
 optics on the output grid. Checks (a) RMS error <= baseline's, (b) no spectral peak beyond the cutoff, (c) feature
 counts equal the truth's, (d) flat-patch std <= baseline's, (e) paper-grain texture kept (noise-corrected band
@@ -47,13 +47,49 @@ def fine(n: int):
         simraw.FINE = old
 
 
+def grating(xx: np.ndarray, fine_um: float, f_lp_mm: float, paper: float, ink: float) -> np.ndarray:
+    """Square-wave bars (ink in the first half period) band-limited to the render grid: the Fourier series keeps only
+    the odd harmonics below the fine grid's Nyquist frequency. A rasterised square wave would fold its higher
+    harmonics back to low frequencies the optics pass (the 13th harmonic of 60 lp/mm lands near 6 lp/mm on a
+    3.9 um grid), so a target meant to carry nothing below the cutoff would carry a visible pattern. At 60 and
+    80 lp/mm only the fundamental remains: a pure sinusoid."""
+    nyq = 500.0 / fine_um  # lp/mm
+    phase = 2 * np.pi * xx * f_lp_mm * fine_um / 1000.0
+    s = np.zeros_like(phase)
+    k = 1
+    while k * f_lp_mm < nyq:
+        s += np.sin(k * phase) / k
+        k += 2
+    return ((paper + ink) / 2 - (paper - ink) / 2 * (4 / np.pi) * s).astype(np.float32)
+
+
+def beyond_cutoff_ratio(p_out: np.ndarray, flat_pow: np.ndarray, f_lp_mm: float, grid_pitches_mm,
+                        out_pitch_mm: float) -> float:
+    """HAL-1 (b): the largest ratio of the output power spectrum p_out, at the folded alias frequency of an
+    f_lp_mm grating on each sampling grid (pitch in mm), to the median power of the flat patch's spectrum flat_pow
+    on the same frequency ring. Spectra are on the output grid (pitch out_pitch_mm), DC at [0, 0]."""
+    h, w = p_out.shape
+    fy, fx = np.fft.fftfreq(h)[:, None], np.fft.fftfreq(w)[None, :]
+    ring = np.hypot(fx, fy)
+    worst = 0.0
+    for grid_pitch in grid_pitches_mm:
+        fa = (f_lp_mm * grid_pitch) % 1.0
+        fa = min(fa, 1 - fa) * grid_pitch / out_pitch_mm  # folded, in cycles per output pixel
+        fa = (fa + 0.5) % 1.0 - 0.5
+        for sgn in (1, -1):
+            sel = (np.abs(fx - sgn * fa) <= 1.5 / w) & (np.abs(fy) <= 1.5 / h)
+            for yy, xx in zip(*np.nonzero(sel)):
+                ref = np.median(flat_pow[np.abs(ring - ring[yy, xx]) <= 1.0 / w])
+                worst = max(worst, float(p_out[yy, xx] / max(ref, 1e-30)))
+    return worst
+
+
 def scene(kind: str, n: int, fine_um: float, f_lp_mm: float = 0.0) -> np.ndarray:
     paper, ink = 0.85, 0.08
     img = np.full((n, n), paper, np.float32)
     xx = (np.arange(n) - n / 2)[None, :].repeat(n, 0)
     if kind == "grating":
-        period = 1000.0 / f_lp_mm / fine_um
-        img = np.where(np.mod(xx, period) < period / 2, ink, paper).astype(np.float32)
+        img = grating(xx, fine_um, f_lp_mm, paper, ink)
     elif kind == "bars":
         pos = -n / 2 + 0.25 * 1000 / fine_um
         for wmm in BAR_WIDTHS_MM:
@@ -191,14 +227,17 @@ def evaluate(task: str, model_path: str, reps: int = 16, size: int = 96, seed: i
     res: dict = {"gate": "G-NN-HAL-1", "task": task, "model": Path(model_path).name, "model_sha256": model.sha256,
                  "backend": model.backend, "synthetic": True, "reps": reps, "noise": vars(noise), "checks": {}}
 
-    def run(kind: str, f: float = 0.0, n_reps: int = reps, sz: int = size):
+    def run(kind: str, f: float = 0.0, n_reps: int = reps, sz: int = size, paired: bool = False):
+        """paired: bursts 2k and 2k+1 share their motion and differ only in noise."""
         with fine(8):
             n = (sz + 16) * simraw.FINE
             sc = scene(kind, n, cam.object_pixel_um / simraw.FINE, f)
             outs = []
-            for _ in range(n_reps):
+            prev = None
+            for i in range(n_reps):
                 b = simraw.make_burst(rng, sz, 8, cam, noise, scene=sc, motion_px=0.8, level_dn=500.0,
-                                      defocus_px=0.0)
+                                      defocus_px=0.0, shifts=prev.shifts if paired and i % 2 else None)
+                prev = b
                 if task == "sr":
                     base, lr = pipeline.super_resolve(model, b.raw, b.shifts)
                     truth = b.truth_2x
@@ -234,21 +273,14 @@ def evaluate(task: str, model_path: str, reps: int = 16, size: int = 96, seed: i
         if kind == "grating" and f > cam.cutoff_lp_mm:
             p_out = np.mean([power(g(o[1])[m:-m, m:-m]) for o in outs], axis=0)
             fl = np.median(np.stack(flat_pow), axis=0)
-            h, w = p_out.shape
-            fy, fx = np.fft.fftfreq(h)[:, None], np.fft.fftfreq(w)[None, :]
-            ring = np.hypot(fx, fy)
-            worst = 0.0
-            for grid_pitch in (cam.object_pixel_um / 1000, out_pitch_mm):  # aliases on the input and output grids
-                fa = (f * grid_pitch) % 1.0
-                fa = min(fa, 1 - fa) * grid_pitch / out_pitch_mm  # folded, in cycles per output pixel
-                fa = (fa + 0.5) % 1.0 - 0.5
-                for sgn in (1, -1):
-                    sel = (np.abs(fx - sgn * fa) <= 1.5 / w) & (np.abs(fy) <= 1.5 / h)
-                    for yy, xx in zip(*np.nonzero(sel)):
-                        r = ring[yy, xx]
-                        ref = np.median(fl[np.abs(ring - r) <= 1.0 / w])
-                        worst = max(worst, float(p_out[yy, xx] / max(ref, 1e-30)))
-            res["checks"][f"b_beyond_cutoff_{f:g}"] = {"max_ratio": worst, "threshold": 3.0, "pass": worst <= 3.0}
+            pitches = (cam.object_pixel_um / 1000, out_pitch_mm)  # aliases on the input and output grids
+            worst = beyond_cutoff_ratio(p_out, fl, f, pitches, out_pitch_mm)
+            truth_std = float(np.mean([g(o[2])[m:-m, m:-m].std() for o in outs]))
+            res["checks"][f"b_beyond_cutoff_{f:g}"] = {
+                "max_ratio": worst, "threshold": 3.0, "truth_std_dn": truth_std,
+                "baseline_max_ratio": beyond_cutoff_ratio(
+                    np.mean([power(g(o[0])[m:-m, m:-m]) for o in outs], axis=0), fl, f, pitches, out_pitch_mm),
+                "pass": worst <= 3.0}
         if kind in ("bars", "reticle"):
             thresh = 3 * prof_noise
             o = outs[0]
@@ -258,8 +290,9 @@ def evaluate(task: str, model_path: str, reps: int = 16, size: int = 96, seed: i
                                                    "pass": nl == nt}
     res["checks"]["a_rms"] = {"patches": rms, "pass": all(v["pass"] for v in rms.values())}
 
-    # (e) paper grain: pairs of independent bursts of the same grain scene (frame 0 unshifted, so one truth).
-    go = run("grain", n_reps=2 * max(4, reps // 4), sz=GRAIN_SIZE)
+    # (e) paper grain: pairs of bursts of the same grain scene with the same motion and independent noise (frame 0
+    # unshifted, so one truth), so A - B holds the output noise only, not texture the two merges align differently.
+    go = run("grain", n_reps=2 * max(4, reps // 4), sz=GRAIN_SIZE, paired=True)
     pairs = [(g(a[0])[m:-m, m:-m], g(b[0])[m:-m, m:-m], g(a[1])[m:-m, m:-m], g(b[1])[m:-m, m:-m],
               g(a[2])[m:-m, m:-m]) for a, b in zip(go[0::2], go[1::2])]
     res["checks"]["e_grain"] = grain_check(pairs, out_pitch_mm, task == "sr")
