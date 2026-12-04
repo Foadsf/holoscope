@@ -133,6 +133,7 @@ Negative control, which must fail: the same lattice check applied to `gallery.xm
   - (L1 / L2) / (Z2 / Z1) must be within 10 % of 1.
   - If Z2 / Z1 < 1.5, the zoom did not change enough to test, and this part is reported as not measured, not as a pass.
   - (Amended before the first run: a double tap through `adb input` cannot be timed reliably, so the capture uses the slider.)
+  - (Amended after run 2; the thresholds are unchanged. On API ≥ 30 the slider keeps its value in the state description, which uiautomator does not dump, so Z is read from the value text shown in the slider's row. A failed dump counts as not captured. Run 1 and run 2 are reported as measured.)
 
 Negative control, which must fail at least one part: the same capture on the measure engine's own build, without this change.
 

@@ -40,9 +40,9 @@ class Adb:
         return subprocess.run(self.base + ["exec-out", cmd], capture_output=True, timeout=60, check=True).stdout
 
 
-def dump(adb: Adb, out: Path, key: str) -> str:
+def dump(adb: Adb, out: Path, key: str, tries: int = 4) -> str:
     xml = ""
-    for _ in range(4):
+    for _ in range(tries):
         adb.sh("rm -f /sdcard/hs_ux_dump.xml", check=False)
         msg = adb.sh("uiautomator dump /sdcard/hs_ux_dump.xml", check=False)
         xml = adb.out("cat /sdcard/hs_ux_dump.xml").decode("utf-8", "replace")
@@ -58,6 +58,9 @@ def dump(adb: Adb, out: Path, key: str) -> str:
 
 
 def tap_desc(adb: Adb, xml: str, prefix: str) -> bool:
+    if not xml.startswith("<?xml"):
+        print(f"  no dump to find '{prefix}' in")
+        return False
     nodes, _ = parse_dump(xml)
     hit = [n for n in nodes if n.interactive and n.desc.startswith(prefix)]
     if not hit:
@@ -445,23 +448,23 @@ def g14_run(adb: Adb, out: Path, light: bool = False) -> None:
     time.sleep(6)
     if light:
         light_on(adb, out)
-    xml = dump(adb, out, "focus-sheet")
+    xml = dump(adb, out, "focus-sheet", tries=10)
     if tap_desc(adb, xml, SHEET_HANDLE_DESC):
-        xml = dump(adb, out, "focus-sheet")
+        xml = dump(adb, out, "focus-sheet", tries=10)
         tap_any(adb, xml, "Find focus")
         time.sleep(20)  # a focus search takes up to about 15 s
-        xml = dump(adb, out, "focus-sheet")
+        xml = dump(adb, out, "focus-sheet", tries=10)
         tap_desc(adb, xml, "Hide camera settings")
-    xml = dump(adb, out, "live")
+    xml = dump(adb, out, "live", tries=10)
     if not tap_desc(adb, xml, "Measure"):
         return
     time.sleep(3 - 1.2)  # tap_desc already waited 1.2 s
-    dump(adb, out, "measure")
+    dump(adb, out, "measure", tries=10)
     for key in ("sheet-z1", "sheet-z2"):
-        xml = dump(adb, out, "pre-" + key)
+        xml = dump(adb, out, "pre-" + key, tries=10)
         if not tap_desc(adb, xml, SHEET_HANDLE_DESC):
             return
-        xml = dump(adb, out, key)
+        xml = dump(adb, out, key, tries=10)
         if key == "sheet-z2":
             nodes, _ = parse_dump(xml)
             bar = [n for n in nodes if n.cls == "android.widget.SeekBar" and n.desc.startswith("Zoom")]
@@ -472,10 +475,10 @@ def g14_run(adb: Adb, out: Path, light: bool = False) -> None:
             y = (b[1] + b[3]) // 2
             adb.sh(f"input swipe {b[0] + 2} {y} {(b[0] + b[2]) // 2} {y} 600")
             time.sleep(1)
-            xml = dump(adb, out, key)
+            xml = dump(adb, out, key, tries=10)
         tap_desc(adb, xml, "Hide camera settings")
         time.sleep(2 - 1.2)
-        dump(adb, out, "zoom1" if key == "sheet-z1" else "zoom2")
+        dump(adb, out, "zoom1" if key == "sheet-z1" else "zoom2", tries=10)
 
 
 def main(argv: list[str] | None = None) -> int:

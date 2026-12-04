@@ -896,19 +896,31 @@ def readout_um(nodes: list[Node]) -> tuple[float | None, str | None]:
     return float(m.group(1)) * (1000.0 if m.group(2) == "mm" else 1.0), hit[0].text
 
 
+_ZOOM_VALUE = re.compile(r"([0-9]+(?:\.[0-9]+)?)×")
+
+
 def sheet_zoom(nodes: list[Node]) -> float | None:
+    """Zoom from the sheet: the slider's description where it carries the value (API < 30), else the value text
+    shown in the Zoom slider's row (API ≥ 30 keeps it in the state description, which uiautomator does not dump)."""
     for n in nodes:
         m = _ZOOM.fullmatch(n.desc)
         if m:
             return float(m.group(1))
-    return None
+    bars = [n for n in nodes if n.cls == "android.widget.SeekBar" and n.desc.startswith("Zoom")]
+    vals = [n for n in nodes if _ZOOM_VALUE.fullmatch(n.text.strip())]
+    if not bars or not vals:
+        return None
+    by = (bars[0].bounds[1] + bars[0].bounds[3]) / 2
+    best = min(vals, key=lambda n: abs((n.bounds[1] + n.bounds[3]) / 2 - by))
+    return float(_ZOOM_VALUE.fullmatch(best.text.strip()).group(1))  # type: ignore[union-attr]
 
 
 def judge_g14(run: Path, tol: float = 0.10, min_zoom_ratio: float = 1.5) -> dict[str, Any]:
     """G-UX-14: the Measure readout shows the engine's length untouched, and follows a zoom change."""
     def load(key: str) -> list[Node] | None:
         p = run / f"{key}.xml"
-        return parse_dump(p.read_text(encoding="utf-8"))[0] if p.exists() else None
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        return parse_dump(t)[0] if t.startswith("<?xml") else None  # a failed dump is not captured
 
     m = load("measure")
     if m is None:
