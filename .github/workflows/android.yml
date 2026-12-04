@@ -26,6 +26,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Reuse ~/.gradle/caches and the wrapper between runs: a cold build fetches about 40 POMs from Maven
+          # Central, which rate-limits shared runner addresses (HTTP 429). The key follows the build's own files.
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/app/*.gradle*
+            android/gradle/libs.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
       - name: Install SDK components pinned by the build
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
