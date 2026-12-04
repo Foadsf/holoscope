@@ -1,0 +1,274 @@
+package io.github.foadsf.holoscope.ui;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import io.github.foadsf.holoscope.R;
+
+/**
+ * The captures of this app (photo_*.png / .jpg in its files folder), newest first, as a grid of thumbnails; a tap
+ * opens one full screen with pinch zoom. Read-only: nothing is deleted or shared from here.
+ */
+public final class GalleryActivity extends Activity {
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String k, Bitmap b) {
+            return b.getByteCount();
+        }
+    };
+    private List<File> files = new ArrayList<>();
+    private FrameLayout root;
+    private View viewer;
+
+    /** Captures in a folder, newest first. */
+    public static List<File> captures(File dir) {
+        List<File> out = new ArrayList<>();
+        File[] all = dir == null ? null : dir.listFiles();
+        if (all == null) return out;
+        for (File f : all) {
+            String n = f.getName();
+            if (n.startsWith("photo_") && (n.endsWith(".png") || n.endsWith(".jpg"))) out.add(f);
+        }
+        Collections.sort(out, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return out;
+    }
+
+    /** Thumbnail of about {@code px} pixels on its short side (subsampled decode). */
+    public static Bitmap thumbnail(File f, int px) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        int s = 1;
+        while (Math.min(o.outWidth, o.outHeight) / (s * 2) >= px) s *= 2;
+        o = new BitmapFactory.Options();
+        o.inSampleSize = s;
+        return BitmapFactory.decodeFile(f.getPath(), o);
+    }
+
+    static File dir(Context c) {
+        File d = c.getExternalFilesDir(null);
+        return d != null ? d : c.getFilesDir();
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Style.BG);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this);
+        back.setText("‹");
+        back.setGravity(Gravity.CENTER);
+        Style.text(back, Style.TEXT_ICON_SP, Style.TEXT);
+        back.setContentDescription(getString(R.string.gallery_back_desc));
+        back.setBackground(Style.pressable(this, 0x00000000, 24));
+        back.setOnClickListener(v -> finish());
+        int t = Style.dp(this, Style.TOUCH_DP);
+        bar.addView(back, new LinearLayout.LayoutParams(t, t));
+        TextView title = new TextView(this);
+        Style.text(title, Style.TEXT_TITLE_SP, Style.TEXT);
+        bar.addView(title);
+        bar.setPadding(Style.dp(this, 4), Style.dp(this, 4), 0, Style.dp(this, 4));
+        col.addView(bar);
+        files = captures(dir(this));
+        title.setText(getString(R.string.gallery_title) + " · " + files.size());
+        if (files.isEmpty()) {
+            TextView empty = new TextView(this);
+            Style.text(empty, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+            empty.setText(R.string.gallery_empty);
+            empty.setGravity(Gravity.CENTER);
+            col.addView(empty, new LinearLayout.LayoutParams(-1, -1));
+        } else {
+            GridView grid = new GridView(this);
+            grid.setNumColumns(GridView.AUTO_FIT);
+            grid.setColumnWidth(Style.dp(this, 112));
+            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            int g = Style.dp(this, 4);
+            grid.setHorizontalSpacing(g);
+            grid.setVerticalSpacing(g);
+            grid.setPadding(g, g, g, g);
+            grid.setAdapter(new Adapter());
+            grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
+            col.addView(grid, new LinearLayout.LayoutParams(-1, -1));
+        }
+        root.addView(col);
+        setContentView(root);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (viewer != null) {
+            root.removeView(viewer);
+            viewer = null;
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void open(File f) {
+        ZoomImageView iv = new ZoomImageView(this);
+        iv.setContentDescription(f.getName());
+        iv.setBackgroundColor(0xFF000000);
+        FrameLayout box = new FrameLayout(this);
+        box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        TextView name = new TextView(this);
+        Style.text(name, Style.TEXT_CAPTION_SP, Style.TEXT);
+        name.setBackground(Style.rounded(this, Style.SURFACE, Style.CORNER_DP));
+        int p = Style.dp(this, 8);
+        name.setPadding(2 * p, p, 2 * p, p);
+        name.setText(f.getName() + "  ·  " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                .format(new Date(f.lastModified())));
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        nlp.bottomMargin = Style.dp(this, 16);
+        box.addView(name, nlp);
+        viewer = box;
+        root.addView(box, new FrameLayout.LayoutParams(-1, -1));
+        int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+        io.execute(() -> {
+            Bitmap bm = thumbnail(f, px);
+            ui.post(() -> iv.setImageBitmap(bm));
+        });
+    }
+
+    private final class Adapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return files.size();
+        }
+
+        @Override
+        public Object getItem(int i) {
+            return files.get(i);
+        }
+
+        @Override
+        public long getItemId(int i) {
+            return i;
+        }
+
+        @Override
+        public View getView(int i, View convert, ViewGroup parent) {
+            ImageView iv = convert instanceof ImageView ? (ImageView) convert : new ImageView(GalleryActivity.this);
+            int w = Style.dp(GalleryActivity.this, 112);
+            iv.setLayoutParams(new GridView.LayoutParams(-1, w));
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackgroundColor(Style.SURFACE_HI);
+            File f = files.get(i);
+            iv.setContentDescription(f.getName());
+            iv.setTag(f.getPath());
+            Bitmap cached = thumbs.get(f.getPath());
+            iv.setImageBitmap(cached);
+            if (cached == null) {
+                io.execute(() -> {
+                    Bitmap bm = thumbnail(f, w);
+                    if (bm == null) return;
+                    ui.post(() -> {
+                        thumbs.put(f.getPath(), bm);
+                        if (f.getPath().equals(iv.getTag())) iv.setImageBitmap(bm);
+                    });
+                });
+            }
+            return iv;
+        }
+    }
+
+    /** An ImageView that fits its picture and zooms with two fingers (1× to 8×) and pans with one. */
+    static final class ZoomImageView extends ImageView {
+        private final Matrix m = new Matrix();
+        private final ScaleGestureDetector sg;
+        private float lastX, lastY, zoom = 1f;
+
+        ZoomImageView(Context c) {
+            super(c);
+            setScaleType(ScaleType.MATRIX);
+            sg = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                @Override
+                public boolean onScale(ScaleGestureDetector d) {
+                    float f = Math.max(1f / zoom, Math.min(8f / zoom, d.getScaleFactor()));
+                    zoom *= f;
+                    m.postScale(f, f, d.getFocusX(), d.getFocusY());
+                    setImageMatrix(m);
+                    return true;
+                }
+            });
+        }
+
+        @Override
+        public void setImageBitmap(Bitmap bm) {
+            super.setImageBitmap(bm);
+            fit();
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            fit();
+        }
+
+        private void fit() {
+            if (getDrawable() == null || getWidth() == 0) return;
+            RectF src = new RectF(0, 0, getDrawable().getIntrinsicWidth(), getDrawable().getIntrinsicHeight());
+            m.setRectToRect(src, new RectF(0, 0, getWidth(), getHeight()), Matrix.ScaleToFit.CENTER);
+            zoom = 1f;
+            setImageMatrix(m);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            sg.onTouchEvent(e);
+            if (e.getPointerCount() == 1 && !sg.isInProgress()) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    lastX = e.getX();
+                    lastY = e.getY();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && zoom > 1f) {
+                    m.postTranslate(e.getX() - lastX, e.getY() - lastY);
+                    setImageMatrix(m);
+                    lastX = e.getX();
+                    lastY = e.getY();
+                }
+            }
+            return true;
+        }
+    }
+
+}

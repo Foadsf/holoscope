@@ -1,0 +1,477 @@
+package io.github.foadsf.holoscope.ui;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Outline;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import io.github.foadsf.holoscope.R;
+
+/**
+ * The microscope screen: live image full-bleed, readouts on top, and the controls in the thumb zone. In portrait the
+ * mode strip and the shutter row sit at the bottom and the settings sheet opens above them; in landscape the shutter
+ * column stands at the right edge with the vertical mode strip beside it and the sheet as a side panel. Pure view
+ * code: every action goes to a {@link Listener} (the activity), every value comes in through a setter.
+ */
+public final class MicroscopeScreen extends FrameLayout {
+    /** Everything the user can do; implemented by the activity, which owns the camera. */
+    public interface Listener {
+        void onShutter(Mode mode);
+
+        void onModeChanged(Mode mode);
+
+        void onFocusFraction(float f);
+
+        void onExposureFraction(float f);
+
+        void onIsoFraction(float f);
+
+        void onZoomFraction(float f);
+
+        void onToggleAf();
+
+        void onToggleAe();
+
+        void onToggleLight();
+
+        void onTogglePeaking();
+
+        void onToggleZebra();
+
+        void onFindFocus();
+
+        /** Tap on the image, in normalised preview-buffer coordinates. */
+        void onTapFocus(float bx, float by);
+
+        void onPinchZoom(float scaleFactor);
+
+        /** Drag on the image; positive = towards the closest focus, as a fraction of the focus range. */
+        void onDragFocus(float deltaFraction);
+
+        void onDoubleTapZoom();
+
+        void onOpenGallery();
+    }
+
+    private final Listener l;
+    private final GestureLayer gestures;
+    private final MeasureOverlay measure;
+    private final LinearLayout top;
+    private final WrapLayout readouts;
+    private final TextView umPerPx, focusDist, expIso, status, notYetTitle, notYetBody;
+    private final ShakeMeterView shake;
+    private final LinearLayout notYet;
+    private final ModeStrip modes;
+    private final ShutterButton shutter;
+    private final ImageView gallery;
+    private final ImageView settings;
+    private final ControlSheet sheet;
+    private final LinearLayout dock;
+    private final LinearLayout controls;
+    private View scaleBar;
+    private boolean landscape, sheetOpen, busy, cameraReady;
+    private ImageGeometry geo;
+    private int bufW, bufH, rotation;
+    private final Runnable hideStatus;
+
+    public MicroscopeScreen(Context c, Listener listener) {
+        super(c);
+        l = listener;
+        setBackgroundColor(Style.BG);
+        gestures = new GestureLayer(c, new GestureLayer.Listener() {
+            @Override
+            public void onTap(float x, float y) {
+                if (geo == null) return;
+                float[] b = geo.toBuffer(x, y);
+                l.onTapFocus(b[0], b[1]);
+            }
+
+            @Override
+            public void onPinch(float s) {
+                l.onPinchZoom(s);
+            }
+
+            @Override
+            public void onDragFocus(float d) {
+                l.onDragFocus(d);
+            }
+
+            @Override
+            public void onDoubleTap() {
+                l.onDoubleTapZoom();
+            }
+
+            @Override
+            public void onGestureEnd() {
+            }
+        });
+        addView(gestures, new LayoutParams(-1, -1));
+        measure = new MeasureOverlay(c);
+        measure.setVisibility(GONE);
+        addView(measure, new LayoutParams(-1, -1));
+
+        // ---- readouts and status (top start): wrap on narrow screens, a column in landscape
+        top = new LinearLayout(c);
+        top.setOrientation(LinearLayout.VERTICAL);
+        readouts = new WrapLayout(c, Style.dp(c, 6));
+        umPerPx = readout(c);
+        focusDist = readout(c);
+        expIso = readout(c);
+        shake = new ShakeMeterView(c);
+        shake.setBackground(Style.rounded(c, Style.SURFACE, Style.CORNER_DP));
+        int ph = Style.dp(c, 10), pv = Style.dp(c, 6);
+        shake.setPadding(ph, pv, ph, pv);
+        shake.setMinimumHeight(Style.dp(c, 30));
+        for (View v : new View[]{umPerPx, shake, focusDist, expIso}) readouts.addView(v);
+        top.addView(readouts, new LinearLayout.LayoutParams(-1, -2));
+        status = new TextView(c);
+        Style.text(status, Style.TEXT_CAPTION_SP, Style.TEXT);
+        status.setBackground(Style.rounded(c, Style.SURFACE, Style.CORNER_DP));
+        status.setPadding(ph, pv, ph, pv);
+        status.setMaxLines(3);
+        status.setVisibility(GONE);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+        slp.topMargin = Style.dp(c, 6);
+        top.addView(status, slp);
+        addView(top);
+        hideStatus = () -> status.setVisibility(GONE);
+
+        // ---- "not yet" card for modes that are not built
+        notYet = new LinearLayout(c);
+        notYet.setOrientation(LinearLayout.VERTICAL);
+        notYet.setBackground(Style.rounded(c, Style.SURFACE, 20));
+        int p = Style.dp(c, 18);
+        notYet.setPadding(p, p, p, p);
+        notYetTitle = new TextView(c);
+        Style.text(notYetTitle, Style.TEXT_TITLE_SP, Style.ACCENT);
+        notYetBody = new TextView(c);
+        Style.text(notYetBody, Style.TEXT_LABEL_SP, Style.TEXT);
+        notYetBody.setLineSpacing(0, 1.2f);
+        notYet.addView(notYetTitle);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        blp.topMargin = Style.dp(c, 6);
+        notYet.addView(notYetBody, blp);
+        notYet.setVisibility(GONE);
+        LayoutParams nlp = new LayoutParams(Style.dp(c, 300), -2, Gravity.CENTER);
+        addView(notYet, nlp);
+
+        // ---- dock: sheet + mode strip + shutter row
+        sheet = new ControlSheet(c, l);
+        sheet.setVisibility(GONE);
+        modes = new ModeStrip(c, m -> {
+            updateModeUi();
+            l.onModeChanged(m);
+        });
+        shutter = new ShutterButton(c);
+        shutter.setOnClickListener(v -> {
+            Haptics.capture(v);
+            l.onShutter(modes.selected());
+        });
+        gallery = new ImageView(c);
+        gallery.setScaleType(ImageView.ScaleType.CENTER);
+        gallery.setImageResource(R.drawable.ic_gallery);
+        gallery.setBackground(Style.pressable(c, Style.SURFACE_HI, 28));
+        gallery.setClipToOutline(true);
+        gallery.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
+        gallery.setOnClickListener(v -> l.onOpenGallery());
+        gallery.setContentDescription(c.getString(R.string.gallery_empty_desc));
+        settings = new ImageView(c);
+        settings.setScaleType(ImageView.ScaleType.CENTER);
+        settings.setImageResource(R.drawable.ic_tune);
+        settings.setBackground(Style.pressable(c, Style.SURFACE_HI, 28));
+        settings.setClickable(true);
+        settings.setFocusable(true);
+        settings.setOnClickListener(v -> setSheetOpen(!sheetOpen));
+        controls = new LinearLayout(c);
+        controls.setGravity(Gravity.CENTER);
+        dock = new LinearLayout(c);
+        dock.setBackgroundColor(Style.SURFACE);
+        addView(dock);
+        setSheetOpen(false);
+        layoutFor(false);
+        updateModeUi();
+    }
+
+    private static TextView readout(Context c) {
+        TextView t = new TextView(c);
+        Style.text(t, Style.TEXT_READOUT_SP, Style.TEXT);
+        t.setBackground(Style.rounded(c, Style.SURFACE, Style.CORNER_DP));
+        int ph = Style.dp(c, 10), pv = Style.dp(c, 6);
+        t.setPadding(ph, pv, ph, pv);
+        t.setSingleLine(true);
+        t.setVisibility(GONE);
+        return t;
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    /** Puts the activity's preview view behind everything. */
+    public void setPreview(View preview) {
+        addView(preview, 0, new LayoutParams(-1, -1));
+    }
+
+    /** The scale bar overlay; the screen keeps it clear of the dock. */
+    public void setScaleBar(View v) {
+        scaleBar = v;
+        addView(v, indexOfChild(measure) + 1, new LayoutParams(-1, -1));
+        dock.addOnLayoutChangeListener((x, a, b, cc, d, e, f, g, h) -> insetScaleBar());
+    }
+
+    private void insetScaleBar() {
+        if (scaleBar == null) return;
+        int pr = landscape ? dock.getWidth() : 0, pb = landscape ? 0 : dock.getHeight();
+        if (scaleBar.getPaddingRight() != pr || scaleBar.getPaddingBottom() != pb) {
+            scaleBar.setPadding(0, 0, pr, pb);
+            scaleBar.invalidate();
+        }
+    }
+
+    public void setLandscape(boolean land) {
+        if (land == landscape && dock.getChildCount() > 0) return;
+        layoutFor(land);
+    }
+
+    private void layoutFor(boolean land) {
+        landscape = land;
+        Context c = getContext();
+        dock.removeAllViews();
+        controls.removeAllViews();
+        int side = Style.dp(c, Style.SIDE_BUTTON_DP), shut = Style.dp(c, Style.SHUTTER_DP);
+        int gap = Style.dp(c, 10);
+        controls.setOrientation(land ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(side, side);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(shut, shut);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(side, side);
+        int far = Style.dp(c, 36);
+        if (land) {
+            slp.setMargins(0, far, 0, far);
+        } else {
+            slp.setMargins(far, 0, far, 0);
+        }
+        // Gallery first (top / left), settings last (bottom / right): the thumb rests near settings.
+        controls.addView(gallery, glp);
+        controls.addView(shutter, slp);
+        controls.addView(settings, tlp);
+        modes.setVertical(land);
+        sheet.setVisibility(sheetOpen ? VISIBLE : GONE);
+        if (land) {
+            dock.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(Style.dp(c, 360), -1);
+            shp.setMargins(gap, gap, gap, gap);
+            dock.addView(sheet, shp);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Style.dp(c, 96), -1);
+            mlp.setMargins(0, gap, 0, gap);
+            dock.addView(modes, mlp);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Style.dp(c, 112), -1);
+            dock.addView(controls, clp);
+            dock.setLayoutParams(new LayoutParams(-2, -1, Gravity.END));
+        } else {
+            dock.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(-1, -2);
+            shp.setMargins(gap, gap, gap, 0);
+            dock.addView(sheet, shp);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, Style.dp(c, 56));
+            mlp.setMargins(Style.dp(c, 6), Style.dp(c, 6), Style.dp(c, 6), 0);
+            dock.addView(modes, mlp);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, Style.dp(c, 112));
+            dock.addView(controls, clp);
+            dock.setLayoutParams(new LayoutParams(-1, -2, Gravity.BOTTOM));
+        }
+        // Readouts: wrap across the top in portrait, a narrow column at the left in landscape.
+        LayoutParams tp = new LayoutParams(land ? Style.dp(c, 200) : -1, -2, Gravity.TOP | Gravity.START);
+        tp.setMargins(Style.dp(c, 10), Style.dp(c, 10), Style.dp(c, 10), 0);
+        top.setLayoutParams(tp);
+        requestLayout();
+    }
+
+    public boolean isSheetOpen() {
+        return sheetOpen;
+    }
+
+    public void setSheetOpen(boolean open) {
+        sheetOpen = open;
+        sheet.setVisibility(open ? VISIBLE : GONE);
+        Context c = getContext();
+        settings.setSelected(open);
+        settings.setBackground(Style.pressable(c, open ? Style.ACCENT : Style.SURFACE_HI, 28));
+        settings.setColorFilter(open ? Style.ON_ACCENT : Style.TEXT);
+        settings.setContentDescription(c.getString(open ? R.string.settings_hide_desc : R.string.settings_desc));
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        updateGeometry();
+    }
+
+    /** Preview buffer size and the clockwise rotation that makes it upright on the display. */
+    public void setImageGeometry(int bufW, int bufH, int rotation) {
+        this.bufW = bufW;
+        this.bufH = bufH;
+        this.rotation = rotation;
+        updateGeometry();
+    }
+
+    private void updateGeometry() {
+        if (bufW <= 0 || getWidth() <= 0) return;
+        geo = new ImageGeometry(getWidth(), getHeight(), bufW, bufH, rotation);
+        gestures.setGeometry(geo);
+        measure.setGeometry(geo);
+    }
+
+    /** Current image placement, or null before the camera opened. */
+    public ImageGeometry geometry() {
+        return geo;
+    }
+
+    // ------------------------------------------------------------------ state in
+
+    public void setCameraCaps(boolean manualFocus, boolean manualSensor, boolean flash, boolean zoom) {
+        cameraReady = true;
+        sheet.focus.setEnabled(manualFocus);
+        sheet.findFocus.setEnabled(manualFocus);
+        sheet.af.setEnabled(manualFocus);
+        sheet.exposure.setEnabled(manualSensor);
+        sheet.iso.setEnabled(manualSensor);
+        sheet.ae.setEnabled(manualSensor);
+        sheet.light.setEnabled(flash);
+        sheet.zoom.setEnabled(zoom);
+        gestures.setFocusEnabled(manualFocus);
+        updateModeUi();
+    }
+
+    public void setToggles(boolean afAuto, boolean aeAuto, boolean light, boolean peaking, boolean zebra) {
+        sheet.setAf(afAuto);
+        sheet.setAe(aeAuto);
+        sheet.light.setOn(light);
+        sheet.peaking.setOn(peaking);
+        sheet.zebra.setOn(zebra);
+    }
+
+    public void showFocus(float fraction, String value) {
+        sheet.focus.show(fraction, value);
+        gestures.showGauge(fraction, value);
+    }
+
+    public void showExposure(float fraction, String value) {
+        sheet.exposure.show(fraction, value);
+    }
+
+    public void showIso(float fraction, String value) {
+        sheet.iso.show(fraction, value);
+    }
+
+    public void showZoom(float fraction, String value) {
+        sheet.zoom.show(fraction, value);
+    }
+
+    /** Top readouts; null hides one. */
+    public void setReadouts(String scale, String focus, String exposure) {
+        put(umPerPx, scale);
+        put(focusDist, focus);
+        put(expIso, exposure);
+    }
+
+    private static void put(TextView t, String s) {
+        if (s == null) {
+            t.setVisibility(GONE);
+            return;
+        }
+        if (!s.contentEquals(t.getText())) t.setText(s);
+        t.setVisibility(VISIBLE);
+    }
+
+    /** Gyroscope peak |ω| (rad/s), NaN without a gyroscope. */
+    public void setShake(float radPerS) {
+        shake.set(radPerS);
+    }
+
+    /** A short message; transient ones fade after 4 s. */
+    public void setStatus(String s, boolean transientMsg) {
+        removeCallbacks(hideStatus);
+        if (s == null || s.isEmpty()) {
+            status.setVisibility(GONE);
+            return;
+        }
+        status.setText(s);
+        status.setVisibility(VISIBLE);
+        if (transientMsg) postDelayed(hideStatus, 4000);
+    }
+
+    public void setBusy(boolean b) {
+        busy = b;
+        shutter.setBusy(b);
+    }
+
+    public void setGallery(Bitmap thumb, int count) {
+        Context c = getContext();
+        if (thumb != null) {
+            gallery.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            gallery.setImageBitmap(thumb);
+        }
+        gallery.setContentDescription(count > 0 ? c.getString(R.string.gallery_desc, count)
+                : c.getString(R.string.gallery_empty_desc));
+    }
+
+    /** A feature owner turns its mode on once it is built and wired. */
+    public void setModeAvailable(Mode m, boolean available) {
+        modes.setAvailable(m, available);
+        updateModeUi();
+    }
+
+    public Mode mode() {
+        return modes.selected();
+    }
+
+    /** Measure logic from the scale/measurement work; makes the Measure mode available. */
+    public void setMeasureEngine(MeasureEngine e) {
+        measure.setEngine(e);
+        setModeAvailable(Mode.MEASURE, e != null);
+    }
+
+    /** Focus search running (white box) or focus locked (amber box, haptic). */
+    public void focusSearching() {
+        gestures.showReticle(false, 6000);
+        setStatus(getContext().getString(R.string.focus_searching), true);
+    }
+
+    public void focusLocked(boolean found) {
+        gestures.showReticle(found, found ? 1200 : 0);
+        if (found) Haptics.focusLock(this);
+    }
+
+    private void updateModeUi() {
+        Mode m = modes.selected();
+        boolean ok = modes.isAvailable(m);
+        Context c = getContext();
+        notYet.setVisibility(ok ? GONE : VISIBLE);
+        if (!ok) {
+            notYetTitle.setText(m.label + " · " + c.getString(R.string.not_yet));
+            notYetBody.setText(m.hint);
+        }
+        measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO);
+        shutter.setEnabled(canShoot);
+        shutter.setFocusFirst(m == Mode.PHOTO);
+        shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
+                : m == Mode.PHOTO ? R.string.shutter_desc_focus : R.string.shutter_desc));
+        if (ok && (m == Mode.LIVE || m == Mode.PHOTO) && cameraReady) setStatus(c.getString(m.hint), true);
+    }
+
+    /** View used for haptic feedback from outside (the activity). */
+    public View hapticView() {
+        return shutter;
+    }
+
+}

@@ -1,0 +1,184 @@
+package io.github.foadsf.holoscope.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import java.util.Locale;
+
+import io.github.foadsf.holoscope.R;
+
+/**
+ * The Measure mode's UI shell: two draggable end points over the live image, the line between them, and a readout.
+ * Lengths come only from a {@link MeasureEngine}; without one the overlay stays hidden and the mode shows its
+ * "not yet" card instead.
+ */
+final class MeasureOverlay extends FrameLayout {
+    private final Handle a, b;
+    private final TextView readout;
+    private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private MeasureEngine engine;
+    private ImageGeometry geo;
+    /** End points in normalised buffer coordinates. */
+    private final float[] pa = {0.4f, 0.5f}, pb = {0.6f, 0.5f};
+    private long lastMeasure;
+
+    MeasureOverlay(Context c) {
+        super(c);
+        setWillNotDraw(false);
+        float d = c.getResources().getDisplayMetrics().density;
+        line.setColor(Style.ACCENT);
+        line.setStrokeWidth(2 * d);
+        halo.setColor(0xAA000000);
+        halo.setStrokeWidth(5 * d);
+        a = new Handle(c, pa, c.getString(R.string.measure_handle_a));
+        b = new Handle(c, pb, c.getString(R.string.measure_handle_b));
+        int s = Style.dp(c, 56);
+        addView(a, new LayoutParams(s, s));
+        addView(b, new LayoutParams(s, s));
+        readout = new TextView(c);
+        Style.text(readout, Style.TEXT_TITLE_SP, Style.TEXT);
+        readout.setBackground(Style.rounded(c, Style.SURFACE, Style.CORNER_DP));
+        int p = Style.dp(c, 10);
+        readout.setPadding(2 * p, p, 2 * p, p);
+        LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = Style.dp(c, 64);
+        addView(readout, lp);
+    }
+
+    void setEngine(MeasureEngine e) {
+        engine = e;
+        update(true);
+    }
+
+    boolean hasEngine() {
+        return engine != null;
+    }
+
+    void setGeometry(ImageGeometry g) {
+        geo = g;
+        place();
+    }
+
+    private void place() {
+        if (geo == null) return;
+        for (Handle h : new Handle[]{a, b}) {
+            float[] v = geo.toView(h.p[0], h.p[1]);
+            h.setX(v[0] - h.getWidth() / 2f);
+            h.setY(v[1] - h.getHeight() / 2f);
+        }
+        invalidate();
+    }
+
+    private void update(boolean force) {
+        if (engine == null) {
+            readout.setText("");
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (!force && now - lastMeasure < 100) return;
+        lastMeasure = now;
+        String why = engine.unavailableReason();
+        if (why != null) {
+            readout.setText(why);
+            return;
+        }
+        MeasureEngine.Result r = engine.measureSegment(pa[0], pa[1], pb[0], pb[1]);
+        readout.setText(format(r));
+        readout.setContentDescription(readout.getText());
+    }
+
+    static String format(MeasureEngine.Result r) {
+        if (r == null || Double.isNaN(r.lengthUm)) return "—";
+        String v = r.lengthUm >= 1000 ? String.format(Locale.US, "%.3f mm", r.lengthUm / 1000)
+                : String.format(Locale.US, "%.1f µm", r.lengthUm);
+        String s;
+        if (!r.calibrated) s = "≈ " + v;
+        else if (!Double.isNaN(r.uncertaintyUm)) s = v + (r.lengthUm >= 1000
+                ? String.format(Locale.US, " ± %.3f", r.uncertaintyUm / 1000)
+                : String.format(Locale.US, " ± %.1f", r.uncertaintyUm));
+        else s = v;
+        return r.note == null ? s : s + "\n" + r.note;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        place();
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        if (geo == null) return;
+        float ax = a.getX() + a.getWidth() / 2f, ay = a.getY() + a.getHeight() / 2f;
+        float bx = b.getX() + b.getWidth() / 2f, by = b.getY() + b.getHeight() / 2f;
+        c.drawLine(ax, ay, bx, by, halo);
+        c.drawLine(ax, ay, bx, by, line);
+    }
+
+    /** A 56 dp draggable end point with a crosshair at its centre. */
+    private final class Handle extends View {
+        final float[] p;
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float dx, dy;
+
+        Handle(Context c, float[] p, String desc) {
+            super(c);
+            this.p = p;
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(2 * c.getResources().getDisplayMetrics().density);
+            setContentDescription(desc);
+            setClickable(true);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = cx * 0.55f;
+            ring.setColor(0xAA000000);
+            ring.setStrokeWidth(ring.getStrokeWidth() + 2);
+            c.drawCircle(cx, cy, r, ring);
+            ring.setStrokeWidth(ring.getStrokeWidth() - 2);
+            ring.setColor(Style.ACCENT);
+            c.drawCircle(cx, cy, r, ring);
+            c.drawLine(cx - r * 0.5f, cy, cx + r * 0.5f, cy, ring);
+            c.drawLine(cx, cy - r * 0.5f, cx, cy + r * 0.5f, ring);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    dx = getX() - e.getRawX();
+                    dy = getY() - e.getRawY();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (geo == null) return true;
+                    float x = e.getRawX() + dx + getWidth() / 2f, y = e.getRawY() + dy + getHeight() / 2f;
+                    float[] q = geo.toBuffer(x, y);
+                    p[0] = q[0];
+                    p[1] = q[1];
+                    place();
+                    update(false);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    update(true);
+                    performClick();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        @Override
+        public boolean performClick() {
+            return super.performClick();
+        }
+    }
+}

@@ -1,0 +1,318 @@
+"""G-UX judge: reads ``uiautomator dump`` hierarchies and screenshots of the app and decides the UX gates
+(docs/gates/UX.md) that the phone measures: G-UX-1, -2, -3 (on-screen contrast), -4 (geometry), -6 and -7.
+
+    python -m holoscope.gates.ux RUN_DIR [--out result.json]
+
+RUN_DIR holds ``<state>_<orientation>.xml`` and ``<state>_<orientation>.png`` per audited state (orientation is
+``portrait`` or ``landscape``) and ``meta.json`` with ``{"density": <dpi>}``. G-UX-5 (live rate) is judged by
+``holoscope.gates.live``; G-UX-8 (haptics) and the size half of G-UX-3 by the app's unit tests and a dumpsys log.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import struct
+import sys
+import xml.etree.ElementTree as ET
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+PKG = "io.github.foadsf.holoscope"
+MODES = ("Live", "Photo", "Stack", "Super-res", "Stitch", "Measure", "Surface")
+MIN_TARGET_DP = 48.0
+MIN_CONTRAST = 4.5
+SHUTTER_MIN_DP = 64.0
+SHUTTER_DESC = "Shutter"
+SHEET_HANDLE_DESC = "Camera settings"
+GEOMETRY_STATES = ("live", "sheet", "mode-measure")
+_BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+
+
+@dataclass
+class Node:
+    cls: str
+    text: str
+    desc: str
+    rid: str
+    bounds: tuple[int, int, int, int]
+    interactive: bool
+    selected: bool
+    enabled: bool
+
+    @property
+    def w(self) -> int:
+        return self.bounds[2] - self.bounds[0]
+
+    @property
+    def h(self) -> int:
+        return self.bounds[3] - self.bounds[1]
+
+    def label(self) -> str:
+        return self.desc or self.text or self.rid or self.cls
+
+
+def parse_dump(text: str) -> tuple[list[Node], tuple[int, int, int, int]]:
+    """Nodes of the app package and the bounds of the hierarchy's root node (the window, i.e. the screen)."""
+    root = ET.fromstring(text)
+    nodes: list[Node] = []
+    screen: tuple[int, int, int, int] | None = None
+    for el in root.iter("node"):
+        m = _BOUNDS.fullmatch(el.get("bounds", ""))
+        if not m:
+            continue
+        b = tuple(int(v) for v in m.groups())
+        if screen is None:
+            screen = b  # type: ignore[assignment]
+        if el.get("package") != PKG:
+            continue
+        a = el.get
+        cls = a("class", "")
+        inter = any(a(k) == "true" for k in ("clickable", "long-clickable", "checkable", "scrollable")) \
+            or cls == "android.widget.SeekBar"
+        nodes.append(Node(cls, a("text", ""), a("content-desc", ""), a("resource-id", ""), b, inter,  # type: ignore[arg-type]
+                          a("selected") == "true", a("enabled") != "false"))
+    return nodes, screen or (0, 0, 0, 0)
+
+
+def _paeth(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
+    p = a + b - c
+    pa, pb, pc = np.abs(p - a), np.abs(p - b), np.abs(p - c)
+    return np.where((pa <= pb) & (pa <= pc), a, np.where(pb <= pc, b, c))
+
+
+def read_screencap(path: str | Path) -> np.ndarray:
+    """RGB uint8 array of an 8-bit RGB or RGBA, non-interlaced PNG (what ``screencap -p`` writes). Uses OpenCV when
+    installed (fast); the pure-numpy decoder below is the fallback."""
+    try:
+        import cv2  # optional: allowed in tools, not required by the package
+        im = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if im is not None:
+            return im[:, :, ::-1].copy()
+    except ImportError:
+        pass
+    return decode_png(Path(path).read_bytes())
+
+
+def decode_png(b: bytes) -> np.ndarray:
+    """Pure-numpy PNG decode (8-bit RGB/RGBA, non-interlaced) to RGB uint8."""
+    if b[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    o, idat = 8, bytearray()
+    w = h = ch = 0
+    while o < len(b):
+        (n,) = struct.unpack_from(">I", b, o)
+        typ, data = b[o + 4:o + 8], b[o + 8:o + 8 + n]
+        if typ == b"IHDR":
+            w, h, depth, ctype, _c, _f, interlace = struct.unpack(">IIBBBBB", data)
+            if depth != 8 or interlace or ctype not in (2, 6):
+                raise ValueError("unsupported PNG flavour")
+            ch = 3 if ctype == 2 else 4
+        elif typ == b"IDAT":
+            idat += data
+        elif typ == b"IEND":
+            break
+        o += 12 + n
+    raw = np.frombuffer(zlib.decompress(bytes(idat)), np.uint8).reshape(h, 1 + w * ch)
+    out = np.zeros((h, w * ch), np.int32)
+    prev = np.zeros(w * ch, np.int32)
+    for y in range(h):
+        f, line = raw[y, 0], raw[y, 1:].astype(np.int32)
+        if f == 0:
+            cur = line
+        elif f == 2:
+            cur = (line + prev) & 255
+        elif f == 1:
+            cur = (np.cumsum(line.reshape(w, ch), axis=0) & 255).reshape(-1)
+        elif f in (3, 4):
+            # Left-dependent filters: run per pixel column group (vectorised over channels only).
+            cur = np.zeros_like(line)
+            for x in range(0, w * ch, ch):
+                left = cur[x - ch:x] if x else np.zeros(ch, np.int32)
+                up = prev[x:x + ch]
+                if f == 1:
+                    pred = left
+                elif f == 3:
+                    pred = (left + up) // 2
+                else:
+                    ul = prev[x - ch:x] if x else np.zeros(ch, np.int32)
+                    pred = _paeth(left, up, ul)
+                cur[x:x + ch] = (line[x:x + ch] + pred) & 255
+        else:
+            raise ValueError(f"bad filter {f}")
+        out[y] = cur
+        prev = cur
+    return out.reshape(h, w, ch)[:, :, :3].astype(np.uint8)
+
+
+def rel_luminance(rgb: np.ndarray) -> np.ndarray:
+    """WCAG 2.x relative luminance of sRGB values in 0..255."""
+    c = rgb.astype(np.float64) / 255.0
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return lin @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def contrast(l1: float, l2: float) -> float:
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def node_contrast(img: np.ndarray, n: Node) -> float:
+    x0, y0, x1, y1 = n.bounds
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(img.shape[1], x1), min(img.shape[0], y1)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return float("nan")
+    lum = rel_luminance(img[y0:y1, x0:x1].reshape(-1, 3))
+    return contrast(float(np.percentile(lum, 95)), float(np.percentile(lum, 5)))
+
+
+def _inside(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]
+
+
+def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def judge_state(nodes: list[Node], screen: tuple[int, int, int, int], density: float,
+                img: np.ndarray | None) -> dict[str, Any]:
+    dp = 160.0 / density
+    inter = [n for n in nodes if n.interactive]
+    small = [{"node": n.label(), "w_dp": round(n.w * dp, 1), "h_dp": round(n.h * dp, 1)} for n in inter
+             if n.w * dp < MIN_TARGET_DP or n.h * dp < MIN_TARGET_DP]
+    unlabeled = [n.cls + " " + str(n.bounds) for n in inter if not (n.desc.strip() or n.text.strip())]
+    offscreen = [n.label() for n in inter if not _inside(n.bounds, screen)]
+    overlaps = []
+    for i, a in enumerate(inter):
+        for b in inter[i + 1:]:
+            if _overlap(a.bounds, b.bounds) and not (_inside(a.bounds, b.bounds) or _inside(b.bounds, a.bounds)):
+                overlaps.append([a.label(), b.label()])
+    low = []
+    if img is not None:
+        for n in nodes:
+            if n.text.strip():
+                c = node_contrast(img, n)
+                if not c >= MIN_CONTRAST:
+                    low.append({"node": n.label(), "contrast": None if c != c else round(c, 2)})
+    return {"interactive": len(inter), "small_targets": small, "unlabeled": unlabeled, "offscreen": offscreen,
+            "overlaps": overlaps, "low_contrast": low, "contrast_measured": img is not None,
+            "descs": sorted({n.desc for n in inter if n.desc})}
+
+
+def mode_tabs(nodes: list[Node], screen: tuple[int, int, int, int]) -> dict[str, Any]:
+    out = {}
+    for m in MODES:
+        hit = [n for n in nodes if n.interactive and n.desc.startswith(m) and "mode" in n.desc.lower()
+               and _inside(n.bounds, screen)]
+        out[m] = hit[0].bounds if hit else None
+    return out
+
+
+def shutter_reach(nodes: list[Node], screen: tuple[int, int, int, int], density: float,
+                  portrait: bool) -> dict[str, Any]:
+    dp = 160.0 / density
+    sw, sh = screen[2] - screen[0], screen[3] - screen[1]
+    s = [n for n in nodes if n.interactive and n.desc.startswith(SHUTTER_DESC)]
+    if not s:
+        return {"found": False, "pass": False}
+    n = s[0]
+    cx, cy = (n.bounds[0] + n.bounds[2]) / 2 - screen[0], (n.bounds[1] + n.bounds[3]) / 2 - screen[1]
+    size_ok = min(n.w, n.h) * dp >= SHUTTER_MIN_DP
+    if portrait:
+        pos_ok = cy >= 0.75 * sh and 0.25 * sw <= cx <= 0.75 * sw
+    else:
+        # "Away from the mode strip": the shutter is nearer its screen edge than the strip is, so the strip lies
+        # between the shutter and the screen centre.
+        strip = [b for b in mode_tabs(nodes, screen).values() if b]
+        strip_x = float(np.mean([(b[0] + b[2]) / 2 for b in strip])) - screen[0] if strip else sw / 2
+        right = cx > sw / 2
+        outer = cx >= 0.75 * sw if right else cx <= 0.25 * sw
+        beyond_strip = cx > strip_x if right else cx < strip_x
+        pos_ok = outer and beyond_strip and 0.25 * sh <= cy <= 0.75 * sh
+    res = {"found": True, "size_dp": round(min(n.w, n.h) * dp, 1), "centre_frac": [round(cx / sw, 3),
+           round(cy / sh, 3)], "size_ok": size_ok, "position_ok": bool(pos_ok)}
+    if portrait:
+        hd = [x for x in nodes if x.interactive and x.desc.startswith(SHEET_HANDLE_DESC)]
+        res["sheet_handle_centre_frac_y"] = round(((hd[0].bounds[1] + hd[0].bounds[3]) / 2 - screen[1]) / sh, 3) \
+            if hd else None
+        res["sheet_handle_ok"] = bool(hd) and res["sheet_handle_centre_frac_y"] >= 0.60
+    res["pass"] = size_ok and bool(pos_ok) and res.get("sheet_handle_ok", True)
+    return res
+
+
+def judge_dir(run: Path) -> dict[str, Any]:
+    meta = json.loads((run / "meta.json").read_text())
+    density = float(meta["density"])
+    states: dict[str, dict[str, Any]] = {}
+    parsed: dict[str, tuple[list[Node], tuple[int, int, int, int]]] = {}
+    for xml in sorted(run.glob("*_*.xml")):
+        key = xml.stem
+        nodes, screen = parse_dump(xml.read_text(encoding="utf-8"))
+        png = xml.with_suffix(".png")
+        img = read_screencap(png) if png.exists() else None
+        parsed[key] = (nodes, screen)
+        states[key] = judge_state(nodes, screen, density, img)
+    orients = sorted({k.rsplit("_", 1)[1] for k in states})
+    g1 = all(not s["small_targets"] for s in states.values())
+    g7 = all(not s["unlabeled"] for s in states.values())
+    g3 = all(not s["low_contrast"] and s["contrast_measured"] for s in states.values())
+    # G-UX-2: tab on screen in the live state, and selected in that mode's own state.
+    g2 = {}
+    for o in orients:
+        if f"live_{o}" not in parsed:
+            continue
+        tabs = mode_tabs(*parsed[f"live_{o}"])
+        for m in MODES:
+            key = f"mode-{m.lower()}_{o}"
+            sel = None
+            if key in parsed:
+                sel = any(n.selected and n.desc.startswith(m) and "mode" in n.desc.lower() for n in parsed[key][0])
+            g2[f"{m}_{o}"] = {"tab_bounds": tabs[m], "selected_after_tap": sel,
+                              "pass": tabs[m] is not None and sel is True}
+    g2_pass = bool(g2) and all(v["pass"] for v in g2.values())
+    geo = {}
+    for o in orients:
+        for s in GEOMETRY_STATES:
+            k = f"{s}_{o}"
+            if k in states:
+                st = states[k]
+                geo[k] = not st["small_targets"] and not st["offscreen"] and not st["overlaps"]
+    same = None
+    if "live_portrait" in states and "live_landscape" in states:
+        same = states["live_portrait"]["descs"] == states["live_landscape"]["descs"]
+    want_geo = {f"{s}_{o}" for s in GEOMETRY_STATES for o in ("portrait", "landscape")}
+    g4 = want_geo <= set(geo) and all(geo.values()) and same is True and g1 and g2_pass
+    g6 = {o: shutter_reach(*parsed[f"live_{o}"], density, o == "portrait") for o in orients if f"live_{o}" in parsed}
+    verdict = {
+        "G-UX-1": "PASS" if g1 else "FAIL",
+        "G-UX-2": "PASS" if g2_pass else "FAIL",
+        "G-UX-3-contrast-on-screen": "PASS" if g3 else "FAIL",
+        "G-UX-4-geometry": "PASS" if g4 else "FAIL",
+        "G-UX-6": "PASS" if g6 and all(v["pass"] for v in g6.values()) else "FAIL",
+        "G-UX-7": "PASS" if g7 else "FAIL",
+    }
+    return {"schema": "holoscope.gate/1", "gate": "G-UX", "density": density, "verdicts": verdict,
+            "modes": g2, "geometry": geo, "same_controls_both_orientations": same, "thumb_reach": g6,
+            "states": states}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("run", type=Path)
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args(argv)
+    res = judge_dir(a.run)
+    js = json.dumps(res, indent=1)
+    if a.out:
+        a.out.write_text(js + "\n")
+    print(json.dumps(res["verdicts"], indent=1))
+    return 0 if all(v == "PASS" for v in res["verdicts"].values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
