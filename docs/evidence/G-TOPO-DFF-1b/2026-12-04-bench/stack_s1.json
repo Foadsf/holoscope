@@ -1,0 +1,470 @@
+{
+ "prefix": "tdffc",
+ "lo": 7.0,
+ "hi": 10.0,
+ "step": 0.06,
+ "exposure_us": 20000,
+ "iso": 160,
+ "capture_s": 321.99398827552795,
+ "slices": [
+  {
+   "run_id": "tdffc-00",
+   "focus_d_requested": 7.0,
+   "focus_d_result": 7,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131722316606340
+  },
+  {
+   "run_id": "tdffc-01",
+   "focus_d_requested": 7.06,
+   "focus_d_result": 7.059999942779541,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131728852423028
+  },
+  {
+   "run_id": "tdffc-02",
+   "focus_d_requested": 7.12,
+   "focus_d_result": 7.119999885559082,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131735191588601
+  },
+  {
+   "run_id": "tdffc-03",
+   "focus_d_requested": 7.18,
+   "focus_d_result": 7.179999828338623,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131741428557250
+  },
+  {
+   "run_id": "tdffc-04",
+   "focus_d_requested": 7.24,
+   "focus_d_result": 7.239999771118164,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131746664606400
+  },
+  {
+   "run_id": "tdffc-05",
+   "focus_d_requested": 7.3,
+   "focus_d_result": 7.300000190734863,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131752981122819
+  },
+  {
+   "run_id": "tdffc-06",
+   "focus_d_requested": 7.36,
+   "focus_d_result": 7.360000133514404,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131759295810545
+  },
+  {
+   "run_id": "tdffc-07",
+   "focus_d_requested": 7.42,
+   "focus_d_result": 7.420000076293945,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131765770698925
+  },
+  {
+   "run_id": "tdffc-08",
+   "focus_d_requested": 7.48,
+   "focus_d_result": 7.480000019073486,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131771794005767
+  },
+  {
+   "run_id": "tdffc-09",
+   "focus_d_requested": 7.54,
+   "focus_d_result": 7.539999961853027,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131778651996069
+  },
+  {
+   "run_id": "tdffc-10",
+   "focus_d_requested": 7.6,
+   "focus_d_result": 7.599999904632568,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131785303277526
+  },
+  {
+   "run_id": "tdffc-11",
+   "focus_d_requested": 7.66,
+   "focus_d_result": 7.659999847412109,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131791291861983
+  },
+  {
+   "run_id": "tdffc-12",
+   "focus_d_requested": 7.72,
+   "focus_d_result": 7.71999979019165,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131796391211480
+  },
+  {
+   "run_id": "tdffc-13",
+   "focus_d_requested": 7.78,
+   "focus_d_result": 7.78000020980835,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131804725926512
+  },
+  {
+   "run_id": "tdffc-14",
+   "focus_d_requested": 7.84,
+   "focus_d_result": 7.840000152587891,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131811878169738
+  },
+  {
+   "run_id": "tdffc-15",
+   "focus_d_requested": 7.9,
+   "focus_d_result": 7.900000095367432,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131819071358502
+  },
+  {
+   "run_id": "tdffc-16",
+   "focus_d_requested": 7.96,
+   "focus_d_result": 7.960000038146973,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131824414175883
+  },
+  {
+   "run_id": "tdffc-17",
+   "focus_d_requested": 8.02,
+   "focus_d_result": 8.020000457763672,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131831248677570
+  },
+  {
+   "run_id": "tdffc-18",
+   "focus_d_requested": 8.08,
+   "focus_d_result": 8.079999923706055,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131838482633834
+  },
+  {
+   "run_id": "tdffc-19",
+   "focus_d_requested": 8.14,
+   "focus_d_result": 8.140000343322754,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131844713141176
+  },
+  {
+   "run_id": "tdffc-20",
+   "focus_d_requested": 8.2,
+   "focus_d_result": 8.199999809265137,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131851556745594
+  },
+  {
+   "run_id": "tdffc-21",
+   "focus_d_requested": 8.26,
+   "focus_d_result": 8.260000228881836,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131857827546551
+  },
+  {
+   "run_id": "tdffc-22",
+   "focus_d_requested": 8.32,
+   "focus_d_result": 8.319999694824219,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131863561139893
+  },
+  {
+   "run_id": "tdffc-23",
+   "focus_d_requested": 8.38,
+   "focus_d_result": 8.380000114440918,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131869589911004
+  },
+  {
+   "run_id": "tdffc-24",
+   "focus_d_requested": 8.44,
+   "focus_d_result": 8.4399995803833,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131876168030961
+  },
+  {
+   "run_id": "tdffc-25",
+   "focus_d_requested": 8.5,
+   "focus_d_result": 8.5,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131881803519803
+  },
+  {
+   "run_id": "tdffc-26",
+   "focus_d_requested": 8.56,
+   "focus_d_result": 8.5600004196167,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131887710271530
+  },
+  {
+   "run_id": "tdffc-27",
+   "focus_d_requested": 8.62,
+   "focus_d_result": 8.619999885559082,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131893594474987
+  },
+  {
+   "run_id": "tdffc-28",
+   "focus_d_requested": 8.68,
+   "focus_d_result": 8.680000305175781,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131900155268867
+  },
+  {
+   "run_id": "tdffc-29",
+   "focus_d_requested": 8.74,
+   "focus_d_result": 8.739999771118164,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131906605633170
+  },
+  {
+   "run_id": "tdffc-30",
+   "focus_d_requested": 8.8,
+   "focus_d_result": 8.800000190734863,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131912569802358
+  },
+  {
+   "run_id": "tdffc-31",
+   "focus_d_requested": 8.86,
+   "focus_d_result": 8.859999656677246,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131919143699584
+  },
+  {
+   "run_id": "tdffc-32",
+   "focus_d_requested": 8.92,
+   "focus_d_result": 8.920000076293945,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131926027881464
+  },
+  {
+   "run_id": "tdffc-33",
+   "focus_d_requested": 8.98,
+   "focus_d_result": 8.979999542236328,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131932456311652
+  },
+  {
+   "run_id": "tdffc-34",
+   "focus_d_requested": 9.04,
+   "focus_d_result": 9.039999961853027,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131938330858455
+  },
+  {
+   "run_id": "tdffc-35",
+   "focus_d_requested": 9.1,
+   "focus_d_result": 9.100000381469727,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131944120479566
+  },
+  {
+   "run_id": "tdffc-36",
+   "focus_d_requested": 9.16,
+   "focus_d_result": 9.15999984741211,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131950422526985
+  },
+  {
+   "run_id": "tdffc-37",
+   "focus_d_requested": 9.22,
+   "focus_d_result": 9.220000267028809,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131956907229865
+  },
+  {
+   "run_id": "tdffc-38",
+   "focus_d_requested": 9.28,
+   "focus_d_result": 9.279999732971191,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131963038830322
+  },
+  {
+   "run_id": "tdffc-39",
+   "focus_d_requested": 9.34,
+   "focus_d_result": 9.34000015258789,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131969409535010
+  },
+  {
+   "run_id": "tdffc-40",
+   "focus_d_requested": 9.4,
+   "focus_d_result": 9.399999618530273,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131975225745852
+  },
+  {
+   "run_id": "tdffc-41",
+   "focus_d_requested": 9.46,
+   "focus_d_result": 9.460000038146973,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131981879387501
+  },
+  {
+   "run_id": "tdffc-42",
+   "focus_d_requested": 9.52,
+   "focus_d_result": 9.520000457763672,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131987728770151
+  },
+  {
+   "run_id": "tdffc-43",
+   "focus_d_requested": 9.58,
+   "focus_d_result": 9.579999923706055,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 131994138267454
+  },
+  {
+   "run_id": "tdffc-44",
+   "focus_d_requested": 9.64,
+   "focus_d_result": 9.640000343322754,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132000608691795
+  },
+  {
+   "run_id": "tdffc-45",
+   "focus_d_requested": 9.7,
+   "focus_d_result": 9.699999809265137,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132007364449598
+  },
+  {
+   "run_id": "tdffc-46",
+   "focus_d_requested": 9.76,
+   "focus_d_result": 9.760000228881836,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132013840519247
+  },
+  {
+   "run_id": "tdffc-47",
+   "focus_d_requested": 9.82,
+   "focus_d_result": 9.819999694824219,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132020570811550
+  },
+  {
+   "run_id": "tdffc-48",
+   "focus_d_requested": 9.88,
+   "focus_d_result": 9.880000114440918,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132025349666124
+  },
+  {
+   "run_id": "tdffc-49",
+   "focus_d_requested": 9.94,
+   "focus_d_result": 9.9399995803833,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132032089746080
+  },
+  {
+   "run_id": "tdffc-50",
+   "focus_d_requested": 10.0,
+   "focus_d_result": 10,
+   "exposure_ns": 20000000,
+   "iso": 160,
+   "status": "ok",
+   "t_sensor_ns": 132038039408999
+  }
+ ]
+}
