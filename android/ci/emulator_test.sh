@@ -14,6 +14,10 @@ mkdir -p "$OUT"
 
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 echo "== API $API"
+# True when the log shows the camera service's process dying: mediaserver (API <= 23) or cameraserver (API 24+).
+camera_service_died() {
+  grep -q -E ">>> /system/bin/(mediaserver|cameraserver) <<<|service 'media.camera' died" "$1"
+}
 # Keep the device log however the run ends: a failed check exits here early (set -e), and the log explains it.
 on_exit() {
   rc=$?
@@ -21,6 +25,9 @@ on_exit() {
   if [ "$rc" -ne 0 ]; then
     echo "== camera and media server log (exit $rc)"
     grep -iE "camera|mediaserver|cameraserver|DEBUG|tombstone|died" "$OUT/logcat.txt" | tail -120 || true
+    if [ "$rc" -ne 3 ] && camera_service_died "$OUT/logcat.txt"; then
+      echo "== the camera service died during this run (see above): its failures may follow from that"
+    fi
   fi
 }
 trap on_exit EXIT
@@ -106,5 +113,13 @@ adb logcat -d > "$OUT/logcat.txt" || true
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
   grep -n -A 20 -E "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt" | head -80
   echo "G-CRASH-1 FAIL on API $API"; exit 1
+fi
+# The platform's camera service dying (its tombstone names the process, or the service manager reports
+# media.camera died) is not the app's crash, but the actions after it ran on a restarted service: never a clean pass.
+if camera_service_died "$OUT/logcat.txt"; then
+  grep -n -E "Fatal signal|>>> /system/bin/(mediaserver|cameraserver) <<<|#0[0-9] pc|'media.camera' died" \
+    "$OUT/logcat.txt" | head -40
+  echo "G-CRASH-1 passed after a camera service restart on API $API: not a clean pass (not an app crash)"
+  exit 3
 fi
 echo "G-CRASH-1 PASS on API $API"
