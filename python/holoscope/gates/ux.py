@@ -463,13 +463,114 @@ def judge_orientation(run: Path) -> dict[str, Any]:
             "restart": {k: orient.get(k) for k in ("new_activity_creates", "new_camera_opens")},
             "settings_before": orient.get("settings_before"), "settings_after": orient.get("settings_after")}
 
+# ---------------------------------------------------------------------------------------------------------- G-UX-11
+
+PIN_DESC = "Screen orientation"
+
+
+def _gravity_expect(line: str | None, prev: int) -> tuple[int | None, dict[str, Any]]:
+    """G-UX-10's rule for one logged gravity reading: (expected window rotation or None if undecided, details)."""
+    m = _ORIENT_LOG.search(line or "")
+    if not m:
+        return None, {"why": "no gravity line"}
+    gx, gy, gz = (float(v) for v in m.groups())
+    n = math.sqrt(gx * gx + gy * gy + gz * gz)
+    frac = math.hypot(gx, gy) / n if n > 0 else 0.0
+    ang = (math.degrees(math.atan2(gx, gy)) + 360) % 360
+    q = int(round(ang / 90.0)) % 4 * 90
+    off = abs((ang - q + 540) % 360 - 180)
+    want = prev if frac < 0.2 else q if off <= 25 else None
+    return want, {"gravity": [gx, gy, gz], "in_plane_fraction": frac, "angle_deg": ang}
+
+
+def judge_g11(run: Path) -> dict[str, Any]:
+    meta = json.loads((run / "meta.json").read_text())
+    log = json.loads((run / "g11.json").read_text())
+    density = float(meta["density"])
+    expect: dict[str, int | None] = {f"pin{p}-{lk}": p for p in ORIENT_ROTATIONS for lk in ("lockon", "lockoff")}
+    expect.update({"lock3": 270, "lock1": 90, "persist-pin90": 90})
+    grav_prev = 0
+    m = re.search(r"rot=(\d+)", (log["states"].get("gravity-auto-lockoff") or {}).get("orient") or "")
+    if m:
+        grav_prev = int(m.group(1))
+    want_g, gdetail = _gravity_expect((log["states"].get("gravity-auto-lockoff") or {}).get("orient"), grav_prev)
+    expect["gravity-auto-lockoff"] = want_g
+    res: dict[str, dict[str, Any]] = {}
+    crops: dict[int, np.ndarray] = {}
+    for key, want in expect.items():
+        xml = run / f"{key}.xml"
+        if not xml.exists():
+            res[key] = {"missing": True, "pass": False}
+            continue
+        text = xml.read_text(encoding="utf-8")
+        nodes, screen = parse_dump(text)
+        png = xml.with_suffix(".png")
+        img = read_screencap(png) if png.exists() else None
+        st = judge_state(nodes, screen, density, img)
+        rot = dump_rotation(text)
+        sideways = [n.text for n in nodes if n.text.strip() and "\n" not in n.text and n.h > n.w]
+        tabs = sum(1 for b in mode_tabs(nodes, screen).values() if b)
+        pins = [n for n in nodes if n.interactive and n.desc.startswith(PIN_DESC)]
+        badge = None
+        if key.startswith("pin") or key.startswith("persist"):
+            badge = bool(pins) and pins[0].selected and f"{want} degrees" in pins[0].desc
+        umpx = [float(mm.group(1)) for n in nodes for mm in [_UMPX.search(n.text)] if mm]
+        sb = _SCALE_LOG.search((log["states"].get(key) or {}).get("scale_bar") or "")
+        r = {"expected_rotation": want, "window_rotation": rot, "rotation_ok": want is not None and rot == want,
+             "small_targets": st["small_targets"], "unlabeled": st["unlabeled"], "offscreen": st["offscreen"],
+             "overlaps": st["overlaps"], "low_contrast": st["low_contrast"], "sideways_text": sideways,
+             "modes_on_screen": tabs, "badge_ok": badge,
+             "um_per_px_readout": umpx[0] if umpx else None,
+             "fov_um": float(sb.group(1)) / float(sb.group(2)) * float(sb.group(3)) if sb else None}
+        r["layout_ok"] = not (st["small_targets"] or st["unlabeled"] or st["offscreen"] or st["overlaps"]
+                              or sideways) and tabs == len(MODES)
+        r["pass"] = r["rotation_ok"] and r["layout_ok"] and badge is not False
+        if key.endswith("-lockon") and img is not None and rot is not None:
+            c = preview_crop(img, nodes)
+            if c is not None:
+                crops[int(key[3:].split("-")[0])] = to_phone(c, rot)
+        res[key] = r
+    ref = crops.get(0)
+    r0 = res.get("pin0-lockon", {})
+    for p in ORIENT_ROTATIONS:
+        r = res.get(f"pin{p}-lockon", {})
+        if r.get("missing"):
+            continue
+        if ref is not None and p in crops:
+            scores = {k * 90: ncc(np.rot90(crops[p], k=-k), ref) for k in range(4)}
+            best = max(scores, key=lambda k: -1 if scores[k] != scores[k] else scores[k])
+            r["ncc_by_extra_turn"] = scores
+            r["preview_ok"] = scores[0] >= NCC_MIN and best == 0
+        else:
+            r["preview_ok"] = False
+        f0, f = r0.get("fov_um"), r.get("fov_um")
+        u0, u = r0.get("um_per_px_readout"), r.get("um_per_px_readout")
+        r["fov_ok"] = bool(f and f0 and abs(f / f0 - 1) <= FOV_TOL)
+        r["um_per_px_ok"] = bool(u and u0 and abs(u / u0 - 1) <= FOV_TOL)
+        r["pass"] = r["pass"] and r["preview_ok"] and r["fov_ok"] and r["um_per_px_ok"]
+    restart_ok = log.get("new_activity_creates") == 0 and log.get("new_camera_opens") == 0
+    v = {
+        "pin": all(res[k]["pass"] for k in res if k.startswith("pin")),
+        "system_lock": all(res[k]["pass"] for k in ("lock3", "lock1")),
+        "gravity": res["gravity-auto-lockoff"]["pass"],
+        "persistence": res["persist-pin90"]["pass"],
+        "no_restart": restart_ok,
+    }
+    verdicts = {f"G-UX-11-{k}": "PASS" if ok else "FAIL" for k, ok in v.items()}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-11", "verdicts": verdicts, "gravity": gdetail,
+            "states": res, "restart": {k: log.get(k) for k in ("new_activity_creates", "new_camera_opens",
+                                                                 "opened_after_base", "creates_after_base",
+                                                                 "first_open")},
+            "settings_before": log.get("settings_before"), "settings_after": log.get("settings_after")}
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--orientation", action="store_true", help="judge G-UX-9 (an orientation run directory)")
+    ap.add_argument("--orientation", action="store_true", help="judge G-UX-9/10 (an orientation run directory)")
+    ap.add_argument("--g11", action="store_true", help="judge G-UX-11 (a g11 run directory)")
     a = ap.parse_args(argv)
-    res = judge_orientation(a.run) if a.orientation else judge_dir(a.run)
+    res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)
     js = json.dumps(res, indent=1)
     if a.out:
         a.out.write_text(js + "\n")
