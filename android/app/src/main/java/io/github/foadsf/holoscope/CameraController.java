@@ -603,7 +603,9 @@ final class CameraController {
             if (run != null && !(r.getTag() instanceof Integer)) {  // a preview frame finishing while a burst runs
                 Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                 if (ts != null) {
-                    run.foreign.add(ts);
+                    // a uniform burst counts a preview frame whose result shows its settings (RAW streams in RAW mode)
+                    if (run.uniform && rawStreamOk) run.results.put(ts, res);
+                    else run.foreign.add(ts);
                     matchBurst();
                 }
             }
@@ -828,6 +830,18 @@ final class CameraController {
             this.focusD = focusD;
             this.torch = torch;
         }
+
+        boolean sameAs(FrameSpec o) {
+            return exposureNs == o.exposureNs && iso == o.iso && torch == o.torch
+                    && (Float.isNaN(focusD) ? Float.isNaN(o.focusD) : focusD == o.focusD);
+        }
+    }
+
+    /** A capture result's settings, for reports: exposure, ISO, focus, lens state, flash. */
+    static String describe(TotalCaptureResult r) {
+        return "exposure " + r.get(CaptureResult.SENSOR_EXPOSURE_TIME) + " ns, iso " + r.get(CaptureResult.SENSOR_SENSITIVITY)
+                + ", focus " + r.get(CaptureResult.LENS_FOCUS_DISTANCE) + ", lens_state " + r.get(CaptureResult.LENS_STATE)
+                + ", flash " + r.get(CaptureResult.FLASH_MODE) + ", frame_duration " + r.get(CaptureResult.SENSOR_FRAME_DURATION);
     }
 
     /** Receives a RAW burst on the camera thread. onFrame must copy what it needs: the Image is closed after it. */
@@ -849,6 +863,8 @@ final class CameraController {
         List<FrameSpec> specs;
         int n, delivered, warmup, restarts;
         long lastTs, lastDurNs, firstBurstTs;  // firstBurstTs: the burst's first frame; older images are the preview's
+        boolean uniform;                        // every request the same: any frame showing the settings counts
+        String lastWarmup;                      // what a warm-up frame showed (why it did not count)
         final java.util.HashSet<Long> foreign = new java.util.HashSet<>();  // timestamps of preview-request frames
         final java.util.TreeMap<Long, Image> images = new java.util.TreeMap<>();
         final java.util.TreeMap<Long, TotalCaptureResult> results = new java.util.TreeMap<>();
@@ -917,6 +933,28 @@ final class CameraController {
      *  and the last frame (image and result) received. */
     volatile long burstShutterNs, burstSubmitNs, burstLastFrameNs;
 
+    private void setControlsTo(FrameSpec f) {
+        controls.aeAuto = false;
+        controls.exposureNs = f.exposureNs;
+        controls.iso = f.iso;
+        controls.torch = f.torch;
+        if (!Float.isNaN(f.focusD) && manualFocus()) {
+            controls.afAuto = false;
+            controls.focusDiopters = f.focusD;
+        }
+    }
+
+    /**
+     * The live view takes a burst's first settings (manual exposure, ISO, focus, torch) ahead of the burst, so the
+     * frames already in the pipeline when the shutter fires show them and count (a uniform burst).
+     */
+    void holdForBurst(FrameSpec f) {
+        handler.post(() -> {
+            setControlsTo(f);
+            applyControlsNow();
+        });
+    }
+
     void rawBurst(final List<FrameSpec> specs, final RawSink sink) {
         burstShutterNs = SystemClock.elapsedRealtimeNanos();
         burstSubmitNs = burstLastFrameNs = 0;
@@ -929,15 +967,7 @@ final class CameraController {
                 sink.onFailed(specs.isEmpty() ? "empty burst" : "busy");
                 return;
             }
-            final FrameSpec f0 = specs.get(0);
-            controls.aeAuto = false;
-            controls.exposureNs = f0.exposureNs;
-            controls.iso = f0.iso;
-            controls.torch = f0.torch;
-            if (!Float.isNaN(f0.focusD) && manualFocus()) {
-                controls.afAuto = false;
-                controls.focusDiopters = f0.focusD;
-            }
+            setControlsTo(specs.get(0));
             // No priming wait: the burst's requests replace the preview at once, and the frames already in flight count
             // as soon as their results show the first request's settings with the lens stationary (matchBurst); the
             // controls are set too so the live view holds the burst's settings afterwards.
@@ -986,6 +1016,8 @@ final class CameraController {
             RawBurstRun run = new RawBurstRun();
             run.sink = sink;
             run.specs = specs;
+            run.uniform = true;
+            for (FrameSpec f : specs) run.uniform &= f.sameAs(specs.get(0));
             run.n = reqs.size();
             burstRun = run;
             // A repeating burst, not captureBurst: on the SM-N950F a captureBurst taking over from the preview
@@ -998,7 +1030,7 @@ final class CameraController {
                     if (burstRun != run) return;
                     Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                     if (ts != null) {
-                        if (run.firstBurstTs == 0 || ts < run.firstBurstTs) run.firstBurstTs = ts;
+                        if (!run.uniform && (run.firstBurstTs == 0 || ts < run.firstBurstTs)) run.firstBurstTs = ts;
                         run.results.put(ts, res);
                     }
                     matchBurst();
@@ -1017,7 +1049,8 @@ final class CameraController {
             long budgetMs = 4000 + (RAW_MAX_RESTARTS + 2) * specs.size()
                     * Math.max(100, Math.max(minFrame, appliedExposure(specs.get(0).exposureNs)) / 500_000);
             handler.postDelayed(() -> {
-                if (burstRun == run) failBurst("timeout: " + run.delivered + " of " + run.n + " frames");
+                if (burstRun == run) failBurst("timeout: " + run.delivered + " of " + run.n + " frames, " + run.warmup
+                        + " warm-up frames" + (run.lastWarmup == null ? "" : ", the last showed " + run.lastWarmup));
             }, budgetMs);
         } catch (CameraAccessException | RuntimeException e) {
             burstRun = null;
@@ -1098,20 +1131,29 @@ final class CameraController {
             run.results.pollFirstEntry();
             TotalCaptureResult res = e.getValue();
             Object tag = res.getRequest().getTag();
+            // A uniform burst takes any frame showing its settings, a preview frame in flight included; a bracket
+            // takes its own requests in order (k is the request's index, -1 for a preview frame).
             int k = tag instanceof Integer ? (Integer) tag : -1;
+            if (run.uniform) k = run.delivered;
             if (run.delivered > 0) {
-                boolean gap = ts - run.lastTs > RAW_GAP_FACTOR * Math.max(1, run.lastDurNs);
-                if (k != run.delivered || gap || !resultMatches(res, run.specs.get(k))) {
+                // consecutive frames only for a uniform burst: changing the exposure between frames stretches a
+                // frame's slot on some sensors, which a bracket does not need to avoid
+                boolean gap = run.uniform && ts - run.lastTs > RAW_GAP_FACTOR * Math.max(1, run.lastDurNs);
+                boolean stale = k < 0 || k >= run.specs.size() || !resultMatches(res, run.specs.get(k));
+                if (k != run.delivered || gap || stale) {
                     restartBurst(run, gap ? "gap of " + (ts - run.lastTs) / 1_000_000 + " ms before frame " + k
-                            : k != run.delivered ? "frame " + k + " out of order" : "frame " + k + " settings not applied");
+                            : k != run.delivered ? "frame " + k + " out of order"
+                            : "frame " + k + " settings not applied (" + describe(res) + ")");
                     if (burstRun != run) {
                         img.close();
                         return;
                     }
+                    if (run.uniform) k = 0;
                 }
             }
             if (run.delivered == 0 && (k != 0 || !resultMatches(res, run.specs.get(0)))) {
                 run.warmup++;
+                if (run.warmup == 1 || run.warmup % 30 == 0) run.lastWarmup = describe(res);
                 img.close();
                 continue;
             }
@@ -1130,7 +1172,8 @@ final class CameraController {
             if (run.delivered >= run.n) {
                 burstLastFrameNs = SystemClock.elapsedRealtimeNanos();
                 endBurst(run);
-                run.sink.onPrimed(true, run.warmup + " warm-up frames, " + run.restarts + " restarts");
+                run.sink.onPrimed(true, run.warmup + " warm-up frames, " + run.restarts + " restarts"
+                        + (run.uniform ? "" : " (bracket)") + (run.lastWarmup == null ? "" : "; a warm-up frame showed " + run.lastWarmup));
                 run.sink.onDone();
                 return;
             }

@@ -73,6 +73,7 @@ final class RawBurst {
      * calls back on the camera thread. The caller owns the burst handle (NativeRaw.burstFree).
      */
     static void capture(CameraController cam, List<CameraController.FrameSpec> specs, Captured cb) {
+        if (!specs.isEmpty()) cam.holdForBurst(specs.get(0));
         cam.setRawMode(true, () -> {
             final Size s = cam.rawSize();
             if (!cam.rawActive() || s == null || !NativeRaw.LOADED) {
@@ -302,16 +303,40 @@ final class RawBurst {
         return l;
     }
 
+    private Thread dngThread;
+    private volatile double dngMs = Double.NaN;
+    private final List<String> dngErrors = java.util.Collections.synchronizedList(new ArrayList<String>());
+
+    /** Waits for the DNG writer; false when a DNG failed (reported as warnings). */
+    private boolean joinDng() {
+        Thread t = dngThread;
+        dngThread = null;
+        if (t != null) {
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                host.report().warn("interrupted while writing DNGs");
+                return false;
+            }
+        }
+        if (!Double.isNaN(dngMs)) host.report().timing("dng_ms", dngMs);
+        for (String w : dngErrors) host.report().warn(w);
+        boolean ok = dngErrors.isEmpty();
+        dngErrors.clear();
+        return ok;
+    }
+
     private void finish(long b, Size size, List<Frame> frames, boolean settled, String note, List<int[]> groups,
                         List<Integer> refs, boolean writeDng, boolean doMerge, boolean align) {
         final Report rep = host.report();
         final CameraController cam = host.cam();
         String status = "ok";
+        JSONObject raw = new JSONObject();
         try {
-            CameraCharacteristics cc = cam.characteristics();
+            final CameraCharacteristics cc = cam.characteristics();
             JSONObject[] nmMeta = {null};
             double[] model = loadNoise(host.outDir(), cam.cameraId(), nmMeta);
-            JSONObject raw = new JSONObject();
             Integer cfa = cc.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
             Integer wl = cc.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
             Integer tsrc = cc.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
@@ -329,28 +354,27 @@ final class RawBurst {
                     .put("burst_request", "repeating burst").put("raw_prepared", cam.rawPrepared)
                     .put("raw_prepare_ms", Double.isNaN(cam.rawPrepareMs) ? JSONObject.NULL : cam.rawPrepareMs)
                     .put("warmup_frames", cam.lastBurstWarmup).put("restarts", cam.lastBurstRestarts);
-            long tD = SystemClock.elapsedRealtimeNanos();
-            JSONArray fj = new JSONArray(), steps = new JSONArray();
-            for (int i = 0; i < frames.size(); i++) {
-                Frame f = frames.get(i);
-                if (i > 0) steps.put(f.tNs - frames.get(i - 1).tNs);
-                if (writeDng) {
-                    String name = "raw_" + runId + "_" + String.format(java.util.Locale.US, "%02d", f.index) + ".dng";
-                    DngPack p = DngPack.of(cc, f.result, size.getWidth(), size.getHeight(), f.black,
-                            noiseAt(model, f.iso), description(f, "frame"));
-                    int rc = NativeRaw.burstFrameDng(b, f.slot, new File(host.outDir(), name).getPath(), p.num, p.str);
-                    if (rc != 0) {
-                        rep.warn("dng " + name + " failed " + rc);
-                        status = "failed";
-                    } else {
-                        f.dng = name;
-                    }
-                }
-                fj.put(f.json());
-            }
-            if (writeDng) rep.timing("dng_ms", (SystemClock.elapsedRealtimeNanos() - tD) / 1e6);
-            raw.put("frames", fj).put("timestamp_steps_ns", steps);
+            JSONArray steps = new JSONArray();
+            for (int i = 1; i < frames.size(); i++) steps.put(frames.get(i).tNs - frames.get(i - 1).tNs);
+            raw.put("timestamp_steps_ns", steps);
             rep.put("raw", raw);
+            // The frame DNGs are written while the merge runs: file I/O against CPU, and both only read the frames.
+            if (writeDng) {
+                final long tD = SystemClock.elapsedRealtimeNanos();
+                final double[] dm = model;
+                dngThread = new Thread(() -> {
+                    for (Frame f : frames) {
+                        String name = "raw_" + runId + "_" + String.format(java.util.Locale.US, "%02d", f.index) + ".dng";
+                        DngPack p = DngPack.of(cc, f.result, size.getWidth(), size.getHeight(), f.black,
+                                noiseAt(dm, f.iso), description(f, "frame"));
+                        int rc = NativeRaw.burstFrameDng(b, f.slot, new File(host.outDir(), name).getPath(), p.num, p.str);
+                        if (rc != 0) dngErrors.add("dng " + name + " failed " + rc);
+                        else f.dng = name;
+                    }
+                    dngMs = (SystemClock.elapsedRealtimeNanos() - tD) / 1e6;  // the report is not thread-safe
+                }, "raw-dng");
+                dngThread.start();
+            }
             rep.put("noise_model", model == null ? JSONObject.NULL : nmMeta[0]);
             if (model == null) rep.warn("no calibrated noise model for camera " + cam.cameraId()
                     + " (run action noise_cal): the merge uses a unit model");
@@ -423,7 +447,16 @@ final class RawBurst {
             rep.warn("raw burst: " + e);
             status = "failed";
         } finally {
+            if (!joinDng()) status = "failed";  // before the burst is freed: the DNG thread reads its frames
             NativeRaw.burstFree(b);
+        }
+        try {
+            JSONArray fj = new JSONArray();
+            for (Frame f : frames) fj.put(f.json());
+            raw.put("frames", fj);
+        } catch (Exception e) {
+            rep.warn("frames report: " + e);
+            status = "failed";
         }
         if (cam.burstShutterNs > 0)
             rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - cam.burstShutterNs) / 1e6);

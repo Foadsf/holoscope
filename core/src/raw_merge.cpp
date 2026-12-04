@@ -68,18 +68,38 @@ std::vector<std::pair<int, int>> candidates(int r) {
 
 // Mean min(|F(x+dx, y+dy) - R(x, y)|, tau) over x in [m, w-m), y in [m, h-m): truncated so that a moving object
 // (a ghost) cannot outweigh the scene.
+// Rows are summed in parallel bands of 16 and the band sums added in band order, so the result does not depend on the
+// number of threads.
 double region_cost(const Img& R, const Img& F, int dx, int dy, int m, double tau) {
+    const int rows = std::max(0, R.h - 2 * m);
+    const int bands = (rows + 15) / 16;
+    std::vector<double> bs(static_cast<size_t>(bands), 0.0);
+    std::vector<int64_t> bn(static_cast<size_t>(bands), 0);
+    // threads only where they pay: the coarse search calls this hundreds of times on small images
+    const int threads = static_cast<int64_t>(R.w) * R.h > (1 << 19) ? 0 : 1;
+    parallel_tasks(bands, threads, [&](int b) {
+        double s = 0;
+        int64_t n = 0;
+        const int y1 = std::min(R.h - m, m + (b + 1) * 16);
+        // the x range where F(x + dx) exists, once per call: the same samples in the same order as a per-pixel test
+        const int xa = std::max(m, -dx), xb = std::min(R.w - m, F.w - dx);
+        for (int y = m + b * 16; y < y1; ++y) {
+            const int yy = y + dy;
+            if (yy < 0 || yy >= F.h || xb <= xa) continue;
+            const float* fr = F.v.data() + static_cast<size_t>(yy) * F.w;
+            const float* rr = R.v.data() + static_cast<size_t>(y) * R.w;
+            for (int x = xa; x < xb; ++x)
+                s += std::min(tau, std::fabs(static_cast<double>(fr[x + dx]) - static_cast<double>(rr[x])));
+            n += xb - xa;
+        }
+        bs[static_cast<size_t>(b)] = s;
+        bn[static_cast<size_t>(b)] = n;
+    });
     double s = 0;
     int64_t n = 0;
-    for (int y = m; y < R.h - m; ++y) {
-        const int yy = y + dy;
-        if (yy < 0 || yy >= F.h) continue;
-        for (int x = m; x < R.w - m; ++x) {
-            const int xx = x + dx;
-            if (xx < 0 || xx >= F.w) continue;
-            s += std::min(tau, std::fabs(static_cast<double>(F.at(xx, yy)) - static_cast<double>(R.at(x, y))));
-            ++n;
-        }
+    for (int b = 0; b < bands; ++b) {
+        s += bs[static_cast<size_t>(b)];
+        n += bn[static_cast<size_t>(b)];
     }
     return n ? s / static_cast<double>(n) : std::numeric_limits<double>::infinity();
 }
@@ -109,13 +129,21 @@ std::pair<int, int> refine(const std::vector<Img>& Rp, const std::vector<Img>& F
         const int m = std::max(std::abs(gx), std::abs(gy)) + r;
         double best = std::numeric_limits<double>::infinity();
         int bx = gx, by = gy;
-        for (const auto& c : candidates(r)) {
-            const double cost = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], gx + c.first,
-                                            gy + c.second, m, taus[static_cast<size_t>(l)]);
-            if (cost < best) {
-                best = cost;
-                bx = gx + c.first;
-                by = gy + c.second;
+        const auto cand = candidates(r);
+        // candidates in parallel when each cost is small (region_cost then runs on one thread), the choice in order
+        std::vector<double> cost(cand.size());
+        const bool small = static_cast<int64_t>(Rp[static_cast<size_t>(l)].w) * Rp[static_cast<size_t>(l)].h <= (1 << 19);
+        parallel_tasks(static_cast<int>(cand.size()), small ? 0 : 1, [&](int k) {
+            cost[static_cast<size_t>(k)] = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)],
+                                                       gx + cand[static_cast<size_t>(k)].first,
+                                                       gy + cand[static_cast<size_t>(k)].second, m,
+                                                       taus[static_cast<size_t>(l)]);
+        });
+        for (size_t k = 0; k < cand.size(); ++k) {
+            if (cost[k] < best) {
+                best = cost[k];
+                bx = gx + cand[k].first;
+                by = gy + cand[k].second;
             }
         }
         gx = bx;
@@ -163,6 +191,20 @@ double tile_sad(const Img& R, const Img& F, int x0, int y0, int t, int dx, int d
     for (int y = y0; y < y0 + t; ++y)
         for (int x = x0; x < x0 + t; ++x)
             s += std::fabs(static_cast<double>(F.at(x + dx, y + dy)) - static_cast<double>(R.at(x, y)));
+    return s;
+}
+
+// tile_sad, but it stops once the running sum reaches `bound` (the result is then >= bound and only that is known).
+// The terms are non-negative and summed in the same order, so a sum below the bound equals tile_sad exactly: a search
+// that keeps strictly smaller sums picks the same candidate as one without the bound.
+double tile_sad_bounded(const Img& R, const Img& F, int x0, int y0, int t, int dx, int dy, double bound) {
+    if (x0 + dx < 0 || y0 + dy < 0 || x0 + dx + t > F.w || y0 + dy + t > F.h) return std::numeric_limits<double>::infinity();
+    double s = 0;
+    for (int y = y0; y < y0 + t; ++y) {
+        for (int x = x0; x < x0 + t; ++x)
+            s += std::fabs(static_cast<double>(F.at(x + dx, y + dy)) - static_cast<double>(R.at(x, y)));
+        if (s >= bound) return s;
+    }
     return s;
 }
 
@@ -381,7 +423,7 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
                     double best = std::numeric_limits<double>::infinity();
                     int bx = go.first, by = go.second;
                     for (const auto& c : cand) {
-                        const double s = tile_sad(R, F, x0, y0, t, go.first + c.first, go.second + c.second);
+                        const double s = tile_sad_bounded(R, F, x0, y0, t, go.first + c.first, go.second + c.second, best);
                         if (s < best) {
                             best = s;
                             bx = go.first + c.first;
