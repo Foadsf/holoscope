@@ -72,7 +72,7 @@ HSP_API int hsp_write_png(const char* path, const void* pixels, int w, int h, in
 /* 1 when PNG output is zlib-compressed in this build, 0 when it uses stored blocks. */
 HSP_API int hsp_png_compressed(void);
 
-/* Multi-view depth (topo_mv/micro.hpp): z-depth in metres (0 = none) of view ef among n views of w x h luma (row
+/* Multi-view depth (topo_mv/micro.hpp): z-depth in metres (0 = none) of view \ref among n views of w x h luma (row
  * stride w), each with fx, fy, cx, cy (K4, n x 4), camera-to-world rotation (R9, n x 9, row-major) and centre (C3,
  * n x 3). Sources are the other views listed in sources. Returns the valid pixel count, or a negative error. */
 HSP_API int hsp_mv_depth(int w, int h, int n, const uint8_t* const* images, const double* K4, const double* R9,
