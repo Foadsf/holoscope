@@ -137,6 +137,35 @@ Negative control, which must fail: the same lattice check applied to `gallery.xm
 
 Negative control, which must fail at least one part: the same capture on the measure engine's own build, without this change.
 
+**G-UX-15, the settings sheet, the scale bar and the level turn with the labels.**
+
+Setup:
+- States: pin 0, 90, 180 and 270°, with the layout fixed (G-UX-12).
+- The capture lights the bench with the app's torch, runs a focus search, and then sets each pin with the pin button.
+- In each state it takes a dump and a screenshot of Live, and then of the open sheet.
+- It taps the Peaking toggle by its node's centre, dumps, and taps it again to restore it.
+- The app logs the scale bar's pill and the level's text as screen rectangles, with the turn.
+- Judged by `python -m holoscope.gates.ux <run> --g15`.
+
+"Upright" below means this: the crop, turned back by each quarter turn and resized to the pin-0 crop, correlates best with the pin-0 crop at zero turn, with NCC ≥ 0.70 and a margin of at least 0.2 over each other turn.
+
+All parts must pass in every state:
+
+- **Scale bar.** The pill lies inside the image area. Its centre is in the viewer's bottom-left quarter of the image area, and its long side runs along the viewer's horizontal. The pill crop is upright.
+  - With no scale bar at pin 0, which happens when the scale is unknown, this part is reported as not measured.
+- **Level.** The level's centre is in the viewer's top-right quarter of the image area, and its box overlaps neither the readout block nor the pin's node. The level's text crop is upright.
+  - When the logged text differs from pin 0's, that state's upright check is not measured.
+- **Sheet.** With the sheet open:
+  - every SeekBar node is wider than tall at 0 and 180°, and taller than wide at 90 and 270°;
+  - every sheet node lies inside the screen, and G-UX-1 and G-UX-7 pass;
+  - the "Find focus" node's crop is upright;
+  - tapping the Peaking node's centre flips its content description between on and off, and the second tap flips it back.
+
+Negative controls, each of which must fail:
+
+- the sheet's SeekBar check, on main 33f55c5's build at pin 90;
+- every position and upright check, judged with the turn taken 90° further than the logged one.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
