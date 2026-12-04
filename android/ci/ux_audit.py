@@ -377,6 +377,10 @@ def light_on(adb: Adb, out: Path) -> None:
     if tap_desc(adb, xml, "Camera settings"):
         xml = dump(adb, out, "light-sheet")
         tap_desc(adb, xml, "Light, off")
+        # Focus peaking and zebra paint over a torch-lit bench; the image comparisons need the plain picture.
+        for overlay in ("Peaking, on", "Zebra, on"):
+            xml = dump(adb, out, "light-sheet")
+            tap_desc(adb, xml, overlay)
         xml = dump(adb, out, "light-sheet")
         tap_desc(adb, xml, "Hide camera settings")
         time.sleep(1)
@@ -390,8 +394,8 @@ def p12_run(adb: Adb, out: Path, light: bool = False) -> None:
     time.sleep(8)
     adb.sh(f"rm -f {d}/report_ux12-photo.json", check=False)
     adb.sh(f"am start -n {PKG}/.MainActivity --es action photo --es run_id ux12-photo"
-           + (" --ez torch true" if light else ""))
-    for _ in range(60):
+           + (" --ez torch true --ez focus_search true" if light else ""))
+    for _ in range(90):  # a focus search first takes up to about 15 s
         if adb.sh(f"ls {d}/report_ux12-photo.json", check=False).endswith("report_ux12-photo.json"):
             break
         time.sleep(1)
