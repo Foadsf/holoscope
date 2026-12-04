@@ -1,0 +1,335 @@
+// holoscope: C ABI of the capture engine (c_api_capture.h).
+// SPDX-License-Identifier: Apache-2.0
+#include "holoscope/c_api_capture.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <exception>
+#include <memory>
+#include <new>
+#include <vector>
+
+#include "holoscope/dng.hpp"
+#include "holoscope/raw_merge.hpp"
+
+using namespace holoscope;
+
+namespace {
+
+struct Frame {
+    std::vector<uint16_t> px;
+    float black[4] = {0, 0, 0, 0};
+    double exposure_s = 0;
+    int iso = 0;
+};
+
+struct Merged {
+    std::vector<float> v;
+    double clip = 0;
+};
+
+struct Burst {
+    int w = 0, h = 0, white = 0;
+    std::vector<Frame> frames;
+    Merged merged[8];
+};
+
+Burst* B(void* b) { return static_cast<Burst*>(b); }
+
+const char* s(const char* p) { return p ? p : ""; }
+
+DngMeta to_meta(const hsp_dng_meta& m) {
+    DngMeta d;
+    d.width = m.width;
+    d.height = m.height;
+    d.cfa = m.cfa;
+    for (int i = 0; i < 4; ++i) d.black[i] = m.black[i];
+    d.white = m.white;
+    for (int i = 0; i < 9; ++i) {
+        d.color_matrix1[i] = m.color_matrix1[i];
+        d.color_matrix2[i] = m.color_matrix2[i];
+        d.forward_matrix1[i] = m.forward_matrix1[i];
+        d.forward_matrix2[i] = m.forward_matrix2[i];
+        d.calibration1[i] = m.calibration1[i];
+        d.calibration2[i] = m.calibration2[i];
+    }
+    d.illuminant1 = m.illuminant1;
+    d.illuminant2 = m.illuminant2;
+    d.has_matrix2 = m.has_matrix2 != 0;
+    d.has_forward = m.has_forward != 0;
+    for (int i = 0; i < 3; ++i) d.as_shot_neutral[i] = m.as_shot_neutral[i];
+    d.orientation = m.orientation;
+    d.exposure_s = m.exposure_s;
+    d.fnumber = m.fnumber;
+    d.focal_mm = m.focal_mm;
+    d.iso = m.iso;
+    d.baseline_exposure = m.baseline_exposure;
+    d.noise_n = m.noise_n == 3 ? 3 : 0;
+    for (int i = 0; i < 6; ++i) d.noise_profile[i] = m.noise_profile[i];
+    d.make = s(m.make);
+    d.model = s(m.model);
+    d.unique_model = s(m.unique_model);
+    d.software = s(m.software);
+    d.datetime = s(m.datetime);
+    d.description = s(m.description);
+    return d;
+}
+
+RawFrame view(const Burst& b, int i) {
+    const Frame& f = b.frames[static_cast<size_t>(i)];
+    RawFrame r;
+    r.data = f.px.data();
+    r.stride = b.w;
+    for (int k = 0; k < 4; ++k) r.black[k] = f.black[k];
+    r.exposure_s = f.exposure_s;
+    r.iso = f.iso;
+    return r;
+}
+
+bool valid_frame(const Burst* b, int i) {
+    return b && i >= 0 && i < static_cast<int>(b->frames.size()) && !b->frames[static_cast<size_t>(i)].px.empty();
+}
+
+}  // namespace
+
+extern "C" {
+
+int hsp_capture_abi(void) { return HSP_CAPTURE_ABI; }
+
+int hsp_dng_write(const char* path, const uint16_t* pixels, int stride, const hsp_dng_meta* m) {
+    if (!path || !pixels || !m) return HSP_ERR_ARG;
+    try {
+        return dng_write(path, pixels, stride, to_meta(*m)) ? HSP_OK : HSP_ERR_IO;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_dng_encode(const uint16_t* pixels, int stride, const hsp_dng_meta* m, uint8_t* out, size_t cap, size_t* len) {
+    if (!pixels || !m || !len) return HSP_ERR_ARG;
+    try {
+        std::vector<uint8_t> buf;
+        if (!dng_encode(pixels, stride, to_meta(*m), buf)) return HSP_ERR_ARG;
+        *len = buf.size();
+        if (out) std::memcpy(out, buf.data(), std::min(cap, buf.size()));
+        return HSP_OK;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+void* hsp_burst_new(int w, int h, int white) {
+    if (w < 4 || h < 4 || (w & 1) || (h & 1) || white <= 2) return nullptr;
+    try {
+        auto* b = new Burst;
+        b->w = w;
+        b->h = h;
+        b->white = white;
+        return b;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+void hsp_burst_free(void* b) { delete B(b); }
+
+int hsp_burst_add(void* bp, const uint16_t* pixels, int stride, const float* black4, double exposure_s, int iso) {
+    Burst* b = B(bp);
+    if (!b || !pixels || stride < b->w) return HSP_ERR_ARG;
+    try {
+        Frame f;
+        f.px.resize(static_cast<size_t>(b->w) * b->h);
+        for (int y = 0; y < b->h; ++y)
+            std::memcpy(f.px.data() + static_cast<size_t>(y) * b->w, pixels + static_cast<size_t>(y) * stride,
+                        static_cast<size_t>(b->w) * sizeof(uint16_t));
+        for (int k = 0; k < 4; ++k) f.black[k] = black4 ? black4[k] : 0.0f;
+        f.exposure_s = exposure_s;
+        f.iso = iso;
+        b->frames.push_back(std::move(f));
+        return static_cast<int>(b->frames.size()) - 1;
+    } catch (const std::bad_alloc&) {
+        return HSP_ERR_INTERNAL;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_count(void* b) { return b ? static_cast<int>(B(b)->frames.size()) : HSP_ERR_ARG; }
+
+const uint16_t* hsp_burst_frame(void* b, int i) {
+    return valid_frame(B(b), i) ? B(b)->frames[static_cast<size_t>(i)].px.data() : nullptr;
+}
+
+int hsp_burst_drop(void* b, int i) {
+    if (!B(b) || i < 0 || i >= static_cast<int>(B(b)->frames.size())) return HSP_ERR_ARG;
+    std::vector<uint16_t>().swap(B(b)->frames[static_cast<size_t>(i)].px);
+    return HSP_OK;
+}
+
+int hsp_burst_frame_stats(void* bp, int i, double* st) {
+    Burst* b = B(bp);
+    if (!valid_frame(b, i) || !st) return HSP_ERR_ARG;
+    const Frame& f = b->frames[static_cast<size_t>(i)];
+    double sum[4] = {0, 0, 0, 0}, all = 0;
+    int64_t clip = 0;
+    int mn = 65535, mx = 0;
+    for (int y = 0; y < b->h; ++y) {
+        const uint16_t* r = f.px.data() + static_cast<size_t>(y) * b->w;
+        double rs[2] = {0, 0};
+        for (int x = 0; x < b->w; ++x) {
+            rs[x & 1] += r[x];
+            if (r[x] >= b->white - 2) ++clip;
+            mn = std::min<int>(mn, r[x]);
+            mx = std::max<int>(mx, r[x]);
+        }
+        sum[((y & 1) << 1) | 0] += rs[0];
+        sum[((y & 1) << 1) | 1] += rs[1];
+    }
+    const double n4 = static_cast<double>(b->w) * b->h / 4.0;
+    for (int k = 0; k < 4; ++k) {
+        st[k] = sum[k] / n4 - f.black[k];
+        all += st[k];
+    }
+    st[4] = static_cast<double>(clip) / (static_cast<double>(b->w) * b->h);
+    st[5] = all / 4.0;
+    st[6] = mn;
+    st[7] = mx;
+    return HSP_OK;
+}
+
+int hsp_burst_frame_dng(void* bp, int i, const char* path, const hsp_dng_meta* m) {
+    Burst* b = B(bp);
+    if (!valid_frame(b, i) || !path || !m || m->width != b->w || m->height != b->h) return HSP_ERR_ARG;
+    try {
+        return dng_write(path, b->frames[static_cast<size_t>(i)].px.data(), b->w, to_meta(*m)) ? HSP_OK : HSP_ERR_IO;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_ptc(void* bp, int i, int j, int tile, double* mean, double* var, int cap) {
+    Burst* b = B(bp);
+    if (!valid_frame(b, i) || !valid_frame(b, j) || cap < 0) return HSP_ERR_ARG;
+    try {
+        std::vector<double> m, v;
+        const int n = ptc_pair(view(*b, i), view(*b, j), b->w, b->h, b->white, tile, m, v);
+        for (int k = 0; k < std::min(n, cap); ++k) {
+            if (mean) mean[k] = m[static_cast<size_t>(k)];
+            if (var) var[k] = v[static_cast<size_t>(k)];
+        }
+        return n;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_fit_ptc(const double* mean, const double* var, int n, int bins, double* out4) {
+    if (!mean || !var || n < 0 || !out4) return HSP_ERR_ARG;
+    try {
+        const LineFit f = fit_ptc(std::vector<double>(mean, mean + n), std::vector<double>(var, var + n), bins);
+        out4[0] = f.slope;
+        out4[1] = f.intercept;
+        out4[2] = f.bins;
+        out4[3] = f.rms_rel;
+        return f.bins > 0 ? HSP_OK : HSP_ERR_ARG;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_fit_noise(const double* iso, const double* slope, const double* intercept, int n, hsp_noise* out) {
+    if (!iso || !slope || !intercept || n <= 0 || !out) return HSP_ERR_ARG;
+    try {
+        const NoiseModel m = fit_noise_model(std::vector<double>(iso, iso + n), std::vector<double>(slope, slope + n),
+                                             std::vector<double>(intercept, intercept + n));
+        out->shot_per_iso = m.shot_per_iso;
+        out->read_per_iso2 = m.read_per_iso2;
+        out->read_floor = m.read_floor;
+        return HSP_OK;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_merge(void* bp, int slot, const int* idx, int n, int ref_pos, const hsp_noise* nm, int align,
+                    double* stats8, int* offsets) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || !idx || n < 1 || ref_pos < 0 || ref_pos >= n) return HSP_ERR_ARG;
+    for (int k = 0; k < n; ++k)
+        if (!valid_frame(b, idx[k])) return HSP_ERR_ARG;
+    try {
+        const auto t0 = std::chrono::steady_clock::now();
+        std::vector<RawFrame> fr;
+        for (int k = 0; k < n; ++k) fr.push_back(view(*b, idx[k]));
+        NoiseModel m;
+        if (nm) {
+            m.shot_per_iso = nm->shot_per_iso;
+            m.read_per_iso2 = nm->read_per_iso2;
+            m.read_floor = nm->read_floor;
+        }
+        MergeParams p;
+        p.ref = ref_pos;
+        p.align = align != 0;
+        MergeStats st;
+        Merged& out = b->merged[slot];
+        if (!merge_raw(fr, b->w, b->h, b->white, m, p, out.v, nullptr, &st)) return HSP_ERR_ARG;
+        const double ref_e = fr[static_cast<size_t>(ref_pos)].exposure_s * fr[static_cast<size_t>(ref_pos)].iso;
+        double gmin = 1.0, bmin = 1e30;
+        for (const auto& f : fr) {
+            const double e = f.exposure_s * f.iso;
+            if (ref_e > 0 && e > 0) gmin = std::min(gmin, e / ref_e);
+            for (int k = 0; k < 4; ++k) bmin = std::min(bmin, static_cast<double>(f.black[k]));
+        }
+        out.clip = (b->white - bmin) / gmin;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        if (stats8) {
+            stats8[0] = st.mean_weight;
+            stats8[1] = st.rejected_fraction;
+            stats8[2] = static_cast<double>(st.clipped_out);
+            stats8[3] = st.default_noise ? 1 : 0;
+            stats8[4] = st.tiles_x;
+            stats8[5] = st.tiles_y;
+            stats8[6] = ms;
+            stats8[7] = 0;
+        }
+        if (offsets)
+            for (int k = 0; k < n; ++k) {
+                offsets[2 * k] = 2 * st.global_dx[static_cast<size_t>(k)];
+                offsets[2 * k + 1] = 2 * st.global_dy[static_cast<size_t>(k)];
+            }
+        return HSP_OK;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_merged(void* bp, int slot, float* out) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || !out || b->merged[slot].v.empty()) return HSP_ERR_ARG;
+    std::memcpy(out, b->merged[slot].v.data(), b->merged[slot].v.size() * sizeof(float));
+    return HSP_OK;
+}
+
+int hsp_burst_merged_dng(void* bp, int slot, const char* path, const hsp_dng_meta* m, double scale, double offset) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || !path || !m || b->merged[slot].v.empty() || !(scale > 0)) return HSP_ERR_ARG;
+    if (m->width != b->w || m->height != b->h) return HSP_ERR_ARG;
+    try {
+        const Merged& mg = b->merged[slot];
+        std::vector<uint16_t> px(mg.v.size());
+        for (size_t k = 0; k < px.size(); ++k) {
+            const double v = std::floor(static_cast<double>(mg.v[k]) * scale + offset + 0.5);
+            px[k] = static_cast<uint16_t>(std::min(65535.0, std::max(0.0, v)));
+        }
+        DngMeta d = to_meta(*m);
+        for (int k = 0; k < 4; ++k) d.black[k] = offset;
+        d.white = std::min(65535.0, std::floor(mg.clip * scale + offset + 0.5));
+        return dng_write(path, px.data(), b->w, d) ? HSP_OK : HSP_ERR_IO;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+}  // extern "C"

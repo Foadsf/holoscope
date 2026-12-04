@@ -1,4 +1,4 @@
-foreach(t test_capture test_focus test_topo_dff test_measure)
+foreach(t test_capture test_focus test_topo_dff test_measure test_raw)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_static)
   add_test(NAME ${t} COMMAND ${t} ${CMAKE_CURRENT_BINARY_DIR})
@@ -38,3 +38,6 @@ add_test(NAME test_mv_stereo_ba_negative COMMAND test_mv_stereo_ba ${CMAKE_CURRE
 set_tests_properties(test_mv_sweep_negative test_mv_tsdf_negative test_mv_dense_fill_coarse_negative
                      test_mv_dense_fill_free_space_negative test_mv_parallel_negative test_mv_readout_negative
                      test_mv_stereo_ba_negative PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME test_raw_negative COMMAND test_raw --no-align)
+set_tests_properties(test_raw_negative PROPERTIES WILL_FAIL TRUE)

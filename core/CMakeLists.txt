@@ -22,6 +22,8 @@ add_library(holoscope_static STATIC
   src/topo_dff.cpp
   src/image_io.cpp
 src/measure.cpp
+  src/dng.cpp
+  src/raw_merge.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)
@@ -59,7 +61,7 @@ endif()
 # holoscope_static: carry the multi-view library with it.
 target_link_libraries(holoscope_static PUBLIC holoscope_topo_mv)
 if(HOLOSCOPE_BUILD_CAPI)
-  add_library(holoscope SHARED src/c_api.cpp)
+  add_library(holoscope SHARED src/c_api.cpp src/c_api_capture.cpp)
   target_link_libraries(holoscope PRIVATE holoscope_static holoscope_topo_mv)
   target_compile_definitions(holoscope PRIVATE HOLOSCOPE_BUILDING_CAPI)
   set_target_properties(holoscope PROPERTIES CXX_VISIBILITY_PRESET hidden)
