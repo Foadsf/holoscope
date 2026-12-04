@@ -48,3 +48,9 @@ if(HOLOSCOPE_BUILD_TESTS)
   add_test(NAME vk_nn_negative_control COMMAND test_vk_nn --inject-error)
   set_tests_properties(vk_nn_negative_control PROPERTIES WILL_FAIL TRUE SKIP_RETURN_CODE 77)
 endif()
+
+if(HOLOSCOPE_BUILD_TESTS)
+  # NN latency tool for the phone (docs/gates/NN.md, G-NN-LAT); not a ctest.
+  add_executable(nn_bench nn_bench.cpp)
+  target_link_libraries(nn_bench PRIVATE holoscope_vk)
+endif()
