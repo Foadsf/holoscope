@@ -1,4 +1,4 @@
-Built with the NDK (arm64-v8a, android-24, Release) from commit 8bc7c89, pushed to /data/local/tmp and run over adb on the phone (phone lock held):
+Built with the NDK (arm64-v8a, android-24, Release) from commit 8bc7c89 (891ccc6 after the rebase onto main; core and tests unchanged), pushed to /data/local/tmp and run over adb on the phone (phone lock held):
 ./test_vk_nn --selftest                 -> vk_parity.txt
 ./test_vk_nn --inject-error             -> vk_negative.txt (must fail with exactly 1 mismatch)
 taskset f0 ./test_nn                    -> cpu_threads.txt (1, 2, 4, 8 threads x tiles 3, 7, 64, whole)

@@ -11,7 +11,8 @@
   "cpu_negative_control": {"mismatches": 1, "exit": 1}
  },
  "pass": true,
- "commit": "8bc7c89",
+ "commit": "891ccc6",
+ "built_as": "8bc7c89, the same core and test sources before the rebase onto main",
  "device": "SM-N950F (Android 13, API 33), Exynos 8895, Mali-G71, CPU runs pinned to the 4 big cores (taskset f0)",
  "models": "the engine's 4 seeded test models (core/tests/nn_test_models.hpp): residual denoiser shape, mixed kernel sizes, saturating, 64 channels at the accumulator bound",
  "truth": "CPU engine (core/src/nn_cpu.cpp) and its int64 reference, integer arithmetic",
