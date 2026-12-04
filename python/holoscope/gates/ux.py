@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import struct
 import sys
@@ -308,6 +309,7 @@ GESTURE_DESC = "Drag up or down to focus"
 NCC_MIN, FOV_TOL = 0.90, 0.03
 _SCALE_LOG = re.compile(r"scale_bar um=([\d.]+) px=([\d.]+) image_long_px=([\d.]+)")
 _UMPX = re.compile(r"([\d.]+) µm/px")
+_ORIENT_LOG = re.compile(r"orient g=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)")
 
 
 def dump_rotation(text: str) -> int | None:
@@ -380,6 +382,7 @@ def judge_orientation(run: Path) -> dict[str, Any]:
         }
         ok = not (st["small_targets"] or st["unlabeled"] or st["offscreen"] or st["overlaps"] or sideways) \
             and res["modes_on_screen"] == len(MODES)
+        res["pass_layout_no_rot"] = ok
         if key.startswith("rot-"):
             want = int(key[4:])
             res["rotation_ok"] = rot == want
@@ -424,12 +427,39 @@ def judge_orientation(run: Path) -> dict[str, Any]:
     for k in ("phys-lockon", "phys-lockoff"):
         if not states[k].get("missing"):
             states[k]["pass"] = states[k]["pass_layout"]
+    # G-UX-10: the window rotation against gravity as the app logged it before each physical dump.
+    persisted = re.search(r'name="device_rotation" value="(\d+)"', orient.get("persisted_before") or "")
+    prev = int(persisted.group(1)) if persisted else 0
+    g10 = {}
+    for k in ("phys-lockon", "phys-lockoff"):
+        st = states[k]
+        m = _ORIENT_LOG.search((orient.get("orient_line") or {}).get(k) or "")
+        if st.get("missing") or not m:
+            g10[k] = {"pass": False, "why": "no dump or no gravity line"}
+            continue
+        gx, gy, gz = (float(v) for v in m.groups())
+        n = math.sqrt(gx * gx + gy * gy + gz * gz)
+        frac = math.hypot(gx, gy) / n if n > 0 else 0.0
+        ang = (math.degrees(math.atan2(gx, gy)) + 360) % 360
+        q = int(round(ang / 90.0)) % 4 * 90
+        off = abs((ang - q + 540) % 360 - 180)
+        if frac < 0.2:
+            want: int | None = prev
+        elif off <= 25:
+            want = q
+        else:
+            want = None  # undecided band: fails
+        ok = want is not None and st["window_rotation"] == want and st["pass_layout_no_rot"]
+        g10[k] = {"gravity": [gx, gy, gz], "in_plane_fraction": frac, "angle_deg": ang, "expected_rotation": want,
+                  "window_rotation": st["window_rotation"], "layout_ok": st["pass_layout_no_rot"], "pass": ok}
+        prev = st["window_rotation"] if st["window_rotation"] is not None else prev
     a = all(states[k].get("pass") for k in ("phys-lockon", "phys-lockoff"))
     b = all(states[f"rot-{r}"].get("pass") for r in ORIENT_ROTATIONS)
     c = orient.get("new_activity_creates") == 0 and orient.get("new_camera_opens") == 0
     verdicts = {"G-UX-9-A": "PASS" if a else "FAIL", "G-UX-9-B": "PASS" if b else "FAIL",
-                "G-UX-9-C": "PASS" if c else "FAIL"}
-    return {"schema": "holoscope.gate/1", "gate": "G-UX-9", "verdicts": verdicts, "states": states,
+                "G-UX-9-C": "PASS" if c else "FAIL",
+                "G-UX-10-gravity": "PASS" if all(v["pass"] for v in g10.values()) else "FAIL"}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-9/10", "verdicts": verdicts, "g10": g10, "states": states,
             "restart": {k: orient.get(k) for k in ("new_activity_creates", "new_camera_opens")},
             "settings_before": orient.get("settings_before"), "settings_after": orient.get("settings_after")}
 

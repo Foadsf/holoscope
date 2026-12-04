@@ -50,6 +50,7 @@ public final class GalleryActivity extends Activity {
     private List<File> files = new ArrayList<>();
     private FrameLayout root;
     private View viewer;
+    private OrientationFollower orientation;
 
     /** Captures in a folder, newest first. */
     public static List<File> captures(File dir) {
@@ -84,6 +85,8 @@ public final class GalleryActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        orientation = new OrientationFollower(this);
+        orientation.restore();
         root = new FrameLayout(this);
         root.setBackgroundColor(Style.BG);
         LinearLayout col = new LinearLayout(this);
@@ -136,6 +139,18 @@ public final class GalleryActivity extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        orientation.start();
+    }
+
+    @Override
+    protected void onPause() {
+        orientation.stop();
+        super.onPause();
     }
 
     @Override

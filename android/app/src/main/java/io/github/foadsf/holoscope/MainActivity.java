@@ -39,6 +39,7 @@ import io.github.foadsf.holoscope.ui.Haptics;
 import io.github.foadsf.holoscope.ui.ImageGeometry;
 import io.github.foadsf.holoscope.ui.MicroscopeScreen;
 import io.github.foadsf.holoscope.ui.Mode;
+import io.github.foadsf.holoscope.ui.OrientationFollower;
 
 /**
  * The microscope activity: owns the camera, the preview renderer and the scripted actions; the screen itself
@@ -66,6 +67,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
+    private OrientationFollower orientation;
     private MicroscopeScreen screen;
     private ScaleBarView scaleBar;
     private File outDir;
@@ -80,9 +82,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // The manifest asks for fullSensor: the UI follows gravity whatever the system rotation lock says (a phone
-        // on a desk stand in landscape must not draw the UI sideways). The camera session survives a turn
-        // (configChanges); a crossfade hides the window relayout.
+        // The UI follows gravity whatever the system rotation lock says (a phone on a desk stand in landscape must
+        // not draw the UI sideways): OrientationFollower requests the orientation itself. The camera session
+        // survives a turn (configChanges); a crossfade hides the window relayout.
+        orientation = new OrientationFollower(this);
+        orientation.restore();
         WindowManager.LayoutParams wlp = getWindow().getAttributes();
         wlp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE;
         getWindow().setAttributes(wlp);
@@ -120,6 +124,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         super.onResume();
         resumed = true;
         gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
+        orientation.start();
         glView.onResume();
         watchDisplay(true);
         refreshGallery();
@@ -142,6 +147,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         cam.close();
         glView.onPause();
         gyro.stop();
+        orientation.stop();
         super.onPause();
     }
 
