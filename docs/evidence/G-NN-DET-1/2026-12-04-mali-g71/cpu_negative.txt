@@ -1,0 +1,5 @@
+  model 0 1x1 threads 1 tile 3: 1 mismatches
+{"test":"nn_cpu_determinism","runs":736,"mismatches":1}
+  CHECK failed at core/tests/test_nn.cpp:60: mismatches == 0
+test_nn: FAIL (1)
+exit=1

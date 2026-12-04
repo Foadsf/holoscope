@@ -1,0 +1,20 @@
+{
+ "gate": "G-NN-DET-1",
+ "threshold": {
+  "mismatches_max": 0,
+  "negative_control_mismatches": 1
+ },
+ "value": {
+  "vulkan_vs_cpu": {"device": "Mali-G71", "api": "1.0.97", "values": 6852402, "cases": 20, "mismatches": 0},
+  "vulkan_negative_control": {"mismatches": 1, "exit": 1},
+  "cpu_threads_1_2_4_8_and_tiles": {"runs": 736, "mismatches": 0},
+  "cpu_negative_control": {"mismatches": 1, "exit": 1}
+ },
+ "pass": true,
+ "commit": "8bc7c89",
+ "device": "SM-N950F (Android 13, API 33), Exynos 8895, Mali-G71, CPU runs pinned to the 4 big cores (taskset f0)",
+ "models": "the engine's 4 seeded test models (core/tests/nn_test_models.hpp): residual denoiser shape, mixed kernel sizes, saturating, 64 channels at the accumulator bound",
+ "truth": "CPU engine (core/src/nn_cpu.cpp) and its int64 reference, integer arithmetic",
+ "truth_uncertainty": "exact",
+ "not_covered": "shipped (trained) models: added with the models PR"
+}
