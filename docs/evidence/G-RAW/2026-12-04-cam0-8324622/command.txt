@@ -1,0 +1,8 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uraw1 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uraw2 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uraw3 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uraw4 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uraw5 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id unal1 --ei frames 8 --ez align false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id unal2 --ei frames 8 --ez align false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id uhdr1 --es ev -2,0,2 --ei copies 2 --ei exposure_us 5000 --ei iso 100 --ez torch true

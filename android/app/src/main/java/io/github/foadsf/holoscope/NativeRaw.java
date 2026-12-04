@@ -1,0 +1,41 @@
+package io.github.foadsf.holoscope;
+
+import java.nio.ByteBuffer;
+
+/**
+ * JNI entry points of the capture engine (android/app/src/main/cpp/jni_raw.cpp, core c_api_capture.h), in the same
+ * library as {@link Native}. DNG metadata travels as {@link DngPack}'s number and string arrays.
+ */
+final class NativeRaw {
+    static final boolean LOADED = Native.LOADED;  // loading Native loads the library
+
+    private NativeRaw() {
+    }
+
+    static native long burstNew(int w, int h, int white);
+
+    static native void burstFree(long b);
+
+    /** Copies a RAW16 plane (direct buffer, rows of rowStrideBytes) into the burst; returns its index or < 0. */
+    static native int burstAdd(long b, ByteBuffer plane, int rowStrideBytes, float[] black4, double exposureS, int iso);
+
+    static native int burstDrop(long b, int i);
+
+    /** out8: mean above black per CFA position (4), clipped fraction, mean, min, max. */
+    static native int burstFrameStats(long b, int i, double[] out8);
+
+    static native int burstFrameDng(long b, int i, String path, double[] num, String[] str);
+
+    static native int burstPtc(long b, int i, int j, int tile, double[] mean, double[] var);
+
+    static native int fitPtc(double[] mean, double[] var, int n, int bins, double[] out4);
+
+    static native int fitNoise(double[] iso, double[] slope, double[] intercept, double[] out3);
+
+    /** stats8: mean weight, rejected fraction, clipped samples, default noise, tiles x, tiles y, ms, 0. */
+    static native int burstMerge(long b, int slot, int[] idx, int refPos, double[] noise3, boolean align,
+                                 double[] stats8, int[] offsets);
+
+    static native int burstMergedDng(long b, int slot, String path, double[] num, String[] str, double scale,
+                                     double offset);
+}

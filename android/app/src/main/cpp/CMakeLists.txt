@@ -17,7 +17,7 @@ if(TARGET holoscope_vk)
   target_compile_options(holoscope_vk PRIVATE -O2)
 endif()
 
-add_library(holoscope_jni SHARED jni_bridge.cpp ${HSP_CORE_DIR}/src/c_api.cpp)
+add_library(holoscope_jni SHARED jni_bridge.cpp ${HSP_CORE_DIR}/src/c_api.cpp jni_raw.cpp ${HSP_CORE_DIR}/src/c_api_capture.cpp)
 target_include_directories(holoscope_jni PRIVATE ${HSP_CORE_DIR}/include)
 target_link_libraries(holoscope_jni PRIVATE holoscope_static android log EGL)
 if(TARGET holoscope_vk)

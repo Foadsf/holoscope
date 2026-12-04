@@ -1,0 +1,2 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id vhdr1 --es ev -2,0,2 --ei copies 2 --ei exposure_us 5000 --ei iso 100 --ez torch true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id vraw3 --ei frames 16 --ef focus_d 0 --ei exposure_us 30000 --ei iso 200 --es groups 0-7,8-15

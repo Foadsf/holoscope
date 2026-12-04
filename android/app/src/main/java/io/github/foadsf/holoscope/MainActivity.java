@@ -673,10 +673,49 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 runCalibrate(runId, it);
                 break;
             default:
+                if (capture.run(action, runId, it)) break;  // capture-engine actions (CaptureActions)
                 Report r = new Report(runId, action).status("failed").warn("unknown action");
                 writeReport(r, runId);
         }
     }
+
+    // Capture engine (hs-capture): headless actions raw_burst, noise_cal, ... reach the camera and the report here.
+    private final CaptureActions capture = new CaptureActions(new CaptureActions.Host() {
+        @Override
+        public CameraController cam() {
+            return cam;
+        }
+
+        @Override
+        public File outDir() {
+            return outDir;
+        }
+
+        @Override
+        public void begin(String runId, String action) {
+            MainActivity.this.begin(runId, action);
+        }
+
+        @Override
+        public Report report() {
+            return report;
+        }
+
+        @Override
+        public void finishRun(String status) {
+            MainActivity.this.finishRun(status);
+        }
+
+        @Override
+        public void setStatus(String s) {
+            MainActivity.this.setStatus(s);
+        }
+
+        @Override
+        public void ui(Runnable r) {
+            ui.post(r);
+        }
+    });
 
     private Report report;
     private String reportRun;

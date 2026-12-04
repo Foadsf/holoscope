@@ -95,6 +95,10 @@ final class CameraController {
     private final CameraManager cm;
     private final Listener listener;
     private final HandlerThread thread = new HandlerThread("camera");
+    /** Focus and exposure statistics of the analysis frames run here, not on the camera thread (36 ms per frame). */
+    private final HandlerThread analysisThread = new HandlerThread("analysis");
+    private final Handler analysisHandler;
+    private final Object analysisLock = new Object();
     final Handler handler;
     private final GyroRing gyro;
 
@@ -121,6 +125,13 @@ final class CameraController {
     private PhotoCallback pendingPhoto;
     private Photo pendingFrame;
 
+    // RAW mode (capture engine): the session is preview + analysis + full-size RAW16 instead of the full-size YUV.
+    private boolean rawMode;
+    private ImageReader rawReader;
+    private Runnable afterConfigure;
+    private RawBurstRun burstRun;
+    private Runnable primeCheck;
+
     private FocusSearchCallback searchCb;
     private float[] searchSteps;
     private double[] searchScores;
@@ -134,6 +145,8 @@ final class CameraController {
         this.gyro = gyro;
         thread.start();
         handler = new Handler(thread.getLooper());
+        analysisThread.start();
+        analysisHandler = new Handler(analysisThread.getLooper());
     }
 
     String cameraId() {
@@ -383,13 +396,24 @@ final class CameraController {
             Size a = pick(map.getOutputSizes(ImageFormat.YUV_420_888), aspect, 640 * 480);
             if (a != null) {
                 analysisReader = ImageReader.newInstance(a.getWidth(), a.getHeight(), ImageFormat.YUV_420_888, 3);
-                analysisReader.setOnImageAvailableListener(this::onAnalysis, handler);
+                analysisReader.setOnImageAvailableListener(this::onAnalysis, analysisHandler);
                 outs.add(analysisReader.getSurface());
             }
         }
         photoJpeg = level >= 1;
         Size ps = photoJpeg ? pick(map.getOutputSizes(ImageFormat.JPEG), aspect, Integer.MAX_VALUE)
                 : pick(map.getOutputSizes(ImageFormat.YUV_420_888), aspect, Integer.MAX_VALUE);
+        Size rs = rawMode && level == 0 ? rawSize() : null;
+        if (rs != null) {
+            // RAW mode: the RAW16 stream takes the full-size slot (preview + YUV analysis + RAW is guaranteed on
+            // RAW-capable devices; a fourth full-size YUV stream is not)
+            ps = null;
+            rawReader = ImageReader.newInstance(rs.getWidth(), rs.getHeight(), ImageFormat.RAW_SENSOR, 6);
+            rawReader.setOnImageAvailableListener(this::onRawImage, handler);
+            outs.add(rawReader.getSurface());
+        } else if (rawMode) {
+            notes.add("camera " + cameraId + ": RAW mode refused at stream set " + level);
+        }
         if (ps != null) {
             photoSize = ps;
             photoReader = ImageReader.newInstance(ps.getWidth(), ps.getHeight(),
@@ -409,12 +433,53 @@ final class CameraController {
                     session = s;
                     verifiedResults = 0;
                     verified = false;
+                    Runnable after = afterConfigure;
+                    afterConfigure = null;
+                    rawStreamOk = rawReader != null && Build.VERSION.SDK_INT < 23;
+                    rawPrepared = false;
+                    rawPrepareMs = Double.NaN;
+                    if (rawReader != null && Build.VERSION.SDK_INT >= 23) {
+                        // RAW buffers (24 MB each) allocated lazily cost sensor slots in the first burst: allocate
+                        // them now and run `after` once they are ready (5 s at most)
+                        rawPrepareNs = SystemClock.elapsedRealtimeNanos();
+                        try {
+                            s.prepare(rawReader.getSurface());
+                            rawAfterPrepare = after;
+                            final Runnable a0 = after;
+                            handler.postDelayed(() -> {
+                                if (g == gen && rawAfterPrepare == a0 && !rawPrepared) {
+                                    notes.add("camera " + cameraId + ": RAW prepare did not finish in 5 s");
+                                    rawAfterPrepare = null;
+                                    rawStreamOk = true;
+                                    applyControlsNow();
+                                    if (a0 != null) a0.run();
+                                }
+                            }, 5000);
+                            after = null;
+                        } catch (CameraAccessException | RuntimeException e) {
+                            notes.add("camera " + cameraId + ": RAW prepare failed: " + e.getMessage());
+                            rawStreamOk = true;
+                        }
+                    }
                     applyControlsNow();
+                    if (after != null) after.run();
                     final String id = cameraId;
                     handler.postDelayed(() -> {
                         if (!verified && g == gen && id.equals(cameraId))
                             fallback("camera " + id + ": no valid capture results", g, true);
                     }, 3000);
+                }
+
+                @Override
+                public void onSurfacePrepared(CameraCaptureSession s, Surface surface) {
+                    if (g != gen || rawReader == null || surface != rawReader.getSurface()) return;
+                    rawPrepared = true;
+                    rawPrepareMs = (SystemClock.elapsedRealtimeNanos() - rawPrepareNs) / 1e6;
+                    rawStreamOk = true;
+                    applyControlsNow();
+                    Runnable a = rawAfterPrepare;
+                    rawAfterPrepare = null;
+                    if (a != null) a.run();
                 }
 
                 @Override
@@ -504,11 +569,14 @@ final class CameraController {
     }
 
     private void applyControlsNow() {
-        if (session == null || device == null) return;
+        if (session == null || device == null || burstRun != null) return;  // a RAW burst owns the repeating request
         try {
             CaptureRequest.Builder b = baseRequest(CameraDevice.TEMPLATE_PREVIEW);
             b.addTarget(previewSurface);
             if (analysisReader != null) b.addTarget(analysisReader.getSurface());
+            // RAW mode streams RAW all the time (dropped until a burst wants it), so a burst starts with frames already
+            // flowing instead of a stream that has to start up
+            if (rawReader != null && rawStreamOk) b.addTarget(rawReader.getSurface());
             session.setRepeatingRequest(b.build(), repeatingCb, handler);
         } catch (CameraAccessException | RuntimeException e) {
             listener.onError("request: " + e.getMessage());
@@ -529,32 +597,59 @@ final class CameraController {
                     listener.onOpened(CameraController.this);
                 }
             }
+            Runnable pc = primeCheck;
+            if (pc != null) pc.run();
+            RawBurstRun run = burstRun;
+            if (run != null && !(r.getTag() instanceof Integer)) {  // a preview frame finishing while a burst runs
+                Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
+                if (ts != null) {
+                    // a uniform burst counts a preview frame whose result shows its settings (RAW streams in RAW mode)
+                    if (run.uniform && rawStreamOk) run.results.put(ts, res);
+                    else run.foreign.add(ts);
+                    matchBurst();
+                }
+            }
             listener.onResult(res);
         }
     };
 
+    /**
+     * Focus and exposure statistics of an analysis frame, on the analysis thread: at ~36 ms per frame on the camera
+     * thread they delayed capture results and RAW bursts. The lock keeps the reader from being closed while one of its
+     * images is read; the focus search steps on the camera thread with the results.
+     */
     private void onAnalysis(ImageReader r) {
-        Image img;
-        try {
-            img = r.acquireLatestImage();
-        } catch (IllegalStateException e) {
-            return;
+        final double fs, mean, clip;
+        synchronized (analysisLock) {
+            Image img;
+            try {
+                img = r.acquireLatestImage();
+            } catch (IllegalStateException e) {
+                return;
+            }
+            if (img == null) return;
+            try {
+                Image.Plane y = img.getPlanes()[0];
+                int w = img.getWidth(), h = img.getHeight(), stride = y.getRowStride();
+                ByteBuffer buf = y.getBuffer();
+                if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
+                fs = Native.focusScore(buf, w, h, stride, w * 3 / 8, h * 3 / 8, w * 5 / 8, h * 5 / 8);
+                double[] st = Native.lumaStats(buf, w, h, stride);
+                mean = st[0];
+                clip = st[1];
+            } catch (IllegalStateException e) {  // the reader closed under us
+                return;
+            } finally {
+                img.close();
+            }
         }
-        if (img == null) return;
-        try {
-            Image.Plane y = img.getPlanes()[0];
-            int w = img.getWidth(), h = img.getHeight(), stride = y.getRowStride();
-            ByteBuffer buf = y.getBuffer();
-            if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
-            lastFocusScore = Native.focusScore(buf, w, h, stride, w * 3 / 8, h * 3 / 8, w * 5 / 8, h * 5 / 8);
-            double[] st = Native.lumaStats(buf, w, h, stride);
-            lastMeanLuma = st[0];
-            lastClipped = st[1];
+        handler.post(() -> {
+            lastFocusScore = fs;
+            lastMeanLuma = mean;
+            lastClipped = clip;
             analysisFrames++;
             stepSearch();
-        } finally {
-            img.close();
-        }
+        });
     }
 
     /** Steps the lens through [lo, hi] diopters, scores the centre on each, fits the peak and parks the lens there. */
@@ -720,6 +815,424 @@ final class CameraController {
         return out;
     }
 
+    // ---------------------------------------------------------------- RAW bursts (capture engine)
+
+    /** One frame of a RAW burst: exposure, ISO, focus (NaN = keep the current focus control) and LED. */
+    static final class FrameSpec {
+        long exposureNs;
+        int iso;
+        float focusD = Float.NaN;
+        boolean torch;
+
+        FrameSpec(long exposureNs, int iso, float focusD, boolean torch) {
+            this.exposureNs = exposureNs;
+            this.iso = iso;
+            this.focusD = focusD;
+            this.torch = torch;
+        }
+
+        boolean sameAs(FrameSpec o) {
+            return exposureNs == o.exposureNs && iso == o.iso && torch == o.torch
+                    && (Float.isNaN(focusD) ? Float.isNaN(o.focusD) : focusD == o.focusD);
+        }
+    }
+
+    /** A capture result's settings, for reports: exposure, ISO, focus, lens state, flash. */
+    static String describe(TotalCaptureResult r) {
+        return "exposure " + r.get(CaptureResult.SENSOR_EXPOSURE_TIME) + " ns, iso " + r.get(CaptureResult.SENSOR_SENSITIVITY)
+                + ", focus " + r.get(CaptureResult.LENS_FOCUS_DISTANCE) + ", lens_state " + r.get(CaptureResult.LENS_STATE)
+                + ", flash " + r.get(CaptureResult.FLASH_MODE) + ", frame_duration " + r.get(CaptureResult.SENSOR_FRAME_DURATION);
+    }
+
+    /** Receives a RAW burst on the camera thread. onFrame must copy what it needs: the Image is closed after it. */
+    interface RawSink {
+        void onPrimed(boolean settled, String note);
+
+        void onFrame(int index, Image img, TotalCaptureResult res);
+
+        /** The frames delivered so far do not count any more (a gap or a stale frame): drop them. */
+        void onRestart(String why);
+
+        void onDone();
+
+        void onFailed(String why);
+    }
+
+    private static final class RawBurstRun {
+        RawSink sink;
+        List<FrameSpec> specs;
+        int n, delivered, warmup, restarts;
+        long lastTs, lastDurNs, firstBurstTs;  // firstBurstTs: the burst's first frame; older images are the preview's
+        boolean uniform;                        // every request the same: any frame showing the settings counts
+        String lastWarmup;                      // what a warm-up frame showed (why it did not count)
+        final java.util.HashSet<Long> foreign = new java.util.HashSet<>();  // timestamps of preview-request frames
+        final java.util.TreeMap<Long, Image> images = new java.util.TreeMap<>();
+        final java.util.TreeMap<Long, TotalCaptureResult> results = new java.util.TreeMap<>();
+    }
+
+    /** A burst starts over when two kept frames are further apart than this many frame durations. */
+    static final double RAW_GAP_FACTOR = 1.5;
+    static final int RAW_MAX_RESTARTS = 3;
+    /** RAW surface prepared (buffers allocated) and how long it took; the last burst's warm-up frames and restarts. */
+    volatile boolean rawPrepared;
+    volatile double rawPrepareMs = Double.NaN;
+    volatile int lastBurstWarmup, lastBurstRestarts;
+    private long rawPrepareNs;
+    private Runnable rawAfterPrepare;
+    private boolean rawStreamOk;  // the RAW surface may be targeted (prepared, or prepare unavailable)
+
+    /** Largest RAW_SENSOR output size, null without RAW. */
+    Size rawSize() {
+        if (chars == null) return null;
+        int[] caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+        if (!DeviceInfo.has(caps, CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_RAW)) return null;
+        StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        Size[] s = map == null ? null : map.getOutputSizes(ImageFormat.RAW_SENSOR);
+        return pick(s, 0, Integer.MAX_VALUE);
+    }
+
+    /** The stream configuration's minimum frame duration for RAW16 at rawSize() (0 if unknown). */
+    long rawMinFrameNs() {
+        Size s = rawSize();
+        StreamConfigurationMap map = chars == null ? null : chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        return s == null || map == null ? 0 : map.getOutputMinFrameDuration(ImageFormat.RAW_SENSOR, s);
+    }
+
+    boolean supportsRaw() {
+        return rawSize() != null && manualSensor();
+    }
+
+    /** True while the session has the RAW stream. */
+    boolean rawActive() {
+        return rawReader != null && session != null;
+    }
+
+    /** Reconfigures the session with (or without) the full-size RAW16 stream, then runs ready on the camera thread. */
+    void setRawMode(boolean on, Runnable ready) {
+        handler.post(() -> {
+            if (device == null) {
+                ready.run();
+                return;
+            }
+            if (on == rawMode && (!on || rawReader != null)) {
+                ready.run();
+                return;
+            }
+            rawMode = on;
+            afterConfigure = ready;
+            configure(0, gen);
+        });
+    }
+
+    /**
+     * Captures specs as one captureBurst of RAW16 frames (with the preview). First the repeating request is set to the
+     * first frame's exposure, ISO and focus, and the burst starts once the results show them with the lens stationary
+     * (or after 2.5 s, reported through onPrimed). Exposures are rounded as the live controls are (anti-flicker).
+     */
+    /** G-TIME-4 clock of the last burst (elapsedRealtimeNanos): the request ("shutter"), the repeating burst set,
+     *  and the last frame (image and result) received. */
+    volatile long burstShutterNs, burstSubmitNs, burstLastFrameNs;
+
+    private void setControlsTo(FrameSpec f) {
+        controls.aeAuto = false;
+        controls.exposureNs = f.exposureNs;
+        controls.iso = f.iso;
+        controls.torch = f.torch;
+        if (!Float.isNaN(f.focusD) && manualFocus()) {
+            controls.afAuto = false;
+            controls.focusDiopters = f.focusD;
+        }
+    }
+
+    /**
+     * The live view takes a burst's first settings (manual exposure, ISO, focus, torch) ahead of the burst, so the
+     * frames already in the pipeline when the shutter fires show them and count (a uniform burst).
+     */
+    void holdForBurst(FrameSpec f) {
+        handler.post(() -> {
+            setControlsTo(f);
+            applyControlsNow();
+        });
+    }
+
+    /** Live-view RAW images that mean the RAW stream is flowing (camera thread). */
+    static final int RAW_FLOWING = 3;
+    private Runnable rawFlowing;
+    private int rawLiveImages;
+
+    /**
+     * Runs r on the camera thread once the live view has delivered RAW_FLOWING RAW images in a row since this call (the
+     * RAW stream runs, so a burst starts with frames in flight), or after timeoutMs; at once without a RAW stream.
+     */
+    void whenRawFlowing(final Runnable r, long timeoutMs) {
+        handler.post(() -> {
+            if (rawReader == null || session == null) {
+                r.run();
+                return;
+            }
+            final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+            final Runnable go = () -> {
+                if (done.compareAndSet(false, true)) r.run();
+            };
+            rawLiveImages = 0;
+            rawFlowing = go;
+            handler.postDelayed(() -> {
+                if (rawFlowing == go) {
+                    rawFlowing = null;
+                    notes.add("camera " + cameraId + ": RAW stream not flowing after " + timeoutMs + " ms");
+                }
+                go.run();
+            }, timeoutMs);
+        });
+    }
+
+    void rawBurst(final List<FrameSpec> specs, final RawSink sink) {
+        burstShutterNs = SystemClock.elapsedRealtimeNanos();
+        burstSubmitNs = burstLastFrameNs = 0;
+        handler.post(() -> {
+            if (session == null || rawReader == null) {
+                sink.onFailed("RAW stream not configured");
+                return;
+            }
+            if (burstRun != null || specs.isEmpty()) {
+                sink.onFailed(specs.isEmpty() ? "empty burst" : "busy");
+                return;
+            }
+            setControlsTo(specs.get(0));
+            // No priming wait: the burst's requests replace the preview at once, and the frames already in flight count
+            // as soon as their results show the first request's settings with the lens stationary (matchBurst); the
+            // controls are set too so the live view holds the burst's settings afterwards.
+            submitBurst(specs, sink);
+        });
+    }
+
+    long appliedExposure(long ns) {
+        long e = antiFlicker(ns, controls.flickerHz);
+        Range<Long> er = exposureRange();
+        return er == null ? e : Math.max(er.getLower(), Math.min(er.getUpper(), e));
+    }
+
+    int appliedIso(int iso) {
+        Range<Integer> ir = isoRange();
+        return ir == null ? iso : Math.max(ir.getLower(), Math.min(ir.getUpper(), iso));
+    }
+
+    private void submitBurst(List<FrameSpec> specs, RawSink sink) {
+        if (session == null || rawReader == null) {
+            sink.onFailed("session lost before the burst");
+            return;
+        }
+        try {
+            long minFrame = rawMinFrameNs();
+            List<CaptureRequest> reqs = new ArrayList<>();
+            for (int k = 0; k < specs.size(); k++) {
+                FrameSpec f = specs.get(k);
+                CaptureRequest.Builder b = baseRequest(CameraDevice.TEMPLATE_PREVIEW);
+                long e = appliedExposure(f.exposureNs);
+                b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+                b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, e);
+                b.set(CaptureRequest.SENSOR_SENSITIVITY, appliedIso(f.iso));
+                b.set(CaptureRequest.SENSOR_FRAME_DURATION, Math.max(minFrame, e));
+                if (!Float.isNaN(f.focusD) && manualFocus()) {
+                    b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
+                    b.set(CaptureRequest.LENS_FOCUS_DISTANCE, Math.max(0f, Math.min(minFocusDiopters(), f.focusD)));
+                }
+                b.set(CaptureRequest.FLASH_MODE, f.torch && hasFlash() ? CaptureRequest.FLASH_MODE_TORCH
+                        : CaptureRequest.FLASH_MODE_OFF);
+                b.addTarget(rawReader.getSurface());
+                b.addTarget(previewSurface);
+                b.setTag(k);
+                reqs.add(b.build());
+            }
+            RawBurstRun run = new RawBurstRun();
+            run.sink = sink;
+            run.specs = specs;
+            run.uniform = true;
+            for (FrameSpec f : specs) run.uniform &= f.sameAs(specs.get(0));
+            run.n = reqs.size();
+            burstRun = run;
+            // A repeating burst, not captureBurst: on the SM-N950F a captureBurst taking over from the preview
+            // request skipped sensor slots. The requests repeat until n consecutive frames are in (matchBurst).
+            burstSubmitNs = SystemClock.elapsedRealtimeNanos();
+            session.setRepeatingBurst(reqs, new CameraCaptureSession.CaptureCallback() {
+                @Override
+                public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
+                    repeatingCb.onCaptureCompleted(s, r, res);  // live readouts carry on
+                    if (burstRun != run) return;
+                    Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
+                    if (ts != null) {
+                        if (!run.uniform && (run.firstBurstTs == 0 || ts < run.firstBurstTs)) run.firstBurstTs = ts;
+                        run.results.put(ts, res);
+                    }
+                    matchBurst();
+                }
+
+                @Override
+                public void onCaptureFailed(CameraCaptureSession s, CaptureRequest r, CaptureFailure f) {
+                    if (burstRun == run) restartBurst(run, "frame " + r.getTag() + " failed (reason " + f.getReason() + ")");
+                }
+
+                @Override
+                public void onCaptureBufferLost(CameraCaptureSession s, CaptureRequest r, Surface t, long frame) {
+                    if (burstRun == run && t == rawReader.getSurface()) restartBurst(run, "RAW buffer lost, frame " + r.getTag());
+                }
+            }, handler);
+            long budgetMs = 4000 + (RAW_MAX_RESTARTS + 2) * specs.size()
+                    * Math.max(100, Math.max(minFrame, appliedExposure(specs.get(0).exposureNs)) / 500_000);
+            handler.postDelayed(() -> {
+                if (burstRun == run) failBurst("timeout: " + run.delivered + " of " + run.n + " frames, " + run.warmup
+                        + " warm-up frames" + (run.lastWarmup == null ? "" : ", the last showed " + run.lastWarmup));
+            }, budgetMs);
+        } catch (CameraAccessException | RuntimeException e) {
+            burstRun = null;
+            applyControlsNow();
+            sink.onFailed("burst: " + e.getMessage());
+        }
+    }
+
+    /** True when a result shows the request's exposure (1 % or 20 us), ISO and, for a manual focus, its focus. */
+    private boolean resultMatches(TotalCaptureResult res, FrameSpec f) {
+        Long e = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Integer s = res.get(CaptureResult.SENSOR_SENSITIVITY);
+        Float fd = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        long want = appliedExposure(f.exposureNs);
+        boolean focusOk = Float.isNaN(f.focusD) || !manualFocus()
+                || (fd != null && Math.abs(fd - Math.max(0f, Math.min(minFocusDiopters(), f.focusD))) <= 0.05f);
+        Integer ls = res.get(CaptureResult.LENS_STATE);
+        return e != null && Math.abs(e - want) <= Math.max(want / 100, 20_000) && s != null && s == appliedIso(f.iso)
+                && focusOk && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
+    }
+
+    private void restartBurst(RawBurstRun run, String why) {
+        if (burstRun != run) return;
+        if (++run.restarts > RAW_MAX_RESTARTS) {
+            failBurst("gave up after " + RAW_MAX_RESTARTS + " restarts: " + why);
+            return;
+        }
+        if (run.delivered > 0) run.sink.onRestart(why);
+        run.delivered = 0;
+        run.lastTs = 0;
+    }
+
+    private void onRawImage(ImageReader r) {
+        Image img;
+        try {
+            img = r.acquireNextImage();
+        } catch (IllegalStateException e) {
+            return;
+        }
+        if (img == null) return;
+        if (burstRun == null) {
+            img.close();
+            Runnable w = rawFlowing;
+            if (w != null && ++rawLiveImages >= RAW_FLOWING) {
+                rawFlowing = null;
+                w.run();
+            }
+            return;
+        }
+        burstRun.images.put(img.getTimestamp(), img);
+        matchBurst();
+    }
+
+    /**
+     * Pairs RAW images with the burst's results in timestamp order. Frames before the first one whose result shows
+     * request 0's settings are warm-up and closed; after that, frame k must be request k with its settings applied and
+     * follow the previous one within RAW_GAP_FACTOR frame durations, or the burst starts over (RAW_MAX_RESTARTS).
+     */
+    private void matchBurst() {
+        RawBurstRun run = burstRun;
+        if (run == null) return;
+        // RAW images of the preview request (RAW mode streams RAW all the time) are not the burst's
+        java.util.Iterator<java.util.Map.Entry<Long, Image>> ii = run.images.entrySet().iterator();
+        while (ii.hasNext()) {
+            java.util.Map.Entry<Long, Image> e = ii.next();
+            if (run.foreign.remove(e.getKey()) || (run.firstBurstTs != 0 && e.getKey() < run.firstBurstTs)) {
+                e.getValue().close();
+                ii.remove();
+            }
+        }
+        while (!run.results.isEmpty() && burstRun == run) {
+            java.util.Map.Entry<Long, TotalCaptureResult> e = run.results.firstEntry();
+            long ts = e.getKey();
+            Image img = run.images.remove(ts);
+            if (img == null) {
+                if (!run.images.isEmpty() && run.images.lastKey() > ts) {  // a newer image is here: this one is lost
+                    run.results.pollFirstEntry();
+                    if (run.delivered > 0) restartBurst(run, "RAW image of a frame lost");
+                    continue;
+                }
+                break;
+            }
+            run.results.pollFirstEntry();
+            TotalCaptureResult res = e.getValue();
+            Object tag = res.getRequest().getTag();
+            // A uniform burst takes any frame showing its settings, a preview frame in flight included; a bracket
+            // takes its own requests in order (k is the request's index, -1 for a preview frame).
+            int k = tag instanceof Integer ? (Integer) tag : -1;
+            if (run.uniform) k = run.delivered;
+            if (run.delivered > 0) {
+                // consecutive frames only for a uniform burst: changing the exposure between frames stretches a
+                // frame's slot on some sensors, which a bracket does not need to avoid
+                boolean gap = run.uniform && ts - run.lastTs > RAW_GAP_FACTOR * Math.max(1, run.lastDurNs);
+                boolean stale = k < 0 || k >= run.specs.size() || !resultMatches(res, run.specs.get(k));
+                if (k != run.delivered || gap || stale) {
+                    restartBurst(run, gap ? "gap of " + (ts - run.lastTs) / 1_000_000 + " ms before frame " + k
+                            : k != run.delivered ? "frame " + k + " out of order"
+                            : "frame " + k + " settings not applied (" + describe(res) + ")");
+                    if (burstRun != run) {
+                        img.close();
+                        return;
+                    }
+                    if (run.uniform) k = 0;
+                }
+            }
+            if (run.delivered == 0 && (k != 0 || !resultMatches(res, run.specs.get(0)))) {
+                run.warmup++;
+                if (run.warmup == 1 || run.warmup % 30 == 0) run.lastWarmup = describe(res);
+                img.close();
+                continue;
+            }
+            try {
+                run.sink.onFrame(k, img, res);
+            } catch (RuntimeException ex) {
+                img.close();
+                failBurst("frame handler: " + ex);
+                return;
+            }
+            img.close();
+            run.delivered++;
+            run.lastTs = ts;
+            Long d = res.get(CaptureResult.SENSOR_FRAME_DURATION);
+            run.lastDurNs = d == null ? rawMinFrameNs() : d;
+            if (run.delivered >= run.n) {
+                burstLastFrameNs = SystemClock.elapsedRealtimeNanos();
+                endBurst(run);
+                run.sink.onPrimed(true, run.warmup + " warm-up frames, " + run.restarts + " restarts"
+                        + (run.uniform ? "" : " (bracket)") + (run.lastWarmup == null ? "" : "; a warm-up frame showed " + run.lastWarmup));
+                run.sink.onDone();
+                return;
+            }
+        }
+    }
+
+    /** The burst is over: the preview request takes the stream back. */
+    private void endBurst(RawBurstRun run) {
+        burstRun = null;
+        lastBurstWarmup = run.warmup;
+        lastBurstRestarts = run.restarts;
+        for (Image i : run.images.values()) i.close();
+        run.images.clear();
+        applyControlsNow();
+    }
+
+    private void failBurst(String why) {
+        RawBurstRun run = burstRun;
+        if (run == null) return;
+        endBurst(run);
+        run.sink.onFailed(why);
+    }
+
     /** The FrameV1 header for a frame of this size from its capture result. */
     FrameHeader header(TotalCaptureResult res, int w, int h, int pixelFormat) {
         FrameHeader f = new FrameHeader();
@@ -791,13 +1304,21 @@ final class CameraController {
             session = null;
         }
         if (analysisReader != null) {
-            analysisReader.close();
+            synchronized (analysisLock) {  // not while the analysis thread reads one of its images
+                analysisReader.close();
+            }
             analysisReader = null;
         }
         if (photoReader != null) {
             photoReader.close();
             photoReader = null;
         }
+        if (rawReader != null) {
+            rawReader.close();
+            rawReader = null;
+        }
+        if (burstRun != null) failBurst("session closed");
+        primeCheck = null;
     }
 
     private void closeDevice() {
@@ -825,6 +1346,7 @@ final class CameraController {
     void shutdown() {
         close();
         handler.post(thread::quitSafely);
+        analysisThread.quitSafely();
     }
 
     static String describe(Size s) {
