@@ -670,11 +670,6 @@ final class CameraController {
         return gyro == null ? null : gyro.window(t0, t1, 0);
     }
 
-    int sensorOrientation() {
-        Integer o = chars == null ? null : chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
-        return o == null ? 90 : o;
-    }
-
     /**
      * Predicted blur of a frame from its result: the gyro path over the exposure of its middle row (start = sensor
      * timestamp + skew / 2 + gyroOffsetNs). Null when the gyro does not cover that window (yet).
