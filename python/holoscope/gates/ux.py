@@ -490,7 +490,7 @@ def judge_g11(run: Path) -> dict[str, Any]:
     expect: dict[str, int | None] = {f"pin{p}-{lk}": p for p in ORIENT_ROTATIONS for lk in ("lockon", "lockoff")}
     expect.update({"lock3": 270, "lock1": 90, "persist-pin90": 90})
     grav_prev = 0
-    m = re.search(r"rot=(\d+)", (log["states"].get("gravity-auto-lockoff") or {}).get("orient") or "")
+    m = re.search(r"\b(?:gravity_)?rot=(\d+)", (log["states"].get("gravity-auto-lockoff") or {}).get("orient") or "")
     if m:
         grav_prev = int(m.group(1))
     want_g, gdetail = _gravity_expect((log["states"].get("gravity-auto-lockoff") or {}).get("orient"), grav_prev)

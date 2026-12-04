@@ -168,8 +168,11 @@ public final class OrientationFollower implements SensorEventListener {
         long now = SystemClock.uptimeMillis();
         if (now - lastLogMs > 1000) {
             lastLogMs = now;
-            Log.i("holoscope.ui", String.format(Locale.US, "orient g=%.2f,%.2f,%.2f angle=%.1f rot=%d source=%s",
-                    g[0], g[1], g[2], angleDeg(g[0], g[1]), current, source));
+            // gravity_rot is what gravity alone would choose; display_rot is what the screen shows now (the pin or
+            // the system lock may differ from gravity).
+            Log.i("holoscope.ui", String.format(Locale.US,
+                    "orient g=%.2f,%.2f,%.2f angle=%.1f gravity_rot=%d display_rot=%d source=%s",
+                    g[0], g[1], g[2], angleDeg(g[0], g[1]), current, displayDeg(), source));
         }
         if (next == current) {
             candidate = -1;
@@ -222,6 +225,11 @@ public final class OrientationFollower implements SensorEventListener {
             case 270: return ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
             default: return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
         }
+    }
+
+    private int displayDeg() {
+        //noinspection deprecation
+        return activity.getWindowManager().getDefaultDisplay().getRotation() * 90;
     }
 
     private boolean naturalLandscape() {
