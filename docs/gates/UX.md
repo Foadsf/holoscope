@@ -104,10 +104,14 @@ After the states, the gallery and that photo's full-screen view are captured in 
 - Gallery grid: the photo's cell, inner 80 %, is compared with the matching central region of the preview, with the same correlation rule.
 - Full-screen view: the central square spanning half the screen width is compared with the central square spanning half the preview image width, with the same rule.
 
+- Full-screen view against the grid, added 2026-12-04 after run4 and before its own first evaluation. This check establishes orientation only. The full-screen clause above stays as written and is judged as written. Both views render the same photo file under the same light, so lighting cannot separate them.
+  - Compared: the full-screen view's central square, of side S × (screen width ÷ cell width), against the grid cell's central square of side S = 80 % of the cell's shorter side. That is the same part of the photo at the same scale (both fit the photo's width).
+  - In all four quarter turns, the zero turn must correlate best, at NCC ≥ 0.70 and with a margin of at least 0.3 over each of 90, 180 and 270°.
+
 Negative controls, both of which must fail:
 
 - the layout check, applied to run3 of G-UX-11 (the build whose layout rotates);
-- the thumbnail, gallery and full-screen checks, with each crop turned a further 90°.
+- the thumbnail, gallery, full-screen and full-screen-against-grid checks, with each crop turned a further 90°.
 
 Every system setting changed is read first and restored afterwards, and the run log records both values. The screenshots are committed.
 
