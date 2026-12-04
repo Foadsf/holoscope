@@ -563,14 +563,60 @@ def judge_g11(run: Path) -> dict[str, Any]:
                                                                  "first_open")},
             "settings_before": log.get("settings_before"), "settings_after": log.get("settings_after")}
 
+
+WORLD_MAX_DEG = 5.0
+WORLD_MIN_NCC = 0.70
+
+
+def _square(x: np.ndarray) -> np.ndarray:
+    s = min(x.shape[:2])
+    y0, x0 = (x.shape[0] - s) // 2, (x.shape[1] - s) // 2
+    return x[y0:y0 + s, x0:x0 + s]
+
+
+def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90) -> dict[str, Any]:
+    """G-UX-11 world part. Transform: the card normal fitted from the photo's perspective (``holoscope.calib --pose``
+    output ``fit``) against gravity through the standard transform. Preview: the bench-state preview (bench.png and
+    bench.xml in ``run``) in phone coordinates against the photo turned clockwise by the sensor orientation; central
+    squares of the central 60 % are compared so all four quarter turns can be scored."""
+    f = json.loads(fit.read_text())
+    fi = f.get("fit", f)
+    ang = float(fi["normal_vs_gravity_deg"])
+    xml = (run / "bench.xml").read_text(encoding="utf-8")
+    nodes, _ = parse_dump(xml)
+    rot = dump_rotation(xml) or 0
+    shot = read_screencap(run / "bench.png")
+    crop = preview_crop(shot, nodes)
+    if crop is None:
+        raise SystemExit("bench.xml has no preview area")
+    prev = _square(to_phone(crop, rot))
+    ph = np.rot90(read_screencap(photo), k=-(sensor_orientation // 90) % 4)
+    h, w = ph.shape[:2]
+    ph = _square(ph[int(h * 0.2):int(h * 0.8), int(w * 0.2):int(w * 0.8)])
+    scores = {str(k * 90): ncc(np.rot90(prev, k=-k), ph) for k in range(4)}
+    best = max(scores, key=lambda k: scores[k])
+    verdicts = {"G-UX-11-world-transform": "PASS" if ang <= WORLD_MAX_DEG else "FAIL",
+                "G-UX-11-world-preview": "PASS" if best == "0" and scores["0"] >= WORLD_MIN_NCC else "FAIL"}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-11-world", "verdicts": verdicts,
+            "transform": {"normal_vs_gravity_deg": ang, "max_deg": WORLD_MAX_DEG,
+                          "gravity_down": fi.get("gravity_down"), "image_down": fi.get("image_down")},
+            "preview": {"window_rotation": rot, "ncc_by_extra_turn": scores, "best": best, "min_ncc": WORLD_MIN_NCC,
+                        "sensor_orientation": sensor_orientation}}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--orientation", action="store_true", help="judge G-UX-9/10 (an orientation run directory)")
     ap.add_argument("--g11", action="store_true", help="judge G-UX-11 (a g11 run directory)")
+    ap.add_argument("--world", nargs=2, type=Path, metavar=("PHOTO", "FIT"),
+                    help="judge the G-UX-11 world part: the gravity photo and its calib --pose output")
     a = ap.parse_args(argv)
-    res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)
+    if a.world:
+        res = judge_world(a.run, *a.world)
+    else:
+        res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)
     js = json.dumps(res, indent=1)
     if a.out:
         a.out.write_text(js + "\n")
