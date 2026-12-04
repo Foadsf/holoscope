@@ -121,6 +121,239 @@ def haptics(adb: Adb, out: Path) -> None:
     for k in ("shutter", "focus_lock_manual", "focus_lock_search"):
         print(f"  haptics {k}: {log[k]['delay_s']}")  # type: ignore[index]
 
+def sensor_rotation(adb: Adb) -> tuple[int | None, list[str]]:
+    """Rotation the platform's orientation sensor proposes (dumpsys window), with the lines it came from."""
+    out = adb.sh("dumpsys window", check=False)
+    lines = [ln.strip() for ln in out.splitlines()
+             if re.search(r"mLastSensorRotation|mProposedRotation|mCurrentRotation|mSensorRotation", ln)]
+    for pat in (r"mLastSensorRotation=(-?\d)", r"mProposedRotation=(-?\d)", r"mSensorRotation=(-?\d)"):
+        m = re.search(pat, out)
+        if m and int(m.group(1)) >= 0:
+            return int(m.group(1)) * 90, lines
+    return None, lines
+
+
+def phone_stamp(adb: Adb) -> str:
+    """Phone time in logcat -T format."""
+    return adb.sh("date '+%m-%d %H:%M:%S.000'")
+
+
+def last_line(adb: Adb, needle: str) -> str | None:
+    lines = [ln.strip() for ln in adb.sh("logcat -d -s holoscope.ui", check=False).splitlines() if needle in ln]
+    return lines[-1] if lines else None
+
+
+def orientation_run(adb: Adb, out: Path, bench_s: int) -> None:
+    """G-UX-9: real gravity with the lock on and off, then four forced rotations; settings restored in finally."""
+    before = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+              "user_rotation": adb.sh("settings get system user_rotation", check=False),
+              "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+    log: dict[str, object] = {"settings_before": before, "sensor_rotation": {}, "sensor_lines": {}, "scale_bar": {}}
+    print("  settings before:", before)
+    try:
+        # A: lock on (portrait), real gravity.
+        adb.sh("cmd window user-rotation lock 0")
+        adb.sh(f"am force-stop {PKG}")
+        log["persisted_before"] = adb.sh(f"run-as {PKG} cat shared_prefs/ui.xml", check=False)
+        t_start = phone_stamp(adb)
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        # Baseline for C only once the camera has opened for the first time (it can take > 10 s).
+        for _ in range(60):
+            if "opened" in adb.sh(f"logcat -d -s holoscope -T '{t_start}'", check=False):
+                break
+            time.sleep(1)
+        time.sleep(3)
+        t_base = phone_stamp(adb)
+        log["t_base"] = t_base
+        rot, lines = sensor_rotation(adb)
+        log["sensor_rotation"]["phys-lockon"], log["sensor_lines"]["phys-lockon"] = rot, lines  # type: ignore[index]
+        log.setdefault("orient_line", {})["phys-lockon"] = last_line(adb, "orient g=")  # type: ignore[index]
+        dump(adb, out, "phys-lockon")
+        if bench_s > 0:  # D: live rate in the stand's orientation, lock on
+            adb.sh(f"am start -n {PKG}/.MainActivity --es action live_bench --es run_id ux9-bench "
+                   f"--ei seconds {bench_s}")
+            time.sleep(bench_s + 6)
+            d = f"/sdcard/Android/data/{PKG}/files"
+            (out / "report_ux9-bench.json").write_bytes(adb.out(f"cat {d}/report_ux9-bench.json"))
+            (out / "live_ux9-bench.csv").write_bytes(adb.out(f"cat {d}/live_ux9-bench.csv"))
+        # A: lock off.
+        adb.sh("cmd window user-rotation free")
+        time.sleep(4)
+        rot, lines = sensor_rotation(adb)
+        log["sensor_rotation"]["phys-lockoff"], log["sensor_lines"]["phys-lockoff"] = rot, lines  # type: ignore[index]
+        log["orient_line"]["phys-lockoff"] = last_line(adb, "orient g=")  # type: ignore[index]
+        dump(adb, out, "phys-lockoff")
+        # B: four forced rotations.
+        adb.sh("cmd window fixed-to-user-rotation enabled")
+        for r in (0, 90, 180, 270):
+            adb.sh(f"cmd window user-rotation lock {r // 90}")
+            time.sleep(5)
+            dump(adb, out, f"rot-{r}")
+            # The app logs a line only when the drawn bar changes, so the latest line is the bar on screen now.
+            log["scale_bar"][f"rot-{r}"] = last_line(adb, "scale_bar")  # type: ignore[index]
+        # C: no activity recreate, no camera reopen since the app started.
+        ev = adb.sh(f"logcat -b events -d -T '{t_base}'", check=False)
+        log["new_activity_creates"] = sum(1 for ln in ev.splitlines() if "am_create_activity" in ln and PKG in ln)
+        app = adb.sh(f"logcat -d -s holoscope -T '{t_base}'", check=False)
+        log["new_camera_opens"] = sum(1 for ln in app.splitlines() if " opened " in ln or ln.rstrip().endswith("opened"))
+        log["opened_lines"] = [ln for ln in app.splitlines() if "opened" in ln]
+    finally:
+        fixed = before["fixed_to_user_rotation"].strip().lower()
+        adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
+               check=False)
+        # Put user_rotation back first, then free rotation if it was free: "free" alone leaves the last locked value.
+        adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
+        if before["accelerometer_rotation"].strip() == "1":
+            adb.sh("cmd window user-rotation free", check=False)
+        log["settings_after"] = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+                                 "user_rotation": adb.sh("settings get system user_rotation", check=False),
+                                 "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+        print("  settings after:", log["settings_after"])
+        (out / "orient.json").write_text(json.dumps(log, indent=1) + "\n")
+
+
+def opened_lines(adb: Adb) -> list[str]:
+    """The app's camera-open log lines in the whole buffer, oldest first."""
+    return [ln.strip() for ln in adb.sh("logcat -d -s holoscope", check=False).splitlines() if ": opened " in ln]
+
+
+def creates(adb: Adb) -> list[str]:
+    return [ln.strip() for ln in adb.sh("logcat -b events -d", check=False).splitlines()
+            if "am_create_activity" in ln and PKG in ln]
+
+
+class LogStream:
+    """`adb logcat` followed live into a file, so nothing is lost when the phone's ring buffer wraps."""
+
+    def __init__(self, adb: Adb, args: list[str], path: Path):
+        self.path = path
+        self.fh = open(path, "wb")
+        self.p = subprocess.Popen(adb.base + ["logcat", "-T", "1"] + args, stdout=self.fh,
+                                  stderr=subprocess.DEVNULL)
+
+    def lines(self) -> list[str]:
+        self.fh.flush()
+        return self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+    def last(self, needle: str) -> str | None:
+        hit = [ln.strip() for ln in self.lines() if needle in ln]
+        return hit[-1] if hit else None
+
+    def stop(self) -> None:
+        self.p.terminate()
+        try:
+            self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+        self.fh.close()
+
+
+def g11_run(adb: Adb, out: Path, bench_s: int) -> None:
+    """G-UX-11: pin states (lock on, lock off), Auto with gravity, Auto with the system lock (user_rotation 3 and 1),
+    persistence across a restart and a live bench; every setting restored in finally, the pin left on Auto."""
+    before = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+              "user_rotation": adb.sh("settings get system user_rotation", check=False),
+              "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+    log: dict[str, object] = {"settings_before": before, "states": {}}
+    states: dict[str, dict[str, object]] = log["states"]  # type: ignore[assignment]
+    print("  settings before:", before)
+    pin_desc = "Screen orientation"
+
+    app_log = LogStream(adb, ["-s", "holoscope:I", "holoscope.ui:I"], out / "logcat_app.txt")
+    ev_log = LogStream(adb, ["-b", "events"], out / "logcat_events.txt")
+
+    def shot(key: str) -> str:
+        time.sleep(3)
+        xml = dump(adb, out, key)
+        states[key] = {"scale_bar": app_log.last("scale_bar"), "orient": app_log.last("orient g="),
+                       "source": app_log.last("orient source=")}
+        return xml
+
+    def opens() -> list[str]:
+        return [ln.strip() for ln in app_log.lines() if ": opened " in ln]
+
+    def creates() -> list[str]:
+        return [ln.strip() for ln in ev_log.lines() if "am_create_activity" in ln and PKG in ln]
+
+    def tap_pin(xml: str) -> None:
+        tap_desc(adb, xml, pin_desc)
+
+    try:
+        log["persisted_before"] = adb.sh(f"run-as {PKG} cat shared_prefs/ui.xml", check=False)
+        adb.sh("cmd window user-rotation lock 0")
+        adb.sh(f"am force-stop {PKG}")
+        time.sleep(1)
+        n_open0 = len(opens())  # a stale line from before the restart may lead the stream
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        for _ in range(60):  # the first camera open can take more than 10 s
+            if len(opens()) > n_open0:
+                break
+            time.sleep(1)
+        time.sleep(2)
+        base_opens, base_creates = opens(), creates()
+        log["first_open"] = base_opens[n_open0:]
+        log["t_base"] = phone_stamp(adb)
+        xml = shot("auto-lock0")
+        for lock in ("lockon", "lockoff"):
+            if lock == "lockoff":
+                adb.sh("cmd window user-rotation free")
+                xml = shot("auto-lockoff-pre")
+            for p in (0, 90, 180, 270):
+                tap_pin(xml)
+                xml = shot(f"pin{p}-{lock}")
+            tap_pin(xml)  # back to Auto
+            if lock == "lockoff":
+                xml = shot("gravity-auto-lockoff")
+        for ur in (3, 1):
+            adb.sh(f"cmd window user-rotation lock {ur}")
+            xml = shot(f"lock{ur}")
+        if bench_s > 0:
+            adb.sh("cmd window user-rotation lock 3")
+            time.sleep(3)
+            adb.sh(f"am start -n {PKG}/.MainActivity --es action live_bench --es run_id ux11-bench "
+                   f"--ei seconds {bench_s}")
+            time.sleep(bench_s + 6)
+            d = f"/sdcard/Android/data/{PKG}/files"
+            (out / "report_ux11-bench.json").write_bytes(adb.out(f"cat {d}/report_ux11-bench.json"))
+            (out / "live_ux11-bench.csv").write_bytes(adb.out(f"cat {d}/live_ux11-bench.csv"))
+        now_opens, now_creates = opens(), creates()
+        log["opened_after_base"] = now_opens[len(base_opens):]
+        log["new_camera_opens"] = len(now_opens) - len(base_opens)
+        log["creates_after_base"] = now_creates[len(base_creates):]
+        log["new_activity_creates"] = len(now_creates) - len(base_creates)
+        # Persistence: pin 90, restart, first dump.
+        xml = (out / "lock1.xml").read_text(encoding="utf-8")
+        adb.sh("cmd window user-rotation lock 0")
+        xml = shot("auto-before-persist")
+        tap_pin(xml)
+        xml = shot("persist-pin0")
+        tap_pin(xml)
+        time.sleep(2)
+        adb.sh(f"am force-stop {PKG}")
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        time.sleep(4)
+        xml = shot("persist-pin90")
+        for _ in range(3):  # 180, 270, Auto
+            tap_pin(xml)
+            xml = shot("persist-cleanup")
+    finally:
+        app_log.stop()
+        ev_log.stop()
+        fixed = before["fixed_to_user_rotation"].strip().lower()
+        adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in fixed else 'disabled' if 'disabled' in fixed else 'default'}",
+               check=False)
+        # Put user_rotation back first, then free rotation if it was free: "free" alone leaves the last locked value.
+        adb.sh(f"cmd window user-rotation lock {before['user_rotation'].strip() or 0}", check=False)
+        if before["accelerometer_rotation"].strip() == "1":
+            adb.sh("cmd window user-rotation free", check=False)
+        log["persisted_after"] = adb.sh(f"run-as {PKG} cat shared_prefs/ui.xml", check=False)
+        log["settings_after"] = {"accelerometer_rotation": adb.sh("settings get system accelerometer_rotation", check=False),
+                                 "user_rotation": adb.sh("settings get system user_rotation", check=False),
+                                 "fixed_to_user_rotation": adb.sh("cmd window fixed-to-user-rotation", check=False)}
+        print("  settings after:", log["settings_after"])
+        (out / "g11.json").write_text(json.dumps(log, indent=1) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -129,6 +362,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--orientations", default="portrait,landscape")
     ap.add_argument("--haptics", action="store_true", help="G-UX-8: shutter tap and focus lock, read dumpsys vibrator")
     ap.add_argument("--gallery", action="store_true", help="screenshot of the gallery after the captures")
+    ap.add_argument("--orientation", action="store_true", help="G-UX-9 only: lock on/off and four forced rotations")
+    ap.add_argument("--bench-s", type=int, default=60, help="G-UX-9 D / G-UX-11 live bench length (0 = skip)")
+    ap.add_argument("--g11", action="store_true", help="G-UX-11: orientation pin, system lock and gravity")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -140,7 +376,16 @@ def main(argv: list[str] | None = None) -> int:
             "font_scale": adb.sh("settings get system font_scale", check=False),
             "haptic_feedback_enabled": adb.sh("settings get system haptic_feedback_enabled", check=False)}
     (a.out / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    if a.g11:
+        g11_run(adb, a.out, a.bench_s)
+        return 0
+    if a.orientation:
+        orientation_run(adb, a.out, a.bench_s)
+        return 0
+    fixed = adb.sh("cmd window fixed-to-user-rotation", check=False)
     try:
+        # The app turns itself from gravity; forcing the display rotation needs fixed-to-user-rotation.
+        adb.sh("cmd window fixed-to-user-rotation enabled", check=False)
         for o in a.orientations.split(","):
             print(f"== {o}")
             adb.sh(f"cmd window user-rotation lock {ROT[o]}")
@@ -171,6 +416,9 @@ def main(argv: list[str] | None = None) -> int:
                 dump(adb, a.out, "gallery_portrait")
                 adb.sh("input keyevent 4")
     finally:
+        f = fixed.strip().lower()
+        adb.sh(f"cmd window fixed-to-user-rotation {'enabled' if 'enabled' in f else 'disabled' if 'disabled' in f else 'default'}",
+               check=False)
         if accel.strip() == "1":
             adb.sh("cmd window user-rotation free", check=False)
         else:

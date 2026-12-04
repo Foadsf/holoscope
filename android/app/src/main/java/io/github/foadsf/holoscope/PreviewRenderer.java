@@ -60,7 +60,9 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
     private FloatBuffer quad;
     private int viewW, viewH;
     private volatile int camW = 4, camH = 3;   // preview buffer size, sensor orientation
-    private volatile int rotation = 90;         // degrees the buffer must turn to be upright on the display
+    private volatile int rotation = 90;         // degrees the raw buffer must turn to be upright on the display
+    private volatile int uvTurn = 0;            // what is left after the SurfaceTexture transform (MainActivity.textureTurn)
+    private volatile boolean logMatrix = true;
     volatile boolean peaking = true;
     volatile float peakThreshold = 0.12f;
     volatile boolean zebra = true;
@@ -92,10 +94,16 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         frameHandler = new Handler(frameThread.getLooper());
     }
 
-    void setBufferGeometry(int w, int h, int rotationDeg) {
+    /**
+     * @param rotationDeg clockwise turn of the raw buffer (photo pixels) to the display: sets the letterbox aspect
+     * @param uvTurnDeg   clockwise turn the quad still applies after the SurfaceTexture transform matrix
+     */
+    void setBufferGeometry(int w, int h, int rotationDeg, int uvTurnDeg) {
         camW = w;
         camH = h;
         rotation = rotationDeg;
+        uvTurn = uvTurnDeg;
+        logMatrix = true;
         view.post(this::fitSurfaceSize);
     }
 
@@ -185,6 +193,12 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         long drawNs = SystemClock.elapsedRealtimeNanos();
         st.updateTexImage();
         st.getTransformMatrix(texMatrix);
+        if (logMatrix) {
+            logMatrix = false;
+            Log.i("holoscope.gl", String.format(java.util.Locale.US,
+                    "tex_matrix %.2f %.2f %.2f %.2f rotation=%d uv_turn=%d", texMatrix[0], texMatrix[1], texMatrix[4],
+                    texMatrix[5], rotation, uvTurn));
+        }
         long sensorNs = st.getTimestamp();
         // Fit the upright buffer inside the view (letterbox), whole picture visible.
         boolean swap = rotation % 180 != 0;
@@ -195,7 +209,7 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         float[] d = {0, 0, 1, 0, 0, 1, 1, 1};  // display corners BL, BR, TL, TR (y up)
         for (int i = 0; i < 4; i++) {
             float x = d[2 * i], y = d[2 * i + 1];
-            float[] uv = bufferUv(x, y, rotation);
+            float[] uv = bufferUv(x, y, uvTurn);
             quad.put(x * 2 * sx - sx).put(y * 2 * sy - sy).put(uv[0]).put(uv[1]);
         }
         GLES20.glClearColor(0, 0, 0, 1);

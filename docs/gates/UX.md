@@ -35,6 +35,55 @@ Orientation is set with `adb shell cmd window user-rotation lock <0|1>` (the pho
 
 **G-UX-8, haptics.** A shutter tap and a focus lock (end of a focus search, or locking manual focus) each request haptic feedback. Measured on the phone with `adb shell dumpsys vibrator_manager`, which lists recent vibrations with their package: each action adds one entry for `io.github.foadsf.holoscope` within 2 s of the tap. Where the platform's touch-feedback setting is off the app follows it; the run records that setting.
 
+**G-UX-9, orientation follows the phone, not the system lock.** Added 2026-12-04 before its first evaluated run. The UI must read upright however the phone is placed, whether the system rotation lock is on or off, without restarting the camera session. The test phone stays on its stand and is never moved. All four parts must pass.
+
+- A, real gravity: with the system rotation lock on (`accelerometer_rotation` 0, `user_rotation` 0) and then off (`accelerometer_rotation` 1), the app is started in the `live` state. Its window rotation (the dump's `rotation` attribute) equals the rotation the platform's orientation sensor proposes, as read from `adb shell dumpsys window`. The `live` state passes G-UX-1, -2 and -7 and the G-UX-4 geometry checks. A screenshot of each case is committed.
+- B, four rotations: with `cmd window fixed-to-user-rotation enabled` and the user rotation set to 0, 90, 180 and 270° in turn, the platform draws the app as if the phone had been turned that way. In each rotation:
+  - G-UX-1, -2 and -7 and the geometry checks pass.
+  - Every single-line text node is wider than it is tall, so no text is drawn sideways.
+  - The central 60 % of the displayed preview (clear of the readouts and the scale bar), turned back into phone coordinates (the screenshot turned clockwise by the display rotation), matches the same crop at rotation 0 with a normalised cross-correlation of at least 0.90. Of the four quarter turns, that one must match best. Together these show the preview stays upright relative to the world.
+  - The field of view implied by the scale bar agrees with rotation 0 within 3 %. It is (bar length in µm ÷ bar length in px) × the displayed image's long side in px, from the line the app logs each time it draws a new bar (tag `holoscope.ui`). The µm/px readout agrees within 3 % as well.
+- C, no restart: across all of A and B, the event log shows no new `am_create_activity` for the app and the app logs no new camera `opened` line.
+- D, live rate: G-LIVE-1, judged as in G-UX-5, passes in a 60 s `live_bench` in the stand's orientation with the system rotation lock on.
+
+Every system setting changed for this gate is read first and restored afterwards; the run log records both values. Keeping the last orientation while the phone lies flat, and the hysteresis between orientations, are done by the platform's orientation listener, which this gate cannot exercise without moving the phone; they stay unmeasured.
+
+**G-UX-10, orientation from gravity.** Added 2026-12-04, after G-UX-9's first run and before G-UX-10's own first run. G-UX-9 stays as written and is reported as measured. That first run showed that part A's reference does not exist on the test stand: the platform's orientation sensor proposes no rotation (`mProposedRotation=-1`) because the phone is tilted too far towards flat for it. G-UX-10 judges the same property against gravity itself.
+
+- On the test phone in its stand, with the system rotation lock on and then off, the app logs its gravity reading (`orient g=gx,gy,gz`, tag `holoscope.ui`, about once a second). The judge takes the last reading before each dump and computes the in-plane angle `atan2(gx, gy)` and the in-plane fraction `hypot(gx, gy) / |g|`.
+  - If the fraction is at least 0.2 and the angle lies within 25° of a quarter turn, the dump's window rotation must equal that quarter turn (0, 90, 180 or 270°, with 90° meaning the phone's right edge is up).
+  - If the fraction is below 0.2, the phone is too flat to tell, and the window rotation must equal the rotation the app had before.
+  - Between those two cases the gate is undecided and fails.
+- The same `live` dumps pass G-UX-1, -2 and -7, the G-UX-4 geometry checks, and G-UX-9's no-sideways-text check. A screenshot of each is committed.
+- G-UX-9 parts B, C and D are run again on the same build and must pass.
+
+*G-UX-9 retired 2026-12-04, FAIL as measured, text and thresholds unchanged.* Part A has no reference on the test stand: the platform's orientation sensor proposes nothing at the stand's tilt (`mProposedRotation=-1`). Part B's forced rotation letterboxes an app that requests its own orientation instead of turning it. Evidence: `docs/evidence/G-UX/2026-12-04-orientation-g9/`. *G-UX-10 is kept as a component check of the gravity rule only*: on the stand gravity says portrait while the viewer sits at the phone's long side, which no sensor can see. G-UX-11 judges the user-facing behaviour.
+
+**G-UX-11, orientation: pin, then system lock, then gravity.** Added 2026-12-04 before its first run. The rule is:
+
+1. The in-app pin, if set, always wins.
+2. Otherwise, if the system rotation lock is on, the system's `user_rotation` applies, and gravity never overrides it.
+3. Otherwise gravity decides, as in G-UX-10, keeping the last orientation while flat.
+
+The phone stays on its stand, where gravity says portrait. Every system setting changed is read first and restored afterwards, and the run log records both values. The pin control is tapped through its content description.
+
+- Pin: the pin is cycled to 0, 90, 180 and 270° with the system lock on, then again with it off. In all eight states the window rotation (the dump's `rotation`) equals the pin, and the control shows its badge (`selected="true"`) with a description naming the angle.
+- System lock: with the pin on Auto and the lock on with `user_rotation` 3, and then 1, the window rotation is 270°, and then 90°.
+- Gravity: with the pin on Auto and the lock off, the window rotation follows G-UX-10's rule from the logged gravity.
+- Persistence: with the pin at 90°, the app is force-stopped and started again; its first dump shows rotation 90° and the badge.
+- In every state above, the `live` state passes G-UX-1, -2 and -7 and the G-UX-4 geometry checks, and no single-line text node is taller than it is wide.
+- The four pinned states with the lock on also have to pass two comparisons with pin 0:
+  - Preview: the central 60 % of the preview, turned clockwise by the window rotation into phone coordinates, correlates with pin 0's at ≥ 0.90, and that quarter turn matches best of the four.
+  - Scale: the scale bar's field of view and the µm/px readout agree with pin 0 within 3 %.
+- No restart: from the first camera open (the capture waits for it and records its time) through every state except the deliberate restart, the event log has no `am_create_activity` for the app and the app logs no new camera `opened` line.
+- Live rate: G-LIVE-1, judged as in G-UX-5, passes in a 60 s `live_bench` with the pin on Auto, the lock on and `user_rotation` 3 (the test bench's setting).
+- World, added 2026-12-04 after run2 and before this part's first run. Replaced twice before any run: first the desk-photo layout, then a check of the photo pipeline alone and of the viewer's seat. The live preview must be a window: what appears on the physical screen matches the scene below it in orientation, whatever the viewer's seat and whatever the UI rotation. The pin comparison above only shows that the states agree with each other, so this part judges the displayed image against gravity.
+  - Reference photo: a photo of the bench that records gravity (the scale work's capture, PR #4), fitted with `python -m holoscope.calib <photo> <truth> --pose`. That fit gives the card plane's normal in the photo's camera frame from the image's perspective alone. The photo's gravity, in the device frame, is recovered from its recorded camera-frame gravity through the documented transform (docs/MEASURE.md).
+  - Registration: in each of the eight pinned states (0, 90, 180 and 270°, lock on and off) and in the bench state (pin on Auto, lock on, `user_rotation` 3), the screenshot is turned into the device's natural frame by the window rotation. The central 60 % of the displayed preview is compared with the photo at the same scale, in all four quarter turns. The best turn must be unique, at NCC ≥ 0.70 with a margin of at least 0.2 over the next. It gives the turn φ from photo pixels to the glass.
+  - Window: the plane normal, carried from the photo's pixel axes onto the glass by φ (camera z is the device's −z), must be within 5° of the photo's gravity in device coordinates, sign included, in every state. On the stand gravity is tilted about 16° from the screen normal, so a display 90° off gives about 22–24° and a sign error about 32°. The scale work reported 1.6° between this photo's own normal and gravity before this part was written.
+  - Negative control: the same judge, given each screenshot turned a further 90°, must fail the window check.
+  - The live gravity logged by the app at each state is reported next to the photo's, so a moved bench shows up. The screenshots are committed.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

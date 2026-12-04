@@ -1,0 +1,170 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX-9/10",
+ "verdicts": {
+  "G-UX-9-A": "FAIL",
+  "G-UX-9-B": "FAIL",
+  "G-UX-9-C": "FAIL",
+  "G-UX-10-gravity": "FAIL"
+ },
+ "g10": {
+  "phys-lockon": {
+   "pass": false,
+   "why": "no dump or no gravity line"
+  },
+  "phys-lockoff": {
+   "pass": false,
+   "why": "no dump or no gravity line"
+  }
+ },
+ "states": {
+  "rot-0": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.7,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": null,
+   "fov_um": null,
+   "pass_layout": true,
+   "ncc": 1.0,
+   "ncc_by_extra_turn": {
+    "0": 1.0,
+    "90": NaN,
+    "180": -0.4189476256418092,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": false,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "rot-90": {
+   "window_rotation": 90,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.7,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:33:15.786 13142 13142 I holoscope.ui: scale_bar um=20000.0 px=260 image_long_px=1920 view=2192x1440",
+   "fov_um": 147692.3076923077,
+   "pass_layout": true,
+   "ncc": 0.9996515909553952,
+   "ncc_by_extra_turn": {
+    "0": 0.9996515909553952,
+    "90": NaN,
+    "180": -0.4194580278175316,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": false,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "rot-180": {
+   "window_rotation": 180,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.7,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:33:32.712 13142 13142 I holoscope.ui: scale_bar um=20000.0 px=260 image_long_px=1920 view=1440x2294",
+   "fov_um": 147692.3076923077,
+   "pass_layout": true,
+   "ncc": 0.9990521541327225,
+   "ncc_by_extra_turn": {
+    "0": 0.9990521541327225,
+    "90": NaN,
+    "180": -0.42183159541836607,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": false,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "rot-270": {
+   "window_rotation": 270,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.7,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:33:59.603 13142 13142 I holoscope.ui: scale_bar um=20000.0 px=260 image_long_px=1920 view=2192x1440",
+   "fov_um": 147692.3076923077,
+   "pass_layout": true,
+   "ncc": 0.9993932013632489,
+   "ncc_by_extra_turn": {
+    "0": 0.9993932013632489,
+    "90": NaN,
+    "180": -0.4215910033476779,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": false,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "phys-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 37.2,
+   "pass_layout_no_rot": true,
+   "sensor_rotation": null,
+   "rotation_ok": false,
+   "pass_layout": false,
+   "pass": false
+  },
+  "phys-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.7,
+   "pass_layout_no_rot": true,
+   "sensor_rotation": null,
+   "rotation_ok": false,
+   "pass_layout": false,
+   "pass": false
+  }
+ },
+ "restart": {
+  "new_activity_creates": 0,
+  "new_camera_opens": 1
+ },
+ "settings_before": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "settings_after": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ }
+}

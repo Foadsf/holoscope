@@ -1,0 +1,107 @@
+{
+ "settings_before": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "states": {
+  "auto-lock0": {
+   "scale_bar": "12-04 15:53:34.714 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:55:16.110 20807 20807 I holoscope.ui: orient g=0.68,3.19,9.25 angle=12.1 rot=0 source=SYSTEM_LOCK",
+   "source": "12-04 15:53:33.072 20807 20807 I holoscope.ui: orient source=SYSTEM_LOCK pin=-1 gravity_rot=0"
+  },
+  "pin0-lockon": {
+   "scale_bar": "12-04 15:53:34.714 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:55:29.370 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.2 rot=0 source=PIN",
+   "source": "12-04 15:55:17.647 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin90-lockon": {
+   "scale_bar": "12-04 15:55:31.811 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:55:43.678 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.2 rot=0 source=PIN",
+   "source": "12-04 15:55:17.647 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin180-lockon": {
+   "scale_bar": "12-04 15:55:44.793 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:55:56.988 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:55:17.647 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin270-lockon": {
+   "scale_bar": "12-04 15:55:57.892 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:56:09.296 20807 20807 I holoscope.ui: orient g=0.69,3.20,9.25 angle=12.2 rot=0 source=PIN",
+   "source": "12-04 15:55:17.647 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "auto-lockoff-pre": {
+   "scale_bar": "12-04 15:56:12.084 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:56:22.556 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.1 rot=0 source=GRAVITY",
+   "source": "12-04 15:56:11.861 20807 20807 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0"
+  },
+  "pin0-lockoff": {
+   "scale_bar": "12-04 15:56:12.084 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:56:35.815 20807 20807 I holoscope.ui: orient g=0.69,3.20,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:56:23.802 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin90-lockoff": {
+   "scale_bar": "12-04 15:56:37.069 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:56:50.125 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:56:23.802 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin180-lockoff": {
+   "scale_bar": "12-04 15:56:51.713 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:57:03.334 20807 20807 I holoscope.ui: orient g=0.68,3.20,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:56:23.802 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "pin270-lockoff": {
+   "scale_bar": "12-04 15:57:04.849 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:57:16.743 20807 20807 I holoscope.ui: orient g=0.69,3.20,9.24 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:56:23.802 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "gravity-auto-lockoff": {
+   "scale_bar": "12-04 15:57:17.762 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:57:29.002 20807 20807 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.1 rot=0 source=GRAVITY",
+   "source": "12-04 15:57:17.537 20807 20807 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0"
+  },
+  "lock3": {
+   "scale_bar": "12-04 15:57:30.837 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:57:41.361 20807 20807 I holoscope.ui: orient g=0.69,3.20,9.24 angle=12.2 rot=0 source=SYSTEM_LOCK",
+   "source": "12-04 15:57:30.627 20807 20807 I holoscope.ui: orient source=SYSTEM_LOCK pin=-1 gravity_rot=0"
+  },
+  "lock1": {
+   "scale_bar": "12-04 15:57:30.837 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=255 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:57:53.519 20807 20807 I holoscope.ui: orient g=0.68,3.20,9.24 angle=12.1 rot=0 source=SYSTEM_LOCK",
+   "source": "12-04 15:57:30.627 20807 20807 I holoscope.ui: orient source=SYSTEM_LOCK pin=-1 gravity_rot=0"
+  },
+  "auto-before-persist": {
+   "scale_bar": "12-04 15:59:05.227 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=257 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:59:17.732 20807 20807 I holoscope.ui: orient g=0.68,3.20,9.25 angle=12.1 rot=0 source=SYSTEM_LOCK",
+   "source": "12-04 15:57:30.627 20807 20807 I holoscope.ui: orient source=SYSTEM_LOCK pin=-1 gravity_rot=0"
+  },
+  "persist-pin0": {
+   "scale_bar": "12-04 15:59:05.227 20807 20807 I holoscope.ui: scale_bar um=20000.0 px=257 image_long_px=1920 view=1440x2294",
+   "orient": "12-04 15:59:31.141 20807 20807 I holoscope.ui: orient g=0.68,3.19,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:59:18.618 20807 20807 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0"
+  },
+  "persist-pin90": {
+   "scale_bar": "12-04 15:59:39.662 21965 21965 I holoscope.ui: scale_bar um=20000.0 px=266 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 15:59:53.177 21965 21965 I holoscope.ui: orient g=0.69,3.19,9.25 angle=12.1 rot=0 source=PIN",
+   "source": "12-04 15:59:38.418 21965 21965 I holoscope.ui: orient source=PIN pin=90 gravity_rot=0"
+  },
+  "persist-cleanup": {
+   "scale_bar": "12-04 16:00:09.018 21965 21965 I holoscope.ui: scale_bar um=20000.0 px=266 image_long_px=1920 view=2192x1440",
+   "orient": "12-04 16:00:34.205 21965 21965 I holoscope.ui: orient g=0.68,3.19,9.25 angle=12.1 rot=0 source=SYSTEM_LOCK",
+   "source": "12-04 16:00:22.289 21965 21965 I holoscope.ui: orient source=SYSTEM_LOCK pin=-1 gravity_rot=0"
+  }
+ },
+ "persisted_before": "",
+ "first_open": [],
+ "t_base": "12-04 15:55:04.000",
+ "opened_after_base": [],
+ "new_camera_opens": -4,
+ "creates_after_base": [],
+ "new_activity_creates": 0,
+ "persisted_after": "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <int name=\"pin_rotation\" value=\"-1\" />\n</map>",
+ "settings_after": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ }
+}

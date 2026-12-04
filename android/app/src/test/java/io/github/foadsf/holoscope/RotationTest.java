@@ -20,4 +20,18 @@ public class RotationTest {
         assertEquals(90, MainActivity.bufferRotation(270, true, 0));
         assertEquals(0, MainActivity.bufferRotation(270, true, 90));
     }
+
+    /**
+     * The SurfaceTexture matrix already holds the sensor turn, so the quad only undoes the display rotation; at the
+     * natural orientation it turns nothing (the old code turned 90° more, which put the picture 90° off on the glass).
+     */
+    @Test
+    public void quadTurnLeavesSensorTurnToTheTextureMatrix() {
+        int[] disp = {0, 90, 180, 270}, back = {0, 270, 180, 90};
+        for (int i = 0; i < 4; i++) {
+            assertEquals(back[i], MainActivity.textureTurn(90, false, disp[i]));
+            assertEquals(back[i], MainActivity.textureTurn(270, false, disp[i]));
+            assertEquals(back[i], MainActivity.textureTurn(270, true, disp[i]));
+        }
+    }
 }

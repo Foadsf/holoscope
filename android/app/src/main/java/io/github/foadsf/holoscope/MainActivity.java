@@ -39,6 +39,7 @@ import io.github.foadsf.holoscope.ui.Haptics;
 import io.github.foadsf.holoscope.ui.ImageGeometry;
 import io.github.foadsf.holoscope.ui.MicroscopeScreen;
 import io.github.foadsf.holoscope.ui.Mode;
+import io.github.foadsf.holoscope.ui.OrientationFollower;
 
 /**
  * The microscope activity: owns the camera, the preview renderer and the scripted actions; the screen itself
@@ -66,6 +67,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
+    private OrientationFollower orientation;
     private MicroscopeScreen screen;
     private ScaleBarView scaleBar;
     private File outDir;
@@ -80,6 +82,17 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // The UI follows gravity whatever the system rotation lock says (a phone on a desk stand in landscape must
+        // not draw the UI sideways): OrientationFollower requests the orientation itself. The camera session
+        // survives a turn (configChanges); a crossfade hides the window relayout.
+        orientation = new OrientationFollower(this);
+        orientation.setListener((source, pin) -> {
+            if (screen != null) screen.setOrientationPin(pin);
+        });
+        orientation.restore();
+        WindowManager.LayoutParams wlp = getWindow().getAttributes();
+        wlp.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE;
+        getWindow().setAttributes(wlp);
         // Usable over the lock screen (adb runs on a PIN-locked phone; the keyguard itself stays untouched).
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -114,6 +127,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         super.onResume();
         resumed = true;
         gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
+        orientation.start();
         glView.onResume();
         watchDisplay(true);
         refreshGallery();
@@ -136,6 +150,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         cam.close();
         glView.onPause();
         gyro.stop();
+        orientation.stop();
         super.onPause();
     }
 
@@ -216,6 +231,17 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 : (sensorOrientation - displayDeg + 360) % 360;
     }
 
+    /**
+     * The turn the preview quad must still apply. Camera2 already sets the preview stream's buffer transform from
+     * SENSOR_ORIENTATION (upright in the device's natural orientation), and SurfaceTexture.getTransformMatrix carries
+     * it, so only the display rotation remains. Applying the full bufferRotation on top turned the picture twice (an
+     * extra 90° on the glass; G-UX-11 world part).
+     */
+    static int textureTurn(int sensorOrientation, boolean front, int displayDeg) {
+        return (bufferRotation(sensorOrientation, front, displayDeg)
+                - bufferRotation(sensorOrientation, front, 0) + 360) % 360;
+    }
+
     private void applyRotation() {
         int deg = displayDegrees();
         boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
@@ -226,10 +252,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         CameraCharacteristics cc = cam.characteristics();
         Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
         Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
-        int rot = bufferRotation(orient == null ? 90 : orient,
-                facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT, deg);
+        int so = orient == null ? 90 : orient;
+        boolean front = facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT;
+        int rot = bufferRotation(so, front, deg);  // raw buffer (photo pixels) to the display
         int w = cam.previewSize().getWidth(), h = cam.previewSize().getHeight();
-        renderer.setBufferGeometry(w, h, rot);
+        renderer.setBufferGeometry(w, h, rot, textureTurn(so, front, deg));
         screen.setImageGeometry(w, h, rot);
     }
 
@@ -290,6 +317,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setScaleBar(scaleBar);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+        screen.setOrientationPin(orientation.pin());
         refreshButtons();
     }
 
@@ -363,7 +391,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
         ImageGeometry g = screen.geometry();
-        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true);
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true,
+                g == null ? Float.NaN : Math.max(g.width, g.height));
     }
 
     // ---------------------------------------------------------------- MicroscopeScreen.Listener
@@ -525,6 +554,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (mz <= 1.01f) return;
         cam.controls.zoom = cam.controls.zoom > 1.5f ? 1f : Math.min(2f, mz);
         cam.applyControls();
+    }
+
+    @Override
+    public void onCycleOrientation() {
+        screen.setOrientationPin(orientation.cyclePin());
     }
 
     @Override

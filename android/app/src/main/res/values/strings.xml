@@ -55,6 +55,12 @@
     <string name="drag_focus_hint">Drag up or down to focus</string>
     <string name="busy">Busy, try again in a moment</string>
 
+    <!-- Orientation pin -->
+    <string name="orient_auto">Auto</string>
+    <string name="orient_pinned">Pin %1$d°</string>
+    <string name="orient_auto_desc">Screen orientation: automatic. Tap to pin it</string>
+    <string name="orient_pinned_desc">Screen orientation pinned at %1$d degrees. Tap to change</string>
+
     <!-- Measure shell -->
     <string name="measure_handle_a">Measure start point</string>
     <string name="measure_handle_b">Measure end point</string>

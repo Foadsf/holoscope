@@ -57,6 +57,9 @@ public final class MicroscopeScreen extends FrameLayout {
         void onDoubleTapZoom();
 
         void onOpenGallery();
+
+        /** The orientation pin control: Auto → 0 → 90 → 180 → 270 → Auto. */
+        void onCycleOrientation();
     }
 
     private final Listener l;
@@ -77,6 +80,7 @@ public final class MicroscopeScreen extends FrameLayout {
     /** Docked strip + shutter row: portrait height (6 + 56 + 112 dp) and landscape width (96 + 112 dp). */
     private static final int DOCK_BOTTOM_DP = 174, DOCK_SIDE_DP = 208;
     private View scaleBar, preview, corner;
+    private final Chip rotate;
     private int cornerDp;
     private boolean landscape, sheetOpen, busy, cameraReady;
     private ImageGeometry geo;
@@ -147,6 +151,14 @@ public final class MicroscopeScreen extends FrameLayout {
         top.addView(status, slp);
         addView(top);
         hideStatus = () -> status.setVisibility(GONE);
+
+        // ---- orientation pin (top end of the image area): amber badge when pinned
+        rotate = new Chip(c, c.getString(R.string.orient_auto), false);
+        rotate.setMinimumWidth(Style.dp(c, Style.TOUCH_DP));
+        rotate.setPadding(Style.dp(c, 8), 0, Style.dp(c, 8), 0);
+        rotate.setOnClickListener(v -> l.onCycleOrientation());
+        setOrientationPin(OrientationFollower.AUTO);
+        addView(rotate, rotateParams());
 
         // ---- "not yet" card for modes that are not built
         notYet = new LinearLayout(c);
@@ -261,12 +273,32 @@ public final class MicroscopeScreen extends FrameLayout {
         Context c = getContext();
         LayoutParams lp = new LayoutParams(Style.dp(c, cornerDp), Style.dp(c, cornerDp), Gravity.TOP | Gravity.END);
         int m = Style.dp(c, 10);
+        lp.setMargins(m, m + Style.dp(c, Style.TOUCH_DP + 8), m + (landscape ? Style.dp(c, DOCK_SIDE_DP) : 0), m);
+        return lp;
+    }
+
+    private LayoutParams rotateParams() {
+        Context c = getContext();
+        LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, Style.dp(c, Style.TOUCH_DP), Gravity.TOP | Gravity.END);
+        int m = Style.dp(c, 10);
         lp.setMargins(m, m, m + (landscape ? Style.dp(c, DOCK_SIDE_DP) : 0), m);
         return lp;
     }
 
+    /** Shows the orientation pin: "Auto", or the pinned angle on an amber badge. */
+    public void setOrientationPin(int pin) {
+        Context c = getContext();
+        boolean pinned = pin != OrientationFollower.AUTO;
+        rotate.setText(pinned ? c.getString(R.string.orient_pinned, pin) : c.getString(R.string.orient_auto));
+        rotate.setDescName(pinned ? c.getString(R.string.orient_pinned_desc, pin)
+                : c.getString(R.string.orient_auto_desc));
+        rotate.setSelected(pinned);
+        rotate.setBadge(pinned);
+    }
+
     private void applyImageArea() {
         if (corner != null) corner.setLayoutParams(cornerParams());
+        if (rotate != null) rotate.setLayoutParams(rotateParams());
         for (View v : new View[]{preview, gestures, measure, scaleBar})
             if (v != null) v.setLayoutParams(imageAreaParams());
     }
@@ -324,8 +356,9 @@ public final class MicroscopeScreen extends FrameLayout {
         }
         // Readouts: wrap across the top in portrait, a narrow column at the left in landscape.
         LayoutParams tp = new LayoutParams(land ? Style.dp(c, 200) : -1, -2, Gravity.TOP | Gravity.START);
-        tp.setMargins(Style.dp(c, 10), Style.dp(c, 10),
-                Style.dp(c, 10) + (corner != null && !land ? Style.dp(c, cornerDp + 10) : 0), 0);
+        // keep clear of the pin control (and the corner indicator under it) at the top end
+        int clear = Style.dp(c, Math.max(Style.TOUCH_DP + 40, corner != null ? cornerDp + 10 : 0));
+        tp.setMargins(Style.dp(c, 10), Style.dp(c, 10), Style.dp(c, 10) + (land ? 0 : clear), 0);
         top.setLayoutParams(tp);
         applyImageArea();
         requestLayout();

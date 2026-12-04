@@ -1,0 +1,202 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX-11-world",
+ "extra_turn": 90,
+ "verdicts": {
+  "G-UX-11-world": "FAIL"
+ },
+ "photo_fit": {
+  "normal_vs_gravity_deg": 1.637567830726162,
+  "image_down": [
+   0.2781269970470589,
+   0.013530399853472727,
+   0.9604490105119535
+  ],
+  "gravity_down": [
+   0.27285079724308214,
+   0.04161023019497577,
+   0.961156090958662
+  ],
+  "gravity_device": [
+   -0.04161023019497577,
+   -0.27285079724308214,
+   -0.961156090958662
+  ]
+ },
+ "max_deg": 5.0,
+ "min_ncc": 0.7,
+ "min_margin": 0.2,
+ "states": {
+  "pin0-lockon": {
+   "window_rotation": 0,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10227866814184346,
+     "90": -0.3458848664620474,
+     "180": -0.14989830102574292,
+     "270": 0.8288356428809805
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6444125261154965,
+    "normal_vs_live_gravity_deg": 35.55387142079342
+   },
+   "pass": false
+  },
+  "pin0-lockoff": {
+   "window_rotation": 0,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10224302642057821,
+     "90": -0.34434296209102905,
+     "180": -0.15017689521538452,
+     "270": 0.8288129842603542
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6444125261154965,
+    "normal_vs_live_gravity_deg": 35.55387142079342
+   },
+   "pass": false
+  },
+  "pin90-lockon": {
+   "window_rotation": 90,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10239151077385793,
+     "90": -0.34600953867759005,
+     "180": -0.1503241208904939,
+     "270": 0.8289754884994721
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.2535405061671945,
+    "normal_vs_live_gravity_deg": 35.113209023483655
+   },
+   "pass": false
+  },
+  "pin90-lockoff": {
+   "window_rotation": 90,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10222299192908675,
+     "90": -0.3446648995511757,
+     "180": -0.15031391930581428,
+     "270": 0.8287887489453751
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.7194723181346436,
+    "normal_vs_live_gravity_deg": 35.615646088902736
+   },
+   "pass": false
+  },
+  "pin180-lockon": {
+   "window_rotation": 180,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10296555717892761,
+     "90": -0.34577105357836513,
+     "180": -0.1495848570014539,
+     "270": 0.8288630013816554
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6042433133944654,
+    "normal_vs_live_gravity_deg": 35.48697343202282
+   },
+   "pass": false
+  },
+  "pin180-lockoff": {
+   "window_rotation": 180,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10195284662589088,
+     "90": -0.34487574070366434,
+     "180": -0.15029543900473422,
+     "270": 0.8289306674452575
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6444125261154965,
+    "normal_vs_live_gravity_deg": 35.55387142079342
+   },
+   "pass": false
+  },
+  "pin270-lockon": {
+   "window_rotation": 270,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10303630125674196,
+     "90": -0.34370233327786465,
+     "180": -0.15231099462340225,
+     "270": 0.8287806415326365
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.7194723181346436,
+    "normal_vs_live_gravity_deg": 35.615646088902736
+   },
+   "pass": false
+  },
+  "pin270-lockoff": {
+   "window_rotation": 270,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10217624330350468,
+     "90": -0.34456897221584487,
+     "180": -0.15001693839530486,
+     "270": 0.8289193620111851
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6444125261154965,
+    "normal_vs_live_gravity_deg": 35.55387142079342
+   },
+   "pass": false
+  },
+  "lock3": {
+   "window_rotation": 270,
+   "registration": {
+    "phi": 270,
+    "ok": true,
+    "ncc": {
+     "0": -0.10261481951608818,
+     "90": -0.3444339948405312,
+     "180": -0.15034749349580048,
+     "270": 0.8289839288022746
+    }
+   },
+   "normal_vs_gravity_deg": 32.14640636218817,
+   "live": {
+    "photo_vs_live_gravity_deg": 3.6444125261154965,
+    "normal_vs_live_gravity_deg": 35.55387142079342
+   },
+   "pass": false
+  }
+ }
+}

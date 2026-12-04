@@ -1,0 +1,45 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-LIVE",
+ "display_time_source": "swap",
+ "stream_fps": 30.02420461303289,
+ "frame_period_ms": 33.306461,
+ "conditions": {
+  "duration_s": 60.118132803,
+  "duration_ok": true,
+  "preview": "1440x1080",
+  "preview_ok": true,
+  "preview_is_test_phone_size": false,
+  "peaking": true,
+  "present_supported": false,
+  "matched_fraction": 0.0,
+  "matched_ok": null
+ },
+ "blocked_by": [],
+ "G-LIVE-1": {
+  "displayed_fps_median": 30.11172594571446,
+  "threshold_fps": 29.123478474641903,
+  "interval_p95_ms": 36.839192,
+  "threshold_interval_ms": 39.9677532,
+  "verdict": "PASS"
+ },
+ "G-LIVE-2": {
+  "latency_median_ms": 97.836962,
+  "latency_p95_ms": 106.676192,
+  "threshold_median_ms": 70.0,
+  "threshold_p95_ms": 100.0,
+  "verdict": "FAIL"
+ },
+ "supplementary": {
+  "note": "last composition start: a lower bound of the present time; never used to pass",
+  "composition_interval_p95_ms": 33.524384,
+  "composition_latency_median_ms": 110.200116,
+  "composition_latency_p95_ms": 119.278115,
+  "draw_latency_median_ms": 90.757,
+  "swap_minus_draw_median_ms": 6.901808
+ },
+ "input": {
+  "csv": "live_ux11-bench.csv",
+  "report": "report_ux11-bench.json"
+ }
+}

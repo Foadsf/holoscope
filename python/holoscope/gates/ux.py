@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import struct
 import sys
@@ -301,12 +302,367 @@ def judge_dir(run: Path) -> dict[str, Any]:
             "states": states}
 
 
+# ---------------------------------------------------------------------------------------------------------- G-UX-9
+
+ORIENT_ROTATIONS = (0, 90, 180, 270)
+GESTURE_DESC = "Drag up or down to focus"
+NCC_MIN, FOV_TOL = 0.90, 0.03
+_SCALE_LOG = re.compile(r"scale_bar um=([\d.]+) px=([\d.]+) image_long_px=([\d.]+)")
+_UMPX = re.compile(r"([\d.]+) µm/px")
+_ORIENT_LOG = re.compile(r"orient g=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)")
+
+
+def dump_rotation(text: str) -> int | None:
+    m = re.search(r'<hierarchy[^>]*rotation="(\d)"', text)
+    return int(m.group(1)) * 90 if m else None
+
+
+def preview_crop(img: np.ndarray, nodes: list[Node], aspect: float = 4 / 3, frac: float = 0.6) -> np.ndarray | None:
+    """Central `frac` of the displayed preview: the image fitted (letterboxed) in the gesture layer's bounds."""
+    area = [n for n in nodes if n.desc.startswith(GESTURE_DESC)]
+    if not area:
+        return None
+    x0, y0, x1, y1 = area[0].bounds
+    w, h = x1 - x0, y1 - y0
+    iw, ih = (w, w / aspect) if w >= h else (h / aspect, h)
+    s = min(w / iw, h / ih)
+    iw, ih = iw * s, ih * s
+    cx, cy = x0 + w / 2, y0 + h / 2
+    return img[int(cy - ih * frac / 2):int(cy + ih * frac / 2), int(cx - iw * frac / 2):int(cx + iw * frac / 2)]
+
+
+def to_phone(img: np.ndarray, display_rot: int) -> np.ndarray:
+    """A screenshot (display coordinates) turned clockwise by the display rotation, i.e. into phone coordinates."""
+    return np.rot90(img, k=-(display_rot // 90) % 4)
+
+
+def ncc(a: np.ndarray, b: np.ndarray) -> float:
+    """Normalised cross-correlation of two crops, compared as 96 x 72 (or 72 x 96) grey images."""
+    def prep(x: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+        g = x.astype(np.float64) @ np.array([0.299, 0.587, 0.114]) if x.ndim == 3 else x.astype(np.float64)
+        # block-average resize without OpenCV
+        ys = np.linspace(0, g.shape[0], shape[0] + 1).astype(int)
+        xs = np.linspace(0, g.shape[1], shape[1] + 1).astype(int)
+        out = np.array([[g[ys[i]:max(ys[i + 1], ys[i] + 1), xs[j]:max(xs[j + 1], xs[j] + 1)].mean() for j in range(shape[1])]
+                        for i in range(shape[0])])
+        return out - out.mean()
+    if (a.shape[0] >= a.shape[1]) != (b.shape[0] >= b.shape[1]):
+        return float("nan")
+    shape = (96, 72) if a.shape[0] >= a.shape[1] else (72, 96)
+    pa, pb = prep(a, shape), prep(b, shape)
+    den = float(np.sqrt((pa * pa).sum() * (pb * pb).sum()))
+    return float((pa * pb).sum() / den) if den > 0 else float("nan")
+
+
+def judge_orientation(run: Path) -> dict[str, Any]:
+    """G-UX-9 from rot-<deg>.xml/.png (forced rotations), phys-lockon / phys-lockoff (real gravity) and orient.json."""
+    meta = json.loads((run / "meta.json").read_text())
+    orient = json.loads((run / "orient.json").read_text())
+    density = float(meta["density"])
+    states: dict[str, dict[str, Any]] = {}
+    crops: dict[int, np.ndarray] = {}
+    for key in [f"rot-{r}" for r in ORIENT_ROTATIONS] + ["phys-lockon", "phys-lockoff"]:
+        xml = run / f"{key}.xml"
+        if not xml.exists():
+            states[key] = {"missing": True, "pass": False}
+            continue
+        text = xml.read_text(encoding="utf-8")
+        nodes, screen = parse_dump(text)
+        png = xml.with_suffix(".png")
+        img = read_screencap(png) if png.exists() else None
+        st = judge_state(nodes, screen, density, img)
+        rot = dump_rotation(text)
+        tabs = mode_tabs(nodes, screen)
+        sideways = [n.text for n in nodes if n.text.strip() and "\n" not in n.text and n.h > n.w]
+        umpx = [float(m.group(1)) for n in nodes for m in [_UMPX.search(n.text)] if m]
+        res: dict[str, Any] = {
+            "window_rotation": rot, "small_targets": st["small_targets"], "unlabeled": st["unlabeled"],
+            "offscreen": st["offscreen"], "overlaps": st["overlaps"], "modes_on_screen": sum(1 for b in tabs.values() if b),
+            "sideways_text": sideways, "um_per_px_readout": umpx[0] if umpx else None,
+        }
+        ok = not (st["small_targets"] or st["unlabeled"] or st["offscreen"] or st["overlaps"] or sideways) \
+            and res["modes_on_screen"] == len(MODES)
+        res["pass_layout_no_rot"] = ok
+        if key.startswith("rot-"):
+            want = int(key[4:])
+            res["rotation_ok"] = rot == want
+            ok = ok and rot == want
+            if img is not None and rot is not None:
+                c = preview_crop(img, nodes)
+                if c is not None:
+                    crops[want] = to_phone(c, rot)
+            line = orient.get("scale_bar", {}).get(key)
+            m = _SCALE_LOG.search(line or "")
+            res["scale_bar_log"] = line
+            res["fov_um"] = float(m.group(1)) / float(m.group(2)) * float(m.group(3)) if m else None
+        else:
+            want = orient.get("sensor_rotation", {}).get(key)
+            res["sensor_rotation"] = want
+            res["rotation_ok"] = want is not None and rot == want
+            ok = ok and res["rotation_ok"]
+        res["pass_layout"] = ok
+        states[key] = res
+    # Preview upright (vs rotation 0) and field of view (vs rotation 0).
+    ref = crops.get(0)
+    fov0 = states.get("rot-0", {}).get("fov_um")
+    um0 = states.get("rot-0", {}).get("um_per_px_readout")
+    for r in ORIENT_ROTATIONS:
+        st = states[f"rot-{r}"]
+        if st.get("missing"):
+            continue
+        if ref is not None and r in crops:
+            # Candidates: the crop at this rotation turned by each extra quarter turn; the expected one is k = 0.
+            scores = {k * 90: ncc(np.rot90(crops[r], k=-k), ref) for k in range(4)}
+            best = max(scores, key=lambda k: -1 if scores[k] != scores[k] else scores[k])
+            st["ncc"] = scores[0]
+            st["ncc_by_extra_turn"] = scores
+            st["preview_ok"] = scores[0] >= NCC_MIN and best == 0
+        else:
+            st["preview_ok"] = False
+        fov = st.get("fov_um")
+        st["fov_ok"] = bool(fov and fov0 and abs(fov / fov0 - 1) <= FOV_TOL)
+        um = st.get("um_per_px_readout")
+        st["um_per_px_ok"] = bool(um and um0 and abs(um / um0 - 1) <= FOV_TOL)
+        st["pass"] = st["pass_layout"] and st["preview_ok"] and st["fov_ok"] and st["um_per_px_ok"]
+    for k in ("phys-lockon", "phys-lockoff"):
+        if not states[k].get("missing"):
+            states[k]["pass"] = states[k]["pass_layout"]
+    # G-UX-10: the window rotation against gravity as the app logged it before each physical dump.
+    persisted = re.search(r'name="device_rotation" value="(\d+)"', orient.get("persisted_before") or "")
+    prev = int(persisted.group(1)) if persisted else 0
+    g10 = {}
+    for k in ("phys-lockon", "phys-lockoff"):
+        st = states[k]
+        m = _ORIENT_LOG.search((orient.get("orient_line") or {}).get(k) or "")
+        if st.get("missing") or not m:
+            g10[k] = {"pass": False, "why": "no dump or no gravity line"}
+            continue
+        gx, gy, gz = (float(v) for v in m.groups())
+        n = math.sqrt(gx * gx + gy * gy + gz * gz)
+        frac = math.hypot(gx, gy) / n if n > 0 else 0.0
+        ang = (math.degrees(math.atan2(gx, gy)) + 360) % 360
+        q = int(round(ang / 90.0)) % 4 * 90
+        off = abs((ang - q + 540) % 360 - 180)
+        if frac < 0.2:
+            want: int | None = prev
+        elif off <= 25:
+            want = q
+        else:
+            want = None  # undecided band: fails
+        ok = want is not None and st["window_rotation"] == want and st["pass_layout_no_rot"]
+        g10[k] = {"gravity": [gx, gy, gz], "in_plane_fraction": frac, "angle_deg": ang, "expected_rotation": want,
+                  "window_rotation": st["window_rotation"], "layout_ok": st["pass_layout_no_rot"], "pass": ok}
+        prev = st["window_rotation"] if st["window_rotation"] is not None else prev
+    a = all(states[k].get("pass") for k in ("phys-lockon", "phys-lockoff"))
+    b = all(states[f"rot-{r}"].get("pass") for r in ORIENT_ROTATIONS)
+    c = orient.get("new_activity_creates") == 0 and orient.get("new_camera_opens") == 0
+    verdicts = {"G-UX-9-A": "PASS" if a else "FAIL", "G-UX-9-B": "PASS" if b else "FAIL",
+                "G-UX-9-C": "PASS" if c else "FAIL",
+                "G-UX-10-gravity": "PASS" if all(v["pass"] for v in g10.values()) else "FAIL"}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-9/10", "verdicts": verdicts, "g10": g10, "states": states,
+            "restart": {k: orient.get(k) for k in ("new_activity_creates", "new_camera_opens")},
+            "settings_before": orient.get("settings_before"), "settings_after": orient.get("settings_after")}
+
+# ---------------------------------------------------------------------------------------------------------- G-UX-11
+
+PIN_DESC = "Screen orientation"
+
+
+def _gravity_expect(line: str | None, prev: int) -> tuple[int | None, dict[str, Any]]:
+    """G-UX-10's rule for one logged gravity reading: (expected window rotation or None if undecided, details)."""
+    m = _ORIENT_LOG.search(line or "")
+    if not m:
+        return None, {"why": "no gravity line"}
+    gx, gy, gz = (float(v) for v in m.groups())
+    n = math.sqrt(gx * gx + gy * gy + gz * gz)
+    frac = math.hypot(gx, gy) / n if n > 0 else 0.0
+    ang = (math.degrees(math.atan2(gx, gy)) + 360) % 360
+    q = int(round(ang / 90.0)) % 4 * 90
+    off = abs((ang - q + 540) % 360 - 180)
+    want = prev if frac < 0.2 else q if off <= 25 else None
+    return want, {"gravity": [gx, gy, gz], "in_plane_fraction": frac, "angle_deg": ang}
+
+
+def judge_g11(run: Path) -> dict[str, Any]:
+    meta = json.loads((run / "meta.json").read_text())
+    log = json.loads((run / "g11.json").read_text())
+    density = float(meta["density"])
+    expect: dict[str, int | None] = {f"pin{p}-{lk}": p for p in ORIENT_ROTATIONS for lk in ("lockon", "lockoff")}
+    expect.update({"lock3": 270, "lock1": 90, "persist-pin90": 90})
+    grav_prev = 0
+    m = re.search(r"\b(?:gravity_)?rot=(\d+)", (log["states"].get("gravity-auto-lockoff") or {}).get("orient") or "")
+    if m:
+        grav_prev = int(m.group(1))
+    want_g, gdetail = _gravity_expect((log["states"].get("gravity-auto-lockoff") or {}).get("orient"), grav_prev)
+    expect["gravity-auto-lockoff"] = want_g
+    res: dict[str, dict[str, Any]] = {}
+    crops: dict[int, np.ndarray] = {}
+    for key, want in expect.items():
+        xml = run / f"{key}.xml"
+        if not xml.exists():
+            res[key] = {"missing": True, "pass": False}
+            continue
+        text = xml.read_text(encoding="utf-8")
+        nodes, screen = parse_dump(text)
+        png = xml.with_suffix(".png")
+        img = read_screencap(png) if png.exists() else None
+        st = judge_state(nodes, screen, density, img)
+        rot = dump_rotation(text)
+        sideways = [n.text for n in nodes if n.text.strip() and "\n" not in n.text and n.h > n.w]
+        tabs = sum(1 for b in mode_tabs(nodes, screen).values() if b)
+        pins = [n for n in nodes if n.interactive and n.desc.startswith(PIN_DESC)]
+        badge = None
+        if key.startswith("pin") or key.startswith("persist"):
+            badge = bool(pins) and pins[0].selected and f"{want} degrees" in pins[0].desc
+        umpx = [float(mm.group(1)) for n in nodes for mm in [_UMPX.search(n.text)] if mm]
+        sb = _SCALE_LOG.search((log["states"].get(key) or {}).get("scale_bar") or "")
+        r = {"expected_rotation": want, "window_rotation": rot, "rotation_ok": want is not None and rot == want,
+             "small_targets": st["small_targets"], "unlabeled": st["unlabeled"], "offscreen": st["offscreen"],
+             "overlaps": st["overlaps"], "low_contrast": st["low_contrast"], "sideways_text": sideways,
+             "modes_on_screen": tabs, "badge_ok": badge,
+             "um_per_px_readout": umpx[0] if umpx else None,
+             "fov_um": float(sb.group(1)) / float(sb.group(2)) * float(sb.group(3)) if sb else None}
+        r["layout_ok"] = not (st["small_targets"] or st["unlabeled"] or st["offscreen"] or st["overlaps"]
+                              or sideways) and tabs == len(MODES)
+        r["pass"] = r["rotation_ok"] and r["layout_ok"] and badge is not False
+        if key.endswith("-lockon") and img is not None and rot is not None:
+            c = preview_crop(img, nodes)
+            if c is not None:
+                crops[int(key[3:].split("-")[0])] = to_phone(c, rot)
+        res[key] = r
+    ref = crops.get(0)
+    r0 = res.get("pin0-lockon", {})
+    for p in ORIENT_ROTATIONS:
+        r = res.get(f"pin{p}-lockon", {})
+        if r.get("missing"):
+            continue
+        if ref is not None and p in crops:
+            scores = {k * 90: ncc(np.rot90(crops[p], k=-k), ref) for k in range(4)}
+            best = max(scores, key=lambda k: -1 if scores[k] != scores[k] else scores[k])
+            r["ncc_by_extra_turn"] = scores
+            r["preview_ok"] = scores[0] >= NCC_MIN and best == 0
+        else:
+            r["preview_ok"] = False
+        f0, f = r0.get("fov_um"), r.get("fov_um")
+        u0, u = r0.get("um_per_px_readout"), r.get("um_per_px_readout")
+        r["fov_ok"] = bool(f and f0 and abs(f / f0 - 1) <= FOV_TOL)
+        r["um_per_px_ok"] = bool(u and u0 and abs(u / u0 - 1) <= FOV_TOL)
+        r["pass"] = r["pass"] and r["preview_ok"] and r["fov_ok"] and r["um_per_px_ok"]
+    restart_ok = log.get("new_activity_creates") == 0 and log.get("new_camera_opens") == 0
+    v = {
+        "pin": all(res[k]["pass"] for k in res if k.startswith("pin")),
+        "system_lock": all(res[k]["pass"] for k in ("lock3", "lock1")),
+        "gravity": res["gravity-auto-lockoff"]["pass"],
+        "persistence": res["persist-pin90"]["pass"],
+        "no_restart": restart_ok,
+    }
+    verdicts = {f"G-UX-11-{k}": "PASS" if ok else "FAIL" for k, ok in v.items()}
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-11", "verdicts": verdicts, "gravity": gdetail,
+            "states": res, "restart": {k: log.get(k) for k in ("new_activity_creates", "new_camera_opens",
+                                                                 "opened_after_base", "creates_after_base",
+                                                                 "first_open")},
+            "settings_before": log.get("settings_before"), "settings_after": log.get("settings_after")}
+
+
+WORLD_MAX_DEG = 5.0
+WORLD_MIN_NCC = 0.70
+WORLD_MIN_MARGIN = 0.2
+WORLD_STATES = tuple(f"pin{p}-{lk}" for p in ORIENT_ROTATIONS for lk in ("lockon", "lockoff")) + ("lock3",)
+
+
+def _square(x: np.ndarray) -> np.ndarray:
+    s = min(x.shape[:2])
+    y0, x0 = (x.shape[0] - s) // 2, (x.shape[1] - s) // 2
+    return x[y0:y0 + s, x0:x0 + s]
+
+
+def _cw(v: tuple[float, float], deg: int) -> tuple[float, float]:
+    """A vector in image axes (x right, y down) after the image is turned clockwise by deg (a multiple of 90)."""
+    x, y = v
+    for _ in range((deg // 90) % 4):
+        x, y = -y, x
+    return x, y
+
+
+def to_device(v_cam: list[float], phi: int) -> np.ndarray:
+    """A camera-frame vector (x along photo pixels right, y down, z forward) in the device's natural frame (x right,
+    y up, z out of the screen), when the photo appears on the glass turned clockwise by phi."""
+    sx, sy = _cw((v_cam[0], v_cam[1]), phi)
+    return np.array([sx, -sy, -v_cam[2]], dtype=np.float64)
+
+
+def _angle(a: np.ndarray, b: np.ndarray) -> float:
+    c = float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def register(glass: np.ndarray, photo_sq: np.ndarray) -> dict[str, Any]:
+    """Turn phi (clockwise, degrees) that brings photo pixels onto the glass image: NCC per candidate."""
+    scores = {phi: ncc(glass, np.rot90(photo_sq, k=-(phi // 90))) for phi in ORIENT_ROTATIONS}
+    order = sorted(scores, key=lambda k: -scores[k] if scores[k] == scores[k] else 9)
+    best, second = order[0], order[1]
+    ok = scores[best] >= WORLD_MIN_NCC and scores[best] - scores[second] >= WORLD_MIN_MARGIN
+    return {"phi": best, "ok": ok, "ncc": {str(k): v for k, v in scores.items()}}
+
+
+def judge_world(run: Path, photo: Path, fit: Path, sensor_orientation: int = 90,
+                extra_turn: int = 0) -> dict[str, Any]:
+    """G-UX-11 world part: is the displayed preview a window onto the scene? For each state (screenshot + dump in
+    `run`) the preview, in the device's natural frame, is registered to the gravity photo; the photo's image-fitted
+    plane normal (`holoscope.calib --pose` output `fit`) is carried onto the glass by that turn and compared with the
+    photo's gravity in device coordinates. `extra_turn` turns every screenshot further (the negative control)."""
+    f = json.loads(fit.read_text())
+    fi = f.get("fit", f)
+    normal_cam = [float(v) for v in fi["image_down"]]
+    g_dev = to_device([float(v) for v in fi["gravity_down"]], sensor_orientation)  # the documented transform
+    ph = read_screencap(photo)
+    h, w = ph.shape[:2]
+    ph_sq = _square(ph[int(h * 0.2):int(h * 0.8), int(w * 0.2):int(w * 0.8)])
+    log = json.loads((run / "g11.json").read_text()) if (run / "g11.json").exists() else {}
+    states: dict[str, Any] = {}
+    for key in WORLD_STATES:
+        if not (run / f"{key}.png").exists():
+            continue
+        xml = (run / f"{key}.xml").read_text(encoding="utf-8")
+        nodes, _ = parse_dump(xml)
+        rot = dump_rotation(xml) or 0
+        crop = preview_crop(read_screencap(run / f"{key}.png"), nodes)
+        if crop is None:
+            states[key] = {"pass": False, "error": "no preview area"}
+            continue
+        glass = _square(np.rot90(to_phone(crop, rot), k=-(extra_turn // 90)))
+        reg = register(glass, ph_sq)
+        ang = _angle(to_device(normal_cam, reg["phi"]), g_dev)
+        live = None
+        m = _ORIENT_LOG.search(((log.get("states") or {}).get(key) or {}).get("orient") or "")
+        if m:
+            live_down = -np.array([float(m.group(i)) for i in (1, 2, 3)])
+            live = {"photo_vs_live_gravity_deg": _angle(g_dev, live_down),
+                    "normal_vs_live_gravity_deg": _angle(to_device(normal_cam, reg["phi"]), live_down)}
+        states[key] = {"window_rotation": rot, "registration": reg, "normal_vs_gravity_deg": ang, "live": live,
+                       "pass": bool(reg["ok"] and ang <= WORLD_MAX_DEG)}
+    ok = bool(states) and all(s["pass"] for s in states.values())
+    return {"schema": "holoscope.gate/1", "gate": "G-UX-11-world", "extra_turn": extra_turn,
+            "verdicts": {"G-UX-11-world": "PASS" if ok else "FAIL"},
+            "photo_fit": {"normal_vs_gravity_deg": fi.get("normal_vs_gravity_deg"), "image_down": normal_cam,
+                          "gravity_down": fi.get("gravity_down"), "gravity_device": g_dev.tolist()},
+            "max_deg": WORLD_MAX_DEG, "min_ncc": WORLD_MIN_NCC, "min_margin": WORLD_MIN_MARGIN, "states": states}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--orientation", action="store_true", help="judge G-UX-9/10 (an orientation run directory)")
+    ap.add_argument("--g11", action="store_true", help="judge G-UX-11 (a g11 run directory)")
+    ap.add_argument("--world", nargs=2, type=Path, metavar=("PHOTO", "FIT"),
+                    help="judge the G-UX-11 world part: the gravity photo and its calib --pose output")
+    ap.add_argument("--extra-turn", type=int, default=0, help="world part: turn every screenshot further (control)")
     a = ap.parse_args(argv)
-    res = judge_dir(a.run)
+    if a.world:
+        res = judge_world(a.run, *a.world, extra_turn=a.extra_turn)
+    else:
+        res = judge_g11(a.run) if a.g11 else judge_orientation(a.run) if a.orientation else judge_dir(a.run)
     js = json.dumps(res, indent=1)
     if a.out:
         a.out.write_text(js + "\n")

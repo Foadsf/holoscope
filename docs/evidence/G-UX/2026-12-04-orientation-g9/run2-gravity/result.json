@@ -1,0 +1,286 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX-9/10",
+ "verdicts": {
+  "G-UX-9-A": "FAIL",
+  "G-UX-9-B": "FAIL",
+  "G-UX-9-C": "FAIL",
+  "G-UX-10-gravity": "PASS"
+ },
+ "g10": {
+  "phys-lockon": {
+   "gravity": [
+    0.67,
+    3.18,
+    9.25
+   ],
+   "in_plane_fraction": 0.3314692334992033,
+   "angle_deg": 11.897738194783813,
+   "expected_rotation": 0,
+   "window_rotation": 0,
+   "layout_ok": true,
+   "pass": true
+  },
+  "phys-lockoff": {
+   "gravity": [
+    0.68,
+    3.19,
+    9.25
+   ],
+   "in_plane_fraction": 0.33254498724675813,
+   "angle_deg": 12.033412582772314,
+   "expected_rotation": 0,
+   "window_rotation": 0,
+   "layout_ok": true,
+   "pass": true
+  }
+ },
+ "states": {
+  "rot-0": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.2,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:41:37.776 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294",
+   "fov_um": 146007.60456273763,
+   "pass_layout": true,
+   "ncc": 1.0,
+   "ncc_by_extra_turn": {
+    "0": 1.0,
+    "90": NaN,
+    "180": -0.423948339165269,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": true,
+   "um_per_px_ok": true,
+   "pass": true
+  },
+  "rot-90": {
+   "window_rotation": 90,
+   "small_targets": [
+    {
+     "node": "Live mode",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Photo mode",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Stack mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Super-res mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Stitch mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Measure mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Surface mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Gallery, 39 captures",
+     "w_dp": 43.0,
+     "h_dp": 56.0
+    },
+    {
+     "node": "Camera settings, show focus, exposure, ISO, zoom and light",
+     "w_dp": 42.7,
+     "h_dp": 56.0
+    }
+   ],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [
+    "Live",
+    "Photo"
+   ],
+   "um_per_px_readout": 36.2,
+   "pass_layout_no_rot": false,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:43:06.546 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=96 image_long_px=701 view=701x918",
+   "fov_um": 146041.6666666667,
+   "pass_layout": false,
+   "ncc": NaN,
+   "ncc_by_extra_turn": {
+    "0": NaN,
+    "90": -0.2421939908323794,
+    "180": NaN,
+    "270": -0.004124133165210452
+   },
+   "preview_ok": false,
+   "fov_ok": true,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "rot-180": {
+   "window_rotation": 180,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.2,
+   "pass_layout_no_rot": true,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:43:17.641 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294",
+   "fov_um": 146007.60456273763,
+   "pass_layout": true,
+   "ncc": 0.9990781342147536,
+   "ncc_by_extra_turn": {
+    "0": 0.9990781342147536,
+    "90": NaN,
+    "180": -0.42445199490632457,
+    "270": NaN
+   },
+   "preview_ok": true,
+   "fov_ok": true,
+   "um_per_px_ok": true,
+   "pass": true
+  },
+  "rot-270": {
+   "window_rotation": 270,
+   "small_targets": [
+    {
+     "node": "Live mode",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Photo mode",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Stack mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Super-res mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Stitch mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Measure mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Surface mode, not yet available",
+     "w_dp": 27.7,
+     "h_dp": 52.0
+    },
+    {
+     "node": "Gallery, 39 captures",
+     "w_dp": 43.0,
+     "h_dp": 56.0
+    },
+    {
+     "node": "Camera settings, show focus, exposure, ISO, zoom and light",
+     "w_dp": 42.7,
+     "h_dp": 56.0
+    }
+   ],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [
+    "Live",
+    "Photo"
+   ],
+   "um_per_px_readout": 36.2,
+   "pass_layout_no_rot": false,
+   "rotation_ok": true,
+   "scale_bar_log": "12-04 15:43:31.288 14304 14304 I holoscope.ui: scale_bar um=20000.0 px=96 image_long_px=701 view=701x918",
+   "fov_um": 146041.6666666667,
+   "pass_layout": false,
+   "ncc": NaN,
+   "ncc_by_extra_turn": {
+    "0": NaN,
+    "90": -0.11209685972587166,
+    "180": NaN,
+    "270": -0.029151058508999978
+   },
+   "preview_ok": false,
+   "fov_ok": true,
+   "um_per_px_ok": true,
+   "pass": false
+  },
+  "phys-lockon": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 37.2,
+   "pass_layout_no_rot": true,
+   "sensor_rotation": null,
+   "rotation_ok": false,
+   "pass_layout": false,
+   "pass": false
+  },
+  "phys-lockoff": {
+   "window_rotation": 0,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "modes_on_screen": 7,
+   "sideways_text": [],
+   "um_per_px_readout": 36.2,
+   "pass_layout_no_rot": true,
+   "sensor_rotation": null,
+   "rotation_ok": false,
+   "pass_layout": false,
+   "pass": false
+  }
+ },
+ "restart": {
+  "new_activity_creates": 0,
+  "new_camera_opens": 1
+ },
+ "settings_before": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ },
+ "settings_after": {
+  "accelerometer_rotation": "0",
+  "user_rotation": "0",
+  "fixed_to_user_rotation": "default"
+ }
+}
