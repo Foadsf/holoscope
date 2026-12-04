@@ -1,0 +1,17 @@
+{
+ "gate": "G-TOPO-DFF-1b",
+ "k": 3.8,
+ "cells_valid_both": 11505,
+ "cells_reported_both": 4827,
+ "coverage": 0.4195567144719687,
+ "rms_dz_mm": 0.690254271030426,
+ "median_abs_dz_mm": 0.46905517578125,
+ "median_dd_d": -0.027487754821777344,
+ "frac_abs_dd_gt_0p5": 0.0,
+ "norm_rsd_k": 0.9993066358923911,
+ "norm_rsd_fit_sigma": 3.797365057325363,
+ "pass_a": true,
+ "pass_b": false,
+ "pass_c": true,
+ "pass": false
+}

@@ -274,6 +274,33 @@ def round2(a: argparse.Namespace, res: dict, pa: list[Path], pb: list[Path], fa)
     return out
 
 
+K_DFF1B = 3.80  # G-TOPO-DFF-1b (c): sigma = k * sigma_fit, fixed from the first pair (cause/PLAN2.md check 2, model A)
+
+
+def score_dff1b(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> dict:
+    """G-TOPO-DFF-1b as written in docs/gates/TOPO.md: AMBIGUOUS cells (no single dominant peak, decided in each stack
+    on its own) carry no height; coverage, RMS and calibration over the cells reported in both stacks."""
+    d1, d2 = np.load(pair_out / "depth_d_s1.npy"), np.load(pair_out / "depth_d_s2.npy")
+    s1, s2 = np.load(pair_out / "sigma_d_s1.npy"), np.load(pair_out / "sigma_d_s2.npy")
+    f1, f2 = np.load(pair_out / "flags_s1.npy"), np.load(pair_out / "flags_s2.npy")
+    dom1, _ = dominant(focus_curves(pa, res, "s1"))
+    dom2, _ = dominant(focus_curves(pb, res, "s2"))
+    valid = (f1 == 1) & (f2 == 1)
+    rep = valid & dom1 & dom2
+    dz = 1000.0 / d2[rep] - 1000.0 / d1[rep]
+    dd = d2[rep] - d1[rep]
+    norm = rsd(dd / (K_DFF1B * np.sqrt(s1[rep] ** 2 + s2[rep] ** 2)))
+    cov = float(rep.sum() / max(valid.sum(), 1))
+    rms = float(np.sqrt(np.mean(dz ** 2))) if rep.any() else float("nan")
+    out = {"gate": "G-TOPO-DFF-1b", "k": K_DFF1B, "cells_valid_both": int(valid.sum()), "cells_reported_both": int(
+        rep.sum()), "coverage": cov, "rms_dz_mm": rms, "median_abs_dz_mm": float(np.median(np.abs(dz))),
+           "median_dd_d": float(np.median(dd)), "frac_abs_dd_gt_0p5": float(np.mean(np.abs(dd) > 0.5)),
+           "norm_rsd_k": norm, "norm_rsd_fit_sigma": rsd(dd / np.sqrt(s1[rep] ** 2 + s2[rep] ** 2)),
+           "pass_a": cov >= 0.30, "pass_b": rms <= 0.49, "pass_c": 0.5 <= norm <= 2.0}
+    out["pass"] = bool(out["pass_a"] and out["pass_b"] and out["pass_c"])
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -282,6 +309,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--skip-curves", action="store_true")
     ap.add_argument("--round2", action="store_true", help="PLAN2.md: direct registration and empirical sigma")
+    ap.add_argument("--dff1b", action="store_true", help="score G-TOPO-DFF-1b on a (fresh) pair")
     ap.add_argument("--first-round", type=Path, help="first round's output (dominant_both.npy) for --round2")
     a = ap.parse_args()
     res = json.loads((a.pair_out / "results.json").read_text())
@@ -289,6 +317,12 @@ def main() -> int:
     pb, fb, mb = load_stack(a.stack_b)
     if not np.allclose(fa, fb):
         raise SystemExit("the two stacks request different focus distances")
+    if a.dff1b:
+        a.out.mkdir(parents=True, exist_ok=True)
+        r = score_dff1b(pa, pb, res, a.pair_out)
+        (a.out / "dff1b.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
     if a.round2:
         a.out.mkdir(parents=True, exist_ok=True)
         r2 = round2(a, res, pa, pb, fa)
