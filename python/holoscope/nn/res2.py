@@ -19,14 +19,14 @@ def gray(rgb: np.ndarray) -> np.ndarray:
 
 
 def resolution(img: np.ndarray, roi: tuple[slice, slice], pitch_mm: float, grid_nyquist_cyc_px: float) -> dict:
-    f, m = sfr.sfr(img[roi])
-    f10 = sfr.f_at(f, m, 0.10)
+    res = sfr.esfr(img[roi])  # the shared ISO 12233 e-SFR module (python/holoscope/gates/sfr.py)
+    f10 = res["f10"]
     r = min(f10, grid_nyquist_cyc_px) / pitch_mm
-    e, _ = sfr.esf(img[roi])
+    e = np.asarray(res["esf"], dtype=np.float64)
     n = max(4, len(e) // 8)
     lo, hi = sorted([e[:n].mean(), e[-n:].mean()])
     c = max(hi - lo, 1e-9)
-    return {"f10_cyc_px": f10, "mtf50_cyc_px": sfr.f_at(f, m, 0.5), "R_lp_mm": r,
+    return {"f10_cyc_px": f10, "mtf50_cyc_px": res["mtf50"], "R_lp_mm": r,
             "overshoot": float((e.max() - hi) / c), "undershoot": float((lo - e.min()) / c)}
 
 
