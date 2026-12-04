@@ -28,7 +28,10 @@ app_cat() {
 
 run_action() {
   action=$1; run=$2; shift 2
-  adb shell am start -W -n "$PKG/.MainActivity" --es action "$action" --es run_id "$run" "$@"
+  # am start -W waits for the activity to report itself drawn, with no limit of its own: on the API 21 image it
+  # never returned (CI jobs cancelled at 45 min). Bound it; the report poll below decides, and dumps the log if not.
+  timeout 60 adb shell am start -W -n "$PKG/.MainActivity" --es action "$action" --es run_id "$run" "$@" \
+    || echo "am start -W did not return within 60 s; polling for the report anyway"
   i=0
   while [ "$i" -lt "${POLL_S:-150}" ]; do
     if app_cat "report_$run.json" | tr -d '\r' > "$OUT/report_$run.json" \
@@ -39,7 +42,8 @@ run_action() {
     i=$((i + 1)); sleep 1
   done
   echo "timeout waiting for report_$run.json"
-  adb logcat -d -s holoscope AndroidRuntime:E | tail -60
+  adb logcat -d -s holoscope AndroidRuntime:E ActivityManager:I | tail -80
+  adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedActivity" || true
   return 1
 }
 
