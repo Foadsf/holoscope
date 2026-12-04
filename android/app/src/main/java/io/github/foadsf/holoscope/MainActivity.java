@@ -189,6 +189,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) return;
         String prefer = pendingIntent != null ? pendingIntent.getStringExtra("camera") : null;
+        // stream_size WxH: the single-stream set's size (a bridged camera accepts only its own size)
+        String ss = pendingIntent != null ? pendingIntent.getStringExtra("stream_size") : null;
+        cam.setStreamSize(ss == null ? null : CameraController.parseSize(ss));
         cam.open(texture, prefer);
     }
 

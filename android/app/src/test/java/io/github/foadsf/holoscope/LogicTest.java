@@ -2,6 +2,7 @@ package io.github.foadsf.holoscope;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -259,6 +260,15 @@ public class LogicTest {
         assertEquals(60.0, s[2], 1e-6);
         assertEquals(0.9, s[4], 1e-9);
         assertEquals(3.0, LiveStats.percentile(new double[]{5, 1, 3, 2, 4}, 50), 0);
+    }
+
+    @Test
+    public void streamSizeParses() {
+        assertArrayEquals(new int[]{1440, 1080}, CameraController.parseWxH("1440x1080"));
+        assertArrayEquals(new int[]{1440, 1080}, CameraController.parseWxH(" 1440X1080 "));
+        assertNull(CameraController.parseWxH("1440"));
+        assertNull(CameraController.parseWxH("0x1080"));
+        assertNull(CameraController.parseWxH("ax1080"));
     }
 
     @Test

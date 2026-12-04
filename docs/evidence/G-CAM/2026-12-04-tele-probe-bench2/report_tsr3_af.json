@@ -1,0 +1,53 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "tsr3_af",
+ "action": "record",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_tsr3_af.mcap"
+ },
+ "params": {
+  "frames": 10,
+  "period": 0,
+  "imu": true,
+  "tonemap": "default",
+  "tonemap_supported": true,
+  "exposure_us": -1,
+  "applied_exposure_us": -1,
+  "iso": -1,
+  "focus_d": -1,
+  "anti_flicker": true,
+  "torch": false,
+  "gyro_offset_ns": 0,
+  "focal_px": 5291.99951171875,
+  "sensor_orientation": 90
+ },
+ "timings_ms": {
+  "record_ms": 844.3
+ },
+ "warnings": [],
+ "camera": {
+  "id": "2",
+  "preview": "1920x1440",
+  "photo": "4032x3024",
+  "photo_jpeg": true,
+  "config_level": 3,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no valid capture results (227 results, 227 images in 8000 ms))",
+   "camera 2: stream set 0 refused",
+   "camera 2: stream set 1 refused",
+   "camera 2: stream set 2 refused",
+   "camera 2: single YUV stream 1440x1080"
+  ]
+ },
+ "record": {
+  "file": "capture_tsr3_af.mcap",
+  "frames_written": 10,
+  "frames_wanted": 10,
+  "sensor_events": 1130,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0
+ }
+}

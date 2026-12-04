@@ -41,7 +41,10 @@ import java.util.List;
  * <ol>
  *     <li>preview + 640×480 YUV analysis + full-resolution YUV (FULL devices),</li>
  *     <li>preview + 640×480 YUV analysis + full-resolution JPEG (LIMITED / LEGACY),</li>
- *     <li>preview + JPEG.</li>
+ *     <li>preview + JPEG,</li>
+ *     <li>one YUV stream and no preview (a camera that configures only one stream, such as a bridged camera that
+ *     delivers two cameras' crops side by side in each frame); its size is setStreamSize's, or the largest YUV size up
+ *     to 2 MP. The analysis callbacks and record get its frames at full size; photo is not available.</li>
  * </ol>
  * All Camera2 work runs on one handler thread.
  */
@@ -421,6 +424,24 @@ final class CameraController {
     }
 
     /** Largest size with the sensor's aspect (±2 %) not above maxPixels; else the largest not above it. */
+    /** "1440x1080" -> Size, null when unreadable. */
+    static Size parseSize(String s) {
+        int[] wh = parseWxH(s);
+        return wh == null ? null : new Size(wh[0], wh[1]);
+    }
+
+    /** "1440x1080" -> {1440, 1080}, null when unreadable or not positive. */
+    static int[] parseWxH(String s) {
+        String[] p = s.trim().toLowerCase(java.util.Locale.US).split("x");
+        if (p.length != 2) return null;
+        try {
+            int w = Integer.parseInt(p[0].trim()), h = Integer.parseInt(p[1].trim());
+            return w > 0 && h > 0 ? new int[]{w, h} : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     static Size pick(Size[] sizes, double aspect, long maxPixels) {
         if (sizes == null) return null;
         Size best = null, any = null;
@@ -434,19 +455,70 @@ final class CameraController {
         return best != null ? best : any;
     }
 
+    /** Stream set 3: true while the session has the single YUV stream only (no preview surface). */
+    private boolean singleStream;
+    /** Capture results and analysis images since the session was configured (for the verification message). */
+    private volatile int resultsSeen, imagesSeen, resultsNoTs, resultsNoExp;
+    private volatile Size streamSizeHint;
+
+    /** Size of stream set 3's single YUV stream (null: the largest YUV size up to 2 MP). Takes effect at the next open. */
+    void setStreamSize(Size s) {
+        streamSizeHint = s;
+    }
+
+    boolean singleStream() {
+        return singleStream;
+    }
+
+    private void addPreview(CaptureRequest.Builder b) {
+        if (!singleStream && previewSurface != null) b.addTarget(previewSurface);
+    }
+
+    private void configureSingle(StreamConfigurationMap map, final int g) {
+        Size[] sizes = map == null ? null : map.getOutputSizes(ImageFormat.YUV_420_888);
+        Size a = null;
+        Size hint = streamSizeHint;
+        if (sizes != null) {
+            for (Size s : sizes) {
+                if (hint != null) {
+                    if (s.equals(hint)) a = s;
+                } else if ((long) s.getWidth() * s.getHeight() <= 2_000_000L
+                        && (a == null || (long) s.getWidth() * s.getHeight() > (long) a.getWidth() * a.getHeight())) {
+                    a = s;
+                }
+            }
+        }
+        if (a == null) {
+            notes.add("camera " + cameraId + ": no YUV size for the single stream" + (hint == null ? "" : " " + hint));
+            configure(4, g);
+            return;
+        }
+        notes.add("camera " + cameraId + ": single YUV stream " + a);
+        analysisReader = ImageReader.newInstance(a.getWidth(), a.getHeight(), ImageFormat.YUV_420_888, 3);
+        analysisReader.setOnImageAvailableListener(this::onAnalysis, analysisHandler);
+        List<Surface> outs = new ArrayList<>();
+        outs.add(analysisReader.getSurface());
+        createSession(outs, g);
+    }
+
     private void configure(int level, final int g) {
         if (g != gen) return;
         configLevel = level;
         closeSession();
-        if (level > 2) {
+        if (level > 3) {
             fallback("camera " + cameraId + ": no stream configuration accepted", g, true);
+            return;
+        }
+        StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        singleStream = level == 3;
+        if (singleStream) {
+            configureSingle(map, g);
             return;
         }
         previewTexture.setDefaultBufferSize(previewSize.getWidth(), previewSize.getHeight());
         if (previewSurface == null) previewSurface = new Surface(previewTexture);
         List<Surface> outs = new ArrayList<>();
         outs.add(previewSurface);
-        StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size arr = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
         double aspect = arr != null ? arr.getWidth() / (double) arr.getHeight() : 4.0 / 3.0;
         if (level <= 1) {
@@ -478,6 +550,11 @@ final class CameraController {
             photoReader.setOnImageAvailableListener(this::onPhotoImage, handler);
             outs.add(photoReader.getSurface());
         }
+        createSession(outs, g);
+    }
+
+    private void createSession(List<Surface> outs, final int g) {
+        final int level = configLevel;
         try {
             //noinspection deprecation: the List<Surface> form is the only one on API 21-27
             device.createCaptureSession(outs, new CameraCaptureSession.StateCallback() {
@@ -490,6 +567,10 @@ final class CameraController {
                     session = s;
                     verifiedResults = 0;
                     verified = false;
+                    resultsSeen = 0;
+                    imagesSeen = 0;
+                    resultsNoTs = 0;
+                    resultsNoExp = 0;
                     Runnable after = afterConfigure;
                     afterConfigure = null;
                     rawStreamOk = rawReader != null && Build.VERSION.SDK_INT < 23;
@@ -521,10 +602,14 @@ final class CameraController {
                     applyControlsNow();
                     if (after != null) after.run();
                     final String id = cameraId;
+                    // a single-stream camera (a bridge that starts two cameras) may take longer to deliver
+                    final long waitMs = singleStream ? 8000 : 3000;
                     handler.postDelayed(() -> {
                         if (!verified && g == gen && id.equals(cameraId))
-                            fallback("camera " + id + ": no valid capture results", g, true);
-                    }, 3000);
+                            fallback("camera " + id + ": no valid capture results (" + resultsSeen + " results, "
+                                    + imagesSeen + " images in " + waitMs + " ms; " + resultsNoTs + " without timestamp, " + resultsNoExp
+                                    + " without exposure)", g, true);
+                    }, waitMs);
                 }
 
                 @Override
@@ -921,7 +1006,7 @@ final class CameraController {
         if (session == null || device == null || burstRun != null) return;  // a RAW burst owns the repeating request
         try {
             CaptureRequest.Builder b = baseRequest(CameraDevice.TEMPLATE_PREVIEW);
-            b.addTarget(previewSurface);
+            addPreview(b);
             if (analysisReader != null) b.addTarget(analysisReader.getSurface());
             // RAW mode streams RAW all the time (dropped until a burst wants it), so a burst starts with frames already
             // flowing instead of a stream that has to start up
@@ -950,10 +1035,15 @@ final class CameraController {
         @Override
         public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
             lastResult = res;
+            resultsSeen++;
             if (!verified) {
                 Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                 Long exp = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
-                boolean ok = ts != null && ts > 0 && (!manualSensor() || (exp != null && exp > 0));
+                boolean hasTs = ts != null && ts > 0, hasExp = exp != null && exp > 0;
+                if (!hasTs) resultsNoTs++;
+                if (!hasExp) resultsNoExp++;
+                // a single-stream (bridged) camera's results need not show the exposure its characteristics promise
+                boolean ok = hasTs && (singleStream || !manualSensor() || hasExp);
                 if (ok && ++verifiedResults >= 5) {
                     verified = true;
                     remember(cameraId, null);
@@ -1005,6 +1095,7 @@ final class CameraController {
             } catch (IllegalStateException e) {
                 return;
             }
+            if (img != null) imagesSeen++;
             if (img == null) return;
             try {
                 Image.Plane y = img.getPlanes()[0];
@@ -1110,7 +1201,7 @@ final class CameraController {
             try {
                 CaptureRequest.Builder b = baseRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
                 b.addTarget(photoReader.getSurface());
-                b.addTarget(previewSurface);
+                addPreview(b);
                 int[] nr = chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES);
                 if (DeviceInfo.has(nr, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY))
                     b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY);
@@ -1437,7 +1528,7 @@ final class CameraController {
                 b.set(CaptureRequest.FLASH_MODE, f.torch && hasFlash() ? CaptureRequest.FLASH_MODE_TORCH
                         : CaptureRequest.FLASH_MODE_OFF);
                 b.addTarget(rawReader.getSurface());
-                b.addTarget(previewSurface);
+                addPreview(b);
                 b.setTag(k);
                 reqs.add(b.build());
             }

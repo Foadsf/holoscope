@@ -1,0 +1,57 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "wid_85",
+ "action": "photo",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_wid_85.mcap",
+  "png": "photo_wid_85.png"
+ },
+ "params": {
+  "focus_d": 8.5,
+  "af_auto": false,
+  "exposure_us": -1,
+  "iso": -1,
+  "torch": false,
+  "zoom": 1,
+  "flicker_hz": 50,
+  "focus_search": false
+ },
+ "timings_ms": {
+  "capture_ms": 993.6,
+  "png_ms": 680.1,
+  "save_ms": 735.3,
+  "shutter_to_saved_ms": 1704.5
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "image": {
+  "schema": "holoscope.image/1",
+  "run_id": "wid_85",
+  "camera": "0",
+  "width": 4032,
+  "height": 3024,
+  "um_per_px": 36.90499927548631,
+  "scale_source": "focus_model",
+  "scale_approximate": true,
+  "focus_diopters": 8.5,
+  "exposure_ns": 19990000,
+  "iso": 160,
+  "focal_length_mm": 4.300000190734863,
+  "aperture": 1.7000000476837158,
+  "flags": 4,
+  "t_sensor_ns": 125052665067765,
+  "model": "SM-N950F",
+  "app_version": "0.1.0"
+ }
+}

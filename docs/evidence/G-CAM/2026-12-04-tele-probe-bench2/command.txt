@@ -1,0 +1,5 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id tsr3_af --es camera 2 --es stream_size 1440x1080 --ei frames 10
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id tsr3_d10 --es camera 2 --es stream_size 1440x1080 --ei frames 10 --ef focus_d 10
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id tsr3_d0 --es camera 2 --es stream_size 1440x1080 --ei frames 10 --ef focus_d 0
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id wid_85 --es camera 0 --ef focus_d 8.5
+python scale_match.py <dir with tsr3_af_f0.png and photo_wid_85.png>
