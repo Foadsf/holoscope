@@ -1,6 +1,6 @@
 # G-UX-15 (the settings sheet, the scale bar and the level turn with the labels), 2026-12-04, test phone on its stand
 
-The gate in `docs/gates/UX.md` was committed before run 1; it was 87448f6 after the rebase, b5cde9f before it. Its text and thresholds did not change. The room was dark, so the capture lit the bench with the app's torch. Capture: `android/ci/ux_audit.py <run> --g15`. Judge: `python -m holoscope.gates.ux <run> --g15`, with `--extra-turn 90` for the control. Results: `result_x0.json` and `result_x90.json` in each run folder.
+The gate in `docs/gates/UX.md` was committed before run 1; it was 87448f6 after the rebase, b5cde9f before it. Its thresholds did not change. After run 2 the gate was amended on its instrument only (88a5039): the level's text is the one in the screenshot, read between capture markers. The room was dark, so the capture lit the bench with the app's torch. Capture: `android/ci/ux_audit.py <run> --g15`. Judge: `python -m holoscope.gates.ux <run> --g15`, with `--extra-turn 90` for the control. Results: `result_x0.json` and `result_x90.json` in each run folder. The judge reads the full screenshots; the folders keep JPEGs at 0.4 scale and the PNGs' SHA-256 (`screenshots_sha256.json`), as in earlier G-UX evidence, so a re-judge needs the original PNGs.
 
 | Run (build) | Scale bar | Level | Sheet | Control: turn +90° |
 |---|---|---|---|---|
@@ -16,11 +16,37 @@ What the parts showed, in run 1 and run 2:
 
 ## The level failure in run 2
 
-- The level's text was drawn straight over the live image. The level moves to a different screen corner at each pin, so the text crop takes in a different part of the scene each time, and the crop at 180 matched pin 0's at only 0.67.
-- The same text could also be hard to read over a bright part of the scene, which is a G-UX-3 concern.
-- Since 172a59f, the text sits on a dark pill like the other readouts.
-- Run 3 was to check this, but it did not complete: see below. The level part is therefore **not passed on the current head**.
+**Cause: the judge compared different digits, not different backgrounds.**
 
+- The level logged its text at most once a second, and its last digit flickered between 16.0° and 16.1°.
+- The judge took pin 0's text from the last log line, which said 16.0°, but pin 0's screenshot shows 16.1°. At 180 and 270 the screenshots show 16.0°, so the check compared a 16.0° crop with a 16.1° reference.
+- At 90 the screenshot shows 16.1°, which does match pin 0's screenshot. The log said otherwise, so the judge skipped it as not measured.
+
+The same judge on run 2's full-resolution text crops (`run2-fix-8bef9d6/level_text_crops/`, `ncc.json`):
+
+| Pair | Digits | Backgrounds | NCC at zero turn |
+|---|---|---|---|
+| 90 vs 0 | 16.1 vs 16.1 | grey vs wood | 0.956 |
+| 270 vs 180 | 16.0 vs 16.0 | orange vs dark wood | 0.857 |
+| 180 vs 0 | 16.0 vs 16.1 | dark wood vs grey | **0.67** |
+| 270 vs 0 | 16.0 vs 16.1 | orange vs grey | 0.711 |
+
+With the same digits, different backgrounds still pass. With different digits, the score drops to the threshold.
+
+An earlier version of this README blamed the background. That was a hypothesis, and this check does not support it.
+
+Changes since run 2:
+
+- **Gate instrument (88a5039).** The capture writes "capture begin" and "capture end" markers into the app's log around every screenshot. The level's text is the last level line before the begin marker. A change between the markers makes that state not measured.
+- **Level (this branch).**
+  - The shown tilt moves only when the tilt leaves ±0.1° of it, so the last digit no longer flickers (`LevelView.shownTilt`, `LevelTiltTest`).
+  - The level logs every change of what it shows.
+  - Its text sits on a dark pill like the other readouts (172a59f). That is for legibility over a bright scene; it does not fix the failure above.
+- **Off-phone check.** `test_g15_level_pill_same_upright_judgement_at_every_pin` takes the phone's own scene behind the level's box at each pin, from run 2 screenshots where nothing covered that box, and draws the level text on its pill as LevelView turns it.
+  - It is upright at NCC ≥ 0.95 at all four pins, and it fails at every pin when judged 90° further.
+  - On the pill, other digits still score about 0.75, so the markers matter.
+
+The level part is **not passed on the current head**: run 3 has to show it on the phone.
 ## Run 3 and the phone
 
 - Run 3 stopped at its first screenshot: `adb exec-out screencap` timed out at 60 s, before the run touched the light or the pin.

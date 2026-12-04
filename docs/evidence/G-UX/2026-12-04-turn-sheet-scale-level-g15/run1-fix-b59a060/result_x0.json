@@ -41,6 +41,7 @@
    },
    "level": {
     "text": "16.1\u00b0",
+    "text_source": "last line",
     "box": [
      1122.0,
      198.0,
@@ -151,6 +152,7 @@
    },
    "level": {
     "text": "16.1\u00b0",
+    "text_source": "last line",
     "box": [
      954.0,
      1976.0,
@@ -261,6 +263,7 @@
    },
    "level": {
     "text": "16.0\u00b0",
+    "text_source": "last line",
     "box": [
      30.0,
      1808.0,
@@ -273,7 +276,7 @@
     ],
     "top_right_quarter": true,
     "clear_of_readouts_and_pin": true,
-    "upright": "not measured (text differs from pin 0)",
+    "upright": "not measured (pin 0 shows other text, or none)",
     "status": "PASS"
    },
    "sheet": {
@@ -362,6 +365,7 @@
    },
    "level": {
     "text": "16.0\u00b0",
+    "text_source": "last line",
     "box": [
      198.0,
      30.0,
@@ -374,7 +378,7 @@
     ],
     "top_right_quarter": true,
     "clear_of_readouts_and_pin": true,
-    "upright": "not measured (text differs from pin 0)",
+    "upright": "not measured (pin 0 shows other text, or none)",
     "status": "PASS"
    },
    "sheet": {

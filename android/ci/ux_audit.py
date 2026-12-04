@@ -52,7 +52,10 @@ def dump(adb: Adb, out: Path, key: str, tries: int = 4) -> str:
         time.sleep(1)
     adb.sh("rm -f /sdcard/hs_ux_dump.xml", check=False)
     (out / f"{key}.xml").write_text(xml, encoding="utf-8")
+    # markers in the app's log tag around the screenshot, so a judge can tell what a logged view showed in it
+    adb.sh(f'log -p i -t holoscope.ui "capture begin {key}"', check=False)
     (out / f"{key}.png").write_bytes(adb.out("screencap -p"))
+    adb.sh(f'log -p i -t holoscope.ui "capture end {key}"', check=False)
     print(f"  {key}: {len(xml)} B xml")
     return xml
 

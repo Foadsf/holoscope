@@ -1013,6 +1013,22 @@ def _overlap4(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def _level_at_shot(logt: str, key: str, turn: int) -> tuple[re.Match[str] | None, str]:
+    """The level line for what the screenshot `key` shows: the last one at this turn before the capture's begin
+    marker. A level line between the begin and end markers means the text changed during the shot ("changed").
+    Without markers (runs before they existed) it falls back to the last line at this turn ("last line")."""
+    b = logt.rfind(f"capture begin {key}\n")
+    if b < 0:
+        b = logt.rfind(f"capture begin {key}")
+    if b < 0:
+        return _last(_LEVEL_LOG, logt, turn), "last line"
+    e = logt.find(f"capture end {key}", b)
+    during = logt[b:e if e >= 0 else len(logt)]
+    if _last(_LEVEL_LOG, during, turn) is not None:
+        return None, "changed"
+    return _last(_LEVEL_LOG, logt[:b], turn), "at the shot"
+
+
 def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
     """G-UX-15: sheet, scale bar and level at pins 0/90/180/270. extra_turn judges every state as if turned further
     (the negative control)."""
@@ -1055,8 +1071,10 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
             res["status"] = "PASS" if inside and quarter and along and up and up["pass"] else "FAIL"
             st["scale_bar"] = res
         # ---- level
-        m = _last(_LEVEL_LOG, logt, pin)
-        if m is None:
+        m, src = _level_at_shot(logt, f"live-pin{pin}", pin)
+        if src == "changed":
+            st["level"] = {"status": "not measured", "error": "the level's text changed during the screenshot"}
+        elif m is None:
             st["level"] = {"status": "FAIL", "error": "no level line at this turn"}
         else:
             text = m.group(2)
@@ -1064,7 +1082,7 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
             box = tuple(float(m.group(i)) for i in range(7, 11))
             ar = next(((int(x.group(4)), int(x.group(5)), int(x.group(4)) + int(x.group(1)), int(x.group(5)) + int(x.group(2)))
                        for x in [_last(_SCALE_LOG, logt, pin)] if x), None)
-            res = {"text": text, "box": box}
+            res = {"text": text, "text_source": src, "box": box}
             if ar is None:
                 res.update(status="not measured", error="image area unknown (no scale_bar line)")
             else:
@@ -1082,8 +1100,10 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
                     if "level" in refs and texts0.get("level") == text and crop.size:
                         up = upright4(crop, refs["level"], turn)
                 res.update(viewer_xy=[round(vx), round(vy)], top_right_quarter=quarter, clear_of_readouts_and_pin=clear,
-                           upright=up if up is not None else "not measured (text differs from pin 0)")
-                res["status"] = "PASS" if quarter and clear and (up is None or up["pass"]) else "FAIL"
+                           upright=up if up is not None else "not measured (pin 0 shows other text, or none)")
+                # upright is excused only when pin 0 shows other text (or the text changed); no screenshot is a FAIL
+                excused = img is not None and up is None
+                res["status"] = "PASS" if quarter and clear and (excused or (up is not None and up["pass"])) else "FAIL"
             st["level"] = res
         # ---- sheet
         sx = run / f"sheet-pin{pin}.xml"
