@@ -1,0 +1,56 @@
+{
+ "gate": "G-TOPO-TWIN-4",
+ "source": "twin",
+ "sim3d_twin": true,
+ "split": "held-out",
+ "seed": 42,
+ "method": "A",
+ "renderer": "light_synth.render(make_bench(rng, gap_mm=(0.0, 0.3)), rig, rng, ss=3), rng = default_rng(seed)",
+ "sources_mm": {
+  "flash": [
+   8.0,
+   0.0,
+   0.0
+  ]
+ },
+ "ratio": "UNMEASURED: one rear source",
+ "depth_edges": {
+  "need_px": 661,
+  "detected_px": 931,
+  "recall": 1.0,
+  "precision": 0.9892588614393125,
+  "sign": 1.0,
+  "sign_n": 670,
+  "sign_all": 0.8935939196525515,
+  "sign_per_source": {
+   "flash": {
+    "sign": 1.0,
+    "starts_in_scope": 670,
+    "sign_all": 0.8935939196525515,
+    "starts_matched": 921,
+    "excluded": 251,
+    "excluded_share": 0.2725298588490771
+   }
+  },
+  "gate_min_recall": 0.9,
+  "gate_min_precision": 0.9,
+  "gate_min_sign": 0.95,
+  "pass": true,
+  "sign_scope": "starts on edges whose predicted shadow from that source is at least 0.1 px (the gate's scope); sign_all: every matched start"
+ },
+ "shadow_height_per_start": {
+  "flash": {
+   "starts": 670,
+   "bias_median_mm": 0.01471262722581521,
+   "robust_sd_mm": 0.06301156273045351,
+   "truth_median_mm": 0.2007676840288465,
+   "T_s_mm": 0.08112384791060102,
+   "within_T_s_fraction": 0.7492537313432835,
+   "truth": "plateau step",
+   "bias_start_pixel_truth_mm": 0.08474101442179799
+  }
+ },
+ "shadow_height_note": "scored per start, not per segment as the gate is written; a median bias above T_s fails the per-segment test whatever the segmentation",
+ "photometric_stereo": "UNMEASURED: one rear source",
+ "highlight_sweep": "UNMEASURED: one rear source, static phone"
+}
