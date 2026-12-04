@@ -155,6 +155,11 @@ All parts must pass in every state:
   - With no scale bar at pin 0, which happens when the scale is unknown, this part is reported as not measured.
 - **Level.** The level's centre is in the viewer's top-right quarter of the image area, and its box overlaps neither the readout block nor the pin's node. The level's text crop is upright.
   - When the logged text differs from pin 0's, that state's upright check is not measured.
+  - (Amended after run 2; the thresholds are unchanged.) "The logged text" is the text on screen in that state's screenshot:
+    - The capture writes "capture begin" and "capture end" markers to the app's log around every screenshot.
+    - The text is taken from the last level line before the begin marker.
+    - A level line between the two markers means the text changed during the shot, and that state's upright check is not measured.
+    - Run 2 took the last level line in the whole log, which the level logged at most once a second. At 180 and 270 that line said 16.0° while pin 0's screenshot showed 16.1°, so the check compared different digits. Runs 1 and 2 are reported as measured.
 - **Sheet.** With the sheet open:
   - every SeekBar node is wider than tall at 0 and 180°, and taller than wide at 90 and 270°;
   - every sheet node lies inside the screen, and G-UX-1 and G-UX-7 pass;
