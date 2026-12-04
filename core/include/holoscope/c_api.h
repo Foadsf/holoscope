@@ -78,6 +78,15 @@ HSP_API int hsp_png_compressed(void);
 HSP_API int hsp_mv_depth(int w, int h, int n, const uint8_t* const* images, const double* K4, const double* R9,
                          const double* C3, int ref, const int* sources, int num_sources, double depth_min,
                          double depth_max, int num_depths, int levels, int speckle_px, float* depth_out);
+/* Multi-view poses (topo_mv/micro.hpp, the pose stage of holoscan-core): n frames of w x h luma (stride w) with
+ * first-row exposure start (ns, IMU clock), exposure and readout skew (s); gyro (rad/s) and accelerometer (m/s^2)
+ * samples in the camera frame; K4 = fx, fy, cx, cy. Writes per frame the gravity-aligned camera-to-world rotation
+ * at the frame's anchor (R9_out, n x 9 row-major) and centre (C3_out, n x 3, metres), and info_out[6] = BA rms px,
+ * inlier ratio, metric scale s, its sigma, tracks, loose scale. Returns HSP_OK or an error. */
+HSP_API int hsp_mv_poses(int w, int h, int n, const uint8_t* const* images, const int64_t* t_sensor_ns,
+                         const double* exposure_s, const double* skew_s, int n_gyro, const int64_t* t_gyro,
+                         const double* gyro3, int n_acc, const int64_t* t_acc, const double* acc3, const double* K4,
+                         int vi_outer, double* R9_out, double* C3_out, double* info_out);
 
 #ifdef __cplusplus
 }

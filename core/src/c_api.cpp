@@ -275,3 +275,55 @@ extern "C" int hsp_mv_depth(int w, int h, int n, const uint8_t* const* images, c
         return got < 0 ? HSP_ERR_INTERNAL : got;
     });
 }
+
+extern "C" int hsp_mv_poses(int w, int h, int n, const uint8_t* const* images, const int64_t* t_sensor_ns,
+                            const double* exposure_s, const double* skew_s, int n_gyro, const int64_t* t_gyro,
+                            const double* gyro3, int n_acc, const int64_t* t_acc, const double* acc3,
+                            const double* K4, int vi_outer, double* R9_out, double* C3_out, double* info_out) {
+    if (w <= 0 || h <= 0 || n < 3 || !images || !t_sensor_ns || !exposure_s || !skew_s || n_gyro < 10 || !t_gyro ||
+        !gyro3 || n_acc < 10 || !t_acc || !acc3 || !K4 || !R9_out || !C3_out)
+        return HSP_ERR_ARG;
+    return guarded([&] {
+        using namespace holoscope_mv;
+        std::vector<MvFrame> frames(n);
+        for (int i = 0; i < n; ++i) {
+            if (!images[i]) return HSP_ERR_ARG;
+            frames[i].image = GrayImage{images[i], w, h, w};
+            frames[i].t_sensor_ns = t_sensor_ns[i];
+            frames[i].exposure_s = exposure_s[i];
+            frames[i].skew_s = skew_s[i];
+        }
+        MvImu g, a;
+        for (int i = 0; i < n_gyro; ++i) {
+            g.t_ns.push_back(t_gyro[i]);
+            g.v.push_back(v3(gyro3[3 * i], gyro3[3 * i + 1], gyro3[3 * i + 2]));
+        }
+        for (int i = 0; i < n_acc; ++i) {
+            a.t_ns.push_back(t_acc[i]);
+            a.v.push_back(v3(acc3[3 * i], acc3[3 * i + 1], acc3[3 * i + 2]));
+        }
+        Intrinsics K;
+        K.fx = K4[0];
+        K.fy = K4[1];
+        K.cx = K4[2];
+        K.cy = K4[3];
+        MvPoseOptions opt;
+        opt.vi_outer = vi_outer;
+        MvPoses pr;
+        std::string err;
+        if (!mv_poses(frames, g, a, K, opt, &pr, &err)) return HSP_ERR_INTERNAL;
+        for (int i = 0; i < n; ++i) {
+            std::copy(pr.R_wc[i].begin(), pr.R_wc[i].end(), R9_out + 9 * i);
+            for (int k = 0; k < 3; ++k) C3_out[3 * i + k] = pr.p_wc[i][k];
+        }
+        if (info_out) {
+            info_out[0] = pr.sfm.rms_px;
+            info_out[1] = pr.sfm.inlier_ratio;
+            info_out[2] = pr.scale.s;
+            info_out[3] = pr.scale.sigma_s;
+            info_out[4] = pr.sfm.tracks.n_tracks;
+            info_out[5] = pr.scale_loose;
+        }
+        return HSP_OK;
+    });
+}

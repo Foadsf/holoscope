@@ -191,3 +191,173 @@ def twin_mv(seed: int = 0, baseline_m: float = 0.026, z0: float = 0.100, w: int 
            "steps": steps}
     out["pass"] = bool(all(s["pass"] for s in steps if s["evaluable"]) and any(s["evaluable"] for s in steps))
     return out
+# ------------------------------------------------------------------------------------------- pose stage (burst)
+
+
+def _lib_poses() -> C.CDLL:
+    L = _lib()
+    if not getattr(L, "_hsp_mv_pose_sigs", False):
+        vp, i = C.c_void_p, C.c_int
+        L.hsp_mv_poses.restype = i
+        L.hsp_mv_poses.argtypes = [i, i, i, C.POINTER(C.c_void_p), vp, vp, vp, i, vp, vp, i, vp, vp, vp, i, vp, vp, vp]
+        L._hsp_mv_pose_sigs = True
+    return L
+
+
+@dataclass
+class Burst:
+    images: list[np.ndarray]
+    t_sensor_ns: np.ndarray
+    exposure_s: np.ndarray
+    skew_s: np.ndarray
+    t_gyro_ns: np.ndarray
+    gyro: np.ndarray  # (n, 3) rad/s, camera frame
+    t_acc_ns: np.ndarray
+    acc: np.ndarray  # (n, 3) m/s^2, camera frame
+    K: np.ndarray
+
+
+def mv_poses(b: Burst, vi_outer: int = 3) -> tuple[np.ndarray, np.ndarray, dict]:
+    """The core's ported pose stage: (R_wc (n,3,3), C (n,3) metres, info)."""
+    L = _lib_poses()
+    h, w = b.images[0].shape
+    n = len(b.images)
+    imgs = [np.ascontiguousarray(im, dtype=np.uint8) for im in b.images]
+    ptrs = (C.c_void_p * n)(*[im.ctypes.data for im in imgs])
+    a = lambda x, t: np.ascontiguousarray(x, dtype=t)  # noqa: E731
+    ts, ex, sk = a(b.t_sensor_ns, np.int64), a(b.exposure_s, np.float64), a(b.skew_s, np.float64)
+    tg, g, ta, ac = a(b.t_gyro_ns, np.int64), a(b.gyro, np.float64), a(b.t_acc_ns, np.int64), a(b.acc, np.float64)
+    K4 = a(b.K, np.float64)
+    R = np.zeros((n, 9))
+    Cc = np.zeros((n, 3))
+    info = np.zeros(6)
+    rc = L.hsp_mv_poses(w, h, n, ptrs, ts.ctypes.data, ex.ctypes.data, sk.ctypes.data, len(tg), tg.ctypes.data,
+                        g.ctypes.data, len(ta), ta.ctypes.data, ac.ctypes.data, K4.ctypes.data, vi_outer,
+                        R.ctypes.data, Cc.ctypes.data, info.ctypes.data)
+    if rc != 0:
+        raise RuntimeError(f"hsp_mv_poses failed ({rc})")
+    return R.reshape(n, 3, 3), Cc, {"rms_px": info[0], "inliers": info[1], "scale": info[2], "sigma_s": info[3],
+                                    "tracks": int(info[4]), "scale_loose": info[5]}
+
+
+def _so3_log(R: np.ndarray) -> np.ndarray:
+    c = np.clip((np.trace(R) - 1) / 2, -1, 1)
+    th = np.arccos(c)
+    w = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+    return w * (0.5 if th < 1e-9 else th / (2 * np.sin(th)))
+
+
+def burst_twin(hf: Heightfield, rng: np.random.Generator, duration_s: float = 2.0, fps: float = 20.0,
+               baseline_m: float = 0.026, z0: float = 0.100, w: int = 640, h: int = 480, f_px: float = 3071.4,
+               exposure_s: float = 0.004, gyro_noise: float = 0.004, acc_noise: float = 0.03,
+               ) -> tuple[Burst, callable]:
+    """A handheld burst: an arc from -B to +B in x with a wobble in y and z, always looking at the target; gyro and
+    accelerometer at 500 Hz from the exact trajectory plus white noise and constant biases (camera frame, world z
+    up, gravity -z). Returns the burst and the true pose function t -> (R_wc, C)."""
+    T = duration_s
+    target = np.zeros(3)
+
+    def pose(t: float) -> tuple[np.ndarray, np.ndarray]:
+        s = np.clip(t / T, 0, 1)
+        Cw = np.array([-baseline_m * np.cos(np.pi * s), 0.3 * baseline_m * np.sin(2 * np.pi * s),
+                       z0 + 0.002 * np.sin(np.pi * s)])
+        R = look_at(Cw, target) @ rot("z", 1.5 * np.sin(2 * np.pi * s))
+        return R, Cw
+
+    K = np.array([f_px, f_px, (w - 1) / 2, (h - 1) / 2])
+    t_frames = np.arange(0.05, T - 0.05, 1.0 / fps)
+    images = []
+    for t in t_frames:
+        R, Cw = pose(t + exposure_s / 2)
+        images.append(render_view(hf, K, R, Cw, h, w, rng))
+    t_imu = np.arange(0.0, T, 0.002)
+    dt = 1e-4
+    gyro, acc = [], []
+    g_w = np.array([0.0, 0.0, -9.80665])
+    b_g, b_a = np.array([0.003, -0.002, 0.001]), np.array([0.02, -0.01, 0.015])
+    for t in t_imu:
+        R0, C0 = pose(t - dt)
+        R1, C1 = pose(t)
+        R2, C2 = pose(t + dt)
+        omega = _so3_log(R0.T @ R2) / (2 * dt)
+        pdd = (C2 - 2 * C1 + C0) / dt ** 2
+        gyro.append(omega + b_g + rng.normal(0, gyro_noise, 3))
+        acc.append(R1.T @ (pdd - g_w) + b_a + rng.normal(0, acc_noise, 3))
+    t0 = 1_000_000_000
+    b = Burst(images, (t0 + t_frames * 1e9).astype(np.int64), np.full(len(t_frames), exposure_s),
+              np.zeros(len(t_frames)), (t0 + t_imu * 1e9).astype(np.int64), np.array(gyro),
+              (t0 + t_imu * 1e9).astype(np.int64), np.array(acc), K)
+    return b, pose
+
+
+def twin_mv_burst(seed: int = 0, baseline_m: float = 0.026, delta_d_px: float = 0.1, num_depths: int = 192,
+                  n_sources: int = 4, scale_from: str = "card") -> dict:
+    """G-TOPO-TWIN-2 end to end: burst -> ported pose stage (tracks, BA, IMU scale, VI-BA) -> plane sweep of the
+    middle frame -> step heights above a plane fitted to the base around each block, in the reconstruction's frame.
+
+    scale_from "imu" keeps the VI-BA's metric scale; "card" rescales the reconstruction so that a printed 20 mm
+    length on the base plane (as the card's ruler on the bench) has its printed length: the twin picks two base
+    points 20 mm apart through the true pose and measures them in the reconstruction."""
+    rng = np.random.default_rng(seed)
+    hf = make_heightfield(rng)
+    b, true_pose = burst_twin(hf, rng, baseline_m=baseline_m)
+    R, Cc, info = mv_poses(b)
+    n = len(b.images)
+    views = [View(b.images[i], b.K, R[i], Cc[i]) for i in range(n)]
+    ref = n // 2
+    z_est = float(np.median([np.linalg.norm(Cc[i] - Cc[ref]) for i in range(n)]))  # path size, for the report
+    # sources: spread over the burst on both sides of the reference
+    order = np.argsort([np.linalg.norm(Cc[i] - Cc[ref]) for i in range(n)])[::-1]
+    left = [i for i in order if i < ref][:n_sources // 2]
+    right = [i for i in order if i > ref][:n_sources // 2]
+    srcs = sorted(left + right)
+    # depth range from the true working distance +-10 % (the dense stage of recon takes it from the BA points)
+    depth = mv_depth(views, ref, srcs, 0.085, 0.115, num_depths=num_depths)
+    P = backproject(views[ref], depth)
+    ok = np.isfinite(depth)
+    # Locate blocks in the reference image through the true reference pose (truth only selects regions).
+    Rt, Ct = true_pose(b.t_sensor_ns[ref] * 1e-9 - 1.0 + b.exposure_s[ref] / 2)
+    Pt = backproject(View(b.images[ref], b.K, Rt, Ct), np.where(ok, depth, np.nan))
+    Xt, Yt = Pt[..., 0], Pt[..., 1]
+    base = ok & (hf.height(Xt, Yt) == 0)
+    card_factor = 1.0
+    if scale_from == "card":
+        # two base pixels whose true positions are about 20 mm apart along the image x axis
+        rows = np.nonzero(base.any(1))[0]
+        rr = rows[len(rows) * 4 // 5]
+        cols = np.nonzero(base[rr])[0]
+        ua, ub = cols[0] + 5, cols[-1] - 5
+        def on_base(uu: int, vv: int) -> np.ndarray:  # the true ray of pixel (uu, vv) meets the base plane z = 0
+            d = Rt @ np.array([(uu - b.K[2]) / b.K[0], (vv - b.K[3]) / b.K[1], 1.0])
+            return Ct + (-Ct[2] / d[2]) * d
+
+        true_len = float(np.linalg.norm(on_base(ub, rr) - on_base(ua, rr)))
+        est_len = float(np.linalg.norm(P[rr, ub] - P[rr, ua]))
+        card_factor = true_len / est_len
+        P = P * card_factor + views[ref].C * (1 - card_factor)  # scale about the reference camera centre
+        Cc = Cc * card_factor + views[ref].C * (1 - card_factor)
+    # Heights along the reference's optical axis toward the camera (frame-independent), after any rescale.
+    hgt = P @ -views[ref].R[:, 2]
+    margin = 0.0008
+    B = float(np.median([np.linalg.norm(Cc[k] - Cc[ref]) for k in srcs]))
+    T = 3 * delta_d_px * 0.1 ** 2 / (b.K[0] * B)
+    u, v = np.meshgrid(np.arange(depth.shape[1]), np.arange(depth.shape[0]))
+    steps = []
+    for x0, x1, y0, y1, hb in hf.blocks:
+        top = ok & (Xt > x0 + margin) & (Xt < x1 - margin) & (Yt > y0 + margin) & (Yt < y1 - margin)
+        ring = base & (Xt > x0 - 0.004) & (Xt < x1 + 0.004) & (Yt > y0 - 0.004) & (Yt < y1 + 0.004)
+        ring &= ~((Xt > x0 - margin) & (Xt < x1 + margin) & (Yt > y0 - margin) & (Yt < y1 + margin))
+        A = np.stack([np.ones(ring.sum()), u[ring], v[ring]], 1)
+        c = np.linalg.lstsq(A, hgt[ring], rcond=None)[0]
+        meas = float(np.median(hgt[top] - (c[0] + c[1] * u[top] + c[2] * v[top])))
+        steps.append({"truth_mm": hb * 1e3, "measured_mm": meas * 1e3, "tolerance_mm": T * 1e3,
+                      "evaluable": bool(T <= hb / 2), "cells": int(top.sum()), "pass": bool(abs(meas - hb) <= T)})
+    true_C = np.array([true_pose(t * 1e-9 - 1.0 + b.exposure_s[0] / 2)[1] for t in b.t_sensor_ns])
+    scale_true = float(np.median([np.linalg.norm(true_C[i] - true_C[ref]) for i in srcs]) / B)
+    out = {"gate": "G-TOPO-TWIN-2", "source": "twin", "sim3d_twin": True, "renderer": "holoscope.topo.mv",
+           "mode": "burst: ported pose stage + plane sweep", "seed": seed, "frames": n, "pose": info,
+           "scale_from": scale_from, "card_factor": card_factor,
+           "baseline_mm": B * 1e3, "path_median_mm": z_est * 1e3, "true_over_estimated_baseline": scale_true,
+           "delta_d_px": delta_d_px, "valid_fraction": float(ok.mean()), "steps": steps}
+    out["pass"] = bool(all(s["pass"] for s in steps if s["evaluable"]) and any(s["evaluable"] for s in steps))
+    return out
