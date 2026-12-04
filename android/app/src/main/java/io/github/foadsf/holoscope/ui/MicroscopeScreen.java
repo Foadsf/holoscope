@@ -299,7 +299,8 @@ public final class MicroscopeScreen extends FrameLayout {
         int t = ((deg % 360) + 360) % 360;
         if (t == turn && getWidth() > 0) return;
         turn = t;
-        for (View v : new View[]{gallery, settings, shutter, notYet}) spin(v, t);
+        // The gallery button keeps the photo as the live view shows it (a window, G-UX-12), so it does not turn.
+        for (View v : new View[]{settings, shutter, notYet}) spin(v, t);
         modes.setTurn(t);
         anchorBlocks();
     }

@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
-from holoscope.gates.ux import MODES, SHEET_HANDLE_DESC, parse_dump  # noqa: E402
+from holoscope.gates.ux import MODES, SHEET_HANDLE_DESC, first_grid_cell, parse_dump  # noqa: E402
 
 PKG = "io.github.foadsf.holoscope"
 ROT = {"portrait": 0, "landscape": 1}
@@ -388,8 +388,11 @@ def p12_run(adb: Adb, out: Path) -> None:
     if tap_desc(adb, xml, "Gallery"):
         time.sleep(2)
         xml = dump(adb, out, "gallery")
-        if tap_any(adb, xml, "photo_ux12-photo"):
-            time.sleep(2)
+        nodes, _ = parse_dump(xml)
+        cell = first_grid_cell(nodes)  # the photo just taken is the newest, the grid's first cell
+        if cell:
+            adb.sh(f"input tap {(cell[0] + cell[2]) // 2} {(cell[1] + cell[3]) // 2}")
+            time.sleep(4)
             dump(adb, out, "gallery-viewer")
             adb.sh("input keyevent 4")
             time.sleep(1)

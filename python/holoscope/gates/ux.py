@@ -672,6 +672,21 @@ def _centre_square(img: np.ndarray, cx: float, cy: float, side: float) -> np.nda
     return img[max(int(cy - h), 0):int(cy + h), max(int(cx - h), 0):int(cx + h)]
 
 
+def first_grid_cell(nodes: list[Node]) -> tuple[int, int, int, int] | None:
+    """Bounds of a gallery grid's first (newest) cell. GridView leaves that cell out of the accessibility tree on the
+    test phone, so it is placed from the other cells: the leftmost column's x and the top row's y."""
+    cells = [n.bounds for n in nodes if n.desc.startswith("photo_") and n.cls.endswith("ImageView")]
+    if len(cells) < 2:
+        return None
+    w = max(b[2] - b[0] for b in cells)
+    h = max(b[3] - b[1] for b in cells)
+    x0 = min(b[0] for b in cells)
+    y0 = min(b[1] for b in cells)
+    if any(b[0] == x0 and b[1] == y0 for b in cells):
+        return next(b for b in cells if b[0] == x0 and b[1] == y0)
+    return x0, y0, x0 + w, y0 + h
+
+
 def match4(crop: np.ndarray, ref: np.ndarray, extra_turn: int = 0) -> dict[str, Any]:
     """NCC of crop (turned clockwise by extra_turn, then by each quarter turn) against ref; the zero turn must win
     at >= WORLD_MIN_NCC with WORLD_MIN_MARGIN over the next."""
@@ -757,9 +772,10 @@ def judge_p12(run: Path, extra_turn: int = 0, photo: Path | None = None, fit: Pa
     if ref and ref[1] and (run / "gallery.png").exists():
         gx = (run / "gallery.xml").read_text(encoding="utf-8")
         gn, _ = parse_dump(gx)
-        cell = [n for n in gn if n.desc.startswith(P12_PHOTO)]
-        if cell:
-            b = cell[0].bounds
+        named = [n.bounds for n in gn if n.desc.startswith(P12_PHOTO)]
+        cellb = named[0] if named else first_grid_cell(gn)  # the photo is the newest, so the first cell
+        if cellb:
+            b = cellb
             cw, ch = b[2] - b[0], b[3] - b[1]
             side = 0.8 * min(cw, ch)
             gimg = read_screencap(run / "gallery.png")
