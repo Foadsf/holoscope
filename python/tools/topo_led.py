@@ -72,7 +72,7 @@ def score(a: argparse.Namespace) -> int:
                        (mask.get("card_unscored", []), (200, 0, 200))):
         for p in polys:
             cv2.polylines(vis, [np.round(np.asarray(p, float) / 4).astype(np.int32)], True, col, 2)
-    cv2.imwrite(str(a.out / "gloss_overlay.png"), vis)
+    cv2.imwrite(str(a.out / "gloss_overlay.jpg"), vis, [cv2.IMWRITE_JPEG_QUALITY, 85])
     np.save(a.out / "gloss_index.npy", g.index.astype(np.float32))
     repo = Path(__file__).resolve().parents[2]
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"], capture_output=True,
@@ -80,7 +80,8 @@ def score(a: argparse.Namespace) -> int:
     res = {"gate": "G-TOPO-LED-1", "source": "phone", "device": "SM-N950F camera 0", "commit": commit,
            "threshold": 0.95, "value": s["accuracy"], "pass": s["pass"], "score": s, "cell_px": a.cell,
            "robust_sd_log_q": g.sd, "glossy_fraction": float(g.glossy.mean()),
-           "truth": "hand-drawn mask (mask.json): metal = blade and steel ruler, diffuse = printed card and paper",
+           "truth": "hand-drawn mask (mask.json): metal = blade and steel ruler; diffuse = paper; card unscored",
+           "saturated_fraction_lit": float((lit >= 250).mean()),
            "truth_uncertainty": "cells with < 90 % of one label are not scored"}
     (a.out / "result.json").write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps(res, indent=1))
