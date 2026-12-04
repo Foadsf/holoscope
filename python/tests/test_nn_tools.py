@@ -57,3 +57,53 @@ def test_minima_counts_features_not_noise():
     assert hal.minima(p, 5.0) == 3
     assert hal.minima(p + rng.normal(0, 0.5, 200), 3 * 0.5 * 2) == 3
     assert hal.minima(np.full(200, 100.0) + rng.normal(0, 0.5, 200), 3.0) == 0
+
+
+def _grain_pairs(model_fn, n_pairs=4, size=160, sigma=4.0, seed=3):
+    """Reference: grain through a Gaussian MTF (31 um pixels); baseline: reference + noise; model: model_fn(baseline)."""
+    rng = np.random.default_rng(seed)
+    pitch = 0.031
+    f = np.hypot(np.fft.fftfreq(size)[:, None], np.fft.fftfreq(size)[None, :]) / pitch
+    mtf = np.exp(-(f / 14.0) ** 2)
+    g = hal.grain_field(size, 31.0, 46.0, seed=11) * 12.0
+    ref = 700.0 + np.real(np.fft.ifft2(np.fft.fft2(g) * mtf))
+    pairs = []
+    for _ in range(n_pairs):
+        ba, bb = (ref + rng.normal(0, sigma, ref.shape) for _ in range(2))
+        pairs.append((ba, bb, model_fn(ba), model_fn(bb), ref))
+    return pairs, pitch
+
+
+def _filter(x, gain_of_f):
+    size = x.shape[0]
+    f = np.hypot(np.fft.fftfreq(size)[:, None], np.fft.fftfreq(size)[None, :]) / 0.031
+    return x.mean() + np.real(np.fft.ifft2(np.fft.fft2(x - x.mean()) * gain_of_f(f)))
+
+
+def test_grain_check_passes_a_faithful_model_and_fails_smoothing_and_sharpening():
+    pairs, pitch = _grain_pairs(lambda x: x)
+    ok = hal.grain_check(pairs, pitch, sr=False)
+    assert ok["pass"], ok
+    assert all(0.9 < r < 1.1 for r in ok["model"]["ratios"])
+    smooth, _ = _grain_pairs(lambda x: _filter(x, lambda f: np.exp(-(f / 6.0) ** 2)))
+    assert not hal.grain_check(smooth, pitch, sr=False)["pass"]
+    sharp, _ = _grain_pairs(lambda x: _filter(x, lambda f: 1 + 1.5 * (1 - np.exp(-(f / 6.0) ** 2))))
+    assert not hal.grain_check(sharp, pitch, sr=False)["pass"]
+
+
+def test_grain_field_is_textured_and_non_gaussian():
+    t = hal.grain_field(256, 31.0 / 8, 46.0)
+    assert abs(t.mean()) < 1e-9 and abs(t.std() - 1) < 1e-9
+    k = float(np.mean(t ** 4) - 3)
+    assert k > 0.5  # fibre-like heavy tail, so sharpening and smoothing both move the kurtosis
+
+
+def test_grain_check_fails_power_preserving_hardening():
+    """Grain turned into sharper structure with its band powers nearly unchanged: only the kurtosis can catch it."""
+    def harden(x):
+        d = x - x.mean()
+        y = np.sign(d) * np.abs(d) ** 1.2
+        return x.mean() + y * d.std() / y.std()
+    pairs, pitch = _grain_pairs(harden)
+    r = hal.grain_check(pairs, pitch, sr=False)
+    assert all(r["band_pass"]) and not r["kurtosis_pass"] and not r["pass"], r
