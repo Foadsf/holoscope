@@ -4,13 +4,15 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.SurfaceTexture;
 import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.TotalCaptureResult;
+import android.hardware.display.DisplayManager;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,16 +21,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.Range;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
+import android.view.Surface;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -37,11 +31,19 @@ import org.json.JSONObject;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
+import io.github.foadsf.holoscope.ui.GalleryActivity;
+import io.github.foadsf.holoscope.ui.Haptics;
+import io.github.foadsf.holoscope.ui.ImageGeometry;
+import io.github.foadsf.holoscope.ui.MicroscopeScreen;
+import io.github.foadsf.holoscope.ui.Mode;
+
 /**
- * The microscope screen: live view with manual focus, exposure and ISO, focus peaking, zebra, zoom, torch and a
- * focus-peak search, plus photo capture. Every function is also reachable by intent for automation and gates:
+ * The microscope activity: owns the camera, the preview renderer and the scripted actions; the screen itself
+ * ({@link MicroscopeScreen} in {@code ui/}) is pure view code that reports user actions through its listener. Every
+ * function is also reachable by intent for automation and gates:
  * <pre>
  * adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id r1 [--ef focus_d 10]
  *     [--el exposure_us 10000] [--ei iso 100] [--ez torch true] [--ef zoom 2] [--ez focus_search true]
@@ -50,9 +52,12 @@ import java.util.Locale;
  * </pre>
  * Each run writes report_&lt;run_id&gt;.json (holoscope.report/1) into the app's files folder.
  */
-public final class MainActivity extends Activity implements CameraController.Listener, PreviewRenderer.Host {
+public final class MainActivity extends Activity implements CameraController.Listener, PreviewRenderer.Host,
+        MicroscopeScreen.Listener {
     private static final String TAG = "holoscope";
     private static final int REQ_CAMERA = 1;
+    /** Longest manual exposure the slider offers (the 50 Hz rounding keeps it a multiple of 10 ms). */
+    private static final long MAX_SLIDER_EXPOSURE_NS = 200_000_000L;
 
     private GLSurfaceView glView;
     private PreviewRenderer renderer;
@@ -61,16 +66,15 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
-    private TextView info, status;
+    private MicroscopeScreen screen;
     private ScaleBarView scaleBar;
-    private SeekBar focusBar, expBar, isoBar, zoomBar;
-    private TextView focusLbl, expLbl, isoLbl, zoomLbl;
-    private Button afBtn, aeBtn, torchBtn, peakBtn, zebraBtn, findBtn, shutterBtn;
     private File outDir;
     private Intent pendingIntent;
     /** Why no camera can be used (every lens failed), or null; camera actions then fail with this reason. */
     private String cameraUnavailable;
     private String runningAction;
+    private int displayRotation = -1;
+    private DisplayManager.DisplayListener displayListener;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -111,6 +115,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         resumed = true;
         gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
         glView.onResume();
+        watchDisplay(true);
+        refreshGallery();
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
@@ -126,6 +132,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onPause() {
         resumed = false;
         cameraReady = false;
+        watchDisplay(false);
         cam.close();
         glView.onPause();
         gyro.stop();
@@ -141,7 +148,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code == REQ_CAMERA && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) maybeOpen();
-        else setStatus("Camera permission is needed for the microscope.");
+        else screen.setStatus("Camera permission is needed for the microscope.", false);
     }
 
     @Override
@@ -160,21 +167,82 @@ public final class MainActivity extends Activity implements CameraController.Lis
         cam.open(texture, prefer);
     }
 
+    // ---------------------------------------------------------------- orientation
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        applyRotation();
+    }
+
+    /** A 180° turn (landscape to reverse landscape) changes no configuration; the display listener catches it. */
+    private void watchDisplay(boolean on) {
+        DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+        if (on && displayListener == null) {
+            displayListener = new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int id) {
+                }
+
+                @Override
+                public void onDisplayRemoved(int id) {
+                }
+
+                @Override
+                public void onDisplayChanged(int id) {
+                    applyRotation();
+                }
+            };
+            dm.registerDisplayListener(displayListener, ui);
+        } else if (!on && displayListener != null) {
+            dm.unregisterDisplayListener(displayListener);
+            displayListener = null;
+        }
+    }
+
+    private int displayDegrees() {
+        //noinspection deprecation
+        switch (getWindowManager().getDefaultDisplay().getRotation()) {
+            case Surface.ROTATION_90: return 90;
+            case Surface.ROTATION_180: return 180;
+            case Surface.ROTATION_270: return 270;
+            default: return 0;
+        }
+    }
+
+    /** Clockwise turn that makes the camera buffer upright on the display in its current rotation. */
+    static int bufferRotation(int sensorOrientation, boolean front, int displayDeg) {
+        return front ? (360 - (sensorOrientation + displayDeg) % 360) % 360
+                : (sensorOrientation - displayDeg + 360) % 360;
+    }
+
+    private void applyRotation() {
+        int deg = displayDegrees();
+        boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        screen.setLandscape(land);
+        if (deg == displayRotation && cameraReady) return;
+        displayRotation = deg;
+        if (cam == null || cam.cameraId() == null || cam.previewSize() == null) return;
+        CameraCharacteristics cc = cam.characteristics();
+        Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+        int rot = bufferRotation(orient == null ? 90 : orient,
+                facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT, deg);
+        int w = cam.previewSize().getWidth(), h = cam.previewSize().getHeight();
+        renderer.setBufferGeometry(w, h, rot);
+        screen.setImageGeometry(w, h, rot);
+    }
+
     // ---------------------------------------------------------------- CameraController.Listener (camera thread)
 
     @Override
     public void onOpened(CameraController c) {
         ui.post(() -> {
-            CameraCharacteristics cc = c.characteristics();
-            Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
-            Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
-            int rot = orient == null ? 90 : orient;
-            if (facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT) rot = (360 - rot) % 360;
-            renderer.setBufferGeometry(c.previewSize().getWidth(), c.previewSize().getHeight(), rot);
+            displayRotation = -1;
             cameraReady = true;
+            applyRotation();
             cameraUnavailable = null;
             configureControls();
-            setStatus(c.toString());
             Log.i(TAG, "opened " + c);
             handleIntent();
         });
@@ -194,7 +262,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     public void onError(String message) {
         Log.e(TAG, message);
         ui.post(() -> {
-            setStatus(message);
+            screen.setStatus(message, false);
             if (runningAction != null) failRun(message);
             if (message.startsWith("no camera") || message.startsWith("camera list")) {
                 cameraUnavailable = message;
@@ -205,225 +273,61 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     // ---------------------------------------------------------------- UI
 
-    private Button button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(13);
-        b.setPadding(8, 0, 8, 0);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    private LinearLayout row() {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        return r;
-    }
-
-    private SeekBar slider(int max, SeekBar.OnSeekBarChangeListener l) {
-        SeekBar s = new SeekBar(this);
-        s.setMax(max);
-        s.setOnSeekBarChangeListener(l);
-        return s;
-    }
-
-    private TextView label(String t, int widthDp) {
-        TextView v = new TextView(this);
-        v.setText(t);
-        v.setTextColor(Color.WHITE);
-        v.setTextSize(13);
-        v.setLayoutParams(new LinearLayout.LayoutParams(dp(widthDp), ViewGroup.LayoutParams.WRAP_CONTENT));
-        return v;
-    }
-
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    private abstract static class OnSlide implements SeekBar.OnSeekBarChangeListener {
-        abstract void slid(int p);
-
-        @Override
-        public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-            if (fromUser) slid(p);
-        }
-
-        @Override
-        public void onStartTrackingTouch(SeekBar s) {
-        }
-
-        @Override
-        public void onStopTrackingTouch(SeekBar s) {
-        }
-    }
-
     private void buildUi() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
         glView.setPreserveEGLContextOnPause(true);  // keeps the SurfaceTexture the camera draws into
         renderer = new PreviewRenderer(glView, this);
         glView.setRenderer(renderer);
         glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-        root.addView(glView, new FrameLayout.LayoutParams(-1, -1));
-
+        // A rotation or the dock resizes the view: size the GL surface for the new view, or it would be stretched.
+        glView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) renderer.fitSurfaceSize();
+        });
+        screen = new MicroscopeScreen(this, this);
+        screen.setPreview(glView);
         scaleBar = new ScaleBarView(this);
-        root.addView(scaleBar, new FrameLayout.LayoutParams(-1, -1));
-
-        info = new TextView(this);
-        info.setTextColor(Color.WHITE);
-        info.setTextSize(13);
-        info.setShadowLayer(4, 0, 0, Color.BLACK);
-        info.setPadding(dp(8), dp(8), dp(8), dp(8));
-        root.addView(info, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
-
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xAA000000);
-        panel.setPadding(dp(6), dp(4), dp(6), dp(4));
-
-        LinearLayout r1 = row();
-        afBtn = button("AF", v -> {
-            cam.controls.afAuto = !cam.controls.afAuto;
-            if (!cam.controls.afAuto) {
-                TotalCaptureResult lr = cam.lastResult();
-                Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
-                if (fd != null) cam.controls.focusDiopters = fd;
-            }
-            refreshButtons();
-            cam.applyControls();
-        });
-        aeBtn = button("AE", v -> {
-            cam.controls.aeAuto = !cam.controls.aeAuto;
-            if (!cam.controls.aeAuto) {
-                TotalCaptureResult lr = cam.lastResult();
-                Long e = lr == null ? null : lr.get(CaptureResult.SENSOR_EXPOSURE_TIME);
-                Integer s = lr == null ? null : lr.get(CaptureResult.SENSOR_SENSITIVITY);
-                if (e != null) cam.controls.exposureNs = e;
-                if (s != null) cam.controls.iso = s;
-            }
-            refreshButtons();
-            cam.applyControls();
-        });
-        torchBtn = button("Light", v -> {
-            cam.controls.torch = !cam.controls.torch;
-            refreshButtons();
-            cam.applyControls();
-        });
-        peakBtn = button("Peaking", v -> {
-            renderer.peaking = !renderer.peaking;
-            refreshButtons();
-        });
-        zebraBtn = button("Zebra", v -> {
-            renderer.zebra = !renderer.zebra;
-            refreshButtons();
-        });
-        findBtn = button("Find focus", v -> runFocusSearch(null));
-        for (Button b : new Button[]{afBtn, aeBtn, torchBtn, peakBtn, zebraBtn, findBtn})
-            r1.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
-        panel.addView(r1);
-
-        LinearLayout r2 = row();
-        focusLbl = label("Focus", 96);
-        focusBar = slider(1000, new OnSlide() {
-            @Override
-            void slid(int p) {
-                cam.controls.afAuto = false;
-                cam.controls.focusDiopters = cam.minFocusDiopters() * p / 1000f;
-                refreshButtons();
-                cam.applyControls();
-            }
-        });
-        r2.addView(focusLbl);
-        r2.addView(focusBar, new LinearLayout.LayoutParams(0, -2, 1));
-        panel.addView(r2);
-
-        LinearLayout r3 = row();
-        expLbl = label("Exposure", 96);
-        expBar = slider(1000, new OnSlide() {
-            @Override
-            void slid(int p) {
-                Range<Long> er = cam.exposureRange();
-                if (er == null) return;
-                cam.controls.aeAuto = false;
-                double lo = Math.log(er.getLower()), hi = Math.log(Math.min(er.getUpper(), 200_000_000L));
-                cam.controls.exposureNs = (long) Math.exp(lo + (hi - lo) * p / 1000.0);
-                refreshButtons();
-                cam.applyControls();
-            }
-        });
-        r3.addView(expLbl);
-        r3.addView(expBar, new LinearLayout.LayoutParams(0, -2, 1));
-        panel.addView(r3);
-
-        LinearLayout r4 = row();
-        isoLbl = label("ISO", 96);
-        isoBar = slider(1000, new OnSlide() {
-            @Override
-            void slid(int p) {
-                Range<Integer> ir = cam.isoRange();
-                if (ir == null) return;
-                cam.controls.aeAuto = false;
-                double lo = Math.log(ir.getLower()), hi = Math.log(ir.getUpper());
-                cam.controls.iso = (int) Math.round(Math.exp(lo + (hi - lo) * p / 1000.0));
-                refreshButtons();
-                cam.applyControls();
-            }
-        });
-        r4.addView(isoLbl);
-        r4.addView(isoBar, new LinearLayout.LayoutParams(0, -2, 1));
-        panel.addView(r4);
-
-        LinearLayout r5 = row();
-        zoomLbl = label("Zoom 1.0×", 96);
-        zoomBar = slider(1000, new OnSlide() {
-            @Override
-            void slid(int p) {
-                float mz = cam.maxZoom();
-                cam.controls.zoom = (float) Math.exp(Math.log(mz) * p / 1000.0);
-                cam.applyControls();
-            }
-        });
-        r5.addView(zoomLbl);
-        r5.addView(zoomBar, new LinearLayout.LayoutParams(0, -2, 1));
-        shutterBtn = button("● Photo", v -> startPhoto(newRunId(), null));
-        shutterBtn.setTextSize(16);
-        r5.addView(shutterBtn, new LinearLayout.LayoutParams(dp(110), -2));
-        panel.addView(r5);
-
-        status = new TextView(this);
-        status.setTextColor(0xFFBBBBBB);
-        status.setTextSize(11);
-        panel.addView(status);
-
-        root.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        setContentView(root);
+        screen.setScaleBar(scaleBar);
+        setContentView(screen);
+        screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         refreshButtons();
     }
 
     private void configureControls() {
-        boolean mf = cam.manualFocus(), ms = cam.manualSensor();
-        focusBar.setEnabled(mf);
-        findBtn.setEnabled(mf);
-        afBtn.setEnabled(mf);
-        expBar.setEnabled(ms);
-        isoBar.setEnabled(ms);
-        aeBtn.setEnabled(ms);
-        torchBtn.setEnabled(cam.hasFlash());
-        zoomBar.setEnabled(cam.maxZoom() > 1.01f);
+        screen.setCameraCaps(cam.manualFocus(), cam.manualSensor(), cam.hasFlash(), cam.maxZoom() > 1.01f);
         refreshButtons();
     }
 
     private void refreshButtons() {
         if (cam == null) return;
-        afBtn.setText(cam.controls.afAuto ? "AF" : "MF");
-        aeBtn.setText(cam.controls.aeAuto ? "AE" : "ME");
-        torchBtn.setTextColor(cam.controls.torch ? Color.YELLOW : Color.BLACK);
-        peakBtn.setTextColor(renderer.peaking ? Color.RED : Color.BLACK);
-        zebraBtn.setTextColor(renderer.zebra ? Color.BLUE : Color.BLACK);
+        CameraController.Controls c = cam.controls;
+        screen.setToggles(c.afAuto, c.aeAuto, c.torch, renderer.peaking, renderer.zebra);
+    }
+
+    private void setStatus(String s) {
+        screen.setStatus(s, true);
+    }
+
+    private void refreshGallery() {
+        new Thread(() -> {
+            List<File> caps = GalleryActivity.captures(outDir);
+            Bitmap thumb = caps.isEmpty() ? null : GalleryActivity.thumbnail(caps.get(0), 160);
+            ui.post(() -> screen.setGallery(thumb, caps.size()));
+        }, "thumb").start();
+    }
+
+    private static String focusText(float d) {
+        if (d <= 0.01f) return "∞";
+        return String.format(Locale.US, "%.0f mm", 1000 / d);
+    }
+
+    private static String exposureText(long e) {
+        return e >= 1_000_000 ? String.format(Locale.US, "%.1f ms", e / 1e6) : String.format(Locale.US, "%d µs", e / 1000);
+    }
+
+    private static float logFraction(double v, double lo, double hi) {
+        if (!(v > 0) || !(lo > 0) || hi <= lo) return Float.NaN;
+        return (float) ((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)));
     }
 
     private void updateInfo(TotalCaptureResult r) {
@@ -433,40 +337,199 @@ public final class MainActivity extends Activity implements CameraController.Lis
         Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
         Object[] sc = PhotoSaver.scale(cam.characteristics(), r, cam.previewSize().getWidth());
         double umPerPreviewPx = (Double) sc[0];
-        float w = gyro.recentPeak(500_000_000L);
-        StringBuilder sb = new StringBuilder();
-        sb.append("cam ").append(cam.cameraId());
-        if (fd != null) {
-            sb.append(String.format(Locale.US, " · %.2f D", fd));
-            if (fd > 0) sb.append(String.format(Locale.US, " (%.0f mm)", 1000 / fd));
-        }
-        if (e != null) sb.append(e >= 1_000_000 ? String.format(Locale.US, " · %.1f ms", e / 1e6)
-                : String.format(Locale.US, " · %d µs", e / 1000));
-        if (iso != null) sb.append(" · ISO ").append(iso);
+        String scale = null;
         if (!Double.isNaN(umPerPreviewPx)) {
             double photoUm = umPerPreviewPx * cam.previewSize().getWidth() / Math.max(1, cam.photoSize().getWidth());
-            sb.append(String.format(Locale.US, "\n≈ %.1f µm/px (photo)", photoUm));
+            scale = String.format(Locale.US, "≈ %.1f µm/px", photoUm);
         }
-        if (cam.lastClipped() >= 0) sb.append(String.format(Locale.US, " · clip %.1f%%", 100 * cam.lastClipped()));
-        if (!Float.isNaN(w)) sb.append(w < 0.02f ? " · steady" : String.format(Locale.US, " · moving %.2f rad/s", w));
-        info.setText(sb.toString());
-        if (fd != null && cam.minFocusDiopters() > 0) {
-            focusLbl.setText(String.format(Locale.US, "Focus %.2f D", fd));
-            if (!focusBar.isPressed()) focusBar.setProgress(Math.round(1000 * fd / cam.minFocusDiopters()));
+        String focus = null;
+        if (fd != null) focus = fd > 0.01f ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : "Focus ∞";
+        String exp = null;
+        if (e != null) {
+            exp = exposureText(e) + (iso != null ? " · ISO " + iso : "");
+            if (cam.lastClipped() >= 0.005) exp += String.format(Locale.US, " · clip %.0f%%", 100 * cam.lastClipped());
         }
-        if (e != null) expLbl.setText(e >= 1_000_000 ? String.format(Locale.US, "Exp %.1f ms", e / 1e6)
-                : String.format(Locale.US, "Exp %d µs", e / 1000));
-        if (iso != null) isoLbl.setText("ISO " + iso);
-        zoomLbl.setText(String.format(Locale.US, "Zoom %.1f×", cam.controls.zoom));
-        // Screen pixels per preview pixel: the renderer fits the upright preview inside the view.
-        int vw = glView.getWidth(), vh = glView.getHeight();
-        int pw = cam.previewSize().getHeight(), ph = cam.previewSize().getWidth();  // portrait: rotated buffer
-        double fit = Math.min(vw / (double) pw, vh / (double) ph);
-        scaleBar.set(Double.isNaN(umPerPreviewPx) ? Double.NaN : umPerPreviewPx / fit, true);
+        screen.setReadouts(scale, focus, exp);
+        screen.setShake(gyro.recentPeak(500_000_000L));
+        float minD = cam.minFocusDiopters();
+        if (fd != null && minD > 0) screen.showFocus(fd / minD, focusText(fd));
+        Range<Long> er = cam.exposureRange();
+        if (e != null && er != null)
+            screen.showExposure(logFraction(e, er.getLower(), Math.min(er.getUpper(), MAX_SLIDER_EXPOSURE_NS)),
+                    exposureText(e));
+        Range<Integer> ir = cam.isoRange();
+        if (iso != null && ir != null) screen.showIso(logFraction(iso, ir.getLower(), ir.getUpper()), "ISO " + iso);
+        float mz = cam.maxZoom();
+        screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
+                String.format(Locale.US, "%.1f×", cam.controls.zoom));
+        ImageGeometry g = screen.geometry();
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || g == null ? Double.NaN : umPerPreviewPx / g.scale(), true);
     }
 
-    private void setStatus(String s) {
-        status.setText(s);
+    // ---------------------------------------------------------------- MicroscopeScreen.Listener
+
+    @Override
+    public void onShutter(Mode mode) {
+        if (!cameraReady) {
+            setStatus(cameraUnavailable != null ? cameraUnavailable : "camera not ready");
+            return;
+        }
+        if (runningAction != null) {
+            setStatus(getString(R.string.busy));
+            return;
+        }
+        boolean search = mode == Mode.PHOTO && cam.manualFocus();
+        if (search) screen.focusSearching();
+        startPhoto(newRunId(), null, search);
+    }
+
+    @Override
+    public void onModeChanged(Mode mode) {
+        Log.i(TAG, "mode " + mode);
+    }
+
+    @Override
+    public void onFocusFraction(float f) {
+        cam.controls.afAuto = false;
+        cam.controls.focusDiopters = cam.minFocusDiopters() * f;
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onExposureFraction(float f) {
+        Range<Long> er = cam.exposureRange();
+        if (er == null) return;
+        cam.controls.aeAuto = false;
+        double lo = Math.log(er.getLower()), hi = Math.log(Math.min(er.getUpper(), MAX_SLIDER_EXPOSURE_NS));
+        cam.controls.exposureNs = (long) Math.exp(lo + (hi - lo) * f);
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onIsoFraction(float f) {
+        Range<Integer> ir = cam.isoRange();
+        if (ir == null) return;
+        cam.controls.aeAuto = false;
+        double lo = Math.log(ir.getLower()), hi = Math.log(ir.getUpper());
+        cam.controls.iso = (int) Math.round(Math.exp(lo + (hi - lo) * f));
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onZoomFraction(float f) {
+        cam.controls.zoom = (float) Math.exp(Math.log(cam.maxZoom()) * f);
+        cam.applyControls();
+    }
+
+    @Override
+    public void onToggleAf() {
+        cam.controls.afAuto = !cam.controls.afAuto;
+        if (!cam.controls.afAuto) {
+            TotalCaptureResult lr = cam.lastResult();
+            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            if (fd != null) cam.controls.focusDiopters = fd;
+            Haptics.focusLock(screen.hapticView());  // manual focus locks the lens where it is
+        }
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onToggleAe() {
+        cam.controls.aeAuto = !cam.controls.aeAuto;
+        if (!cam.controls.aeAuto) {
+            TotalCaptureResult lr = cam.lastResult();
+            Long e = lr == null ? null : lr.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            Integer s = lr == null ? null : lr.get(CaptureResult.SENSOR_SENSITIVITY);
+            if (e != null) cam.controls.exposureNs = e;
+            if (s != null) cam.controls.iso = s;
+        }
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onToggleLight() {
+        cam.controls.torch = !cam.controls.torch;
+        refreshButtons();
+        cam.applyControls();
+    }
+
+    @Override
+    public void onTogglePeaking() {
+        renderer.peaking = !renderer.peaking;
+        refreshButtons();
+    }
+
+    @Override
+    public void onToggleZebra() {
+        renderer.zebra = !renderer.zebra;
+        refreshButtons();
+    }
+
+    @Override
+    public void onFindFocus() {
+        if (!cameraReady || runningAction != null) {
+            setStatus(getString(R.string.busy));
+            return;
+        }
+        screen.focusSearching();
+        runFocusSearch(null);
+    }
+
+    @Override
+    public void onTapFocus(float bx, float by) {
+        if (!cameraReady || !cam.manualFocus()) return;  // continuous AF (or fixed focus) needs no tap
+        onFindFocus();
+        // The focus score covers the centre quarter of the image (CameraController has no focus-region API yet):
+        // a tap elsewhere still searches on the centre, and the screen says so instead of pretending.
+        if (runningAction != null && (Math.abs(bx - 0.5f) > 0.125f || Math.abs(by - 0.5f) > 0.125f))
+            setStatus(getString(R.string.focus_centre_hint));
+    }
+
+    @Override
+    public void onPinchZoom(float s) {
+        float mz = cam.maxZoom();
+        if (mz <= 1.01f) return;
+        float z0 = cam.controls.zoom, z = Math.max(1f, Math.min(mz, z0 * s));
+        if (z == z0) return;
+        if ((z == 1f || z == mz) && z0 != z) Haptics.tick(screen.hapticView());
+        cam.controls.zoom = z;
+        cam.applyControls();
+    }
+
+    @Override
+    public void onDragFocus(float df) {
+        float minD = cam.minFocusDiopters();
+        if (!cameraReady || !cam.manualFocus() || minD <= 0) return;
+        if (cam.controls.afAuto) {
+            TotalCaptureResult lr = cam.lastResult();
+            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            if (fd != null) cam.controls.focusDiopters = fd;
+            cam.controls.afAuto = false;
+            refreshButtons();
+        }
+        float d0 = cam.controls.focusDiopters, d = Math.max(0f, Math.min(minD, d0 + df * minD));
+        if ((d == 0f || d == minD) && d0 != d) Haptics.tick(screen.hapticView());
+        cam.controls.focusDiopters = d;
+        screen.showFocus(d / minD, focusText(d));
+        cam.applyControls();
+    }
+
+    @Override
+    public void onDoubleTapZoom() {
+        float mz = cam.maxZoom();
+        if (mz <= 1.01f) return;
+        cam.controls.zoom = cam.controls.zoom > 1.5f ? 1f : Math.min(2f, mz);
+        cam.applyControls();
+    }
+
+    @Override
+    public void onOpenGallery() {
+        startActivity(new Intent(this, GalleryActivity.class));
     }
 
     // ---------------------------------------------------------------- actions
@@ -522,6 +585,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void begin(String runId, String action) {
         runningAction = action;
+        // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
+        screen.setBusy("photo".equals(action) || "focus_search".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
         try {
@@ -544,8 +609,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
+        boolean photo = "photo".equals(runningAction);
         report = null;
         runningAction = null;
+        screen.setBusy(false);
+        if (photo) refreshGallery();
         handleIntent();
     }
 
@@ -601,8 +669,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
     }
 
     private void startPhoto(String runId, Intent it) {
+        startPhoto(runId, it, false);
+    }
+
+    /** uiSearch: a shutter tap in Photo mode searches focus first (an intent says so with focus_search). */
+    private void startPhoto(String runId, Intent it, boolean uiSearch) {
         if (runningAction != null && it == null) {
-            Toast.makeText(this, "busy", Toast.LENGTH_SHORT).show();
+            setStatus(getString(R.string.busy));
             return;
         }
         begin(runId, "photo");
@@ -611,7 +684,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         report.param("focus_d", c.afAuto ? -1 : c.focusDiopters).param("af_auto", c.afAuto)
                 .param("exposure_us", c.aeAuto ? -1 : c.exposureNs / 1000).param("iso", c.aeAuto ? -1 : c.iso)
                 .param("torch", c.torch).param("zoom", c.zoom).param("flicker_hz", c.flickerHz);
-        boolean search = it != null && it.getBooleanExtra("focus_search", false);
+        boolean search = it != null ? it.getBooleanExtra("focus_search", false) : uiSearch;
         report.param("focus_search", search);
         startPhotoNow(runId, it, search);
     }
@@ -714,6 +787,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 else if (Double.isNaN(peak)) report.warn("no focus peak found; photo at the current focus");
             }
             refreshButtons();
+            screen.focusLocked(!Double.isNaN(peak));
             ui.postDelayed(next, 300);
         }));
     }
@@ -747,6 +821,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
             setStatus(Double.isNaN(peak) ? "no focus peak found (texture? range?)"
                     : String.format(Locale.US, "focus peak %.2f D (%.1f mm)", peak, 1000 / peak));
             refreshButtons();
+            screen.focusLocked(!Double.isNaN(peak));
             finishRun(Double.isNaN(peak) ? "failed" : "ok");
         }));
     }

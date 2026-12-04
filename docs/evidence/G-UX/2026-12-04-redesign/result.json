@@ -1,0 +1,654 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX",
+ "density": 480.0,
+ "verdicts": {
+  "G-UX-1": "PASS",
+  "G-UX-2": "PASS",
+  "G-UX-3-contrast-on-screen": "PASS",
+  "G-UX-4-geometry": "PASS",
+  "G-UX-6": "PASS",
+  "G-UX-7": "PASS"
+ },
+ "modes": {
+  "Live_landscape": {
+   "tab_bounds": [
+    2198,
+    36,
+    2474,
+    221
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Photo_landscape": {
+   "tab_bounds": [
+    2198,
+    233,
+    2474,
+    418
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stack_landscape": {
+   "tab_bounds": [
+    2198,
+    430,
+    2474,
+    615
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Super-res_landscape": {
+   "tab_bounds": [
+    2198,
+    627,
+    2474,
+    812
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stitch_landscape": {
+   "tab_bounds": [
+    2198,
+    824,
+    2474,
+    1009
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Measure_landscape": {
+   "tab_bounds": [
+    2198,
+    1021,
+    2474,
+    1206
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Surface_landscape": {
+   "tab_bounds": [
+    2198,
+    1218,
+    2474,
+    1404
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Live_portrait": {
+   "tab_bounds": [
+    24,
+    2318,
+    212,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Photo_portrait": {
+   "tab_bounds": [
+    224,
+    2318,
+    412,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stack_portrait": {
+   "tab_bounds": [
+    424,
+    2318,
+    612,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Super-res_portrait": {
+   "tab_bounds": [
+    624,
+    2318,
+    813,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stitch_portrait": {
+   "tab_bounds": [
+    825,
+    2318,
+    1014,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Measure_portrait": {
+   "tab_bounds": [
+    1026,
+    2318,
+    1215,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Surface_portrait": {
+   "tab_bounds": [
+    1227,
+    2318,
+    1416,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  }
+ },
+ "geometry": {
+  "live_landscape": true,
+  "sheet_landscape": true,
+  "mode-measure_landscape": true,
+  "live_portrait": true,
+  "sheet_portrait": true,
+  "mode-measure_portrait": true
+ },
+ "same_controls_both_orientations": true,
+ "thumb_reach": {
+  "landscape": {
+   "found": true,
+   "size_dp": 76.0,
+   "centre_frac": [
+    0.895,
+    0.5
+   ],
+   "size_ok": true,
+   "position_ok": true,
+   "pass": true
+  },
+  "portrait": {
+   "found": true,
+   "size_dp": 76.0,
+   "centre_frac": [
+    0.5,
+    0.895
+   ],
+   "size_ok": true,
+   "position_ok": true,
+   "sheet_handle_centre_frac_y": 0.895,
+   "sheet_handle_ok": true,
+   "pass": true
+  }
+ },
+ "states": {
+  "gallery_portrait": {
+   "interactive": 1,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Back to the microscope"
+   ]
+  },
+  "haptics-sheet_portrait": {
+   "interactive": 20,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Exposure",
+    "Exposure mode: auto. Tap to switch",
+    "Find focus",
+    "Focus",
+    "Focus mode: auto. Tap to switch",
+    "Gallery, 31 captures",
+    "Hide camera settings",
+    "ISO",
+    "Light, off",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Peaking, on",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available",
+    "Zebra, on",
+    "Zoom"
+   ]
+  },
+  "live-after_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 31 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "live_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "live_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-live_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-live_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-measure_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-measure_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-photo_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, find focus and take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-photo_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, find focus and take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stack_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stack_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stitch_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stitch_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-super-res_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-super-res_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-surface_landscape": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-surface_portrait": {
+   "interactive": 10,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 30 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "sheet_landscape": {
+   "interactive": 20,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Exposure",
+    "Exposure mode: auto. Tap to switch",
+    "Find focus",
+    "Focus",
+    "Focus mode: auto. Tap to switch",
+    "Gallery, 30 captures",
+    "Hide camera settings",
+    "ISO",
+    "Light, off",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Peaking, on",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available",
+    "Zebra, on",
+    "Zoom"
+   ]
+  },
+  "sheet_portrait": {
+   "interactive": 20,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Exposure",
+    "Exposure mode: auto. Tap to switch",
+    "Find focus",
+    "Focus",
+    "Focus mode: auto. Tap to switch",
+    "Gallery, 30 captures",
+    "Hide camera settings",
+    "ISO",
+    "Light, off",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Peaking, on",
+    "Photo mode",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available",
+    "Zebra, on",
+    "Zoom"
+   ]
+  }
+ }
+}

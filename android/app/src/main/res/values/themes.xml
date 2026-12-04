@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark, full-screen theme for optics work: black window, dark navigation bar, amber accent (ui/Style.java). -->
+<resources>
+    <style name="Theme.Holoscope" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/hs_bg</item>
+        <item name="android:colorBackground">@color/hs_bg</item>
+        <item name="android:colorAccent">@color/hs_accent</item>
+        <item name="android:colorPrimary">@color/hs_bg</item>
+        <item name="android:colorPrimaryDark">@color/hs_bg</item>
+        <item name="android:navigationBarColor">@color/hs_bg</item>
+        <item name="android:statusBarColor">@color/hs_bg</item>
+        <item name="android:textColorPrimary">@color/hs_text</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

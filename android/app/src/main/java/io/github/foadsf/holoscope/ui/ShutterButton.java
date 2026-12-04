@@ -1,0 +1,79 @@
+package io.github.foadsf.holoscope.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.MotionEvent;
+import android.view.View;
+
+/**
+ * The shutter: a white ring around a disc that shrinks while pressed and turns into a spinner arc while a capture
+ * runs. Dimmed (and not clickable) in a mode that cannot capture.
+ */
+public final class ShutterButton extends View {
+    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), disc = new Paint(Paint.ANTI_ALIAS_FLAG),
+            arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean busy, focusFirst;
+    private float spin;
+
+    public ShutterButton(Context c) {
+        super(c);
+        float d = c.getResources().getDisplayMetrics().density;
+        ring.setStyle(Paint.Style.STROKE);
+        ring.setStrokeWidth(4 * d);
+        ring.setColor(Style.TEXT);
+        disc.setColor(Style.TEXT);
+        arc.setStyle(Paint.Style.STROKE);
+        arc.setStrokeWidth(4 * d);
+        arc.setStrokeCap(Paint.Cap.ROUND);
+        arc.setColor(Style.ACCENT);
+        setClickable(true);
+        setFocusable(true);
+        setHapticFeedbackEnabled(true);
+        setMinimumWidth(Style.dp(c, Style.SHUTTER_DP));
+        setMinimumHeight(Style.dp(c, Style.SHUTTER_DP));
+    }
+
+    /** A capture is running: show progress and refuse taps. */
+    public void setBusy(boolean b) {
+        if (busy == b) return;
+        busy = b;
+        invalidate();
+    }
+
+    /** Photo mode: an amber centre says the shutter searches focus first. */
+    public void setFocusFirst(boolean f) {
+        if (focusFirst == f) return;
+        focusFirst = f;
+        invalidate();
+    }
+
+    @Override
+    public void setEnabled(boolean e) {
+        super.setEnabled(e);
+        setAlpha(e ? 1f : 0.45f);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (busy) return true;
+        boolean r = super.onTouchEvent(e);
+        invalidate();
+        return r;
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        float r = Math.min(cx, cy) - ring.getStrokeWidth();
+        c.drawCircle(cx, cy, r, ring);
+        float inner = r * (isPressed() ? 0.66f : 0.78f);
+        disc.setColor(focusFirst ? Style.ACCENT : Style.TEXT);
+        c.drawCircle(cx, cy, inner, disc);
+        if (busy) {
+            spin = (spin + 9) % 360;
+            c.drawArc(cx - r, cy - r, cx + r, cy + r, spin, 90, false, arc);
+            postInvalidateOnAnimation();
+        }
+    }
+}

@@ -1,0 +1,174 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX",
+ "density": 480.0,
+ "verdicts": {
+  "G-UX-1": "FAIL",
+  "G-UX-2": "FAIL",
+  "G-UX-3-contrast-on-screen": "PASS",
+  "G-UX-4-geometry": "FAIL",
+  "G-UX-6": "FAIL",
+  "G-UX-7": "FAIL"
+ },
+ "modes": {
+  "Live_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Photo_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Stack_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Super-res_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Stitch_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Measure_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Surface_landscape": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Live_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Photo_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Stack_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Super-res_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Stitch_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Measure_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  },
+  "Surface_portrait": {
+   "tab_bounds": null,
+   "selected_after_tap": null,
+   "pass": false
+  }
+ },
+ "geometry": {
+  "live_landscape": false,
+  "live_portrait": false
+ },
+ "same_controls_both_orientations": true,
+ "thumb_reach": {
+  "landscape": {
+   "found": false,
+   "pass": false
+  },
+  "portrait": {
+   "found": false,
+   "pass": false
+  }
+ },
+ "states": {
+  "live_landscape": {
+   "interactive": 11,
+   "small_targets": [
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 262.0,
+     "h_dp": 29.7
+    }
+   ],
+   "unlabeled": [
+    "android.widget.SeekBar (306, 2310, 1422, 2399)",
+    "android.widget.SeekBar (306, 2399, 1422, 2488)",
+    "android.widget.SeekBar (306, 2488, 1422, 2577)",
+    "android.widget.SeekBar (306, 2604, 1092, 2693)"
+   ],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": []
+  },
+  "live_portrait": {
+   "interactive": 11,
+   "small_targets": [
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 372.0,
+     "h_dp": 29.7
+    },
+    {
+     "node": "android.widget.SeekBar",
+     "w_dp": 262.0,
+     "h_dp": 29.7
+    }
+   ],
+   "unlabeled": [
+    "android.widget.SeekBar (306, 2310, 1422, 2399)",
+    "android.widget.SeekBar (306, 2399, 1422, 2488)",
+    "android.widget.SeekBar (306, 2488, 1422, 2577)",
+    "android.widget.SeekBar (306, 2604, 1092, 2693)"
+   ],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": []
+  }
+ }
+}

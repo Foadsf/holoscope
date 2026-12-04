@@ -1,0 +1,11 @@
+# Build f7653ad (branch ux/redesign; measured as 8ee153f before the rebase, identical app sources), test phone SM-N950F, Android 13, camera 0, 480 dpi, font scale default.
+cd android && ./gradlew assembleDebug testDebugUnitTest      # UiStyleTest: G-UX-3 sizes + colour pairs
+adb -s <phone> install -r android/app/build/outputs/apk/debug/app-debug.apk
+python android/ci/ux_audit.py <run> -s <phone> --gallery          # dumps + screenshots, portrait and landscape
+python android/ci/ux_audit.py <run-h> -s <phone> --orientations portrait --states live --haptics   # G-UX-8
+python -m holoscope.gates.ux <run> --out result.json             # G-UX-1, -2, -3 (on screen), -4, -6, -7
+# G-UX-5, portrait: app started fresh (live state), then the settings sheet opened by tapping "Camera settings"
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action live_bench --es run_id ux-live1 --ei seconds 60
+adb -s <phone> shell am start -n io.github.foadsf.holoscope/.MainActivity --es action live_bench --es run_id ux-sheet1 --ei seconds 60
+python -m holoscope.gates.live live_ux-live1.csv --report report_ux-live1.json --out gate_ux-live1.json
+python -m holoscope.gates.live live_ux-sheet1.csv --report report_ux-sheet1.json --out gate_ux-sheet1.json

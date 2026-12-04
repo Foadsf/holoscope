@@ -1,0 +1,40 @@
+# UX gates
+
+Gates for the app's user interface: the live screen, its controls and the gallery. They are fixed here before the first evaluated run of the redesigned UI and follow the rules of [GATES.md](../GATES.md): a gate passes only on the test phone with its evidence under `docs/evidence/G-UX/`, a failure is reported with that evidence, and no threshold is changed to make a result pass.
+
+## How they are measured
+
+The judge is `python -m holoscope.gates.ux <run-dir>` ([ux.py](../../python/holoscope/gates/ux.py)). A run directory holds, for each audited state and orientation, the window hierarchy from `adb shell uiautomator dump` (`<state>_<orientation>.xml`), a screenshot from `adb exec-out screencap -p` (`<state>_<orientation>.png`) and `meta.json` with the screen density from `adb shell wm density`. One dp is `px × 160 / density`.
+
+Audited states, each in portrait and in landscape:
+
+- `live`: the app just started, Live mode, settings sheet collapsed.
+- `sheet`: the settings sheet expanded.
+- `mode-<name>`: each of the seven modes selected (Live, Photo, Stack, Super-res, Stitch, Measure, Surface).
+
+Orientation is set with `adb shell cmd window user-rotation lock <0|1>` (the phone's earlier rotation setting is read first and restored afterwards). An interactive node is a node of package `io.github.foadsf.holoscope` that is clickable, long-clickable, checkable or scrollable, or whose class is `android.widget.SeekBar`.
+
+## Gates
+
+**G-UX-1, touch targets.** In every audited state and orientation, every interactive node is at least 48 dp wide and 48 dp high.
+
+**G-UX-2, modes in two taps.** In the `live` state, in both orientations, each of the seven modes has an interactive node whose content description starts with the mode's name, lying fully on screen, so one tap reaches it; after that tap the dump shows the node `selected="true"`. A mode that is not built yet counts as reached when its tab is selected and the screen says it is not available yet; nothing pretends to run.
+
+**G-UX-3, legible text.** Two parts, both must pass.
+
+- Size: every text size the UI sets comes from the design tokens in `ui/Style.java`, and every token is at least 12 sp. A unit test (`UiStyleTest`) checks the tokens and scans the `ui/` sources and `res/` for any text size set another way.
+- Contrast: every declared text/background colour pair in `ui/Style.java` has a WCAG 2.x contrast ratio of at least 4.5 : 1, with translucent backgrounds composited over both pure white and pure black (the live image can be either). The same unit test checks it. On the phone, for every node with non-empty text in every audited screenshot, the ratio of the 95th to the 5th percentile of WCAG relative luminance inside the node's bounds, `(L95 + 0.05) / (L5 + 0.05)`, is at least 4.5.
+
+**G-UX-4, portrait and landscape.** In both orientations, for the `live`, `sheet` and `mode-measure` states: G-UX-1 and G-UX-2 pass; every interactive node lies fully inside the screen; no two interactive nodes overlap unless one contains the other; and the `live` state offers the same set of interactive content descriptions in both orientations. The screenshots of both orientations are committed and show the preview upright (the card's ruler numerals read the right way up); that last check is by eye and the evidence says who looked.
+
+**G-UX-5, live rate does not regress.** On the redesigned build, G-LIVE-1 as judged by `python -m holoscope.gates.live` passes (displayed rate ≥ 0.97 × stream rate, display interval p95 ≤ 1.2 × frame period) in two 60 s `live_bench` runs with peaking on: one with the UI in the `live` state and one with the settings sheet expanded and the shake meter running.
+
+**G-UX-6, thumb reach.** In portrait the shutter is at least 64 dp across, its centre in the lower 25 % of the screen height and in the middle half of its width; in landscape its centre is in the outer 25 % of the screen width on the side away from the mode strip and in the middle half of its height. The settings sheet's handle lies in the lower 40 % of the screen in portrait.
+
+**G-UX-7, labels.** Every interactive node in every audited state has a non-empty content description or text, so TalkBack can announce it.
+
+**G-UX-8, haptics.** A shutter tap and a focus lock (end of a focus search, or locking manual focus) each request haptic feedback. Measured on the phone with `adb shell dumpsys vibrator_manager`, which lists recent vibrations with their package: each action adds one entry for `io.github.foadsf.holoscope` within 2 s of the tap. Where the platform's touch-feedback setting is off the app follows it; the run records that setting.
+
+## Not covered by these gates
+
+The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

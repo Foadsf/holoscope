@@ -1,0 +1,31 @@
+{
+ "haptic_feedback_enabled": "1",
+ "shutter": {
+  "t0_phone": "2026-12-04T14:58:34.687346",
+  "new_entries": [
+   "createTime: 12-04 14:58:34.991, startTime: 12-04 14:58:34.994, endTime: 12-04 14:58:35.004, durationMs: 13, status: finished, effect: Mono{mEffect=Composed{segments=[Prebaked{effect=CLICK, strength=MEDIUM, fallback=true}], repeat=-1}}, originalEffect: null, scale: 0.00, attrs: VibrationAttributes: Usage=TOUCH Audio Usage= USAGE_UNKNOWN Flags=0, uid: 10147, displayId: 0, opPkg: io.github.foadsf.holoscope, reason: null"
+  ],
+  "delay_s": [
+   0.303654
+  ]
+ },
+ "focus_lock_manual": {
+  "t0_phone": "2026-12-04T14:58:49.633020",
+  "new_entries": [
+   "createTime: 12-04 14:58:49.860, startTime: 12-04 14:58:49.863, endTime: 12-04 14:58:49.875, durationMs: 15, status: finished, effect: Mono{mEffect=Composed{segments=[Prebaked{effect=TICK, strength=MEDIUM, fallback=true}], repeat=-1}}, originalEffect: null, scale: 0.00, attrs: VibrationAttributes: Usage=TOUCH Audio Usage= USAGE_UNKNOWN Flags=0, uid: 10147, displayId: 0, opPkg: io.github.foadsf.holoscope, reason: null"
+  ],
+  "delay_s": [
+   0.22698
+  ]
+ },
+ "focus_lock_search": {
+  "t0_phone": "2026-12-04T14:59:01.011154",
+  "new_entries": [
+   "createTime: 12-04 14:59:15.070, startTime: 12-04 14:59:15.080, endTime: 12-04 14:59:15.090, durationMs: 20, status: finished, effect: Mono{mEffect=Composed{segments=[Prebaked{effect=TICK, strength=MEDIUM, fallback=true}], repeat=-1}}, originalEffect: null, scale: 0.00, attrs: VibrationAttributes: Usage=TOUCH Audio Usage= USAGE_UNKNOWN Flags=0, uid: 10147, displayId: 0, opPkg: io.github.foadsf.holoscope, reason: null"
+  ],
+  "delay_s": [
+   14.058846
+  ],
+  "note": "delay counts from the tap; the lock comes at the end of the search"
+ }
+}

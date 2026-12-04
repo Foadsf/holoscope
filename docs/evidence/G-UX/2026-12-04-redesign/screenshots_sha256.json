@@ -1,0 +1,23 @@
+{
+ "gallery_portrait.png": "4110116cac9883e1f61f1d83e2c68f56f9a5371c6c6fc20d445aa2cf1f1f3943",
+ "haptics-sheet_portrait.png": "65d5da7edd98441d0ee6cd3beda8cabec1261c1f4f2fcf4625e1540b4a6b08ae",
+ "live-after_portrait.png": "f28eb0b8115f9014c4ad91a02fb0f0bc76279dbb855651a6aa9b071c07af8287",
+ "live_landscape.png": "9cfcb6d790e5c7833e521fa1345f1e26d22d57d75fed2a8de05d5ed0c45ef5c4",
+ "live_portrait.png": "ea313896b1e1476475a0db32d75463bb929990837194dceb4097fc0f63153d58",
+ "mode-live_landscape.png": "9098778cba51ef6379eafb741085ef722097a7b11e425029874f39bb060382e8",
+ "mode-live_portrait.png": "9f3c1bf5dfac192477cc3463213df514c526db6f5370ee69ec607ae3926c62e8",
+ "mode-measure_landscape.png": "c4d9a8abc0508909eb6b951826d3a1746df23acb2c2d00b4163f45fac5699fe1",
+ "mode-measure_portrait.png": "63fff4c7a8462ee532ff070bb9503df9a8c3f28fced831664e07b337b570ca5e",
+ "mode-photo_landscape.png": "a35d1b56090de12ca8fa9c2e320191d4c021b8f8b448c2967ee0a9f6e889830d",
+ "mode-photo_portrait.png": "bc75241f0d5707a6ec3c59b4840ad9da3f77a0ea0f48c1cfa7a1bbdd116dabcc",
+ "mode-stack_landscape.png": "b48a23ede06438379537a8a126746cb48f7bda5a5549e48b6ebd4571ba098e1e",
+ "mode-stack_portrait.png": "694ef0dffc95cbed1ca448c42115b0813817446923cc88778fab59bcdd9fc6e9",
+ "mode-stitch_landscape.png": "57fd9b6d7d2d5b673e1afcf65901f08fbc83e00ccef2a9f5b612e60e87bccb46",
+ "mode-stitch_portrait.png": "0a629d1bb2b91b6dad975b8ce7b9695696d3a3b4f66e3968fc5334a3aa41865f",
+ "mode-super-res_landscape.png": "9c0052d2220dbdf19f14c8a065361ff4ef093da1683ca2b1c647e927251c7c47",
+ "mode-super-res_portrait.png": "7eb684c1d1a23c6e9612560a29adad7cc86b3431a58c0ea2c0293d8199c31212",
+ "mode-surface_landscape.png": "e9bd07017640610b1664adb6a835641da25c8747c7304209561577d8e99a34c5",
+ "mode-surface_portrait.png": "3f9b84ecab7488c9023803b6e079d6862e39d5425aa6b1de5a0caffa4e9ed1fd",
+ "sheet_landscape.png": "327062f1aebf4634126b7e798db8fa765adfb0d55dffaf5af2729912238ef6ce",
+ "sheet_portrait.png": "4d9696d7dc8276b35b8e31023c8110c75be1b80a974742fdbcd581c6e82a5a5e"
+}

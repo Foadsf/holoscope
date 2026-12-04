@@ -1,24 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A lens with a measuring reticle: a phone used as a measuring microscope. SPDX-License-Identifier: Apache-2.0 -->
+<!-- Holoscope: a phone camera lens seen as an objective, with a measuring reticle. Fits the 66 dp safe zone of the
+     108 dp adaptive icon; colours from ui/Style.java (amber accent on the dark background). SPDX-License-Identifier: Apache-2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- lens barrel -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
+        android:strokeColor="#F2F5F7"
+        android:strokeWidth="4"
         android:fillColor="#00000000"
-        android:pathData="M54,32 A22,22 0 1,1 53.99,32 Z" />
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z" />
+    <!-- objective glass -->
     <path
-        android:strokeColor="#7FDBFF"
-        android:strokeWidth="2"
-        android:fillColor="#00000000"
-        android:pathData="M40,54 L68,54 M54,40 L54,68 M44,51 L44,57 M49,52 L49,56 M59,52 L59,56 M64,51 L64,57" />
-    <path
-        android:strokeColor="#FF4136"
+        android:strokeColor="#FFC247"
         android:strokeWidth="3"
+        android:fillColor="#1A222C"
+        android:pathData="M54,37 A17,17 0 1,1 53.99,37 Z" />
+    <!-- reticle: cross with 0.1-scale ticks -->
+    <path
+        android:strokeColor="#F2F5F7"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M70,70 L80,80" />
+        android:pathData="M42,54 L66,54 M54,42 L54,66 M46,52 L46,56 M50,52.5 L50,55.5 M58,52.5 L58,55.5 M62,52 L62,56 M52,46 L56,46 M52.5,50 L55.5,50 M52.5,58 L55.5,58 M52,62 L56,62" />
+    <!-- glint -->
+    <path
+        android:strokeColor="#FFC247"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M42.5,46 A13,13 0 0,1 47,41.5" />
 </vector>

@@ -1,0 +1,24 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX",
+ "build": "f7653ad (measured as 8ee153f; identical app sources after rebase)",
+ "device": "SM-N950F, Android 13, 480 dpi",
+ "verdicts": {
+  "G-UX-1": {"verdict": "PASS", "min_target_dp": 48.0, "targets": 231, "source": "result.json"},
+  "G-UX-2": {"verdict": "PASS", "taps_from_live": 1, "modes": 7, "orientations": ["portrait", "landscape"], "source": "result.json"},
+  "G-UX-3": {"verdict": "PASS",
+             "size": "UiStyleTest 5/5 (tokens 12-16 sp; no literal size in ui/ or ScaleBarView; negative control with a literal 11 sp fails the test)",
+             "contrast_tokens": "UiStyleTest everyTextPairMeetsWcagAA, backgrounds over white and black",
+             "contrast_on_screen_min": 9.54, "text_nodes": 287, "source": "result.json"},
+  "G-UX-4": {"verdict": "PASS", "geometry": "result.json geometry + same_controls_both_orientations",
+             "upright_by_eye": "landscape screenshots show the card's printed text upright; portrait shows it turned 90 degrees exactly as the pre-redesign build does (the card lies across the phone)"},
+  "G-UX-5": {"verdict": "PASS", "runs": {
+    "ux-live1": {"displayed_fps_median": 30.07, "interval_p95_ms": 36.73, "threshold_fps": 29.12, "threshold_interval_ms": 39.97},
+    "ux-sheet1": {"displayed_fps_median": 30.11, "interval_p95_ms": 36.39, "threshold_fps": 29.12, "threshold_interval_ms": 39.97}},
+    "baseline_pr3": {"displayed_fps_median": 30.09, "interval_p95_ms": 37.2}, "source": "live/"},
+  "G-UX-6": {"verdict": "PASS", "portrait_centre_frac": [0.5, 0.895], "landscape_centre_frac": [0.895, 0.5], "shutter_dp": 76.0, "source": "result.json thumb_reach"},
+  "G-UX-7": {"verdict": "PASS", "source": "result.json"},
+  "G-UX-8": {"verdict": "PASS", "shutter_delay_s": 0.30, "manual_focus_lock_delay_s": 0.23,
+             "search_focus_lock_s_after_tap": 14.06, "note": "the search lock vibrates when the 21-step search ends, 14 s after the tap", "source": "haptics.json"}
+ }
+}
