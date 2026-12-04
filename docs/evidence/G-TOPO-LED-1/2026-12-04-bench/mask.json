@@ -2,132 +2,170 @@
  "metal": [
   [
    [
-    2940,
-    40
+    2140,
+    1720
    ],
    [
-    3320,
-    40
+    2470,
+    1720
+   ],
+   [
+    2470,
+    1905
+   ],
+   [
+    2140,
+    1905
+   ]
+  ],
+  [
+   [
+    2800,
+    1345
    ],
    [
     3080,
-    2980
+    1345
    ],
    [
-    2820,
-    2980
+    3080,
+    1480
+   ],
+   [
+    2800,
+    1480
    ]
   ],
   [
    [
-    3640,
-    40
+    200,
+    190
    ],
    [
-    3740,
-    40
+    1150,
+    190
    ],
    [
-    3740,
-    2980
+    1150,
+    320
    ],
    [
-    3400,
-    2980
+    200,
+    320
    ]
   ],
   [
    [
-    530,
-    840
+    1200,
+    40
    ],
    [
-    660,
-    900
+    2150,
+    40
    ],
    [
-    650,
-    1030
+    2150,
+    170
    ],
    [
-    530,
-    950
+    1200,
+    270
    ]
   ]
  ],
  "diffuse": [
   [
    [
-    880,
-    660
+    2100,
+    2250
    ],
    [
-    2640,
-    660
+    2340,
+    2250
    ],
    [
-    2640,
-    780
+    2340,
+    2950
    ],
    [
-    880,
-    780
+    2100,
+    2950
    ]
   ],
   [
    [
-    2540,
-    1150
+    2020,
+    440
    ],
    [
-    2700,
-    1150
+    2240,
+    440
    ],
    [
-    2700,
-    1950
+    2240,
+    680
    ],
    [
-    2540,
-    1950
+    2020,
+    680
    ]
   ],
   [
    [
-    220,
-    1340
+    2020,
+    960
    ],
    [
-    340,
-    1340
+    2240,
+    960
    ],
    [
-    340,
-    2200
+    2240,
+    1180
    ],
    [
-    220,
-    2200
-   ]
-  ],
-  [
-   [
-    400,
-    2480
-   ],
-   [
-    2500,
-    2480
-   ],
-   [
-    2500,
-    2600
-   ],
-   [
-    400,
-    2600
+    2020,
+    1180
    ]
   ]
  ],
- "note": "Drawn on an unlit photo (same pose) before any lit frame was taken. Rule fixed in advance: label only bare material at least ~40 px inside its edges; exclude the ruler's numeral column, the blade's holes and printed text, the card's printed patches and labels, and shadows. Metal: steel ruler face (graduation ticks included) and the blade's bare face beside the holes. Diffuse: bare white card and paper. Full-resolution pixels (4032 x 3024)."
+ "card_unscored": [
+  [
+   [
+    660,
+    460
+   ],
+   [
+    800,
+    460
+   ],
+   [
+    800,
+    1160
+   ],
+   [
+    660,
+    1160
+   ]
+  ],
+  [
+   [
+    880,
+    1950
+   ],
+   [
+    1500,
+    1950
+   ],
+   [
+    1500,
+    2070
+   ],
+   [
+    880,
+    2070
+   ]
+  ]
+ ],
+ "note": "Drawn on the unlit frame of this pair (tled1-unlit) before the lit frame was opened or any gloss computed. It replaces a mask drawn on an older photo: the bench had been rearranged since (card pinned and rotated, ruler moved to the top edge, blade moved), so that mask no longer matched. Rule fixed in advance: label only bare material at least ~40 px inside its edges; exclude printed text and numerals, holes, the pearl-headed pins (glossy, neither class), the barcode box, the dark cloth (too dark unlit to measure) and shadows. Metal: the blade's bare face beside its holes, and the steel ruler's face (graduation ticks included, numerals excluded). Diffuse: the white paper sheet beside the card. The card itself may be laminated, so its gloss is not known in advance: its regions are reported as card_unscored and are not scored. Full-resolution pixels (4032 x 3024)."
 }

@@ -59,11 +59,17 @@ def score(a: argparse.Namespace) -> int:
     diffuse = poly_mask(lit.shape, mask["diffuse"])
     g = led.gloss_map(lit, unlit, cell=a.cell)
     s = led.score_mask(g, metal, diffuse)
+    if mask.get("card_unscored"):  # material not known in advance (paper or laminate): reported, never scored
+        cu = poly_mask(lit.shape, mask["card_unscored"])
+        cc = led._cells(cu.astype(np.float64), g.cell)[:g.glossy.shape[0], :g.glossy.shape[1]] >= 0.9
+        s["card_unscored"] = {"cells": int(cc.sum()),
+                              "glossy_fraction": float(g.glossy[cc].mean()) if cc.any() else None}
     a.out.mkdir(parents=True, exist_ok=True)
     vis = cv2.cvtColor(cv2.resize(lit, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA), cv2.COLOR_GRAY2BGR)
     gl = cv2.resize(g.glossy.astype(np.uint8) * 255, (vis.shape[1], vis.shape[0]), interpolation=cv2.INTER_NEAREST)
     vis[gl > 0] = (0.5 * vis[gl > 0] + np.array([0, 0, 127])).astype(np.uint8)
-    for polys, col in ((mask["metal"], (0, 255, 255)), (mask["diffuse"], (255, 128, 0))):
+    for polys, col in ((mask["metal"], (0, 255, 255)), (mask["diffuse"], (255, 128, 0)),
+                       (mask.get("card_unscored", []), (200, 0, 200))):
         for p in polys:
             cv2.polylines(vis, [np.round(np.asarray(p, float) / 4).astype(np.int32)], True, col, 2)
     cv2.imwrite(str(a.out / "gloss_overlay.png"), vis)
