@@ -425,6 +425,7 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
         std::vector<Img> Rp{G[static_cast<size_t>(p.ref)]};
         for (int l = 0; l < p.coarse_levels && Rp.back().w >= 32 && Rp.back().h >= 32; ++l) Rp.push_back(down2(Rp.back()));
         const auto cand = candidates(p.search);
+        const std::vector<uint8_t>& CRa = C[static_cast<size_t>(p.ref)];
         for (int i = 0; i < nf; ++i) {
             if (i == p.ref) continue;
             std::vector<Img> Fp{G[static_cast<size_t>(i)]};
@@ -445,6 +446,21 @@ bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, con
                 for (int tx = 0; tx < tx_n; ++tx) {
                     const int x0 = tx * p.tile, y0 = ty * p.tile;
                     const int t = std::min(p.tile, std::min(W0 - x0, H0 - y0));
+                    // A reference clipped in the tile carries no position there: against a frame of another exposure
+                    // its flat clipped area matches a wrong shift (a bracket's middle frame in glare picked the short
+                    // frame's neighbouring samples). Such a tile keeps the global offset.
+                    bool ref_clipped = false;
+                    for (int y = y0; y < y0 + t && !ref_clipped; ++y)
+                        for (int x = x0; x < x0 + t; ++x)
+                            if (CRa[static_cast<size_t>(y) * W0 + x]) {
+                                ref_clipped = true;
+                                break;
+                            }
+                    if (ref_clipped) {
+                        tdx[base + static_cast<size_t>(ty) * tx_n + tx] = go.first;
+                        tdy[base + static_cast<size_t>(ty) * tx_n + tx] = go.second;
+                        continue;
+                    }
                     const double sg = tile_sad(R, F, x0, y0, t, go.first, go.second);
                     double best = std::numeric_limits<double>::infinity();
                     int bx = go.first, by = go.second;

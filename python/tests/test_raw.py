@@ -152,6 +152,53 @@ def test_hdr_core_matches_twin():
     assert np.quantile(np.abs(core - tw), 0.9999) < 1e-2
 
 
+def glare_bracket(rng):
+    """3 exposures 2 EV apart of a textured scene with a glare peak: clipped over a wide disc in the middle and long
+    frames, and only at its core in the short one."""
+    yy, xx = np.mgrid[0:H, 0:W]
+    m = 150 + 120 * ((xx // 3 + yy // 2) % 2) + 6000 * np.exp(-((xx - 96) ** 2 + (yy - 64) ** 2) / (2 * 22.0 ** 2))
+    out = []
+    for g, t in ((0.25, 0.0025), (1.0, 0.01), (4.0, 0.04)):
+        mm = m * g
+        r = np.floor(BLACK + mm + np.sqrt(SHOT100 * mm + READ100) * rng.standard_normal((H, W)) + 0.5)
+        out.append(rm.RawFrame(np.clip(r, 0, WHITE).astype(np.uint16), (BLACK,) * 4, t, 100))
+    return out
+
+
+def unclipped_input_clipped_output(frames, merged):
+    any_unclipped = np.zeros(merged.shape, dtype=bool)
+    for f in frames:
+        any_unclipped |= f.data < WHITE - 2
+    return int(((merged >= (WHITE - 2 - BLACK) / 0.25 - 1e-6) & any_unclipped).sum())
+
+
+def short_only_wrong(frames, merged):
+    """Samples where only the short frame is unclipped: the merge must return that very sample over its gain."""
+    only = (frames[0].data < WHITE - 2) & (frames[1].data >= WHITE - 2) & (frames[2].data >= WHITE - 2)
+    want = (frames[0].data.astype(np.float64) - BLACK) / 0.25
+    return int(only.sum()), int((only & (np.abs(merged - want) > 1e-3)).sum())
+
+
+def test_hdr_glare_keeps_unclipped_short_samples():
+    # the middle frame is clipped and flat over the glare: its tiles carry no position and must not pull the short
+    # frame's samples (clipped ones near the core) from elsewhere (G-HDR-1: no clipped output where an input was unclipped)
+    frames = glare_bracket(np.random.default_rng(7))
+    clipped_mid, clipped_short = (frames[1].data >= WHITE - 2).sum(), (frames[0].data >= WHITE - 2).sum()
+    assert clipped_mid > 2000 and 0 < clipped_short < clipped_mid / 4
+    tw, _, _ = rm.merge_raw(frames, WHITE, truth_model(), rm.MergeParams(ref=1))
+    n_only, wrong = short_only_wrong(frames, tw)
+    assert n_only > 1000 and wrong == 0
+    assert unclipped_input_clipped_output(frames, tw) == 0
+    if HAVE_NATIVE:
+        with rawnative.Burst(W, H, WHITE) as b:
+            for f in frames:
+                b.add(f.data, f.black, f.exposure_s, f.iso)
+            core, _ = b.merge([0, 1, 2], 1, truth_model())
+        assert short_only_wrong(frames, core)[1] == 0
+        assert unclipped_input_clipped_output(frames, core) == 0
+        assert np.quantile(np.abs(core - tw), 0.9999) < 1e-2
+
+
 @needs_native
 def test_ptc_core_matches_twin():
     rng = np.random.default_rng(6)

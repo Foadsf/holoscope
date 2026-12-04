@@ -280,6 +280,10 @@ def merge_raw(frames: list[RawFrame], white: int, nm: NoiseModel, p: MergeParams
                     x0, y0 = tx * p.tile, ty * p.tile
                     t = min(p.tile, W0 - x0, H0 - y0)
                     Rt = R[y0: y0 + t, x0: x0 + t]
+                    # a reference clipped in the tile carries no position there: the tile keeps the global offset
+                    if C[p.ref][y0: y0 + t, x0: x0 + t].any():
+                        tdx[i, ty, tx], tdy[i, ty, tx] = gx, gy
+                        continue
 
                     def sad(dx: int, dy: int) -> float:
                         if x0 + dx < 0 or y0 + dy < 0 or x0 + dx + t > W0 or y0 + dy + t > H0:
