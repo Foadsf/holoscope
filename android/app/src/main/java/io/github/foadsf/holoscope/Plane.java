@@ -19,6 +19,62 @@ final class Plane {
     /** Angle gravity has turned in the camera frame since that calibration photo, degrees (NaN without a pose). */
     double poseMovedDeg = Double.NaN;
     String source = "focus_model";  // or "ruler_calibration" (gravity normal), "image_calibration" (image normal)
+    /** Stream px per active-array px, and the array's width, when the stream's field on the sensor is known (forField). */
+    double streamScale = Double.NaN;
+    int arrayW;
+
+    /**
+     * The part of the active array (px) a w x h stream shows: the crop region ({left, top, width, height} in
+     * active-array px; the whole array when null) cut to the stream's aspect about its centre, as Camera2 fits every
+     * output into the crop region. Returns {left, top, width, height}.
+     */
+    static double[] streamField(int[] crop, int activeW, int activeH, int w, int h) {
+        double l = 0, t = 0, cw = activeW, ch = activeH;
+        if (crop != null && crop[2] > 0 && crop[3] > 0) {
+            l = crop[0];
+            t = crop[1];
+            cw = crop[2];
+            ch = crop[3];
+        }
+        double a = w / (double) h;
+        if (cw / ch > a) {
+            double nw = ch * a;
+            l += (cw - nw) / 2;
+            cw = nw;
+        } else {
+            double nh = cw / a;
+            t += (ch - nh) / 2;
+            ch = nh;
+        }
+        return new double[]{l, t, cw, ch};
+    }
+
+    /**
+     * The plane geometry of a w x h stream that shows {@code field} (streamField) of an activeW x activeH array whose
+     * focal length is fArrayPx array px: principal point and distortion centre at the array's centre, distortion
+     * normalised by the array's half-diagonal (as on the full-field calibration photo), all in this stream's px. A
+     * zoom crop thus scales the focal length and the distortion radius alike. With no crop and the array's aspect it
+     * is forImage(w, h, fArrayPx * w / activeW).
+     */
+    static Plane forField(int w, int h, double[] field, int activeW, int activeH, double fArrayPx) {
+        Plane p = new Plane();
+        double s = w / field[2];
+        p.streamScale = s;
+        p.arrayW = activeW;
+        p.cx = (activeW / 2.0 - field[0]) * s - 0.5;
+        p.cy = (activeH / 2.0 - field[1]) * s - 0.5;
+        p.norm = 0.5 * Math.hypot(activeW, activeH) * s;
+        p.f = fArrayPx * s;
+        return p;
+    }
+
+    /**
+     * Focal length in this plane's px of a lens calibrated as fCal px on a full-field photo wCal px wide: through the
+     * stream's field when known, else (no field: an old caller) by width alone, which ignores any zoom crop.
+     */
+    double lensFocalPx(double fCal, double wCal, int width) {
+        return !Double.isNaN(streamScale) && arrayW > 0 ? fCal * arrayW / wCal * streamScale : fCal * width / wCal;
+    }
 
     static Plane forImage(int w, int h, double fPx) {
         Plane p = new Plane();

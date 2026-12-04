@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final GravityMeter gravity = new GravityMeter();
     private Calibration calibration;
     private LevelView level;
+    private final PlaneMeasureEngine measure = new PlaneMeasureEngine();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
@@ -323,6 +324,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setScaleBar(scaleBar);
         level = new LevelView(this);
         screen.setCornerIndicator(level, 96);
+        screen.setMeasureEngine(measure);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -373,7 +375,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
         Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
         double[] gv = gravity.mean(PhotoSaver.GRAVITY_WINDOW_NS);
         Plane pl = livePlane(r, gv);
-        double[] um = pl == null ? new double[]{Double.NaN, Double.NaN} : pl.umPerPx(pl.cx, pl.cy);
+        int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
+        measure.update(pl, pw, ph);
+        // at the preview's own centre: with a zoom crop off the sensor's centre, pl.cx and pl.cy lie elsewhere
+        double[] um = pl == null ? new double[]{Double.NaN, Double.NaN} : pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0);
         // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
         ImageGeometry geo = screen.geometry();
         boolean turned = (geo != null ? geo.rotation : cam.sensorOrientation()) % 180 != 0;
@@ -428,26 +433,14 @@ public final class MainActivity extends Activity implements CameraController.Lis
         return new double[]{ux, -uy};
     }
 
-    /** The object-plane model of the preview stream now (same rules as PhotoSaver.plane, at the preview size). */
+    /** The object-plane model of the preview stream now: PhotoSaver.planeFor at the preview size. */
     private Plane livePlane(TotalCaptureResult r, double[] g) {
         try {
-            CameraCharacteristics cc = cam.characteristics();
             Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-            Float fl = r.get(CaptureResult.LENS_FOCAL_LENGTH);
-            android.graphics.Rect crop = r.get(CaptureResult.SCALER_CROP_REGION);
-            android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
-            android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
-            if (fd == null || fl == null || phys == null || arr == null || fd <= 0) return null;
-            int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
-            double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), pw, crop == null ? 0 : crop.width());
-            Plane pl = Plane.forImage(pw, ph, Plane.thinLensFocalPx(fl, pitch, fd));
-            if (g != null && Native.LOADED) {
-                double[] d = Native.cameraDown(cam.sensorOrientation(), cam.backFacing(), new double[]{g[0], g[1], g[2]});
-                if (d != null) pl.down = pl.gravityDown = d;
-            }
-            calibration.apply(cam.cameraId(), pl, pw, fd);
-            if ("focus_model".equals(pl.source)) pl.heightMm = 1000.0 / fd * pl.down[2];
-            return pl;
+            if (fd == null || fd <= 0) return null;
+            Plane pl = PhotoSaver.planeFor(cam, r, cam.previewSize().getWidth(), cam.previewSize().getHeight(), g,
+                    calibration);
+            return Double.isNaN(pl.f) ? null : pl;
         } catch (Exception e) {
             return null;
         }

@@ -78,7 +78,7 @@ final class Calibration {
         JSONObject j = get(cameraId);
         JSONObject lens = j.optJSONObject("lens");
         if (lens != null) {
-            p.f = lens.getDouble("f_px") * width / lens.getDouble("width");
+            p.f = p.lensFocalPx(lens.getDouble("f_px"), lens.getDouble("width"), width);
             p.k1 = lens.getDouble("k1");
             p.k2 = lens.getDouble("k2");
         }

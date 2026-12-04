@@ -47,19 +47,40 @@ final class PhotoSaver {
      */
     static Plane plane(CameraController cam, CameraController.Photo p, double[] gravity, Calibration cal)
             throws JSONException {
+        return planeFor(cam, p.result, p.width, p.height, gravity, cal);
+    }
+
+    /**
+     * The object-plane model of any w x h stream of the open camera at this capture result (photo or preview): the
+     * stream's field on the sensor through the zoom crop (Plane.streamField / forField), then as for a photo.
+     */
+    static Plane planeFor(CameraController cam, CaptureResult res, int w, int h, double[] gravity, Calibration cal)
+            throws JSONException {
         CameraCharacteristics cc = cam.characteristics();
-        Float fd = p.result.get(CaptureResult.LENS_FOCUS_DISTANCE);
-        Float fl = p.result.get(CaptureResult.LENS_FOCAL_LENGTH);
-        Rect crop = p.result.get(CaptureResult.SCALER_CROP_REGION);
+        Float fd = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        Float fl = res.get(CaptureResult.LENS_FOCAL_LENGTH);
+        Rect crop = res.get(CaptureResult.SCALER_CROP_REGION);
         android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
         android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+        Rect active = cc.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         double focusD = fd == null ? 0 : fd;
-        double fPx = Double.NaN;
-        if (fl != null && phys != null && arr != null) {
-            double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), p.width, crop == null ? 0 : crop.width());
-            fPx = Plane.thinLensFocalPx(fl, pitch, focusD);
+        Plane pl;
+        if (active != null && active.width() > 0 && active.height() > 0) {
+            double fArr = Double.NaN;
+            if (fl != null && phys != null && arr != null)
+                fArr = Plane.thinLensFocalPx(fl, ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), arr.getWidth(), 0),
+                        focusD);
+            int[] c = crop == null ? null : new int[]{crop.left, crop.top, crop.width(), crop.height()};
+            pl = Plane.forField(w, h, Plane.streamField(c, active.width(), active.height(), w, h), active.width(),
+                    active.height(), fArr);
+        } else {
+            double fPx = Double.NaN;
+            if (fl != null && phys != null && arr != null) {
+                double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), w, crop == null ? 0 : crop.width());
+                fPx = Plane.thinLensFocalPx(fl, pitch, focusD);
+            }
+            pl = Plane.forImage(w, h, fPx);
         }
-        Plane pl = Plane.forImage(p.width, p.height, fPx);
         Integer orient = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
         Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
         if (gravity != null && Native.LOADED) {
@@ -68,7 +89,7 @@ final class PhotoSaver {
                             gravity[1], gravity[2]});
             if (d != null) pl.down = pl.gravityDown = d;
         }
-        if (cal != null) cal.apply(cam.cameraId(), pl, p.width, focusD);
+        if (cal != null) cal.apply(cam.cameraId(), pl, w, focusD);
         if ("focus_model".equals(pl.source)) pl.heightMm = focusD > 0 ? 1000.0 / focusD * pl.down[2] : Double.NaN;
         return pl;
     }
@@ -80,7 +101,7 @@ final class PhotoSaver {
         long t0 = SystemClock.elapsedRealtimeNanos();
         double[] g = gm == null ? null : gm.mean(GRAVITY_WINDOW_NS);
         Plane pl = plane(cam, p, g, cal);
-        double[] um = pl.umPerPx(pl.cx, pl.cy);
+        double[] um = pl.umPerPx((p.width - 1) / 2.0, (p.height - 1) / 2.0);  // the photo's centre, whatever its crop
         double umPerPx = Math.sqrt(um[0] * um[1]);
         JSONObject meta = new JSONObject();
         meta.put("schema", "holoscope.image/1").put("run_id", runId).put("camera", cam.cameraId())

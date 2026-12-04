@@ -34,6 +34,37 @@ public class LogicTest {
     }
 
     @Test
+    public void streamFieldFollowsTheZoomCropAndReducesToTheWholeImageAtZoomOne() {
+        // the SM-N950F's wide: 4032 x 3024 active array, 1440 x 1080 preview, 4032 x 3024 photo
+        double fArr = 3396.36;
+        double[] whole = Plane.streamField(null, 4032, 3024, 1440, 1080);
+        assertArrayEquals(new double[]{0, 0, 4032, 3024}, whole, 1e-9);
+        Plane z1 = Plane.forField(1440, 1080, whole, 4032, 3024, fArr), old = Plane.forImage(1440, 1080, fArr * 1440 / 4032);
+        assertArrayEquals(new double[]{old.cx, old.cy, old.norm, old.f}, new double[]{z1.cx, z1.cy, z1.norm, z1.f}, 1e-9);
+        // the full-size photo is exactly the calibration photo's geometry
+        Plane photo = Plane.forField(4032, 3024, Plane.streamField(null, 4032, 3024, 4032, 3024), 4032, 3024, fArr);
+        assertArrayEquals(new double[]{2015.5, 1511.5, 2520, fArr},
+                new double[]{photo.cx, photo.cy, photo.norm, photo.f}, 1e-9);
+        // 2x zoom: a centred crop half as wide; focal length and distortion radius double in preview px, centre stays
+        double[] crop2 = Plane.streamField(new int[]{1008, 756, 2016, 1512}, 4032, 3024, 1440, 1080);
+        Plane z2 = Plane.forField(1440, 1080, crop2, 4032, 3024, fArr);
+        assertArrayEquals(new double[]{719.5, 539.5, 2 * z1.norm, 2 * z1.f},
+                new double[]{z2.cx, z2.cy, z2.norm, z2.f}, 1e-9);
+        // an off-centre crop moves the principal point out of the stream's centre
+        Plane off = Plane.forField(1440, 1080, Plane.streamField(new int[]{0, 0, 2016, 1512}, 4032, 3024, 1440, 1080),
+                4032, 3024, fArr);
+        assertEquals(2016 * (1440 / 2016.0) - 0.5, off.cx, 1e-9);
+        // a 16:9 stream shows the 4:3 array's middle band
+        assertArrayEquals(new double[]{0, 378, 4032, 2268}, Plane.streamField(null, 4032, 3024, 1920, 1080), 1e-9);
+        // a calibrated lens follows the crop (it was fitted on a full-field 4032 px photo); without a field, width only
+        assertEquals(2 * z1.lensFocalPx(3396.36, 4032, 1440), z2.lensFocalPx(3396.36, 4032, 1440), 1e-9);
+        assertEquals(3396.36 * 1440 / 4032, Plane.forImage(1440, 1080, 1).lensFocalPx(3396.36, 4032, 1440), 1e-9);
+        // the overlay's normalised buffer coordinates: edges at -0.5 and w - 0.5 px
+        assertEquals(-0.5, PlaneMeasureEngine.toPx(0f, 1440), 1e-12);
+        assertEquals(1439.5, PlaneMeasureEngine.toPx(1f, 1440), 1e-12);
+    }
+
+    @Test
     public void levelBubbleGoesToTheHighSideInEveryDisplayRotation() {
         // the phone's right edge is low: the accelerometer reads up-and-left (-x) in device axes
         double[] a = {-1, 0, 9.7};
