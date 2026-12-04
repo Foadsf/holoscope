@@ -72,6 +72,7 @@ MergeProblem make_merge(int w, int h, int n) {
             const int base = 200 + (x * 3 + y * 5) % 600;
             for (int f = 0; f < n; ++f) {
                 int v = base + r.range(-25, 25);
+                if ((x + y + f) % 7 == 0) v += (x & 1) ? 60 : -60;  // into the 3..5 sigma ramp of the weight
                 if (f == 3 && x > p.w / 2 && y < h / 4) v += 300;  // a moving object in one frame
                 p.frames[(static_cast<size_t>(f) * h + y) * p.w + x] = static_cast<uint16_t>(std::clamp(v, 0, 1023));
             }
@@ -146,17 +147,39 @@ std::vector<float> ref_conv_float(const ConvProblem& p) {
     return a;
 }
 
+uint32_t isqrt(uint32_t v) {  // exact floor(sqrt(v)), digit by digit (the GPU kernels use the same loop)
+    uint32_t r = 0, bit = 1u << 30;
+    while (bit > v) bit >>= 2;
+    while (bit) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+        bit >>= 2;
+    }
+    return r;
+}
+
+int32_t merge_weight(int32_t d, int32_t s16) {  // 1 (256) up to z = 3, linear to 0 at z = 5; sigma in 1/16 DN
+    const int32_t a = std::abs(d) * 16;
+    if (a <= 3 * s16) return 256;
+    if (a >= 5 * s16) return 0;
+    return (256 * (5 * s16 - a)) / (2 * s16);
+}
+
 std::vector<uint16_t> ref_merge(const MergeProblem& p) {
     const size_t plane = static_cast<size_t>(p.w) * p.h;
     std::vector<uint16_t> out(plane);
     for (size_t i = 0; i < plane; ++i) {
         const int32_t f0 = p.frames[i];
-        const int32_t thr = p.k2 * (((p.a_q8 * f0) >> 8) + p.b);
+        const int32_t s16 =
+            std::max<int32_t>(1, static_cast<int32_t>(isqrt(static_cast<uint32_t>(((p.a_q8 * f0) >> 8) + p.b) * 256u)));
         int32_t num = f0 * 256, den = 256;
         for (int f = 1; f < p.n; ++f) {
             const int32_t v = p.frames[static_cast<size_t>(f) * plane + i];
-            const int32_t d = v - f0, d2 = d * d;
-            const int32_t wgt = d2 <= thr ? 256 : (thr * 256) / d2;
+            const int32_t wgt = merge_weight(v - f0, s16);
             num += wgt * v;
             den += wgt;
         }

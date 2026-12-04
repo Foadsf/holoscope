@@ -25,9 +25,9 @@ struct ConvProblem {  // L chained 16->16 3x3 conv layers (ReLU), the shipping N
     std::vector<int32_t> in;  // c x h x w, int16 range
 };
 
-struct MergeProblem {  // robust temporal merge of N RAW16 frames onto frame 0
-    int w = 2016, h = 1512, n = 8;  // w even
-    int32_t a_q8 = 128, b = 4, k2 = 9;  // noise var = a_q8 / 256 * signal + b, threshold k^2 var
+struct MergeProblem {  // robust temporal merge of N RAW16 frames onto frame 0 (hs-capture's weight shape)
+    int w = 4032, h = 3024, n = 8;  // w even; the full Bayer mosaic
+    int32_t a_q8 = 128, b = 4;      // noise var = a_q8 / 256 * signal + b (DN^2); weight 1 to z = 3, 0 at z = 5
     std::vector<uint16_t> frames;     // n x h x w
 };
 

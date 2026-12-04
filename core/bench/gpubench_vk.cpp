@@ -156,7 +156,7 @@ void bench_vulkan(const Options& o, const ConvProblem& cp, const MergeProblem& m
                 s.spirv = holoscope_vk_spv::kBenchMerge;
                 s.words = holoscope_vk_spv::kBenchMergeWords;
                 s.bindings = {0, 1};
-                s.push = bytes_of<int32_t>({pairs, mp.n, mp.a_q8, mp.b, mp.k2});
+                s.push = bytes_of<int32_t>({pairs, mp.n, mp.a_q8, mp.b});
                 s.gx = gx;
                 s.gy = gy;
             }

@@ -31,10 +31,10 @@ int main(int argc, char** argv) {
     }
     auto want = [&](const char* b) { return ("," + backends + ",").find(std::string(",") + b + ",") != std::string::npos; };
 
-    // Phone-size problems: 4 x 16-channel 3x3 layers on a quarter-resolution (1008x756) plane stack; 8-frame merge
+    // Phone-size problems: 4 x 16-channel 3x3 layers on a quarter-resolution (1008x756) plane stack; 8-frame merge (full 4032x3024 mosaic)
     // of a 2016x1512 RAW plane; 640x480x64 SGM; 1440x1080 live-view focus.
     ConvProblem cp = o.small ? make_conv(160, 120, 4) : make_conv(1008, 756, 4);
-    MergeProblem mp = o.small ? make_merge(256, 192, 8) : make_merge(2016, 1512, 8);
+    MergeProblem mp = o.small ? make_merge(256, 192, 8) : make_merge(4032, 3024, 8);
     SgmProblem sp = o.small ? make_sgm(128, 96) : make_sgm(640, 480);
     FocusProblem fp = o.small ? make_focus(320, 240) : make_focus(1440, 1080);
 
