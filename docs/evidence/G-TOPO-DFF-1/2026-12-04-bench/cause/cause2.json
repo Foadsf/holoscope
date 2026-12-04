@@ -1,0 +1,87 @@
+{
+ "plan": "docs/evidence/G-TOPO-DFF-1/2026-12-04-bench/cause/PLAN2.md",
+ "direct_registration": {
+  "D": {
+   "cells": 4826,
+   "rms_dz_mm": 0.6897643208503723,
+   "median_abs_dz_mm": 0.4707794189453125,
+   "frac_abs_dd_gt_0p5": 0.0,
+   "norm_rsd_pair": 3.7857150837421414,
+   "norm_rsd_single": 5.564604685878753,
+   "gate_pass": null
+  },
+  "all": {
+   "cells": 11480,
+   "rms_dz_mm": 9.07207202911377,
+   "median_abs_dz_mm": 0.7953681945800781,
+   "frac_abs_dd_gt_0p5": 0.21071428571428572,
+   "norm_rsd_pair": 6.000474990534782,
+   "norm_rsd_single": 8.733649177837371,
+   "gate_pass": null
+  },
+  "single_peak_fraction": 0.420383275261324,
+  "registration": {
+   "s1": {
+    "kept_chained": [],
+    "cc_min": 0.9981056271808116,
+    "direct_minus_chained_shift_rms_px": 0.05229018178692938,
+    "direct_minus_chained_shift_max_px": 0.16484298634914557,
+    "direct_minus_chained_scale_rms": 0.00016166890165725934
+   },
+   "s2": {
+    "kept_chained": [],
+    "cc_min": 0.9983030019648245,
+    "direct_minus_chained_shift_rms_px": 0.048130705253579785,
+    "direct_minus_chained_shift_max_px": 0.07616798242811545,
+    "direct_minus_chained_scale_rms": 0.00015559559044505704
+   }
+  },
+  "registration_is_a_cause": false,
+  "control_chained": {
+   "D": {
+    "cells": 4827,
+    "rms_dz_mm": 0.690254271030426,
+    "median_abs_dz_mm": 0.46905517578125,
+    "frac_abs_dd_gt_0p5": 0.0,
+    "norm_rsd_pair": 3.797365057325363,
+    "norm_rsd_single": 5.56895363112688,
+    "gate_pass": null
+   },
+   "depth_identical_to_first_round": true
+  }
+ },
+ "empirical_sigma": {
+  "A": {
+   "folds": [
+    {
+     "k": 3.9550522111415862,
+     "test_norm_rsd_D": 0.9299881354272365,
+     "test_norm_rsd_all_valid": 1.4730687708064913
+    },
+    {
+     "k": 3.6781518369913098,
+     "test_norm_rsd_D": 1.0752824787318707,
+     "test_norm_rsd_all_valid": 1.6903707200467586
+    }
+   ],
+   "calibrated": true,
+   "k_all_D": 3.797365057325363
+  },
+  "B": {
+   "folds": [
+    {
+     "s_d": 0.02853073511123657,
+     "test_norm_rsd_D": 0.9385608444631663,
+     "test_norm_rsd_all_valid": 1.756448695393612
+    },
+    {
+     "s_d": 0.026777830839157104,
+     "test_norm_rsd_D": 1.0654610256748729,
+     "test_norm_rsd_all_valid": 1.9767276087386971
+    }
+   ],
+   "calibrated": true,
+   "s_d_all_D": 0.02767178020477295
+  }
+ }
+}

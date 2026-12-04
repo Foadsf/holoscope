@@ -122,9 +122,10 @@ def check_illumination(pa: list[Path], pb: list[Path], sa: Path, sb: Path, pre_a
     return out
 
 
-def focus_curves(paths: list[Path], res: dict, tag: str) -> np.ndarray:
+def focus_curves(paths: list[Path], res: dict, tag: str, scale=None, shift=None) -> np.ndarray:
     p = res[tag]["params"]
-    scale, shift = res[tag]["scale_measured"], res[tag]["shift_px"]
+    if scale is None:
+        scale, shift = res[tag]["scale_measured"], res[tag]["shift_px"]
     cur = None
     for k, path in enumerate(paths):
         a = luma(path)
@@ -168,6 +169,111 @@ def subset_stats(m: np.ndarray, d1, d2, s1, s2) -> dict:
             "gate_pass": None}
 
 
+def direct_register(paths: list[Path], ref: int, chained_scale, chained_shift) -> tuple[np.ndarray, np.ndarray, dict]:
+    """PLAN2 check 1: every slice registered straight to the reference (template = reference, input = slice), the
+    transform expressed as in topo_phone.register_chain (reference -> slice, about the image centre, full-res px). A
+    slice whose ECC fails or correlates below 0.9 keeps its chained transform."""
+    red = max(1, cv2.imread(str(paths[0]), cv2.IMREAD_GRAYSCALE).shape[1] // 1000)
+    sm = [small(p, red) for p in paths]
+    h, w = sm[ref].shape
+    c = np.array([(w - 1) / 2, (h - 1) / 2])
+    scale, shift, kept, ccs = [], [], [], []
+    for i, s in enumerate(sm):
+        if i == ref:
+            scale.append(1.0), shift.append((0.0, 0.0)), ccs.append(1.0)
+            continue
+        W = np.eye(2, 3, dtype=np.float32)
+        try:
+            cc, W = cv2.findTransformECC(sm[ref], s, W, cv2.MOTION_AFFINE, CRIT, None, 5)
+        except cv2.error:
+            cc = float("nan")
+        ccs.append(float(cc))
+        if not np.isfinite(cc) or cc < 0.9:
+            kept.append(i)
+            scale.append(float(chained_scale[i])), shift.append(tuple(chained_shift[i]))
+            continue
+        M = W.astype(np.float64)
+        scale.append(math.sqrt(abs(np.linalg.det(M[:, :2]))))
+        t = M[:, :2] @ c + M[:, 2] - c
+        shift.append((float(t[0] * red), float(t[1] * red)))
+    return np.array(scale), np.array(shift), {"kept_chained": kept, "cc": ccs}
+
+
+def round2(a: argparse.Namespace, res: dict, pa: list[Path], pb: list[Path], fa) -> dict:
+    out = {"plan": "docs/evidence/G-TOPO-DFF-1/2026-12-04-bench/cause/PLAN2.md"}
+    ref = len(fa) // 2
+    # check 1: direct registration, depth recomputed, single-peak mask recomputed
+    maps, doms, regs = {}, {}, {}
+    for tag, paths in (("s1", pa), ("s2", pb)):
+        sc, sh, info = direct_register(paths, ref, res[tag]["scale_measured"], res[tag]["shift_px"])
+        dsh = sh - np.asarray(res[tag]["shift_px"])
+        regs[tag] = {"kept_chained": info["kept_chained"], "cc_min": float(np.nanmin(info["cc"])),
+                     "direct_minus_chained_shift_rms_px": float(np.sqrt(np.mean(np.sum(dsh ** 2, 1)))),
+                     "direct_minus_chained_shift_max_px": float(np.max(np.hypot(dsh[:, 0], dsh[:, 1]))),
+                     "direct_minus_chained_scale_rms": float(np.sqrt(np.mean((sc - np.asarray(
+                         res[tag]["scale_measured"])) ** 2)))}
+        print(tag, "registered", json.dumps(regs[tag]), flush=True)
+        r = D.run_native((luma(q) for q in paths), fa, scale=sc, shift=[tuple(s) for s in sh],
+                         params=D.DffParams(**res[tag]["params"]))
+        maps[tag] = r
+        doms[tag], _ = dominant(focus_curves(paths, res, tag, sc, sh))
+    d1, d2 = maps["s1"].depth_d, maps["s2"].depth_d
+    s1, s2 = maps["s1"].sigma_d, maps["s2"].sigma_d
+    both = (maps["s1"].flags == 1) & (maps["s2"].flags == 1)
+    Dm = both & doms["s1"] & doms["s2"]
+    st = {"D": subset_stats(Dm, d1, d2, s1, s2), "all": subset_stats(both, d1, d2, s1, s2)}
+    st["single_peak_fraction"] = float(Dm.sum() / max(both.sum(), 1))
+    st["registration"] = regs
+    st["registration_is_a_cause"] = bool(st["D"]["rms_dz_mm"] <= 0.49)
+    # control: the same path with the chained transforms must reproduce the first round (same library, same mask)
+    ctrl = {}
+    for tag, paths in (("s1", pa), ("s2", pb)):
+        ctrl[tag] = D.run_native((luma(q) for q in paths), fa, scale=res[tag]["scale_measured"],
+                                 shift=[tuple(s) for s in res[tag]["shift_px"]],
+                                 params=D.DffParams(**res[tag]["params"]))
+    cb = (ctrl["s1"].flags == 1) & (ctrl["s2"].flags == 1)
+    cdom = np.load(a.first_round / "dominant_both.npy")
+    st["control_chained"] = {"D": subset_stats(cb & cdom, ctrl["s1"].depth_d, ctrl["s2"].depth_d, ctrl["s1"].sigma_d,
+                                               ctrl["s2"].sigma_d),
+                             "depth_identical_to_first_round": bool(
+                                 np.array_equal(np.nan_to_num(ctrl["s1"].depth_d),
+                                                np.nan_to_num(np.load(a.pair_out / "depth_d_s1.npy"))))}
+    out["direct_registration"] = st
+    print("check 1", json.dumps(st), flush=True)
+    # check 2: empirical sigma on the first-round depths, checkerboard split of 32 x 32-cell blocks
+    e1, e2 = np.load(a.pair_out / "depth_d_s1.npy"), np.load(a.pair_out / "depth_d_s2.npy")
+    q1, q2 = np.load(a.pair_out / "sigma_d_s1.npy"), np.load(a.pair_out / "sigma_d_s2.npy")
+    f1, f2 = np.load(a.pair_out / "flags_s1.npy"), np.load(a.pair_out / "flags_s2.npy")
+    valid = (f1 == 1) & (f2 == 1)
+    dom = np.load(a.first_round / "dominant_both.npy")
+    D0 = valid & dom
+    ii, jj = np.indices(valid.shape)
+    half = ((ii // 32) + (jj // 32)) % 2 == 0
+    dd = e2 - e1
+    sp = np.sqrt(q1 ** 2 + q2 ** 2)
+    res2 = {}
+    for name in ("A", "B"):
+        rows = []
+        for fit, test in ((half, ~half), (~half, half)):
+            mf = D0 & fit
+            if name == "A":
+                k = rsd(dd[mf] / sp[mf])
+                sig = k * sp
+                par = {"k": k}
+            else:
+                s = rsd(dd[mf])
+                sig = np.full(dd.shape, s)  # sqrt(2 (s/sqrt2)^2) = s
+                par = {"s_d": s}
+            rows.append({**par, "test_norm_rsd_D": rsd(dd[D0 & test] / sig[D0 & test]),
+                         "test_norm_rsd_all_valid": rsd(dd[valid & test] / sig[valid & test])})
+        res2[name] = {"folds": rows, "calibrated": bool(all(0.5 <= r["test_norm_rsd_D"] <= 2.0 for r in rows))}
+    res2["A"]["k_all_D"] = rsd(dd[D0] / sp[D0])
+    res2["B"]["s_d_all_D"] = rsd(dd[D0])
+    out["empirical_sigma"] = res2
+    print("check 2", json.dumps(res2), flush=True)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -175,12 +281,19 @@ def main() -> int:
     ap.add_argument("pair_out", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--skip-curves", action="store_true")
+    ap.add_argument("--round2", action="store_true", help="PLAN2.md: direct registration and empirical sigma")
+    ap.add_argument("--first-round", type=Path, help="first round's output (dominant_both.npy) for --round2")
     a = ap.parse_args()
     res = json.loads((a.pair_out / "results.json").read_text())
     pa, fa, ma = load_stack(a.stack_a)
     pb, fb, mb = load_stack(a.stack_b)
     if not np.allclose(fa, fb):
         raise SystemExit("the two stacks request different focus distances")
+    if a.round2:
+        a.out.mkdir(parents=True, exist_ok=True)
+        r2 = round2(a, res, pa, pb, fa)
+        (a.out / "cause2.json").write_text(json.dumps(r2, indent=1) + "\n")
+        return 0
     ref = len(fa) // 2
     out = {"plan": "docs/evidence/G-TOPO-DFF-1/2026-12-04-bench/cause/PLAN.md", "gate_rms_mm": 0.49,
            "gate_norm_band": [0.5, 2.0]}
