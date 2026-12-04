@@ -1,0 +1,29 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md): robust temporal merge of n RAW16 frames onto frame 0, two pixels per invocation.
+// Integer only; equals gpubench::ref_merge exactly. Also compiled for OpenGL ES 3.1 by core/bench.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) readonly buffer F { uint fr[]; };      // n frames of w*h uint16, two per uint
+layout(std430, binding = 1) writeonly buffer O { uint outp[]; };   // w*h uint16, two per uint
+layout(push_constant) uniform P { int pairs; int n; int a_q8; int b; int k2; } pc;
+
+void main() {
+    int i = int((gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x) * 64u + gl_LocalInvocationID.x);
+    if (i >= pc.pairs) return;
+    uint w0 = fr[i];
+    int fa = int(w0 & 0xFFFFu), fb = int(w0 >> 16);
+    int ta = pc.k2 * (((pc.a_q8 * fa) >> 8) + pc.b), tb = pc.k2 * (((pc.a_q8 * fb) >> 8) + pc.b);
+    int na = fa * 256, da = 256, nb = fb * 256, db = 256;
+    for (int f = 1; f < pc.n; ++f) {
+        uint wv = fr[f * pc.pairs + i];
+        int va = int(wv & 0xFFFFu), vb = int(wv >> 16);
+        int d2a = (va - fa) * (va - fa), d2b = (vb - fb) * (vb - fb);
+        int wa = d2a <= ta ? 256 : (ta * 256) / d2a;
+        int wb = d2b <= tb ? 256 : (tb * 256) / d2b;
+        na += wa * va;
+        da += wa;
+        nb += wb * vb;
+        db += wb;
+    }
+    outp[i] = uint((na + da / 2) / da) | (uint((nb + db / 2) / db) << 16);
+}

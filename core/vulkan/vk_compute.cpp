@@ -539,6 +539,16 @@ bool VkCompute::run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<V
     }
 }
 
+std::vector<std::string> VkCompute::device_extensions() const {
+    std::vector<std::string> out;
+    uint32_t n = 0;
+    if (impl_->f.vkEnumerateDeviceExtensionProperties(impl_->phys, nullptr, &n, nullptr) != VK_SUCCESS || !n) return out;
+    std::vector<VkExtensionProperties> v(n);
+    if (impl_->f.vkEnumerateDeviceExtensionProperties(impl_->phys, nullptr, &n, v.data()) < VK_SUCCESS) return out;
+    for (uint32_t i = 0; i < n; ++i) out.emplace_back(v[i].extensionName);
+    return out;
+}
+
 std::string VkCompute::device_name() const { return impl_->props.deviceName; }
 
 std::string VkCompute::api_version() const {
