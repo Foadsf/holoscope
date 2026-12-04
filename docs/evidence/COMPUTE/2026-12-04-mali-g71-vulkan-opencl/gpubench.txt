@@ -1,0 +1,32 @@
+gpubench: problems ready
+gpubench: cpu
+gpubench: vulkan
+gpubench: opencl
+gpubench: done
+{"info":{"camera_buffer":"AHardwareBuffer RGBA8 stride 1440 px","opencl_device":"Mali-G71","opencl_driver":"2.0","opencl_library":"libOpenCL.so","opencl_relevant_extensions":"cl_khr_fp16 cl_arm_import_memory cl_arm_import_memory_host cl_arm_import_memory_dma_buf cl_khr_int64_base_atomics cl_arm_integer_dot_product_int8","opencl_version":"OpenCL 2.0 v1.r16p0-01rel0.###other-sha0123456789ABCDEF0###","problems":"conv 1008x756x16 x4 layers; merge 4032x3024 x8 frames; sgm 3 sizes; focus 1440x1080","repeat":"5","vulkan_api":"1.0.97","vulkan_device":"Mali-G71","vulkan_relevant_extensions":"VK_KHR_16bit_storage VK_KHR_external_memory"}}
+{"backend":"cpu","kernel":"conv","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":562.12,"kernel_ms":562.12,"max_abs_err":-1.000,"note":"4 big-core threads, NEON"}
+{"backend":"cpu","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":944.39,"kernel_ms":944.39,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"sgm D64 1008x756","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":6368.84,"kernel_ms":6368.84,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"sgm D512 336x252","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":4520.13,"kernel_ms":4520.13,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"sgm D512 504x378","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":10208.00,"kernel_ms":10208.00,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"focus","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":32.36,"kernel_ms":32.36,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"vulkan","kernel":"conv","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":270.29,"kernel_ms":196.16,"max_abs_err":-1.000}
+{"backend":"vulkan","kernel":"conv","variant":"fp16","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"no VK_KHR_shader_float16_int8 on this driver: no fp16 arithmetic in Vulkan shaders"}
+{"backend":"vulkan","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":128.59,"kernel_ms":53.72,"max_abs_err":-1.000}
+{"backend":"vulkan","kernel":"sgm D64 1008x756","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":648.18,"kernel_ms":634.89,"max_abs_err":-1.000,"volume_mb":"146"}
+{"backend":"vulkan","kernel":"sgm D512 336x252","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":992.06,"kernel_ms":-1.00,"max_abs_err":-1.000,"volume_mb":"130"}
+{"backend":"vulkan","kernel":"sgm D512 504x378","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":2153.69,"kernel_ms":-1.00,"max_abs_err":-1.000,"volume_mb":"292"}
+{"backend":"vulkan","kernel":"focus","variant":"copy","available":true,"exact":true,"mismatches":0,"e2e_ms":6.77,"kernel_ms":2.29,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":574.68,"kernel_ms":482.96,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"int-persistent","available":true,"exact":true,"mismatches":0,"e2e_ms":563.55,"kernel_ms":526.80,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"fp16","available":true,"exact":false,"mismatches":-1,"e2e_ms":108.35,"kernel_ms":95.12,"max_abs_err":44.866,"note":"preview only: half precision, compared with the float twin (int16 units)"}
+{"backend":"opencl","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":108.22,"kernel_ms":51.69,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"sgm D64 1008x756","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":948.59,"kernel_ms":-1.00,"max_abs_err":-1.000,"volume_mb":"146"}
+{"backend":"opencl","kernel":"sgm D512 336x252","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":1511.40,"kernel_ms":-1.00,"max_abs_err":-1.000,"volume_mb":"130"}
+{"backend":"opencl","kernel":"sgm D512 504x378","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":3159.46,"kernel_ms":-1.00,"max_abs_err":-1.000,"volume_mb":"292"}
+{"backend":"opencl","kernel":"focus","variant":"copy","available":true,"exact":true,"mismatches":0,"e2e_ms":9.22,"kernel_ms":2.27,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"focus","variant":"zero-copy-ahb","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"no cl_arm_import_memory_android_hardware_buffer"}
+{"backend":"opencl","kernel":"focus","variant":"zero-copy-host","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"clImportMemoryARM failed: -6"}
+{"summary":[{"kernel":"conv","alt":"opencl/int","vulkan_e2e_ms":270.29,"alt_e2e_ms":574.68,"speedup_e2e":0.47,"alt_exact":true},{"kernel":"conv","alt":"opencl/int-persistent","vulkan_e2e_ms":270.29,"alt_e2e_ms":563.55,"speedup_e2e":0.48,"alt_exact":true},{"kernel":"conv","alt":"opencl/fp16","vulkan_e2e_ms":270.29,"alt_e2e_ms":108.35,"speedup_e2e":2.49,"alt_exact":false},{"kernel":"merge","alt":"opencl/int","vulkan_e2e_ms":128.59,"alt_e2e_ms":108.22,"speedup_e2e":1.19,"alt_exact":true},{"kernel":"sgm D64 1008x756","alt":"opencl/int","vulkan_e2e_ms":648.18,"alt_e2e_ms":948.59,"speedup_e2e":0.68,"alt_exact":true},{"kernel":"sgm D512 336x252","alt":"opencl/int","vulkan_e2e_ms":992.06,"alt_e2e_ms":1511.40,"speedup_e2e":0.66,"alt_exact":true},{"kernel":"sgm D512 504x378","alt":"opencl/int","vulkan_e2e_ms":2153.69,"alt_e2e_ms":3159.46,"speedup_e2e":0.68,"alt_exact":true},{"kernel":"focus","alt":"opencl/copy","vulkan_e2e_ms":6.77,"alt_e2e_ms":9.22,"speedup_e2e":0.73,"alt_exact":true}]}
+GPUBENCH PASS: every available integer result equals the CPU reference
+exit=0

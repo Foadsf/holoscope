@@ -1,0 +1,29 @@
+gpubench: problems ready
+gpubench: cpu
+gpubench: vulkan
+gpubench: opencl
+gpubench: done
+{"info":{"camera_buffer":"AHardwareBuffer RGBA8 stride 320 px","opencl_device":"Mali-G71","opencl_driver":"2.0","opencl_library":"libOpenCL.so","opencl_relevant_extensions":"cl_khr_fp16 cl_arm_import_memory cl_arm_import_memory_host cl_arm_import_memory_dma_buf cl_khr_int64_base_atomics cl_arm_integer_dot_product_int8","opencl_version":"OpenCL 2.0 v1.r16p0-01rel0.###other-sha0123456789ABCDEF0###","problems":"conv 160x120x16 x4 layers; merge 256x192 x8 frames; sgm 2 sizes; focus 320x240","repeat":"1","vulkan_api":"1.0.97","vulkan_device":"Mali-G71","vulkan_relevant_extensions":"VK_KHR_16bit_storage VK_KHR_external_memory"}}
+{"backend":"cpu","kernel":"conv","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":40.21,"kernel_ms":40.21,"max_abs_err":-1.000,"note":"4 big-core threads, NEON"}
+{"backend":"cpu","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":4.17,"kernel_ms":4.17,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"sgm D64 96x64","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":41.32,"kernel_ms":41.32,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"sgm D512 48x32","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":70.12,"kernel_ms":70.12,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"cpu","kernel":"focus","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":1.50,"kernel_ms":1.50,"max_abs_err":-1.000,"note":"single thread reference"}
+{"backend":"vulkan","kernel":"conv","variant":"int","available":true,"exact":false,"mismatches":307168,"e2e_ms":21.43,"kernel_ms":7.40,"max_abs_err":-1.000}
+{"backend":"vulkan","kernel":"conv","variant":"fp16","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"no VK_KHR_shader_float16_int8 on this driver: no fp16 arithmetic in Vulkan shaders"}
+{"backend":"vulkan","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":1.04,"kernel_ms":0.27,"max_abs_err":-1.000}
+{"backend":"vulkan","kernel":"sgm D64 96x64","variant":"int","available":true,"exact":false,"mismatches":1330,"e2e_ms":38.44,"kernel_ms":2.37,"max_abs_err":-1.000,"volume_mb":"1"}
+{"backend":"vulkan","kernel":"sgm D512 48x32","variant":"int","available":true,"exact":false,"mismatches":91,"e2e_ms":34.98,"kernel_ms":7.77,"max_abs_err":-1.000,"volume_mb":"2"}
+{"backend":"vulkan","kernel":"focus","variant":"copy","available":true,"exact":true,"mismatches":0,"e2e_ms":0.53,"kernel_ms":0.04,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"int","available":true,"exact":false,"mismatches":307168,"e2e_ms":25.07,"kernel_ms":19.56,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"int-persistent","available":true,"exact":false,"mismatches":307168,"e2e_ms":24.60,"kernel_ms":20.05,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"conv","variant":"fp16","available":true,"exact":false,"mismatches":-1,"e2e_ms":7.77,"kernel_ms":8.96,"max_abs_err":32.372,"note":"preview only: half precision, compared with the float twin (int16 units)"}
+{"backend":"opencl","kernel":"merge","variant":"int","available":true,"exact":true,"mismatches":0,"e2e_ms":0.95,"kernel_ms":1.30,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"sgm D64 96x64","variant":"int","available":true,"exact":false,"mismatches":1330,"e2e_ms":23.07,"kernel_ms":9.41,"max_abs_err":-1.000,"volume_mb":"1"}
+{"backend":"opencl","kernel":"sgm D512 48x32","variant":"int","available":true,"exact":false,"mismatches":91,"e2e_ms":35.49,"kernel_ms":39.84,"max_abs_err":-1.000,"volume_mb":"2"}
+{"backend":"opencl","kernel":"focus","variant":"copy","available":true,"exact":true,"mismatches":0,"e2e_ms":0.78,"kernel_ms":0.11,"max_abs_err":-1.000}
+{"backend":"opencl","kernel":"focus","variant":"zero-copy-ahb","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"no cl_arm_import_memory_android_hardware_buffer"}
+{"backend":"opencl","kernel":"focus","variant":"zero-copy-host","available":false,"exact":false,"mismatches":-1,"e2e_ms":-1.00,"kernel_ms":-1.00,"max_abs_err":-1.000,"note":"clImportMemoryARM failed: -6"}
+{"summary":[{"kernel":"conv","alt":"opencl/int","vulkan_e2e_ms":21.43,"alt_e2e_ms":25.07,"speedup_e2e":0.85,"alt_exact":false},{"kernel":"conv","alt":"opencl/int-persistent","vulkan_e2e_ms":21.43,"alt_e2e_ms":24.60,"speedup_e2e":0.87,"alt_exact":false},{"kernel":"conv","alt":"opencl/fp16","vulkan_e2e_ms":21.43,"alt_e2e_ms":7.77,"speedup_e2e":2.76,"alt_exact":false},{"kernel":"merge","alt":"opencl/int","vulkan_e2e_ms":1.04,"alt_e2e_ms":0.95,"speedup_e2e":1.10,"alt_exact":true},{"kernel":"sgm D64 96x64","alt":"opencl/int","vulkan_e2e_ms":38.44,"alt_e2e_ms":23.07,"speedup_e2e":1.67,"alt_exact":false},{"kernel":"sgm D512 48x32","alt":"opencl/int","vulkan_e2e_ms":34.98,"alt_e2e_ms":35.49,"speedup_e2e":0.99,"alt_exact":false},{"kernel":"focus","alt":"opencl/copy","vulkan_e2e_ms":0.53,"alt_e2e_ms":0.78,"speedup_e2e":0.68,"alt_exact":true}]}
+GPUBENCH FAIL: 7 integer result(s) differ from the CPU reference
+exit=1

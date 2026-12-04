@@ -1,0 +1,44 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md), SGM stand-in step 2: plane-sweep matching cost in hs-topo's shape
+// (core/src/topo_mv/sgm.cpp build_cost): for every pixel and depth label, the mean Hamming distance x 8 between the
+// reference census code and each source view's code at the projected position, rounded; 24 x 8 where no source
+// sees it. The projection is a fixed-point (Q16) affine map per label and source instead of hs-topo's rolling-shutter
+// projection in double precision, so every backend gives the same integers. Costs fit in 8 bits (max 192), four
+// labels per uint. Also compiled for GLES 3.1.
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) readonly buffer C { uint code[]; };   // (1 + ns) views of w*h census codes
+layout(std430, binding = 1) readonly buffer A { int aff[]; };     // [D][ns][6]: u = (a x + b y + c), v = (d x + e y + f), Q16
+layout(std430, binding = 2) writeonly buffer O { uint cost[]; };  // [y][x][D] uint8, four per uint
+layout(push_constant) uniform P { int w; int h; int D; int ns; } pc;
+
+int fshift16(int p) { return p >= 0 ? (p >> 16) : ~((~p) >> 16); }
+
+void main() {
+    int i = int((gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x) * 64u + gl_LocalInvocationID.x);
+    int wh = pc.w * pc.h;
+    if (i >= wh) return;
+    int x = i % pc.w, y = i / pc.w;
+    bool inside = x >= 2 && y >= 2 && x < pc.w - 2 && y < pc.h - 2;
+    uint c0 = code[i];
+    for (int d0 = 0; d0 < pc.D; d0 += 4) {
+        uint word = 0u;
+        for (int j = 0; j < 4; ++j) {
+            int d = d0 + j, cst = 192;
+            if (inside) {
+                int sum = 0, n = 0;
+                for (int s = 0; s < pc.ns; ++s) {
+                    int o = (d * pc.ns + s) * 6;
+                    int u = fshift16(aff[o] * x + aff[o + 1] * y + aff[o + 2] + 32768);
+                    int v = fshift16(aff[o + 3] * x + aff[o + 4] * y + aff[o + 5] + 32768);
+                    if (u < 2 || v < 2 || u >= pc.w - 2 || v >= pc.h - 2) continue;
+                    sum += bitCount(c0 ^ code[(1 + s) * wh + v * pc.w + u]);
+                    ++n;
+                }
+                if (n > 0) cst = (sum * 8 + n / 2) / n;
+            }
+            word |= uint(cst) << uint(8 * j);
+        }
+        cost[(i * pc.D + d0) >> 2] = word;
+    }
+}

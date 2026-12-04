@@ -1,0 +1,31 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// gpubench (docs/COMPUTE.md), SGM stand-in step 1: census 5x5 of an 8-bit luma view, exactly as hs-topo's
+// census5x5 (core/src/topo_mv/census.cpp): bit k set when the k-th neighbour (rows dy = -2..2, columns dx = -2..2,
+// centre skipped) is darker than the centre; 0 within 2 pixels of the border. Also compiled for GLES 3.1.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer I { uint img[]; };    // views of w*h uint8, four per uint
+layout(std430, binding = 1) buffer C { uint code[]; };            // views of w*h census codes
+layout(push_constant) uniform P { int w; int h; int view; } pc;
+
+int px(int base, int x, int y) {
+    int i = base + y * pc.w + x;
+    return int((img[i >> 2] >> uint((i & 3) * 8)) & 0xFFu);
+}
+
+void main() {
+    int x = int(gl_GlobalInvocationID.x), y = int(gl_GlobalInvocationID.y);
+    if (x >= pc.w || y >= pc.h) return;
+    int base = pc.view * pc.w * pc.h;
+    uint bits = 0u;
+    if (x >= 2 && y >= 2 && x < pc.w - 2 && y < pc.h - 2) {
+        int c = px(base, x, y), k = 0;
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                if (px(base, x + dx, y + dy) < c) bits |= 1u << uint(k);
+                ++k;
+            }
+    }
+    code[base + y * pc.w + x] = bits;
+}

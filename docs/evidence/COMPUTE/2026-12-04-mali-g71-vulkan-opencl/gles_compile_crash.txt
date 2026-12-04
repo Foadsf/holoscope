@@ -1,0 +1,25 @@
+12-04 15:19:41.044 10724 10724 F DEBUG   : backtrace:
+12-04 15:19:41.044 10724 10724 F DEBUG   :       #00 pc 0000000000a5ba34  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.044 10724 10724 F DEBUG   :       #01 pc 0000000000ab4e84  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #02 pc 0000000000ab48d8  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #03 pc 0000000000a5facc  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #04 pc 0000000000a5d880  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #05 pc 00000000008104d4  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #06 pc 0000000000810d28  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #07 pc 0000000000727f94  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #08 pc 000000000072b564  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #09 pc 000000000072b330  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #10 pc 000000000072a3f8  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.045 10724 10724 F DEBUG   :       #11 pc 0000000000507bb8  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.047 10724 10724 F DEBUG   :       #12 pc 00000000004ffe3c  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.047 10724 10724 F DEBUG   :       #13 pc 0000000000437ff4  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.047 10724 10724 F DEBUG   :       #14 pc 000000000043349c  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
+12-04 15:19:41.048 10724 10724 F DEBUG   :       #15 pc 00000000000437dc  /data/local/tmp/hs-nn/gpubench (gpubench::(anonymous namespace)::compile(std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> > const&, std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> >*)+152) (BuildId: a6f22874af2d73afab5e871ca435af77b5764441)
+12-04 15:19:41.048 10724 10724 F DEBUG   :       #16 pc 0000000000041cd8  /data/local/tmp/hs-nn/gpubench (gpubench::bench_gles(gpubench::Options const&, gpubench::ConvProblem const&, gpubench::MergeProblem const&, gpubench::SgmProblem const&, gpubench::FocusProblem const&, std::__ndk1::vector<gpubench::Timing, std::__ndk1::allocator<gpubench::Timing> >&, std::__ndk1::map<std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> >, std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> >, std::__ndk1::less<std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> > >, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> > const, std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> > > > >&)+16932) (BuildId: a6f22874af2d73afab5e871ca435af77b5764441)
+12-04 15:19:41.048 10724 10724 F DEBUG   :       #17 pc 0000000000025dc8  /data/local/tmp/hs-nn/gpubench (main+2000) (BuildId: a6f22874af2d73afab5e871ca435af77b5764441)
+12-04 15:19:41.049 10724 10724 F DEBUG   :       #18 pc 000000000004a1f4  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+96) (BuildId: 65387298771955af46522ae9daf52532)
+12-04 15:26:01.402 12783 12783 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0xc2c5cc820000000c in tid 12783 (gpubench), pid 12783 (gpubench)
+12-04 15:26:01.689 12800 12800 F DEBUG   : Cmdline: ./gpubench --small --repeat 1 --backends gles
+12-04 15:26:01.689 12800 12800 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0xc2c5cc820000000c
+12-04 15:26:01.690 12800 12800 F DEBUG   : backtrace:
+12-04 15:26:01.690 12800 12800 F DEBUG   :       #00 pc 0000000000a5ba34  /system/vendor/lib64/egl/libGLES_mali.so (BuildId: f4c4902769a8172b50461e7fe254663e)
