@@ -67,6 +67,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final GravityMeter gravity = new GravityMeter();
     private Calibration calibration;
     private LevelView level;
+    private final PlaneMeasureEngine measure = new PlaneMeasureEngine();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
     private boolean cameraReady, resumed;
@@ -325,6 +326,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setScaleBar(scaleBar);
         level = new LevelView(this);
         screen.setCornerIndicator(level, 96);
+        screen.setMeasureEngine(measure);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -376,7 +378,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
         Integer iso = r.get(CaptureResult.SENSOR_SENSITIVITY);
         double[] gv = gravity.mean(PhotoSaver.GRAVITY_WINDOW_NS);
         Plane pl = livePlane(r, gv);
-        double[] um = pl == null ? new double[]{Double.NaN, Double.NaN} : pl.umPerPx(pl.cx, pl.cy);
+        int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
+        measure.update(pl, pw, ph);
+        // at the preview's own centre: with a zoom crop off the sensor's centre, pl.cx and pl.cy lie elsewhere
+        // G-SCALE-0: live readout and bar in CALIBRATED, or in APPROX as a guide marked "≈"; nothing in UNKNOWN
+        boolean known = pl != null && pl.scale.tier != ScaleGate.Tier.UNKNOWN;
+        double[] um = known ? pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0) : new double[]{Double.NaN, Double.NaN};
         // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
         ImageGeometry geo = screen.geometry();
         boolean turned = (geo != null ? geo.rotation : cam.sensorOrientation()) % 180 != 0;
@@ -386,14 +393,16 @@ public final class MainActivity extends Activity implements CameraController.Lis
             double n = Math.sqrt(gv[0] * gv[0] + gv[1] * gv[1] + gv[2] * gv[2]);
             level.set(s[0] / n, s[1] / n, Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, Math.abs(gv[2]) / n)))));
         }
-        String scale = null;
+        String scale = "Scale unknown";
         if (!Double.isNaN(umPerPreviewPx)) {
             double k = cam.previewSize().getWidth() / (double) Math.max(1, cam.photoSize().getWidth());
-            boolean cal = !"focus_model".equals(pl.source);  // ≈ marks the uncalibrated thin-lens estimate
+            boolean cal = pl.calibratedScale();  // ≈ marks the APPROX tier's thin-lens guide
             scale = String.format(Locale.US, "%s%.1f × %.1f µm/px", cal ? "" : "≈ ", um[0] * k, um[1] * k);
         }
         String focus = null;
-        if (fd != null) focus = fd > 0.01f ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : "Focus ∞";
+        // a distance in mm only where the scale holds; otherwise the lens setting alone (G-SCALE-0)
+        if (fd != null) focus = fd <= 0.01f ? "Focus ∞" : known
+                ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : String.format(Locale.US, "Focus %.2f D", fd);
         String exp = null;
         if (e != null) {
             exp = exposureText(e) + (iso != null ? " · ISO " + iso : "");
@@ -412,7 +421,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         float mz = cam.maxZoom();
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
-        scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(), true,
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(),
+                !known || !pl.calibratedScale(),
                 geo == null ? Float.NaN : Math.max(geo.width, geo.height));
     }
 
@@ -431,26 +441,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
         return new double[]{ux, -uy};
     }
 
-    /** The object-plane model of the preview stream now (same rules as PhotoSaver.plane, at the preview size). */
+    /** The object-plane model of the preview stream now: PhotoSaver.planeFor at the preview size. */
     private Plane livePlane(TotalCaptureResult r, double[] g) {
         try {
-            CameraCharacteristics cc = cam.characteristics();
-            Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-            Float fl = r.get(CaptureResult.LENS_FOCAL_LENGTH);
-            android.graphics.Rect crop = r.get(CaptureResult.SCALER_CROP_REGION);
-            android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
-            android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
-            if (fd == null || fl == null || phys == null || arr == null || fd <= 0) return null;
-            int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
-            double pitch = ScaleModel.pitchUm(phys.getWidth(), arr.getWidth(), pw, crop == null ? 0 : crop.width());
-            Plane pl = Plane.forImage(pw, ph, Plane.thinLensFocalPx(fl, pitch, fd));
-            if (g != null && Native.LOADED) {
-                double[] d = Native.cameraDown(cam.sensorOrientation(), cam.backFacing(), new double[]{g[0], g[1], g[2]});
-                if (d != null) pl.down = pl.gravityDown = d;
-            }
-            calibration.apply(cam.cameraId(), pl, pw, fd);
-            if ("focus_model".equals(pl.source)) pl.heightMm = 1000.0 / fd * pl.down[2];
-            return pl;
+            Plane pl = PhotoSaver.planeFor(cam, r, cam.previewSize().getWidth(), cam.previewSize().getHeight(), g,
+                    calibration);
+            return Double.isNaN(pl.f) ? null : pl;
         } catch (Exception e) {
             return null;
         }

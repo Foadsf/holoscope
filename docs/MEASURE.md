@@ -24,6 +24,10 @@ Gravity in the camera frame comes from the accelerometer, read in the device fra
 
 For the test phone (back camera, orientation 90) this gives camera x = device −y, camera y = device −x, camera z = device −z. The front-camera mapping has not been verified on a phone.
 
+**Zoom and stream size.** The centre c, norm and f above are those of the full field: the active pixel array, which is what the calibration photo shows at zoom 1. Every other stream (the preview, a zoomed photo) shows a part of that array: the zoom crop (`SCALER_CROP_REGION`) cut to the stream's aspect about its centre. Its model is the full-field one expressed in the stream's pixels (`Plane.streamField`, `Plane.forField`). With s stream px per array px and (l, t) the field's top-left corner, c = ((W_array / 2 − l) s − 0.5, (H_array / 2 − t) s − 0.5), norm = half the array's diagonal × s, and f = f_array × s. At zoom 1 with the array's aspect this is the formula of step 1, so a full-size photo is unchanged. At 2× zoom, f and norm double in the photo's pixels. On the test phone, the recorded µm/px at zoom 1 against zoom 2 is 1.9986, and matching the zoom-2 photo to the zoom-1 photo's centre gives an optical ratio of 2.000 (2026-12-04, image calibration at 8.50 D).
+
+**Live measurements.** The Measure mode's segment is measured by `PlaneMeasureEngine` on the preview's model: the same `PhotoSaver.planeFor` that writes a photo's `plane_model`, at the preview size. Its end points are normalised over the preview buffer, so pixel x = u W − 0.5. The engine reports no uncertainty yet, because the calibration does not store its own. On the test phone the default segment, (0.4, 0.5)–(0.6, 0.5) of the buffer, measured 27.711 mm live against 27.682 mm from the next photo's recorded model at zoom 1 (+0.11 %), and 13.852 mm against 13.849 mm at zoom 2 (+0.02 %).
+
 ## What each photo records
 
 The app averages the accelerometer over the 500 ms before the shutter and stores the plane model in the photo, in two places: the PNG's `holoscope` iTXt chunk and the report's `image` block. The record holds:

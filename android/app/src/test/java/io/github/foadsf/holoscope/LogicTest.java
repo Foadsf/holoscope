@@ -34,6 +34,83 @@ public class LogicTest {
     }
 
     @Test
+    public void scaleGateGivesATierAndNoScaleWithoutAValidFocus() {
+        double[] cal = {8.5};
+        int locked = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED;
+        int passive = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED;
+        ScaleGate.Tier C = ScaleGate.Tier.CALIBRATED, A = ScaleGate.Tier.APPROX, U = ScaleGate.Tier.UNKNOWN;
+        // the 2026-12-04 screencap: autofocus unlocked in the dark at 0.03 D on a camera calibrated at 8.50 D
+        assertEquals(U, ScaleGate.decide(0.03, false,
+                android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED, cal, 10, false).tier);
+        // negative controls: infinity or no focus distance
+        assertEquals("focus at infinity or unknown", ScaleGate.decide(0, true, null, cal, 10, false).reason);
+        assertEquals(U, ScaleGate.decide(Double.NaN, true, null, cal, 10, false).tier);
+        // autofocus that has not locked, in every unsettled state and with no state reported, even at 8.50 D
+        for (Integer s : new Integer[]{null, 0, 1, 3, 5, 6}) {
+            ScaleGate.Verdict v = ScaleGate.decide(8.5, false, s, cal, 10, false);
+            assertEquals(U, v.tier);
+            assertEquals("autofocus not locked", v.reason);
+        }
+        // a locked focus far outside the calibrated settings
+        assertEquals("focus 0.03 D is outside the calibrated 8.50\u20138.50 D",
+                ScaleGate.decide(0.03, false, locked, cal, 10, false).reason);
+        // CALIBRATED at a calibrated setting: locked, passive or manual; no reason
+        assertEquals(C, ScaleGate.decide(8.5, false, locked, cal, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(8.5, false, passive, cal, 10, false).tier);
+        assertEquals(null, ScaleGate.decide(8.5, true, null, cal, 10, false).reason);
+        // boundary CALIBRATED | APPROX at FOCUS_MATCH_D = 0.02 D on both sides
+        assertEquals(C, ScaleGate.decide(8.52, true, null, cal, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(8.48, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(8.53, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(8.47, true, null, cal, 10, false).tier);
+        // boundary APPROX | UNKNOWN at M = 1.0 D beyond the calibrated range, both ends
+        assertEquals(A, ScaleGate.decide(9.5, true, null, cal, 10, false).tier);
+        assertEquals(U, ScaleGate.decide(9.51, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(7.5, true, null, cal, 10, false).tier);
+        assertEquals(U, ScaleGate.decide(7.49, true, null, cal, 10, false).tier);
+        // the range spans several calibrated settings
+        assertEquals(A, ScaleGate.decide(7.0, true, null, new double[]{6.0, 8.5}, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(6.0, true, null, new double[]{6.0, 8.5}, 10, false).tier);
+        // no calibration: at best APPROX, within the lens's own range, if its focus distances are not uncalibrated
+        assertEquals(A, ScaleGate.decide(0.03, false, locked, new double[0], 10, false).tier);
+        assertEquals(U, ScaleGate.decide(8.5, true, null, new double[0], 10, true).tier);
+        assertEquals(U, ScaleGate.decide(11, true, null, new double[0], 10, false).tier);
+        // the same test decides where a calibrated height applies (Calibration.apply) and the CALIBRATED tier
+        assertTrue(Calibration.focusMatches(8.5, 8.52) && !Calibration.focusMatches(8.5, 8.53));
+    }
+
+    @Test
+    public void streamFieldFollowsTheZoomCropAndReducesToTheWholeImageAtZoomOne() {
+        // the SM-N950F's wide: 4032 x 3024 active array, 1440 x 1080 preview, 4032 x 3024 photo
+        double fArr = 3396.36;
+        double[] whole = Plane.streamField(null, 4032, 3024, 1440, 1080);
+        assertArrayEquals(new double[]{0, 0, 4032, 3024}, whole, 1e-9);
+        Plane z1 = Plane.forField(1440, 1080, whole, 4032, 3024, fArr), old = Plane.forImage(1440, 1080, fArr * 1440 / 4032);
+        assertArrayEquals(new double[]{old.cx, old.cy, old.norm, old.f}, new double[]{z1.cx, z1.cy, z1.norm, z1.f}, 1e-9);
+        // the full-size photo is exactly the calibration photo's geometry
+        Plane photo = Plane.forField(4032, 3024, Plane.streamField(null, 4032, 3024, 4032, 3024), 4032, 3024, fArr);
+        assertArrayEquals(new double[]{2015.5, 1511.5, 2520, fArr},
+                new double[]{photo.cx, photo.cy, photo.norm, photo.f}, 1e-9);
+        // 2x zoom: a centred crop half as wide; focal length and distortion radius double in preview px, centre stays
+        double[] crop2 = Plane.streamField(new int[]{1008, 756, 2016, 1512}, 4032, 3024, 1440, 1080);
+        Plane z2 = Plane.forField(1440, 1080, crop2, 4032, 3024, fArr);
+        assertArrayEquals(new double[]{719.5, 539.5, 2 * z1.norm, 2 * z1.f},
+                new double[]{z2.cx, z2.cy, z2.norm, z2.f}, 1e-9);
+        // an off-centre crop moves the principal point out of the stream's centre
+        Plane off = Plane.forField(1440, 1080, Plane.streamField(new int[]{0, 0, 2016, 1512}, 4032, 3024, 1440, 1080),
+                4032, 3024, fArr);
+        assertEquals(2016 * (1440 / 2016.0) - 0.5, off.cx, 1e-9);
+        // a 16:9 stream shows the 4:3 array's middle band
+        assertArrayEquals(new double[]{0, 378, 4032, 2268}, Plane.streamField(null, 4032, 3024, 1920, 1080), 1e-9);
+        // a calibrated lens follows the crop (it was fitted on a full-field 4032 px photo); without a field, width only
+        assertEquals(2 * z1.lensFocalPx(3396.36, 4032, 1440), z2.lensFocalPx(3396.36, 4032, 1440), 1e-9);
+        assertEquals(3396.36 * 1440 / 4032, Plane.forImage(1440, 1080, 1).lensFocalPx(3396.36, 4032, 1440), 1e-9);
+        // the overlay's normalised buffer coordinates: edges at -0.5 and w - 0.5 px
+        assertEquals(-0.5, PlaneMeasureEngine.toPx(0f, 1440), 1e-12);
+        assertEquals(1439.5, PlaneMeasureEngine.toPx(1f, 1440), 1e-12);
+    }
+
+    @Test
     public void levelBubbleGoesToTheHighSideInEveryDisplayRotation() {
         // the phone's right edge is low: the accelerometer reads up-and-left (-x) in device axes
         double[] a = {-1, 0, 9.7};
