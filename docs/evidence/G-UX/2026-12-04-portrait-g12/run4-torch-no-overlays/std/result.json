@@ -1,0 +1,326 @@
+{
+ "schema": "holoscope.gate/1",
+ "gate": "G-UX",
+ "density": 480.0,
+ "verdicts": {
+  "G-UX-1": "PASS",
+  "G-UX-2": "PASS",
+  "G-UX-3-contrast-on-screen": "FAIL",
+  "G-UX-4-geometry": "FAIL",
+  "G-UX-6": "PASS",
+  "G-UX-7": "PASS"
+ },
+ "modes": {
+  "Live_portrait": {
+   "tab_bounds": [
+    24,
+    2318,
+    310,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Photo_portrait": {
+   "tab_bounds": [
+    322,
+    2318,
+    608,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stack_portrait": {
+   "tab_bounds": [
+    620,
+    2318,
+    764,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Super-res_portrait": {
+   "tab_bounds": [
+    776,
+    2318,
+    940,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Stitch_portrait": {
+   "tab_bounds": [
+    952,
+    2318,
+    1096,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Measure_portrait": {
+   "tab_bounds": [
+    1108,
+    2318,
+    1260,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  },
+  "Surface_portrait": {
+   "tab_bounds": [
+    1272,
+    2318,
+    1416,
+    2474
+   ],
+   "selected_after_tap": true,
+   "pass": true
+  }
+ },
+ "geometry": {
+  "live_portrait": true,
+  "sheet_portrait": true,
+  "mode-measure_portrait": true
+ },
+ "same_controls_both_orientations": null,
+ "thumb_reach": {
+  "portrait": {
+   "found": true,
+   "size_dp": 76.0,
+   "centre_frac": [
+    0.5,
+    0.895
+   ],
+   "size_ok": true,
+   "position_ok": true,
+   "sheet_handle_centre_frac_y": 0.895,
+   "sheet_handle_ok": true,
+   "pass": true
+  }
+ },
+ "states": {
+  "live_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-live_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [
+    {
+     "node": "Live view. The shutter saves a full-resolution photo at the current focus.",
+     "contrast": 1.03
+    }
+   ],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-measure_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-photo_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [
+    {
+     "node": "Sharpest photo: the shutter first searches focus, then saves a full-resolution photo.",
+     "contrast": 1.02
+    }
+   ],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, find focus and take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stack_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-stitch_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-super-res_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "mode-surface_portrait": {
+   "interactive": 11,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Camera settings, show focus, exposure, ISO, zoom and light",
+    "Gallery, 42 captures",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, not available in this mode",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available"
+   ]
+  },
+  "sheet_portrait": {
+   "interactive": 21,
+   "small_targets": [],
+   "unlabeled": [],
+   "offscreen": [],
+   "overlaps": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "descs": [
+    "Exposure",
+    "Exposure mode: auto. Tap to switch",
+    "Find focus",
+    "Focus",
+    "Focus mode: auto. Tap to switch",
+    "Gallery, 42 captures",
+    "Hide camera settings",
+    "ISO",
+    "Light, off",
+    "Live mode",
+    "Measure mode, not yet available",
+    "Peaking, on",
+    "Photo mode",
+    "Screen orientation: automatic. Tap to pin it",
+    "Shutter, take photo",
+    "Stack mode, not yet available",
+    "Stitch mode, not yet available",
+    "Super-res mode, not yet available",
+    "Surface mode, not yet available",
+    "Zebra, on",
+    "Zoom"
+   ]
+  }
+ }
+}
