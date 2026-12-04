@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "holoscope/c_api.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -9,6 +10,7 @@
 #include "holoscope/focus.hpp"
 #include "holoscope/nn.hpp"
 #include "holoscope/parallel.hpp"
+#include "holoscope/topo_dff.hpp"
 
 using namespace holoscope;
 
@@ -118,5 +120,84 @@ int hsp_nn_run(const void* model, const int16_t* in, int w, int h, int16_t* out,
 }
 
 void hsp_nn_free(void* model) { delete static_cast<nn::Model*>(model); }
+
+}  // extern "C"
+
+namespace {
+struct DffHandle {
+    DepthFromFocus dff;
+    bool finished = false;
+    DffHandle(int w, int h, const DffParams& p) : dff(w, h, p) {}
+};
+}  // namespace
+
+extern "C" {
+
+void* hsp_dff_create(int w, int h, int stride, int window_r, int aif_r, int fit_half, double threshold,
+                     double rel_noise, double min_ratio, double min_z) {
+    if (w <= 0 || h <= 0 || stride <= 0 || window_r < 0 || aif_r < 0 || fit_half < 1 || fit_half > 8 ||
+        !(threshold >= 0.0 && threshold < 1.0) || !(rel_noise >= 0.0) || !(min_ratio >= 1.0) || !(min_z >= 0.0))
+        return nullptr;
+    try {
+        DffParams p;
+        p.stride = stride;
+        p.window_r = window_r;
+        p.aif_r = aif_r;
+        p.fit_half = fit_half;
+        p.threshold = threshold;
+        p.rel_noise = rel_noise;
+        p.min_ratio = min_ratio;
+        p.min_z = min_z;
+        return new DffHandle(w, h, p);
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+int hsp_dff_add_slice(void* dff, const uint8_t* luma, int stride, double focus_d, double scale, double tx,
+                      double ty) {
+    if (!dff || !luma) return HSP_ERR_ARG;
+    return guarded([&] {
+        auto* hd = static_cast<DffHandle*>(dff);
+        if (hd->finished) return HSP_ERR_ARG;
+        DffSliceXform xf;
+        xf.scale = scale;
+        xf.tx = tx;
+        xf.ty = ty;
+        return hd->dff.add_slice(luma, stride, focus_d, xf) ? HSP_OK : HSP_ERR_ARG;
+    });
+}
+
+int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h) {
+    if (!dff || !grid_w || !grid_h) return HSP_ERR_ARG;
+    auto* hd = static_cast<DffHandle*>(dff);
+    *grid_w = hd->dff.grid_w();
+    *grid_h = hd->dff.grid_h();
+    return HSP_OK;
+}
+
+int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
+                   uint8_t* index, double* noise_floor) {
+    if (!dff) return HSP_ERR_ARG;
+    return guarded([&] {
+        auto* hd = static_cast<DffHandle*>(dff);
+        if (hd->finished) return HSP_ERR_ARG;
+        hd->finished = true;
+        const DffResult r = hd->dff.finish();
+        auto put = [](const auto& v, auto* out) {
+            if (out) std::copy(v.begin(), v.end(), out);
+        };
+        put(r.depth_d, depth_d);
+        put(r.sigma_d, sigma_d);
+        put(r.peak, peak);
+        put(r.flags, flags);
+        put(r.aif, aif);
+        put(r.index, index);
+        if (noise_floor) *noise_floor = r.noise_floor;
+        return HSP_OK;
+    });
+}
+
+void hsp_dff_free(void* dff) { delete static_cast<DffHandle*>(dff); }
 
 }  // extern "C"
