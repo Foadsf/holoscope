@@ -19,6 +19,8 @@ final class Plane {
     /** Angle gravity has turned in the camera frame since that calibration photo, degrees (NaN without a pose). */
     double poseMovedDeg = Double.NaN;
     String source = "focus_model";  // or "ruler_calibration" (gravity normal), "image_calibration" (image normal)
+    /** Why no scale may be shown or recorded for this image (ScaleGate, G-SCALE-0), or null when one may. */
+    String scaleUnknown;
     /** Stream px per active-array px, and the array's width, when the stream's field on the sensor is known (forField). */
     double streamScale = Double.NaN;
     int arrayW;
@@ -124,7 +126,7 @@ final class Plane {
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("k1", k1).put("k2", k2).put("cx", cx).put("cy", cy).put("norm", norm)
                 .put("f", json(f)).put("down", new JSONArray().put(json(down[0])).put(json(down[1])).put(json(down[2])))
-                .put("height_mm", json(heightMm));
+                .put("height_mm", json(scaleUnknown == null ? heightMm : Double.NaN));  // G-SCALE-0: no distance
     }
 
     static Object json(double v) {

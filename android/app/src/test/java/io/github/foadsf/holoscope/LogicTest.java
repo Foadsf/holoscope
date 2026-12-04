@@ -34,6 +34,37 @@ public class LogicTest {
     }
 
     @Test
+    public void scaleGateShowsNoScaleWithoutAValidFocus() {
+        double[] cal = {8.5};
+        int locked = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED;
+        int passive = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED;
+        // the 2026-12-04 screencap: autofocus unlocked in the dark at 0.03 D on a camera calibrated at 8.50 D
+        assertTrue(ScaleGate.reason(0.03, false, android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED,
+                cal, false, 10, false) != null);
+        // negative controls: infinity or no focus distance
+        assertEquals("focus at infinity or unknown", ScaleGate.reason(0, true, null, cal, false, 10, false));
+        assertEquals("focus at infinity or unknown", ScaleGate.reason(Double.NaN, true, null, cal, false, 10, false));
+        // autofocus that has not locked, in every unsettled state, and with no state reported
+        for (Integer s : new Integer[]{null, 0, 1, 3, 5, 6})
+            assertEquals("autofocus not locked", ScaleGate.reason(8.5, false, s, cal, true, 10, false));
+        // a locked focus outside the calibrated settings by more than the thin-lens margin
+        assertEquals("focus 0.03 D is outside the calibrated 8.50–8.50 D",
+                ScaleGate.reason(0.03, false, locked, cal, false, 10, false));
+        assertTrue(ScaleGate.reason(7.49, true, null, cal, false, 10, false) != null);
+        assertTrue(ScaleGate.reason(9.51, true, null, cal, false, 10, false) != null);
+        // positives: a calibrated setting, locked or passive or manual; the thin-lens margin's edges
+        assertEquals(null, ScaleGate.reason(8.5, false, locked, cal, true, 10, false));
+        assertEquals(null, ScaleGate.reason(8.5, false, passive, cal, true, 10, false));
+        assertEquals(null, ScaleGate.reason(8.5, true, null, cal, true, 10, false));
+        assertEquals(null, ScaleGate.reason(7.5, true, null, cal, false, 10, false));
+        assertEquals(null, ScaleGate.reason(9.5, true, null, cal, false, 10, false));
+        // no calibration: the lens's own range, if its focus distances are not uncalibrated
+        assertEquals(null, ScaleGate.reason(0.03, false, locked, new double[0], false, 10, false));
+        assertTrue(ScaleGate.reason(8.5, true, null, new double[0], false, 10, true) != null);
+        assertTrue(ScaleGate.reason(11, true, null, new double[0], false, 10, false) != null);
+    }
+
+    @Test
     public void streamFieldFollowsTheZoomCropAndReducesToTheWholeImageAtZoomOne() {
         // the SM-N950F's wide: 4032 x 3024 active array, 1440 x 1080 preview, 4032 x 3024 photo
         double fArr = 3396.36;

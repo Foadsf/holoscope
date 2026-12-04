@@ -378,7 +378,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
         measure.update(pl, pw, ph);
         // at the preview's own centre: with a zoom crop off the sensor's centre, pl.cx and pl.cy lie elsewhere
-        double[] um = pl == null ? new double[]{Double.NaN, Double.NaN} : pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0);
+        boolean known = pl != null && pl.scaleUnknown == null;  // G-SCALE-0: no number, no bar without a valid focus
+        double[] um = known ? pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0) : new double[]{Double.NaN, Double.NaN};
         // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
         ImageGeometry geo = screen.geometry();
         boolean turned = (geo != null ? geo.rotation : cam.sensorOrientation()) % 180 != 0;
@@ -388,14 +389,16 @@ public final class MainActivity extends Activity implements CameraController.Lis
             double n = Math.sqrt(gv[0] * gv[0] + gv[1] * gv[1] + gv[2] * gv[2]);
             level.set(s[0] / n, s[1] / n, Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, Math.abs(gv[2]) / n)))));
         }
-        String scale = null;
+        String scale = "Scale unknown";
         if (!Double.isNaN(umPerPreviewPx)) {
             double k = cam.previewSize().getWidth() / (double) Math.max(1, cam.photoSize().getWidth());
             boolean cal = !"focus_model".equals(pl.source);  // ≈ marks the uncalibrated thin-lens estimate
             scale = String.format(Locale.US, "%s%.1f × %.1f µm/px", cal ? "" : "≈ ", um[0] * k, um[1] * k);
         }
         String focus = null;
-        if (fd != null) focus = fd > 0.01f ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : "Focus ∞";
+        // a distance in mm only where the scale holds; otherwise the lens setting alone (G-SCALE-0)
+        if (fd != null) focus = fd <= 0.01f ? "Focus ∞" : known
+                ? String.format(Locale.US, "%s · %.2f D", focusText(fd), fd) : String.format(Locale.US, "Focus %.2f D", fd);
         String exp = null;
         if (e != null) {
             exp = exposureText(e) + (iso != null ? " · ISO " + iso : "");
@@ -414,7 +417,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         float mz = cam.maxZoom();
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
-        scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(), true,
+        scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(),
+                !known || "focus_model".equals(pl.source),
                 geo == null ? Float.NaN : Math.max(geo.width, geo.height));
     }
 
@@ -436,8 +440,6 @@ public final class MainActivity extends Activity implements CameraController.Lis
     /** The object-plane model of the preview stream now: PhotoSaver.planeFor at the preview size. */
     private Plane livePlane(TotalCaptureResult r, double[] g) {
         try {
-            Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-            if (fd == null || fd <= 0) return null;
             Plane pl = PhotoSaver.planeFor(cam, r, cam.previewSize().getWidth(), cam.previewSize().getHeight(), g,
                     calibration);
             return Double.isNaN(pl.f) ? null : pl;

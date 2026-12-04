@@ -36,7 +36,9 @@ final class PlaneMeasureEngine implements MeasureEngine {
 
     private static String reason(Frame fr) {
         if (!Native.LOADED) return "measurement library not loaded";
-        if (fr == null || Double.isNaN(fr.plane.f) || !(fr.plane.heightMm > 0)) return "no scale yet: focus distance unknown";
+        if (fr == null || Double.isNaN(fr.plane.f)) return "no scale yet: focus distance unknown";
+        if (fr.plane.scaleUnknown != null) return "no scale: " + fr.plane.scaleUnknown;  // G-SCALE-0
+        if (!(fr.plane.heightMm > 0)) return "no scale yet: focus distance unknown";
         return null;
     }
 

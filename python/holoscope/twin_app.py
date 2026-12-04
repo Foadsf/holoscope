@@ -40,6 +40,29 @@ REPORT_SCHEMA = "holoscope.report/1"
 ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate")
 GRAVITY_WINDOW_MS = 500.0
 FOCUS_MATCH_D = 0.02  # Calibration.FOCUS_MATCH_D
+THIN_LENS_MARGIN_D = 1.0  # ScaleGate.THIN_LENS_MARGIN_D
+AF_PASSIVE_FOCUSED, AF_FOCUSED_LOCKED = 2, 4  # CaptureResult.CONTROL_AF_STATE_*
+
+
+def scale_gate_reason(focus_d: float, af_manual: bool, af_state: int | None, calibrated_d: list[float],
+                      calibrated_scale: bool, min_focus_d: float, focus_uncalibrated: bool) -> str | None:
+    """ScaleGate.reason (G-SCALE-0, docs/GATES.md): None when a scale may be shown or recorded, else why not."""
+    if not (focus_d > 0) or math.isinf(focus_d):
+        return "focus at infinity or unknown"
+    if not af_manual and af_state not in (AF_FOCUSED_LOCKED, AF_PASSIVE_FOCUSED):
+        return "autofocus not locked"
+    if calibrated_d:
+        if calibrated_scale:
+            return None
+        lo, hi = min(calibrated_d), max(calibrated_d)
+        if focus_d < lo - THIN_LENS_MARGIN_D or focus_d > hi + THIN_LENS_MARGIN_D:
+            return f"focus {focus_d:.2f} D is outside the calibrated {lo:.2f}–{hi:.2f} D"
+        return None
+    if focus_uncalibrated:
+        return "the lens's focus distances are uncalibrated"
+    if min_focus_d > 0 and focus_d > min_focus_d * 1.05:
+        return f"focus {focus_d:.2f} D is beyond the lens's closest {min_focus_d:.2f} D"
+    return None
 LIVE_HEADER = "sensor_ns,draw_ns,swap_ns,frame_id,present_ns,latch_ns,composition_ns"
 # Live-view timing measured on the SM-N950F, run glive-fit2 (1803 frames, auto exposure 20 ms, peaking on, surface
 # fitted to the camera): sensor timestamp -> GPU done 100.5 ms, SD 5.2 ms, drifting slowly (successive frames differ by
@@ -334,8 +357,16 @@ class HoloscopeApp(VirtualApp):
         run = rep["run_id"]
         grav = self.gravity()
         model = self.plane(spec, spec.width, spec.height, reported_d, grav["accel_device"])
-        umx, umy = (1000.0 * v for v in model.mm_per_px(model.cx, model.cy))
+        # G-SCALE-0 as ScaleGate decides it; the twin's autofocus always settles, so an AF photo is FOCUSED_LOCKED
+        why = scale_gate_reason(reported_d, not c["af_auto"], AF_FOCUSED_LOCKED,
+                                [h["focus_d"] for h in self.calibration.get(spec.id, {}).get("heights", [])],
+                                model.source != "focus_model", spec.min_focus_true_d - spec.focus_bias_d, False)
+        known = why is None
+        umx, umy = ((1000.0 * v for v in model.mm_per_px(model.cx, model.cy)) if known else (math.nan, math.nan))
         um = math.sqrt(umx * umy)
+        plane_dict = model.to_dict()
+        if not known:
+            plane_dict["height_mm"] = None
         flags = (1 if c["torch"] else 0) | (0 if c["af_auto"] else 4) | (64 if c["exposure_us"] > 0 else 0)
         h = FrameHeader(t_sensor_ns=int(t * 1e9), exposure_ns=exp_ns, frame_duration_ns=cam.frame_duration_ns(exp_ns),
                         rolling_shutter_skew_ns=spec.skew_ns, frame_number=1, iso=iso,
@@ -346,10 +377,11 @@ class HoloscopeApp(VirtualApp):
         meta = {"schema": "holoscope.image/1", "run_id": run, "camera": spec.id, "width": spec.width,
                 "height": spec.height, "um_per_px": None if math.isnan(um) else um,
                 "um_per_px_x": None if math.isnan(umx) else umx, "um_per_px_y": None if math.isnan(umy) else umy,
-                "scale_source": model.source, "scale_approximate": model.source == "focus_model",
+                "scale_source": model.source if known else "none",
+                "scale_approximate": known and model.source == "focus_model", "scale_unknown_reason": why,
                 "tilt_deg": tilt_deg(model.down), "plane_from": "image" if model.from_image else "gravity",
                 "pose_moved_deg": None if math.isnan(model.pose_moved_deg) else model.pose_moved_deg,
-                "gravity_down": model.gravity_down, "gravity": grav, "plane_model": model.to_dict(),
+                "gravity_down": model.gravity_down, "gravity": grav, "plane_model": plane_dict,
                 "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
                 "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,
                 "t_sensor_ns": h.t_sensor_ns, "model": self.device.profile.model, "app_version": __version__}

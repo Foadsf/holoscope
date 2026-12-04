@@ -74,6 +74,14 @@ final class Calibration {
      * since its calibration photo (the phone may have moved; the plane is taken to have stayed); and, if one matches
      * the focus setting, the stored plane distance. Without a stored normal the plane stays gravity-normal.
      */
+    /** The focus settings (diopters) with a calibrated plane distance for this camera; empty when none. */
+    double[] heightsD(String cameraId) throws JSONException {
+        JSONArray hs = get(cameraId).optJSONArray("heights");
+        double[] d = new double[hs == null ? 0 : hs.length()];
+        for (int i = 0; i < d.length; i++) d[i] = hs.getJSONObject(i).getDouble("focus_d");
+        return d;
+    }
+
     void apply(String cameraId, Plane p, int width, double focusDiopters) throws JSONException {
         JSONObject j = get(cameraId);
         JSONObject lens = j.optJSONObject("lens");
