@@ -1,0 +1,68 @@
+{
+ "verdicts": {
+  "G-UX-13-lattice": "FAIL",
+  "G-UX-13-tap": "PASS",
+  "G-UX-13-labels": "FAIL"
+ },
+ "lattice": {
+  "pass": false,
+  "columns": 4,
+  "rows": 8,
+  "cells": 31,
+  "first": "photo_sgph2.png",
+  "first_bounds": [
+   369,
+   180,
+   714,
+   516
+  ],
+  "first_at_top_left": false,
+  "slots": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31
+  ]
+ },
+ "tap": {
+  "pass": true,
+  "viewer_text": [
+   "photo_sgph2.png  \u00b7  2026-12-04 19:40:02"
+  ]
+ },
+ "unlabelled": [
+  [
+   0,
+   168,
+   1440,
+   2816
+  ]
+ ]
+}

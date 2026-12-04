@@ -122,3 +122,14 @@ def test_orientation_helpers() -> None:
     assert ux.ncc(phone, np.rot90(phone, 2)) < 0.5
     assert ux.ncc(phone, np.rot90(phone)) != ux.ncc(phone, np.rot90(phone))  # NaN: aspect differs
     assert ux.dump_rotation('<hierarchy rotation="3"><node/></hierarchy>') == 270
+
+
+G13 = Path(__file__).resolve().parents[2] / "docs/evidence/G-UX/2026-12-04-gallery-a11y-g13"
+
+
+def test_g13_lattice_on_phone_dumps() -> None:
+    """Wire-captured dumps of the same 51 photos: main 5cb56bf drops the newest cell, the fix keeps it."""
+    ctl = ux.grid_lattice((G13 / "control-main-5cb56bf/gallery.xml").read_text(encoding="utf-8"))
+    fix = ux.grid_lattice((G13 / "fix/gallery.xml").read_text(encoding="utf-8"))
+    assert not ctl["pass"] and not ctl["first_at_top_left"] and ctl["slots"][0] == 1
+    assert fix["pass"] and fix["cells"] == ctl["cells"] + 1 and fix["columns"] == 4
