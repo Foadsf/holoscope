@@ -79,10 +79,9 @@ final class PhotoSaver {
         Integer afMode = res.get(CaptureResult.CONTROL_AF_MODE), afState = res.get(CaptureResult.CONTROL_AF_STATE);
         Integer fdCal = cc.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION);
         Float minFocus = cc.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
-        pl.scaleUnknown = ScaleGate.reason(fd == null ? Double.NaN : fd,
+        pl.scale = ScaleGate.decide(fd == null ? Double.NaN : fd,
                 afMode != null && afMode == CaptureResult.CONTROL_AF_MODE_OFF, afState,
-                cal == null ? new double[0] : cal.heightsD(cam.cameraId()), !"focus_model".equals(pl.source),
-                minFocus == null ? 0 : minFocus,
+                cal == null ? new double[0] : cal.heightsD(cam.cameraId()), minFocus == null ? 0 : minFocus,
                 fdCal != null && fdCal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED);
         return pl;
     }
@@ -94,9 +93,10 @@ final class PhotoSaver {
         long t0 = SystemClock.elapsedRealtimeNanos();
         double[] g = gm == null ? null : gm.mean(GRAVITY_WINDOW_NS);
         Plane pl = plane(cam, p, g, cal);
-        boolean known = pl.scaleUnknown == null;  // G-SCALE-0: no number at all without a valid focus
+        boolean known = pl.calibratedScale();  // G-SCALE-0: a photo records only a measured (calibrated) scale
         double[] um = known ? pl.umPerPx((p.width - 1) / 2.0, (p.height - 1) / 2.0)  // the photo's centre
                 : new double[]{Double.NaN, Double.NaN};
+        String source = known ? pl.source : pl.scale.tier == ScaleGate.Tier.APPROX ? "approx_thin_lens" : "none";
         double umPerPx = Math.sqrt(um[0] * um[1]);
         JSONObject meta = new JSONObject();
         meta.put("schema", "holoscope.image/1").put("run_id", runId).put("camera", cam.cameraId())
@@ -104,9 +104,9 @@ final class PhotoSaver {
                 .put("um_per_px", Double.isNaN(umPerPx) ? JSONObject.NULL : umPerPx)
                 .put("um_per_px_x", Double.isNaN(um[0]) ? JSONObject.NULL : um[0])
                 .put("um_per_px_y", Double.isNaN(um[1]) ? JSONObject.NULL : um[1])
-                .put("scale_source", known ? pl.source : "none")
-                .put("scale_approximate", known && "focus_model".equals(pl.source))
-                .put("scale_unknown_reason", known ? JSONObject.NULL : pl.scaleUnknown)
+                .put("scale_source", source)
+                .put("scale_approximate", pl.scale.tier == ScaleGate.Tier.APPROX)
+                .put("scale_unknown_reason", known ? JSONObject.NULL : pl.scale.reason)
                 .put("tilt_deg", g == null ? JSONObject.NULL : pl.tiltDeg())
                 .put("plane_from", pl.fromImage ? "image" : "gravity")
                 .put("pose_moved_deg", Plane.json(pl.poseMovedDeg))

@@ -34,34 +34,49 @@ public class LogicTest {
     }
 
     @Test
-    public void scaleGateShowsNoScaleWithoutAValidFocus() {
+    public void scaleGateGivesATierAndNoScaleWithoutAValidFocus() {
         double[] cal = {8.5};
         int locked = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED;
         int passive = android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED;
+        ScaleGate.Tier C = ScaleGate.Tier.CALIBRATED, A = ScaleGate.Tier.APPROX, U = ScaleGate.Tier.UNKNOWN;
         // the 2026-12-04 screencap: autofocus unlocked in the dark at 0.03 D on a camera calibrated at 8.50 D
-        assertTrue(ScaleGate.reason(0.03, false, android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED,
-                cal, false, 10, false) != null);
+        assertEquals(U, ScaleGate.decide(0.03, false,
+                android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED, cal, 10, false).tier);
         // negative controls: infinity or no focus distance
-        assertEquals("focus at infinity or unknown", ScaleGate.reason(0, true, null, cal, false, 10, false));
-        assertEquals("focus at infinity or unknown", ScaleGate.reason(Double.NaN, true, null, cal, false, 10, false));
-        // autofocus that has not locked, in every unsettled state, and with no state reported
-        for (Integer s : new Integer[]{null, 0, 1, 3, 5, 6})
-            assertEquals("autofocus not locked", ScaleGate.reason(8.5, false, s, cal, true, 10, false));
-        // a locked focus outside the calibrated settings by more than the thin-lens margin
-        assertEquals("focus 0.03 D is outside the calibrated 8.50–8.50 D",
-                ScaleGate.reason(0.03, false, locked, cal, false, 10, false));
-        assertTrue(ScaleGate.reason(7.49, true, null, cal, false, 10, false) != null);
-        assertTrue(ScaleGate.reason(9.51, true, null, cal, false, 10, false) != null);
-        // positives: a calibrated setting, locked or passive or manual; the thin-lens margin's edges
-        assertEquals(null, ScaleGate.reason(8.5, false, locked, cal, true, 10, false));
-        assertEquals(null, ScaleGate.reason(8.5, false, passive, cal, true, 10, false));
-        assertEquals(null, ScaleGate.reason(8.5, true, null, cal, true, 10, false));
-        assertEquals(null, ScaleGate.reason(7.5, true, null, cal, false, 10, false));
-        assertEquals(null, ScaleGate.reason(9.5, true, null, cal, false, 10, false));
-        // no calibration: the lens's own range, if its focus distances are not uncalibrated
-        assertEquals(null, ScaleGate.reason(0.03, false, locked, new double[0], false, 10, false));
-        assertTrue(ScaleGate.reason(8.5, true, null, new double[0], false, 10, true) != null);
-        assertTrue(ScaleGate.reason(11, true, null, new double[0], false, 10, false) != null);
+        assertEquals("focus at infinity or unknown", ScaleGate.decide(0, true, null, cal, 10, false).reason);
+        assertEquals(U, ScaleGate.decide(Double.NaN, true, null, cal, 10, false).tier);
+        // autofocus that has not locked, in every unsettled state and with no state reported, even at 8.50 D
+        for (Integer s : new Integer[]{null, 0, 1, 3, 5, 6}) {
+            ScaleGate.Verdict v = ScaleGate.decide(8.5, false, s, cal, 10, false);
+            assertEquals(U, v.tier);
+            assertEquals("autofocus not locked", v.reason);
+        }
+        // a locked focus far outside the calibrated settings
+        assertEquals("focus 0.03 D is outside the calibrated 8.50\u20138.50 D",
+                ScaleGate.decide(0.03, false, locked, cal, 10, false).reason);
+        // CALIBRATED at a calibrated setting: locked, passive or manual; no reason
+        assertEquals(C, ScaleGate.decide(8.5, false, locked, cal, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(8.5, false, passive, cal, 10, false).tier);
+        assertEquals(null, ScaleGate.decide(8.5, true, null, cal, 10, false).reason);
+        // boundary CALIBRATED | APPROX at FOCUS_MATCH_D = 0.02 D on both sides
+        assertEquals(C, ScaleGate.decide(8.52, true, null, cal, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(8.48, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(8.53, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(8.47, true, null, cal, 10, false).tier);
+        // boundary APPROX | UNKNOWN at M = 1.0 D beyond the calibrated range, both ends
+        assertEquals(A, ScaleGate.decide(9.5, true, null, cal, 10, false).tier);
+        assertEquals(U, ScaleGate.decide(9.51, true, null, cal, 10, false).tier);
+        assertEquals(A, ScaleGate.decide(7.5, true, null, cal, 10, false).tier);
+        assertEquals(U, ScaleGate.decide(7.49, true, null, cal, 10, false).tier);
+        // the range spans several calibrated settings
+        assertEquals(A, ScaleGate.decide(7.0, true, null, new double[]{6.0, 8.5}, 10, false).tier);
+        assertEquals(C, ScaleGate.decide(6.0, true, null, new double[]{6.0, 8.5}, 10, false).tier);
+        // no calibration: at best APPROX, within the lens's own range, if its focus distances are not uncalibrated
+        assertEquals(A, ScaleGate.decide(0.03, false, locked, new double[0], 10, false).tier);
+        assertEquals(U, ScaleGate.decide(8.5, true, null, new double[0], 10, true).tier);
+        assertEquals(U, ScaleGate.decide(11, true, null, new double[0], 10, false).tier);
+        // the same test decides where a calibrated height applies (Calibration.apply) and the CALIBRATED tier
+        assertTrue(Calibration.focusMatches(8.5, 8.52) && !Calibration.focusMatches(8.5, 8.53));
     }
 
     @Test

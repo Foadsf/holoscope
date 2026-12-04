@@ -37,7 +37,7 @@ final class PlaneMeasureEngine implements MeasureEngine {
     private static String reason(Frame fr) {
         if (!Native.LOADED) return "measurement library not loaded";
         if (fr == null || Double.isNaN(fr.plane.f)) return "no scale yet: focus distance unknown";
-        if (fr.plane.scaleUnknown != null) return "no scale: " + fr.plane.scaleUnknown;  // G-SCALE-0
+        if (!fr.plane.calibratedScale()) return "no measurement: " + fr.plane.scale.reason;  // G-SCALE-0: CALIBRATED only
         if (!(fr.plane.heightMm > 0)) return "no scale yet: focus distance unknown";
         return null;
     }
@@ -62,9 +62,8 @@ final class PlaneMeasureEngine implements MeasureEngine {
             return r;
         }
         r.lengthUm = 1000.0 * mm;
-        r.calibrated = !"focus_model".equals(fr.plane.source);
+        r.calibrated = true;  // reason() admits only the CALIBRATED tier
         // The calibration does not store its own uncertainty yet, so none is claimed (NaN).
-        if (!r.calibrated) r.note = "thin-lens estimate, not calibrated";
         return r;
     }
 }

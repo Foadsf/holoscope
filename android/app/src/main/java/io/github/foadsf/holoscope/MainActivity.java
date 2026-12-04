@@ -378,7 +378,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         int pw = cam.previewSize().getWidth(), ph = cam.previewSize().getHeight();
         measure.update(pl, pw, ph);
         // at the preview's own centre: with a zoom crop off the sensor's centre, pl.cx and pl.cy lie elsewhere
-        boolean known = pl != null && pl.scaleUnknown == null;  // G-SCALE-0: no number, no bar without a valid focus
+        // G-SCALE-0: live readout and bar in CALIBRATED, or in APPROX as a guide marked "≈"; nothing in UNKNOWN
+        boolean known = pl != null && pl.scale.tier != ScaleGate.Tier.UNKNOWN;
         double[] um = known ? pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0) : new double[]{Double.NaN, Double.NaN};
         // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
         ImageGeometry geo = screen.geometry();
@@ -392,7 +393,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         String scale = "Scale unknown";
         if (!Double.isNaN(umPerPreviewPx)) {
             double k = cam.previewSize().getWidth() / (double) Math.max(1, cam.photoSize().getWidth());
-            boolean cal = !"focus_model".equals(pl.source);  // ≈ marks the uncalibrated thin-lens estimate
+            boolean cal = pl.calibratedScale();  // ≈ marks the APPROX tier's thin-lens guide
             scale = String.format(Locale.US, "%s%.1f × %.1f µm/px", cal ? "" : "≈ ", um[0] * k, um[1] * k);
         }
         String focus = null;
@@ -418,7 +419,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.showZoom(mz > 1.01f ? logFraction(cam.controls.zoom, 1, mz) : 0f,
                 String.format(Locale.US, "%.1f×", cam.controls.zoom));
         scaleBar.set(Double.isNaN(umPerPreviewPx) || geo == null ? Double.NaN : umPerPreviewPx / geo.scale(),
-                !known || "focus_model".equals(pl.source),
+                !known || !pl.calibratedScale(),
                 geo == null ? Float.NaN : Math.max(geo.width, geo.height));
     }
 

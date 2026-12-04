@@ -15,6 +15,11 @@ import org.json.JSONObject;
  */
 final class Calibration {
     static final double FOCUS_MATCH_D = 0.02;
+
+    /** A calibrated plane distance at focus a applies at focus b: the one test, for apply, addHeight and ScaleGate. */
+    static boolean focusMatches(double a, double b) {
+        return Math.abs(a - b) <= FOCUS_MATCH_D;
+    }
     private final SharedPreferences prefs;
 
     Calibration(Context c) {
@@ -51,7 +56,7 @@ final class Calibration {
         if (hs != null)
             for (int i = 0; i < hs.length(); i++) {
                 JSONObject h = hs.getJSONObject(i);
-                if (Math.abs(h.getDouble("focus_d") - focusDiopters) > FOCUS_MATCH_D) out.put(h);
+                if (!focusMatches(h.getDouble("focus_d"), focusDiopters)) out.put(h);
             }
         out.put(new JSONObject().put("focus_d", focusDiopters).put("height_mm", heightMm).put("run_id", runId));
         j.put("heights", out);
@@ -102,7 +107,7 @@ final class Calibration {
         if (hs != null)
             for (int i = 0; i < hs.length(); i++) {
                 JSONObject h = hs.getJSONObject(i);
-                if (Math.abs(h.getDouble("focus_d") - focusDiopters) <= FOCUS_MATCH_D) {
+                if (focusMatches(h.getDouble("focus_d"), focusDiopters)) {
                     p.heightMm = h.getDouble("height_mm");
                     p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
                 }

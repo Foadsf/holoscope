@@ -23,22 +23,28 @@ def phone(action: str) -> dict:
 
 
 def test_scale_gate_mirrors_the_app():
-    # the same cases as LogicTest.scaleGateShowsNoScaleWithoutAValidFocus
-    from holoscope.twin_app import scale_gate_reason as r
+    # the same cases as LogicTest.scaleGateGivesATierAndNoScaleWithoutAValidFocus
+    from holoscope.twin_app import focus_matches
+    from holoscope.twin_app import scale_gate as g
     cal, locked, passive = [8.5], 4, 2
-    assert r(0.03, False, 6, cal, False, 10, False) is not None  # the dark screencap
-    assert r(0.0, True, None, cal, False, 10, False) == "focus at infinity or unknown"
-    assert r(math.nan, True, None, cal, False, 10, False) == "focus at infinity or unknown"
+    assert g(0.03, False, 6, cal, 10, False)[0] == "UNKNOWN"  # the dark screencap
+    assert g(0.0, True, None, cal, 10, False) == ("UNKNOWN", "focus at infinity or unknown")
+    assert g(math.nan, True, None, cal, 10, False)[0] == "UNKNOWN"
     for s in (None, 0, 1, 3, 5, 6):
-        assert r(8.5, False, s, cal, True, 10, False) == "autofocus not locked"
-    assert r(0.03, False, locked, cal, False, 10, False) == "focus 0.03 D is outside the calibrated 8.50–8.50 D"
-    assert r(7.49, True, None, cal, False, 10, False) is not None
-    assert r(9.51, True, None, cal, False, 10, False) is not None
-    for args in ((8.5, False, locked, cal, True), (8.5, False, passive, cal, True), (8.5, True, None, cal, True),
-                 (7.5, True, None, cal, False), (9.5, True, None, cal, False), (0.03, False, locked, [], False)):
-        assert r(*args, 10, False) is None, args
-    assert r(8.5, True, None, [], False, 10, True) is not None
-    assert r(11, True, None, [], False, 10, False) is not None
+        assert g(8.5, False, s, cal, 10, False) == ("UNKNOWN", "autofocus not locked")
+    assert g(0.03, False, locked, cal, 10, False)[1] == "focus 0.03 D is outside the calibrated 8.50\u20138.50 D"
+    assert g(8.5, False, locked, cal, 10, False) == ("CALIBRATED", None)
+    assert g(8.5, False, passive, cal, 10, False)[0] == "CALIBRATED"
+    assert g(8.5, True, None, cal, 10, False) == ("CALIBRATED", None)
+    for d, tier in ((8.52, "CALIBRATED"), (8.48, "CALIBRATED"), (8.53, "APPROX"), (8.47, "APPROX"),
+                    (9.5, "APPROX"), (9.51, "UNKNOWN"), (7.5, "APPROX"), (7.49, "UNKNOWN")):
+        assert g(d, True, None, cal, 10, False)[0] == tier, d
+    assert g(7.0, True, None, [6.0, 8.5], 10, False)[0] == "APPROX"
+    assert g(6.0, True, None, [6.0, 8.5], 10, False)[0] == "CALIBRATED"
+    assert g(0.03, False, locked, [], 10, False)[0] == "APPROX"
+    assert g(8.5, True, None, [], 10, True)[0] == "UNKNOWN"
+    assert g(11, True, None, [], 10, False)[0] == "UNKNOWN"
+    assert focus_matches(8.5, 8.52) and not focus_matches(8.5, 8.53)
 
 
 def test_parabola_peak_finds_vertex():
@@ -145,8 +151,10 @@ def test_image_pose_calibration_sets_the_plane(tmp_path):
     assert img["plane_from"] == "image" and img["scale_source"] == "image_calibration"
     assert not img["scale_approximate"] and img["pose_moved_deg"] == pytest.approx(0.0, abs=1e-6)
     assert angle_deg(img["plane_model"]["down"], n) < 1e-6 and img["plane_model"]["height_mm"] == 107.4
-    near = run("p3", action="photo", focus_d=8.5)["image"]  # no height here, within the margin: the thin-lens estimate
-    assert near["plane_from"] == "image" and near["scale_source"] == "focus_model" and near["scale_approximate"]
+    # no height here but within the margin: APPROX, which a photo records as a tier with no number (G-SCALE-0)
+    near = run("p3", action="photo", focus_d=8.5)["image"]
+    assert near["plane_from"] == "image" and near["scale_source"] == "approx_thin_lens" and near["scale_approximate"]
+    assert near["um_per_px"] is None and near["plane_model"]["height_mm"] is None and near["scale_unknown_reason"]
     # G-SCALE-0: farther than the thin-lens margin from the calibrated setting, no scale is recorded at all
     far = run("p4", action="photo", focus_d=7.0)["image"]
     assert far["scale_source"] == "none" and far["um_per_px"] is None and far["plane_model"]["height_mm"] is None
@@ -160,5 +168,10 @@ def test_photo_files_are_readable(reports):
     img, ppm, text = read_png(files[rep["files"]["png"]])
     cap = read_capture(files[rep["files"]["capture"]])
     assert len(cap.frames) == 1 and (cap.frames[0].image() == img).all()
-    assert ppm == pytest.approx(1e6 / rep["image"]["um_per_px"], abs=1)
+    um = rep["image"]["um_per_px"]
+    # the PNG's physical size claims exactly the recorded scale, and none when no scale is recorded (G-SCALE-0)
+    if um is None:
+        assert not ppm  # read_png gives None for a zero pHYs: no physical size
+    else:
+        assert ppm == pytest.approx(1e6 / um, abs=1)
     assert json.loads(text["holoscope"])["schema"] == "holoscope.image/1"
