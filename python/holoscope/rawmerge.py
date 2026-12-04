@@ -202,16 +202,19 @@ def global_offset(Rp: list[np.ndarray], Fp: list[np.ndarray], coarse_search: int
     r = max(1, min(coarse_search, min(Rp[top].shape) // 4))
     a = _refine(Rp, Fp, taus, top, 0, 0, r)
     b = _refine(Rp, Fp, taus, top, 0, 0, 1)
-    if a == b:
-        return a
-    m = max(abs(a[0]), abs(a[1]), abs(b[0]), abs(b[1]))
-    ca = _region_cost(Rp[0], Fp[0], a[0], a[1], m, taus[0])
-    cb = _region_cost(Rp[0], Fp[0], b[0], b[1], m, taus[0])
-    if ca < cb:
-        return a
-    if cb < ca:
-        return b
-    return a if abs(a[0]) + abs(a[1]) <= abs(b[0]) + abs(b[1]) else b
+    best = a
+    if a != b:
+        m = max(abs(a[0]), abs(a[1]), abs(b[0]), abs(b[1]))
+        ca = _region_cost(Rp[0], Fp[0], a[0], a[1], m, taus[0])
+        cb = _region_cost(Rp[0], Fp[0], b[0], b[1], m, taus[0])
+        best = a if ca < cb else b if cb < ca else (a if abs(a[0]) + abs(a[1]) <= abs(b[0]) + abs(b[1]) else b)
+    if best != (0, 0):  # a shift is kept only if it lowers the cost by more than 2 % against no shift
+        mm = max(abs(best[0]), abs(best[1]))
+        c0 = _region_cost(Rp[0], Fp[0], 0, 0, mm, taus[0])
+        cb_ = _region_cost(Rp[0], Fp[0], best[0], best[1], mm, taus[0])
+        if not c0 - cb_ > 0.02 * c0:
+            return (0, 0)
+    return best
 
 
 # ----------------------------------------------------------------------------- merge

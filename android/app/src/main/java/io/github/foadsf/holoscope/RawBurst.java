@@ -1,0 +1,425 @@
+package io.github.foadsf.holoscope;
+
+import android.content.Intent;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
+import android.media.Image;
+import android.os.SystemClock;
+import android.util.Log;
+import android.util.Size;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Action raw_burst: a burst of full-resolution RAW16 frames at a fixed exposure, ISO and focus (or an exposure
+ * bracket), each frame written as a DNG with its capture result's metadata, then merged in the core with the
+ * calibrated noise model (merged DNG per group).
+ *
+ * <pre>
+ * --es action raw_burst [--ei frames 8] [--ei exposure_us E --ei iso I] [--ef focus_d D] [--es ev -2,0,2]
+ *     [--ei copies 2] [--es groups 0-7,8-15] [--ei ref 0] [--ez dng true] [--ez merge true] [--ez align true]
+ *     [--ez torch false]
+ * </pre>
+ * Without exposure_us/iso the auto exposure's current values are held; without focus_d the current focus is held.
+ * With ev the burst is the bracket (exposure x 2^ev, same ISO) repeated `copies` times, one merge per copy with the
+ * 0 EV frame (or the middle one) as reference.
+ */
+final class RawBurst {
+    private static final String TAG = "holoscope.raw";
+
+    /** One captured frame: what was asked, what the result reported, and where its pixels are. */
+    static final class Frame {
+        int index, slot;
+        long tNs, exposureNs, frameDurationNs, requestedExposureNs, frameNumber;
+        int iso, requestedIso, lensState = -1;
+        float focusD = Float.NaN;
+        boolean torchRequested, torchReported;
+        float[] black;
+        String blackSource;
+        TotalCaptureResult result;
+        final double[] stats = new double[8];
+        String dng;
+
+        JSONObject json() throws JSONException {
+            JSONObject j = new JSONObject().put("index", index).put("t_ns", tNs).put("frame_number", frameNumber)
+                    .put("exposure_ns", exposureNs).put("requested_exposure_ns", requestedExposureNs)
+                    .put("iso", iso).put("requested_iso", requestedIso).put("frame_duration_ns", frameDurationNs)
+                    .put("focus_d", Float.isNaN(focusD) ? JSONObject.NULL : focusD).put("lens_state", lensState)
+                    .put("torch_requested", torchRequested).put("torch_reported", torchReported)
+                    .put("black", new JSONArray(new double[]{black[0], black[1], black[2], black[3]}))
+                    .put("black_source", blackSource)
+                    .put("mean_above_black", new JSONArray(new double[]{stats[0], stats[1], stats[2], stats[3]}))
+                    .put("clipped_fraction", stats[4]).put("min", stats[6]).put("max", stats[7]);
+            if (dng != null) j.put("dng", dng);
+            return j;
+        }
+    }
+
+    interface Captured {
+        void onCaptured(long burst, Size size, List<Frame> frames, boolean settled, String primeNote);
+
+        void onFailed(String why);
+    }
+
+    /**
+     * Switches the camera to RAW mode, captures specs into a new native burst (frames copied as they arrive) and
+     * calls back on the camera thread. The caller owns the burst handle (NativeRaw.burstFree).
+     */
+    static void capture(CameraController cam, List<CameraController.FrameSpec> specs, Captured cb) {
+        cam.setRawMode(true, () -> {
+            final Size s = cam.rawSize();
+            if (!cam.rawActive() || s == null || !NativeRaw.LOADED) {
+                cb.onFailed(!NativeRaw.LOADED ? "no native library" : "camera has no RAW stream (" + cam.notes() + ")");
+                return;
+            }
+            Integer wl = cam.characteristics().get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
+            final long b = NativeRaw.burstNew(s.getWidth(), s.getHeight(), wl == null ? 1023 : wl);
+            if (b == 0) {
+                cb.onFailed("native burst allocation failed");
+                return;
+            }
+            final List<Frame> frames = new ArrayList<>();
+            final boolean[] settled = {false};
+            final String[] note = {""};
+            cam.rawBurst(specs, new CameraController.RawSink() {
+                @Override
+                public void onPrimed(boolean ok, String n) {
+                    settled[0] = ok;
+                    note[0] = n;
+                }
+
+                @Override
+                public void onFrame(int index, Image img, TotalCaptureResult res) {
+                    Frame f = new Frame();
+                    f.index = index;
+                    f.result = res;
+                    f.black = DngPack.blackLevel(cam.characteristics(), res);
+                    f.blackSource = DngPack.blackSource(res);
+                    Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP), e = res.get(CaptureResult.SENSOR_EXPOSURE_TIME),
+                            fdur = res.get(CaptureResult.SENSOR_FRAME_DURATION);
+                    Integer iso = res.get(CaptureResult.SENSOR_SENSITIVITY), ls = res.get(CaptureResult.LENS_STATE),
+                            fm = res.get(CaptureResult.FLASH_MODE);
+                    Float fd = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+                    f.tNs = ts == null ? img.getTimestamp() : ts;
+                    f.exposureNs = e == null ? 0 : e;
+                    f.frameDurationNs = fdur == null ? 0 : fdur;
+                    f.iso = iso == null ? 0 : iso;
+                    f.lensState = ls == null ? -1 : ls;
+                    f.focusD = fd == null ? Float.NaN : fd;
+                    f.frameNumber = res.getFrameNumber();
+                    CameraController.FrameSpec sp = specs.get(Math.min(index, specs.size() - 1));
+                    f.requestedExposureNs = cam.appliedExposure(sp.exposureNs);
+                    f.requestedIso = cam.appliedIso(sp.iso);
+                    f.torchRequested = sp.torch;
+                    f.torchReported = fm != null && fm == CaptureResult.FLASH_MODE_TORCH;
+                    Image.Plane p = img.getPlanes()[0];
+                    f.slot = NativeRaw.burstAdd(b, p.getBuffer(), p.getRowStride(), f.black, f.exposureNs / 1e9, f.iso);
+                    if (f.slot < 0) throw new IllegalStateException("burstAdd " + f.slot);
+                    NativeRaw.burstFrameStats(b, f.slot, f.stats);
+                    frames.add(f);
+                }
+
+                @Override
+                public void onDone() {
+                    java.util.Collections.sort(frames, (x, y) -> Integer.compare(x.index, y.index));
+                    cb.onCaptured(b, s, frames, settled[0], note[0]);
+                }
+
+                @Override
+                public void onFailed(String why) {
+                    NativeRaw.burstFree(b);
+                    cb.onFailed(why);
+                }
+            });
+        });
+    }
+
+    /** Calibrated noise model of this camera, or null: {shot_per_iso, read_per_iso2, read_floor}. */
+    static double[] loadNoise(File dir, String cameraId, JSONObject[] meta) {
+        File f = new File(dir, "noise_model_cam" + cameraId + ".json");
+        if (!f.isFile()) return null;
+        try {
+            byte[] b = new byte[(int) f.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int off = 0;
+                while (off < b.length) {
+                    int r = in.read(b, off, b.length - off);
+                    if (r < 0) break;
+                    off += r;
+                }
+            }
+            JSONObject j = new JSONObject(new String(b, "UTF-8"));
+            JSONObject m = j.getJSONObject("model");
+            if (meta != null) meta[0] = j;
+            return new double[]{m.getDouble("shot_per_iso"), m.getDouble("read_per_iso2"), m.getDouble("read_floor")};
+        } catch (Exception e) {
+            Log.w(TAG, "noise model unreadable", e);
+            return null;
+        }
+    }
+
+    static double[] noiseAt(double[] model, int iso) {
+        return model == null ? null : new double[]{model[0] * iso, model[1] * iso * iso + model[2]};
+    }
+
+    // ---------------------------------------------------------------- the action
+
+    private final CaptureActions.Host host;
+    private final String runId;
+    private final Intent it;
+
+    RawBurst(CaptureActions.Host host, String runId, Intent it) {
+        this.host = host;
+        this.runId = runId;
+        this.it = it;
+    }
+
+    void start() {
+        host.begin(runId, "raw_burst");
+        final Report rep = host.report();
+        final CameraController cam = host.cam();
+        if (!cam.supportsRaw()) {
+            rep.warn("camera " + cam.cameraId() + " has no RAW capability with manual sensor control");
+            host.finishRun("failed");
+            return;
+        }
+        TotalCaptureResult last = cam.lastResult();
+        Long aeE = last == null ? null : last.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Integer aeIso = last == null ? null : last.get(CaptureResult.SENSOR_SENSITIVITY);
+        Float lastFd = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        double eUs = CaptureActions.num(it, "exposure_us", -1), isoX = CaptureActions.num(it, "iso", -1);
+        final long expNs;
+        final int iso;
+        final String expSource;
+        if (eUs > 0 && isoX > 0) {
+            expNs = (long) (eUs * 1000);
+            iso = (int) isoX;
+            expSource = "requested";
+        } else if (aeE != null && aeIso != null) {
+            expNs = aeE;
+            iso = aeIso;
+            expSource = "auto_exposure_held";
+        } else {
+            rep.warn("no exposure given and none reported by auto exposure");
+            host.finishRun("failed");
+            return;
+        }
+        double fdX = CaptureActions.num(it, "focus_d", -1);
+        final float focus = fdX >= 0 ? (float) fdX : lastFd != null ? lastFd : Float.NaN;
+        final double[] ev = CaptureActions.list(it, "ev", null);
+        final int copies = Math.max(1, (int) CaptureActions.num(it, "copies", 1));
+        final int nFrames = ev != null ? ev.length * copies : Math.max(1, (int) CaptureActions.num(it, "frames", 8));
+        final boolean torch = CaptureActions.bool(it, "torch", false);
+        final boolean writeDng = CaptureActions.bool(it, "dng", true);
+        final boolean doMerge = CaptureActions.bool(it, "merge", true);
+        final boolean align = CaptureActions.bool(it, "align", true);
+        List<CameraController.FrameSpec> specs = new ArrayList<>();
+        for (int k = 0; k < nFrames; k++) {
+            double f = ev != null ? Math.pow(2, ev[k % ev.length]) : 1;
+            specs.add(new CameraController.FrameSpec(Math.round(expNs * f), iso, focus, torch));
+        }
+        final List<int[]> groups = new ArrayList<>();
+        final List<Integer> refs = new ArrayList<>();
+        String gx = it == null ? null : it.getStringExtra("groups");
+        if (gx != null && !gx.trim().isEmpty()) {
+            for (String g : gx.split(",")) {
+                String[] ab = g.trim().split("-");
+                int a = Integer.parseInt(ab[0].trim()), z = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : a;
+                int[] idx = new int[z - a + 1];
+                for (int i = 0; i < idx.length; i++) idx[i] = a + i;
+                groups.add(idx);
+                refs.add(Math.min(idx.length - 1, Math.max(0, (int) CaptureActions.num(it, "ref", 0))));
+            }
+        } else if (ev != null) {
+            int zero = 0;
+            double best = Double.MAX_VALUE;
+            for (int i = 0; i < ev.length; i++)
+                if (Math.abs(ev[i]) < best) {
+                    best = Math.abs(ev[i]);
+                    zero = i;
+                }
+            for (int c = 0; c < copies; c++) {
+                int[] idx = new int[ev.length];
+                for (int i = 0; i < ev.length; i++) idx[i] = c * ev.length + i;
+                groups.add(idx);
+                refs.add(zero);
+            }
+        } else {
+            int[] idx = new int[nFrames];
+            for (int i = 0; i < nFrames; i++) idx[i] = i;
+            groups.add(idx);
+            refs.add(Math.min(nFrames - 1, Math.max(0, (int) CaptureActions.num(it, "ref", 0))));
+        }
+        rep.param("frames", nFrames).param("exposure_us", expNs / 1000.0).param("iso", iso)
+                .param("exposure_source", expSource).param("focus_d", Float.isNaN(focus) ? null : focus)
+                .param("ev", ev == null ? null : new JSONArray(toList(ev))).param("copies", copies)
+                .param("torch", torch).param("dng", writeDng).param("merge", doMerge).param("align", align)
+                .param("flicker_hz", cam.controls.flickerHz);
+        host.setStatus("RAW burst…");
+        final long t0 = SystemClock.elapsedRealtimeNanos();
+        capture(cam, specs, new Captured() {
+            @Override
+            public void onCaptured(long b, Size size, List<Frame> frames, boolean settled, String note) {
+                rep.timing("burst_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
+                new Thread(() -> finish(b, size, frames, settled, note, groups, refs, writeDng, doMerge, align),
+                        "raw-burst").start();
+            }
+
+            @Override
+            public void onFailed(String why) {
+                host.ui(() -> {
+                    rep.warn("burst: " + why);
+                    cam.setRawMode(false, () -> host.ui(() -> host.finishRun("failed")));
+                });
+            }
+        });
+    }
+
+    private static List<Double> toList(double[] a) {
+        List<Double> l = new ArrayList<>();
+        for (double v : a) l.add(v);
+        return l;
+    }
+
+    private void finish(long b, Size size, List<Frame> frames, boolean settled, String note, List<int[]> groups,
+                        List<Integer> refs, boolean writeDng, boolean doMerge, boolean align) {
+        final Report rep = host.report();
+        final CameraController cam = host.cam();
+        String status = "ok";
+        try {
+            CameraCharacteristics cc = cam.characteristics();
+            JSONObject[] nmMeta = {null};
+            double[] model = loadNoise(host.outDir(), cam.cameraId(), nmMeta);
+            JSONObject raw = new JSONObject();
+            Integer cfa = cc.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+            Integer wl = cc.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
+            Integer tsrc = cc.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+            Integer so = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            android.graphics.Rect act = cc.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+            raw.put("camera", cam.cameraId()).put("size", new JSONArray(new int[]{size.getWidth(), size.getHeight()}))
+                    .put("full_size", act == null ? JSONObject.NULL : new JSONArray(new int[]{act.width(), act.height()}))
+                    .put("cfa", cfa == null ? JSONObject.NULL : cfa).put("white_level", wl == null ? JSONObject.NULL : wl)
+                    .put("min_frame_duration_ns", cam.rawMinFrameNs())
+                    .put("timestamp_source", tsrc != null && tsrc == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+                            ? "realtime" : "unknown")
+                    .put("orientation", DngPack.orientation(so == null ? 0 : so))
+                    .put("orientation_basis", "sensor orientation, device in its natural orientation")
+                    .put("primed", settled).put("prime_note", note);
+            long tD = SystemClock.elapsedRealtimeNanos();
+            JSONArray fj = new JSONArray(), steps = new JSONArray();
+            for (int i = 0; i < frames.size(); i++) {
+                Frame f = frames.get(i);
+                if (i > 0) steps.put(f.tNs - frames.get(i - 1).tNs);
+                if (writeDng) {
+                    String name = "raw_" + runId + "_" + String.format(java.util.Locale.US, "%02d", f.index) + ".dng";
+                    DngPack p = DngPack.of(cc, f.result, size.getWidth(), size.getHeight(), f.black,
+                            noiseAt(model, f.iso), description(f, "frame"));
+                    int rc = NativeRaw.burstFrameDng(b, f.slot, new File(host.outDir(), name).getPath(), p.num, p.str);
+                    if (rc != 0) {
+                        rep.warn("dng " + name + " failed " + rc);
+                        status = "failed";
+                    } else {
+                        f.dng = name;
+                    }
+                }
+                fj.put(f.json());
+            }
+            if (writeDng) rep.timing("dng_ms", (SystemClock.elapsedRealtimeNanos() - tD) / 1e6);
+            raw.put("frames", fj).put("timestamp_steps_ns", steps);
+            rep.put("raw", raw);
+            rep.put("noise_model", model == null ? JSONObject.NULL : nmMeta[0]);
+            if (model == null) rep.warn("no calibrated noise model for camera " + cam.cameraId()
+                    + " (run action noise_cal): the merge uses a unit model");
+            if (doMerge && frames.size() > 1) {
+                JSONArray mj = new JSONArray();
+                long tM = SystemClock.elapsedRealtimeNanos();
+                for (int g = 0; g < groups.size() && g < 8; g++) {
+                    int[] idx = groups.get(g);
+                    int[] slots = new int[idx.length];
+                    boolean ok = true;
+                    for (int k = 0; k < idx.length; k++) {
+                        if (idx[k] < 0 || idx[k] >= frames.size()) ok = false;
+                        else slots[k] = frames.get(idx[k]).slot;
+                    }
+                    if (!ok) {
+                        rep.warn("merge group " + g + " names a frame that was not captured");
+                        status = "failed";
+                        continue;
+                    }
+                    int refPos = refs.get(g);
+                    Frame ref = frames.get(idx[refPos]);
+                    double[] st = new double[8];
+                    int[] offs = new int[2 * idx.length];
+                    double[] nm = model == null ? new double[]{0, 0, 0} : model;
+                    int rc = NativeRaw.burstMerge(b, g, slots, refPos, nm, align, st, offs);
+                    JSONObject m = new JSONObject().put("group", g).put("frames", new JSONArray(idx))
+                            .put("ref", idx[refPos]).put("rc", rc).put("mean_weight", st[0])
+                            .put("rejected_fraction", st[1]).put("clipped_out", (long) st[2])
+                            .put("noise_model", st[3] > 0 ? "unit" : "calibrated").put("tiles", new JSONArray(new double[]{st[4], st[5]}))
+                            .put("ms", st[6]);
+                    JSONArray oj = new JSONArray();
+                    for (int k = 0; k < idx.length; k++) oj.put(new JSONArray(new int[]{offs[2 * k], offs[2 * k + 1]}));
+                    m.put("offsets_raw", oj);
+                    if (rc == 0) {
+                        // samples: round(v * scale + offset); the merged range is the shortest exposure's clip level
+                        double gmin = 1, ref_e = ref.exposureNs * (double) ref.iso;
+                        float bmin = Float.MAX_VALUE;
+                        for (int k : idx) {
+                            Frame f = frames.get(k);
+                            if (ref_e > 0 && f.exposureNs * (double) f.iso > 0) gmin = Math.min(gmin, f.exposureNs * (double) f.iso / ref_e);
+                            for (float bl : f.black) bmin = Math.min(bmin, bl);
+                        }
+                        double white = wl == null ? 1023 : wl, offset = 256;
+                        double clip = (white - bmin) / gmin;
+                        double scale = Math.min(16.0, (65535.0 - offset) / clip);
+                        String name = "merged_" + runId + "_g" + g + ".dng";
+                        DngPack p = DngPack.of(cc, ref.result, size.getWidth(), size.getHeight(), ref.black,
+                                null, description(ref, "merge of " + idx.length + " frames, ref " + idx[refPos]));
+                        // the merged noise is the model scaled by the samples' scale and reduced by the merge: not
+                        // known per sample, so the merged DNG carries no NoiseProfile
+                        p.num[75] = 0;
+                        int rc2 = NativeRaw.burstMergedDng(b, g, new File(host.outDir(), name).getPath(), p.num, p.str,
+                                scale, offset);
+                        m.put("scale", scale).put("offset", offset).put("clip_level", clip);
+                        if (rc2 == 0) m.put("dng", name);
+                        else {
+                            rep.warn("merged dng failed " + rc2);
+                            status = "failed";
+                        }
+                    } else {
+                        status = "failed";
+                    }
+                    mj.put(m);
+                }
+                rep.timing("merge_ms", (SystemClock.elapsedRealtimeNanos() - tM) / 1e6);
+                rep.put("merge", mj);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "raw burst", e);
+            rep.warn("raw burst: " + e);
+            status = "failed";
+        } finally {
+            NativeRaw.burstFree(b);
+        }
+        final String fs = status;
+        cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
+    }
+
+    private String description(Frame f, String what) {
+        try {
+            return new JSONObject().put("schema", "holoscope.dng/1").put("run_id", runId).put("what", what)
+                    .put("index", f.index).put("t_ns", f.tNs).put("frame_number", f.frameNumber)
+                    .put("focus_d", Float.isNaN(f.focusD) ? JSONObject.NULL : f.focusD)
+                    .put("frame_duration_ns", f.frameDurationNs).put("black_source", f.blackSource).toString();
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+}

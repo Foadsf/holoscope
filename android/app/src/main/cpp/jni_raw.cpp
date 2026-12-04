@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+// JNI bridge of the capture engine (NativeRaw.java -> c_api_capture.h): RAW bursts, DNG, noise model, merge.
+// Kept apart from jni_bridge.cpp so the capture engine does not edit the shared bridge. No C++ exception crosses.
+#include <jni.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "holoscope/c_api_capture.h"
+
+namespace {
+
+std::string jstr(JNIEnv* env, jstring s) {
+    if (!s) return {};
+    const char* c = env->GetStringUTFChars(s, nullptr);
+    std::string out = c ? c : "";
+    if (c) env->ReleaseStringUTFChars(s, c);
+    return out;
+}
+
+// DngPack.java layout: see NUM_* there. Strings: make, model, unique model, software, datetime, description.
+constexpr int kNum = 82;
+constexpr int kStr = 6;
+
+struct MetaHolder {
+    hsp_dng_meta m{};
+    std::string s[kStr];
+};
+
+bool unpack(JNIEnv* env, jdoubleArray num, jobjectArray str, MetaHolder& h) {
+    if (!num || !str || env->GetArrayLength(num) < kNum || env->GetArrayLength(str) < kStr) return false;
+    std::vector<double> v(kNum);
+    env->GetDoubleArrayRegion(num, 0, kNum, v.data());
+    hsp_dng_meta& m = h.m;
+    m.width = static_cast<int>(v[0]);
+    m.height = static_cast<int>(v[1]);
+    m.cfa = static_cast<int>(v[2]);
+    for (int i = 0; i < 4; ++i) m.black[i] = v[3 + i];
+    m.white = v[7];
+    for (int i = 0; i < 9; ++i) {
+        m.color_matrix1[i] = v[8 + i];
+        m.color_matrix2[i] = v[17 + i];
+        m.forward_matrix1[i] = v[26 + i];
+        m.forward_matrix2[i] = v[35 + i];
+        m.calibration1[i] = v[44 + i];
+        m.calibration2[i] = v[53 + i];
+    }
+    m.illuminant1 = static_cast<int>(v[62]);
+    m.illuminant2 = static_cast<int>(v[63]);
+    m.has_matrix2 = static_cast<int>(v[64]);
+    m.has_forward = static_cast<int>(v[65]);
+    for (int i = 0; i < 3; ++i) m.as_shot_neutral[i] = v[66 + i];
+    m.orientation = static_cast<int>(v[69]);
+    m.exposure_s = v[70];
+    m.fnumber = v[71];
+    m.focal_mm = v[72];
+    m.iso = static_cast<int>(v[73]);
+    m.baseline_exposure = v[74];
+    m.noise_n = static_cast<int>(v[75]);
+    for (int i = 0; i < 6; ++i) m.noise_profile[i] = v[76 + i];
+    for (int i = 0; i < kStr; ++i) h.s[i] = jstr(env, static_cast<jstring>(env->GetObjectArrayElement(str, i)));
+    m.make = h.s[0].c_str();
+    m.model = h.s[1].c_str();
+    m.unique_model = h.s[2].c_str();
+    m.software = h.s[3].c_str();
+    m.datetime = h.s[4].c_str();
+    m.description = h.s[5].c_str();
+    return true;
+}
+
+}  // namespace
+
+extern "C" {
+
+#define JFN(name) Java_io_github_foadsf_holoscope_NativeRaw_##name
+
+JNIEXPORT jlong JNICALL JFN(burstNew)(JNIEnv*, jclass, jint w, jint h, jint white) {
+    return reinterpret_cast<jlong>(hsp_burst_new(w, h, white));
+}
+
+JNIEXPORT void JNICALL JFN(burstFree)(JNIEnv*, jclass, jlong b) { hsp_burst_free(reinterpret_cast<void*>(b)); }
+
+JNIEXPORT jint JNICALL JFN(burstAdd)(JNIEnv* env, jclass, jlong b, jobject plane, jint row_stride_bytes,
+                                     jfloatArray black, jdouble exposure_s, jint iso) {
+    if (!b || !plane || !black || env->GetArrayLength(black) < 4 || (row_stride_bytes & 1)) return HSP_ERR_ARG;
+    const void* p = env->GetDirectBufferAddress(plane);
+    if (!p) return HSP_ERR_ARG;
+    float bl[4];
+    env->GetFloatArrayRegion(black, 0, 4, bl);
+    return hsp_burst_add(reinterpret_cast<void*>(b), static_cast<const uint16_t*>(p), row_stride_bytes / 2, bl,
+                         exposure_s, iso);
+}
+
+JNIEXPORT jint JNICALL JFN(burstDrop)(JNIEnv*, jclass, jlong b, jint i) {
+    return hsp_burst_drop(reinterpret_cast<void*>(b), i);
+}
+
+JNIEXPORT jint JNICALL JFN(burstFrameStats)(JNIEnv* env, jclass, jlong b, jint i, jdoubleArray out8) {
+    if (!out8 || env->GetArrayLength(out8) < 8) return HSP_ERR_ARG;
+    double st[8];
+    const int rc = hsp_burst_frame_stats(reinterpret_cast<void*>(b), i, st);
+    if (rc == HSP_OK) env->SetDoubleArrayRegion(out8, 0, 8, st);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL JFN(burstFrameDng)(JNIEnv* env, jclass, jlong b, jint i, jstring path, jdoubleArray num,
+                                          jobjectArray str) {
+    MetaHolder h;
+    if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
+    return hsp_burst_frame_dng(reinterpret_cast<void*>(b), i, jstr(env, path).c_str(), &h.m);
+}
+
+JNIEXPORT jint JNICALL JFN(burstPtc)(JNIEnv* env, jclass, jlong b, jint i, jint j, jint tile, jdoubleArray mean,
+                                     jdoubleArray var) {
+    if (!mean || !var) return HSP_ERR_ARG;
+    const int cap = std::min(env->GetArrayLength(mean), env->GetArrayLength(var));
+    std::vector<double> m(static_cast<size_t>(cap)), v(static_cast<size_t>(cap));
+    const int n = hsp_burst_ptc(reinterpret_cast<void*>(b), i, j, tile, m.data(), v.data(), cap);
+    if (n > 0) {
+        const int k = std::min(n, cap);
+        env->SetDoubleArrayRegion(mean, 0, k, m.data());
+        env->SetDoubleArrayRegion(var, 0, k, v.data());
+    }
+    return n;
+}
+
+JNIEXPORT jint JNICALL JFN(fitPtc)(JNIEnv* env, jclass, jdoubleArray mean, jdoubleArray var, jint n, jint bins,
+                                   jdoubleArray out4) {
+    if (!mean || !var || !out4 || n < 0 || env->GetArrayLength(mean) < n || env->GetArrayLength(var) < n ||
+        env->GetArrayLength(out4) < 4)
+        return HSP_ERR_ARG;
+    std::vector<double> m(static_cast<size_t>(n)), v(static_cast<size_t>(n));
+    env->GetDoubleArrayRegion(mean, 0, n, m.data());
+    env->GetDoubleArrayRegion(var, 0, n, v.data());
+    double o[4] = {0, 0, 0, 0};
+    const int rc = hsp_fit_ptc(m.data(), v.data(), n, bins, o);
+    env->SetDoubleArrayRegion(out4, 0, 4, o);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL JFN(fitNoise)(JNIEnv* env, jclass, jdoubleArray iso, jdoubleArray slope, jdoubleArray icpt,
+                                     jdoubleArray out3) {
+    if (!iso || !slope || !icpt || !out3 || env->GetArrayLength(out3) < 3) return HSP_ERR_ARG;
+    const int n = env->GetArrayLength(iso);
+    if (env->GetArrayLength(slope) < n || env->GetArrayLength(icpt) < n) return HSP_ERR_ARG;
+    std::vector<double> a(static_cast<size_t>(n)), s(static_cast<size_t>(n)), c(static_cast<size_t>(n));
+    env->GetDoubleArrayRegion(iso, 0, n, a.data());
+    env->GetDoubleArrayRegion(slope, 0, n, s.data());
+    env->GetDoubleArrayRegion(icpt, 0, n, c.data());
+    hsp_noise nm{};
+    const int rc = hsp_fit_noise(a.data(), s.data(), c.data(), n, &nm);
+    const double o[3] = {nm.shot_per_iso, nm.read_per_iso2, nm.read_floor};
+    env->SetDoubleArrayRegion(out3, 0, 3, o);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL JFN(burstMerge)(JNIEnv* env, jclass, jlong b, jint slot, jintArray idx, jint ref_pos,
+                                       jdoubleArray noise3, jboolean align, jdoubleArray stats8, jintArray offsets) {
+    if (!idx || !noise3 || env->GetArrayLength(noise3) < 3) return HSP_ERR_ARG;
+    const int n = env->GetArrayLength(idx);
+    std::vector<int> ix(static_cast<size_t>(n));
+    env->GetIntArrayRegion(idx, 0, n, ix.data());
+    double nz[3];
+    env->GetDoubleArrayRegion(noise3, 0, 3, nz);
+    hsp_noise nm{nz[0], nz[1], nz[2]};
+    double st[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    std::vector<int> off(static_cast<size_t>(2 * n), 0);
+    const int rc = hsp_burst_merge(reinterpret_cast<void*>(b), slot, ix.data(), n, ref_pos, &nm, align ? 1 : 0, st,
+                                   off.data());
+    if (stats8 && env->GetArrayLength(stats8) >= 8) env->SetDoubleArrayRegion(stats8, 0, 8, st);
+    if (offsets && env->GetArrayLength(offsets) >= 2 * n) env->SetIntArrayRegion(offsets, 0, 2 * n, off.data());
+    return rc;
+}
+
+JNIEXPORT jint JNICALL JFN(burstMergedDng)(JNIEnv* env, jclass, jlong b, jint slot, jstring path, jdoubleArray num,
+                                           jobjectArray str, jdouble scale, jdouble offset) {
+    MetaHolder h;
+    if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
+    return hsp_burst_merged_dng(reinterpret_cast<void*>(b), slot, jstr(env, path).c_str(), &h.m, scale, offset);
+}
+
+}  // extern "C"

@@ -137,13 +137,24 @@ std::pair<int, int> global_offset(const std::vector<Img>& Rp, const std::vector<
     const int r = std::max(1, std::min(coarse_search, std::min(Rt.w, Rt.h) / 4));
     const auto a = refine(Rp, Fp, taus, top, 0, 0, r);
     const auto b = refine(Rp, Fp, taus, top, 0, 0, 1);
-    if (a == b) return a;
+    std::pair<int, int> best = a;
     const int m = std::max(std::max(std::abs(a.first), std::abs(a.second)), std::max(std::abs(b.first), std::abs(b.second)));
-    const double ca = region_cost(Rp[0], Fp[0], a.first, a.second, m, taus[0]);
-    const double cb = region_cost(Rp[0], Fp[0], b.first, b.second, m, taus[0]);
-    if (ca < cb) return a;
-    if (cb < ca) return b;
-    return std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b;
+    if (a != b) {
+        const double ca = region_cost(Rp[0], Fp[0], a.first, a.second, m, taus[0]);
+        const double cb = region_cost(Rp[0], Fp[0], b.first, b.second, m, taus[0]);
+        best = ca < cb ? a : cb < ca ? b
+               : (std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b);
+    }
+    // A shift must earn its place: it is kept only if it lowers the cost by more than 2 % against no shift. Along a
+    // direction without texture (a flat field, a scene varying in one axis) noise alone picks a random shift that
+    // would only push samples off the frame.
+    if (best.first != 0 || best.second != 0) {
+        const int mm = std::max(std::abs(best.first), std::abs(best.second));
+        const double c0 = region_cost(Rp[0], Fp[0], 0, 0, mm, taus[0]);
+        const double cbest = region_cost(Rp[0], Fp[0], best.first, best.second, mm, taus[0]);
+        if (!(c0 - cbest > 0.02 * c0)) return {0, 0};
+    }
+    return best;
 }
 // SAD of the tile [x0, x0+t) x [y0, y0+t) of R against F shifted by (dx, dy); +inf if the shift leaves F.
 double tile_sad(const Img& R, const Img& F, int x0, int y0, int t, int dx, int dy) {
