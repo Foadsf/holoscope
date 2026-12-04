@@ -87,6 +87,7 @@ class Shadows:
     raw_noise: float = float("nan")
     z: np.ndarray | None = None
     theta: np.ndarray | None = None  # index of the best line orientation
+    toward: np.ndarray | None = None  # per start: True if the higher side lies toward the source (None: method A)
 
 
 N_THETA = 8  # edge orientations of the line filter, 22.5 deg apart
@@ -244,6 +245,44 @@ def depth_edges(sh: dict[str, Shadows]) -> dict:
     for s in sh.values():
         edge |= s.start
     return {"edge": edge}
+
+
+def sign_from_depth(sh: dict[str, Shadows], height: np.ndarray, cx: np.ndarray, cy: np.ndarray,
+                    valid: np.ndarray, r0: float = 4.0, r1: float = 36.0, half: float = 32.0, k: float = 3.0,
+                    min_n: int = 3) -> dict:
+    """G-TOPO-TWIN-4 method B: each start's sign from a depth map, not from the shadow's side (under an overhang the
+    shadow lies on the source side of the edge and method A's rule inverts). height: a grid of depth cells (higher is
+    larger, metres) with pixel centres cx (columns) and cy (rows) and a validity mask. For each start, the cells within
+    `half` px across the source direction and r0..r1 px along it, on the source side and on the far side; the side
+    whose median is higher by at least k standard errors (robust spread of each band, at least min_n cells each) is
+    the higher side. Undecided starts keep method A's sign (higher toward the source). Sets each Shadows.toward and
+    returns counts."""
+    gx, gy = np.meshgrid(np.asarray(cx, float), np.asarray(cy, float))
+    ok = np.asarray(valid, bool) & np.isfinite(height)
+    px, py, hv = gx[ok], gy[ok], np.asarray(height, float)[ok]
+    n_start = n_dec = n_flip = 0
+    for s in sh.values():
+        tw = np.ones(s.start.shape, bool)
+        d = np.asarray(s.direction, float)
+        for y, x in zip(*np.nonzero(s.start)):
+            rx, ry = px - x, py - y
+            t = rx * d[0] + ry * d[1]  # along the shadow direction (away from the source)
+            across = np.abs(ry * d[0] - rx * d[1]) <= half
+            a = hv[across & (t <= -r0) & (t >= -r1)]  # source side
+            b = hv[across & (t >= r0) & (t <= r1)]
+            n_start += 1
+            if len(a) < min_n or len(b) < min_n:
+                continue
+            sa = max(_robust_sd(a), 1e-12)
+            sb = max(_robust_sd(b), 1e-12)
+            diff = float(np.median(a) - np.median(b))
+            se = 1.2533 * np.sqrt(sa * sa / len(a) + sb * sb / len(b))
+            if abs(diff) >= k * se:
+                n_dec += 1
+                tw[y, x] = diff > 0
+                n_flip += int(diff <= 0)
+        s.toward = tw
+    return {"starts": n_start, "decided": n_dec, "flipped_from_method_a": n_flip}
 
 
 def step_from_shadow(area_px: float, b_m: float, z_m: float, f_px: float) -> float:
