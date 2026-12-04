@@ -2,8 +2,8 @@
 
 **Held-out verdict: FAIL**, but no longer on sign.
 
-- **Sign passes** on every held-out seed with both methods, scored on the gate's scope: method A 0.999–1.000, method B 0.984–0.999.
-- **Precision fails** on 2 of 4 seeds (0.8997 and 0.890, against 0.9).
+- **Sign passes** on every held-out seed with both methods, scored on the gate's scope: method A 0.999–1.000, method B 0.984–0.999. **The scope leaves out a large share of the matched starts: 21–22 % of the HR LED's and 27–28 % of the flash's on every seed.** Those starts lie on edges along which that source casts no shadow of 0.1 px; over every matched start the sign is 0.83 (method A).
+- **Precision fails** on 2 of 4 seeds (0.8997 and 0.890, against 0.9). This stands as measured, whatever the sign result.
 - **The flash's shadow height fails** on all 4 seeds (bias +0.084 to +0.100 mm, against T_s 0.075–0.077 mm).
 - Photometric stereo (part 4) and the highlight sweep (part 5) are not implemented.
 
@@ -14,8 +14,7 @@ These are rendered scenes, not phone measurements.
 1. **Gate addendum, e30a51f (18:38).** Method B takes each start's sign from a depth map instead of from the shadow's side, comparing the median height of depth cells in a band on the source side with a band on the far side; a difference under 3 standard errors keeps method A's sign. The depth inputs are error models with parameters from measurements:
    - **DFF:** 4 px cells, each the 13 × 13 px window mean. σ = 0.051 D per stack, from G-TOPO-DFF-1. 11 % of cells take a different peak, offset by up to ±2 D. 6 % of cells are reported.
    - **MV:** 16 px cell medians, σ = 0.0068 mm (TWIN-2's largest planarity RMS), 98.5 % of cells reported.
-
-   The addendum also places the swapped-source control's sources on opposite sides of the lens.
+   - **Control:** the swapped-source control's sources go on opposite sides of the lens.
 2. **Tuning on seeds 0–1** found that the evaluator scored sign outside the gate's scope. It counted every matched start. The gate scores sign only "on edges whose predicted shadow is at least 0.1 px". The wrong starts all lie on blade edges nearly parallel to that source's direction. Along that direction the uphill component is about 0, so the sign is undefined. My earlier explanation, overhangs, was wrong (corrected in `../2026-12-04-bench/README.md`). The evaluator now scores each source's starts on edges where that source predicts a shadow of at least 0.1 px. The old figure is kept as `sign_all`.
 3. **Freeze, 11e8939 (18:58):** method B, the depth models and the evaluator.
 4. **Rendering and scoring.** Seeds 20–23 and control seed 30 were rendered after the freeze (19:01–19:09) and scored once with the code at 11e8939, unchanged. Seeds 10–13 were not re-scored.
@@ -53,10 +52,28 @@ The control rig places the sources at (8, 0, 0) mm and (−14, −3, 0) mm, on o
 | Told the true positions (baseline) | 1.000 | 0.832 | 1.000 | — | +0.102 mm | +0.023 mm |
 | Swapped | 1.000 | 0.832 | **0.000** | 0.951 | +0.224 mm | +0.263 mm |
 
-- **Method A passes its control:** every sign flips (gate: at least 90 %).
-- **Method B's depth sign does not flip, by construction.** It fails (2) only through precision (0.832), and precision is the same without the swap. The detector finds shadows whatever orientation it is told, so this control's detection part does not discriminate. As written it passes on a technicality, and I do not count that as evidence.
-- **The shadow heights do discriminate.** They are 2–11× larger when the detector is told the wrong positions.
-- Note that the baseline on this rig also fails precision (0.832).
+- **Method A meets its control criterion:** every sign flips (fixed in e30a51f: at least 90 %).
+- **Method B, judged by the criterion fixed before the run.** The addendum (e30a51f) says the control "must fail (2) through detection (recall or precision below 0.9)". Precision is 0.832, so the criterion is met as written. It is not evidence, though: on the same render, with the detector told the true positions, precision is also 0.832. The detector finds shadows whatever orientation it is told, so this criterion cannot tell a working control from a broken one.
+- **Observation, not a pass: the shadow heights move.**
+  - Flash: from +0.102 to +0.224 mm.
+  - HR LED: from +0.023 to +0.263 mm.
+  - At the true positions T_s is 0.075 and 0.054 mm.
+- **Criterion for the next fresh control,** written now (TOPO.md, method B addendum): for every source, the median shadow-height bias with swapped positions must differ from the true-position bias on the same render by more than 3 · T_s. Seed 30 would not meet it. The HR LED moves by 0.240 mm against 0.162 mm, but the flash moves only 0.122 mm against 0.225 mm. It is recorded here for the next fresh control seed, not scored on this one.
+
+## The sign scope: where it comes from, what it is computed from, and what it leaves out
+
+- **Source of the scope.** The gate's sentence, part (2) of G-TOPO-TWIN-4: "depth edges reach recall and precision of at least 0.9 with the sign right on at least 95 % of matched edge length, on edges whose predicted shadow is at least 0.1 px". Commit 3492771 introduced it (authored 15:16 on 2026-12-04, "light-based shape gates … before any run"). That commit is an ancestor of the method-A freeze 7f39100 (17:56) and so predates #23's held-out run; on main it arrived with #23's squash, 5654b03. The scope is the gate as written. What changed is that the evaluator now applies it to sign as well as to recall. Until 11e8939 it applied it to recall only.
+- **How "predicted shadow" is computed** (`topo_light_eval.evaluate`, `pred_k`): only from the rendered truth and the true source positions. For each low-side truth edge pixel next to a higher pixel, it is f_px · (b · step direction) · Δz / z0². Δz is the truth height step, and b is the true source position, also in the swapped-source control. It never uses the detector's output or the positions the detector was told.
+- **Starts per source, held-out seeds 20–23, method A.** Starts in scope / matched; excluded share; sign on scope / sign over every matched start:
+
+| Seed | Flash: in scope / matched (excluded) | Flash: sign / sign_all | HR LED: in scope / matched (excluded) | HR LED: sign / sign_all |
+|---|---|---|---|---|
+| 20 | 682 / 936 (27 %) | 1.000 / 0.896 | 927 / 1179 (21 %) | 0.998 / 0.785 |
+| 21 | 686 / 936 (27 %) | 1.000 / 0.893 | 932 / 1186 (21 %) | 0.999 / 0.787 |
+| 22 | 680 / 943 (28 %) | 1.000 / 0.885 | 922 / 1185 (22 %) | 1.000 / 0.779 |
+| 23 | 674 / 921 (27 %) | 1.000 / 0.886 | 929 / 1177 (21 %) | 0.998 / 0.788 |
+
+The per-method figures (B-mv, B-dff) are in each JSON under `depth_edges.sign_per_source`. On the scope they range from 0.972 (B-mv, HR LED, seed 23) to 1.000. On the control render the scope leaves out 27 % (flash) and 58 % (HR LED) of matched starts. The per-source breakdown was added to the evaluator after scoring, as reporting only. A re-run of every JSON reproduced each aggregate score and shadow height exactly.
 
 ## Files
 

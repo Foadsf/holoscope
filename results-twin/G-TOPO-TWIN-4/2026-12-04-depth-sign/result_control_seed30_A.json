@@ -31,6 +31,24 @@
   "sign": 0.0,
   "sign_n": 863,
   "sign_all": 0.08046817849305048,
+  "sign_per_source": {
+   "flash": {
+    "sign": 0.0,
+    "starts_in_scope": 677,
+    "sign_all": 0.11314655172413793,
+    "starts_matched": 928,
+    "excluded": 251,
+    "excluded_share": 0.2704741379310345
+   },
+   "hr_red": {
+    "sign": 0.0,
+    "starts_in_scope": 186,
+    "sign_all": 0.011389521640091117,
+    "starts_matched": 439,
+    "excluded": 253,
+    "excluded_share": 0.5763097949886105
+   }
+  },
   "gate_min_recall": 0.9,
   "gate_min_precision": 0.9,
   "gate_min_sign": 0.95,

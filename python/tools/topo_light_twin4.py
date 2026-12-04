@@ -45,7 +45,8 @@ def score(split: str, seed: int, path: str, depth: str | None, depth_seed: int, 
     told = {"flash": rig.sources["hr_red"], "hr_red": rig.sources["flash"]} if control else None
     e = evaluate(d, rig=rig, det_sources=told, depth=depth, depth_seed=depth_seed)
     sup = ratio(d)
-    edges = {k: e[k] for k in ("need_px", "detected_px", "recall", "precision", "sign", "sign_n", "sign_all")}
+    edges = {k: e[k] for k in ("need_px", "detected_px", "recall", "precision", "sign", "sign_n", "sign_all",
+                                "sign_per_source")}
     res = {
         "gate": "G-TOPO-TWIN-4", "source": "twin", "sim3d_twin": True, "split": split, "seed": seed,
         "method": f"B ({depth})" if depth else "A",

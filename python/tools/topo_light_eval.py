@@ -59,24 +59,34 @@ def evaluate(d, rig=None, det_sources=None, depth=None, depth_seed=0) -> dict:
     # sign_all. The truth direction is the true source's, whatever the detector was told.
     zs = L._box(z, 2)
     gy, gx = np.gradient(zs)
+    # pred_k comes from the rendered truth (heights, which side is higher) and the true source positions only, never
+    # from the detector's output or the positions it was told.
     ok_sign = n_sign = ok_all = n_all = 0
+    per_source = {}
     for k, s in sh.items():
         dt = -np.asarray(rig.sources[k][:2], float)
         dt /= np.linalg.norm(dt)
         tw = s.toward  # a per-start sign from method B; None: method A, "toward the source the detector was told"
+        in_scope = dil(pred_k[k] >= 0.1)
+        ps = {}
         for scope in ("need", "all"):
-            ys, xs = np.nonzero(s.start & dil(pred_k[k] >= 0.1 if scope == "need" else edge))
+            ys, xs = np.nonzero(s.start & (in_scope if scope == "need" else dil(edge)))
             up = -(gx[ys, xs] * dt[0] + gy[ys, xs] * dt[1])  # > 0: uphill toward the true source
             claim = tw[ys, xs] if tw is not None else np.ones(len(ys), bool)
             claim = claim == (float(np.dot(s.direction, dt)) > 0)  # told the opposite side: the claim is mirrored
             right = int(((up > 0) == claim).sum())
+            ps[scope] = (len(ys), right)
             if scope == "need":
                 n_sign, ok_sign = n_sign + len(ys), ok_sign + right
             else:
                 n_all, ok_all = n_all + len(ys), ok_all + right
+        excl = int((s.start & dil(edge) & ~in_scope).sum())  # matched starts the gate's scope leaves out
+        per_source[k] = {"sign": ps["need"][1] / max(ps["need"][0], 1), "starts_in_scope": ps["need"][0],
+                         "sign_all": ps["all"][1] / max(ps["all"][0], 1), "starts_matched": ps["all"][0],
+                         "excluded": excl, "excluded_share": excl / max(ps["all"][0], 1)}
     out.update({"need_px": int(need.sum()), "detected_px": int(det.sum()), "recall": float(rec),
                 "precision": float(prec), "sign": ok_sign / max(n_sign, 1), "sign_n": n_sign,
-                "sign_all": ok_all / max(n_all, 1)})
+                "sign_all": ok_all / max(n_all, 1), "sign_per_source": per_source})
     # shadow heights against the truth step at each start: the highest truth surface within 3 px toward the source,
     # minus the start's own height (the start is on the low side)
     heights = {}
