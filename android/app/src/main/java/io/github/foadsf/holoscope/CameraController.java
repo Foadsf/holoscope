@@ -913,7 +913,13 @@ final class CameraController {
      * first frame's exposure, ISO and focus, and the burst starts once the results show them with the lens stationary
      * (or after 2.5 s, reported through onPrimed). Exposures are rounded as the live controls are (anti-flicker).
      */
+    /** G-TIME-4 clock of the last burst (elapsedRealtimeNanos): the request ("shutter"), the repeating burst set,
+     *  and the last frame (image and result) received. */
+    volatile long burstShutterNs, burstSubmitNs, burstLastFrameNs;
+
     void rawBurst(final List<FrameSpec> specs, final RawSink sink) {
+        burstShutterNs = SystemClock.elapsedRealtimeNanos();
+        burstSubmitNs = burstLastFrameNs = 0;
         handler.post(() -> {
             if (session == null || rawReader == null) {
                 sink.onFailed("RAW stream not configured");
@@ -1004,6 +1010,7 @@ final class CameraController {
             burstRun = run;
             // A repeating burst, not captureBurst: on the SM-N950F a captureBurst taking over from the preview
             // request skipped sensor slots. The requests repeat until n consecutive frames are in (matchBurst).
+            burstSubmitNs = SystemClock.elapsedRealtimeNanos();
             session.setRepeatingBurst(reqs, new CameraCaptureSession.CaptureCallback() {
                 @Override
                 public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
@@ -1140,6 +1147,7 @@ final class CameraController {
             Long d = res.get(CaptureResult.SENSOR_FRAME_DURATION);
             run.lastDurNs = d == null ? rawMinFrameNs() : d;
             if (run.delivered >= run.n) {
+                burstLastFrameNs = SystemClock.elapsedRealtimeNanos();
                 endBurst(run);
                 run.sink.onDone();
                 return;

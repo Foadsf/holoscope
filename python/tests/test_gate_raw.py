@@ -107,3 +107,16 @@ def test_hdr_gain(tmp_path):
     # negative control: a "bracket" of three equal exposures gains no range
     rep2 = write_run(tmp_path, "hn", [px[1]] * 3 + [px[4]] * 3, [10_000_000] * 6, [[0, 1, 2], [3, 4, 5]], [1, 1], nm)
     assert not gr.g_hdr_1(tmp_path, rep2)["pass"]
+
+
+def test_g_time_4_bounds():
+    from holoscope.gates.raw import g_time_4
+
+    def rep(cap, res, n=8):
+        return {"run_id": "t", "timings_ms": {"shutter_to_last_frame_ms": cap, "shutter_to_saved_ms": res},
+                "raw": {"frames": [{}] * n, "size": [4032, 3024], "full_size": [4032, 3024]}, "params": {"dng": True}}
+    assert g_time_4([rep(500, 5000), rep(300, 1400)])["pass"]
+    assert not g_time_4([rep(300, 1400), rep(501, 1400)])["pass"]
+    assert not g_time_4([rep(300, 5001)])["pass"]
+    assert not g_time_4([rep(300, 1400, n=7)])["pass"]
+    assert not g_time_4([])["pass"]

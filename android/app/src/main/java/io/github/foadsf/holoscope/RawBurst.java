@@ -277,6 +277,11 @@ final class RawBurst {
             @Override
             public void onCaptured(long b, Size size, List<Frame> frames, boolean settled, String note) {
                 rep.timing("burst_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
+                // G-TIME-4: "shutter" is the burst request with RAW mode on; switching RAW mode on is configure_ms
+                long sh = cam.burstShutterNs;
+                rep.timing("configure_ms", (sh - t0) / 1e6)
+                        .timing("shutter_to_submit_ms", (cam.burstSubmitNs - sh) / 1e6)
+                        .timing("shutter_to_last_frame_ms", (cam.burstLastFrameNs - sh) / 1e6);
                 new Thread(() -> finish(b, size, frames, settled, note, groups, refs, writeDng, doMerge, align),
                         "raw-burst").start();
             }
@@ -420,6 +425,8 @@ final class RawBurst {
         } finally {
             NativeRaw.burstFree(b);
         }
+        if (cam.burstShutterNs > 0)
+            rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - cam.burstShutterNs) / 1e6);
         final String fs = status;
         cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
     }

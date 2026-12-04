@@ -228,6 +228,22 @@ def g_hdr_1(d: Path, rep: dict, required_stops: float = 3.0) -> dict[str, Any]:
             "pass": bool(gain_stops >= required_stops and bad == 0)}
 
 
+def g_time_4(reps: list[dict], capture_s: float = 0.5, result_s: float = 5.0) -> dict[str, Any]:
+    """G-TIME-4: 8-frame full-size RAW bursts with DNGs. Capture = shutter (the burst request, RAW mode on) to the
+    last frame received; result = shutter to every DNG and the merge saved. Every run must meet both."""
+    runs = []
+    for r in reps:
+        t, raw = r.get("timings_ms", {}), r.get("raw", {})
+        ok_shape = len(raw.get("frames", [])) == 8 and raw.get("size") == raw.get("full_size") \
+            and r.get("params", {}).get("dng") is True
+        cap, res = t.get("shutter_to_last_frame_ms"), t.get("shutter_to_saved_ms")
+        runs.append({"run": r.get("run_id"), "capture_ms": cap, "result_ms": res, "configure_ms": t.get("configure_ms"),
+                     "eight_full_dng": ok_shape,
+                     "pass": bool(ok_shape and cap is not None and res is not None and 0 < cap <= capture_s * 1000
+                                  and 0 < res <= result_s * 1000)})
+    return {"runs": runs, "pass": bool(runs) and all(x["pass"] for x in runs)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", required=True, type=Path)
@@ -235,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--raw2", nargs="*", default=[])
     ap.add_argument("--raw3")
     ap.add_argument("--hdr")
+    ap.add_argument("--time4", nargs="*", default=[])
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
     res: dict[str, Any] = {}
@@ -247,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
         res["G-RAW-3"] = g_raw_3(a.dir, load_report(a.dir, a.raw3))
     if a.hdr:
         res["G-HDR-1"] = g_hdr_1(a.dir, load_report(a.dir, a.hdr))
+    if a.time4:
+        res["G-TIME-4"] = g_time_4([load_report(a.dir, r) for r in a.time4])
     txt = json.dumps(res, indent=1, default=float)
     if a.out:
         a.out.write_text(txt + "\n", encoding="utf-8")
