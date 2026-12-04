@@ -168,7 +168,7 @@ def line_from_ticks(pts: np.ndarray, ts: np.ndarray, lens: dict, f: float, pitch
     x = vt[-1]
     u = x[n + 3:]
     x = x / np.linalg.norm(u)
-    if x[n + 3:][0] < 0:
+    if np.median(x[:n]) < 0:  # the null vector's sign is arbitrary: depths are positive
         x = -x
     lam, P0, u = x[:n], x[n:n + 3], x[n + 3:]
     pts3 = lam[:, None] * m
