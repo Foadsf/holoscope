@@ -1,0 +1,656 @@
+--------- beginning of main
+12-05 11:26:09.255 17605 17605 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-05 11:26:09.735 17605 17605 I holoscope.ui: orient g=0.16,5.36,8.21 angle=1.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:11.736 17605 17605 I holoscope.ui: orient g=0.23,5.55,8.09 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:12.747 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.08 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:13.747 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.08 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:14.427 17605 17605 I holoscope.ui: level turn=0 text=33.3° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 11:26:14.748 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.08 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:15.758 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:16.759 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:17.760 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:18.770 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:19.292 17743 17743 I holoscope.ui: capture begin live
+12-05 11:26:19.771 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:20.772 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:21.783 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:22.793 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:23.795 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:24.106 17750 17750 I holoscope.ui: capture end live
+12-05 11:26:24.335 17605 17605 I holoscope: mode MEASURE
+12-05 11:26:24.796 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:25.812 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:26.816 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:27.817 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:28.827 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:29.828 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:30.829 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:30.922 17791 17791 I holoscope.ui: capture begin measure
+12-05 11:26:31.839 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:32.840 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:33.851 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:34.861 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:35.352 17799 17799 I holoscope.ui: capture end measure
+12-05 11:26:35.603 17605 17605 I holoscope.ui: measure geo o=1440.00,187.00 ex=1440.00,2107.00 ey=0.00,187.00
+12-05 11:26:35.638 17605 17605 I holoscope.ui: measure geo o=1440.00,87.00 ex=1440.00,2007.00 ey=0.00,87.00
+12-05 11:26:35.864 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:36.867 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:37.873 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:38.874 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:39.875 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:40.885 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:41.638 17831 17831 I holoscope.ui: capture begin panel
+12-05 11:26:41.886 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:42.887 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:43.898 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:44.899 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:45.909 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:45.984 17838 17838 I holoscope.ui: capture end panel
+12-05 11:26:46.910 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:47.920 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:48.921 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:49.923 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:50.646 17871 17871 I holoscope.ui: capture begin length1
+12-05 11:26:50.934 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:51.943 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:52.944 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:53.955 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:54.889 17880 17880 I holoscope.ui: capture end length1
+12-05 11:26:54.965 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:55.966 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:56.967 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:57.977 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:58.979 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:26:59.559 17912 17912 I holoscope.ui: capture begin length2
+12-05 11:26:59.983 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:00.989 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:01.990 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:02.991 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:03.872 17919 17919 I holoscope.ui: capture end length2
+12-05 11:27:04.001 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:05.002 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:06.005 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:07.014 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:08.024 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:08.558 17950 17950 I holoscope.ui: capture begin length3
+12-05 11:27:09.025 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:10.026 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:11.027 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:12.041 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:12.823 17957 17957 I holoscope.ui: capture end length3
+12-05 11:27:13.050 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:14.058 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:15.059 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:16.060 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:17.070 17605 17605 I holoscope.ui: orient g=0.23,5.56,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:17.430 17992 17992 I holoscope.ui: capture begin length4
+12-05 11:27:18.071 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:19.072 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:20.082 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:21.084 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:21.747 17999 17999 I holoscope.ui: capture end length4
+12-05 11:27:22.097 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:23.105 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:24.115 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:25.116 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:26.116 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:26.517 18035 18035 I holoscope.ui: capture begin length5
+12-05 11:27:27.117 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:28.128 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:29.129 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:30.141 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:30.762 18043 18043 I holoscope.ui: capture end length5
+12-05 11:27:31.150 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:32.151 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:33.152 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:34.154 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:35.163 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:35.475 18074 18074 I holoscope.ui: capture begin length6
+12-05 11:27:36.164 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:37.174 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:38.176 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:39.186 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:39.710 18081 18081 I holoscope.ui: capture end length6
+12-05 11:27:40.187 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:41.197 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:42.198 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:43.208 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:44.213 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:44.422 18112 18112 I holoscope.ui: capture begin length7
+12-05 11:27:45.220 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:46.221 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:47.234 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:48.245 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:48.763 18119 18119 I holoscope.ui: capture end length7
+12-05 11:27:49.253 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:49.898 17605 17605 I holoscope.ui: measure a=0.450194,0.500000 b=0.600000,0.500000
+12-05 11:27:50.263 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:51.264 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:52.265 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:53.275 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:54.276 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:54.427 18150 18150 I holoscope.ui: capture begin move
+12-05 11:27:55.277 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:56.287 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:57.289 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:58.303 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:58.604 18157 18157 I holoscope.ui: capture end move
+12-05 11:27:59.309 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:27:59.767 17605 17605 I holoscope.ui: measure a=0.450194,0.500000 b=0.550056,0.500000
+12-05 11:28:00.320 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:01.321 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:02.322 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:03.322 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:04.191 18190 18190 I holoscope.ui: capture begin move
+12-05 11:28:04.336 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:05.344 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:06.344 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:07.355 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:08.356 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:08.503 18197 18197 I holoscope.ui: capture end move
+12-05 11:28:09.357 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:10.359 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:11.368 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:12.369 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:12.766 18224 18224 I holoscope.ui: capture begin hint-short
+12-05 11:28:13.369 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:14.370 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:15.381 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:16.391 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:16.971 18231 18231 I holoscope.ui: capture end hint-short
+12-05 11:28:17.392 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:18.129 17605 17605 I holoscope.ui: measure a=0.299361,0.500000 b=0.550056,0.500000
+12-05 11:28:18.392 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:19.403 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:20.404 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:21.405 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:22.405 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:22.472 18262 18262 I holoscope.ui: capture begin move
+12-05 11:28:23.416 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:24.417 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:25.418 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:26.418 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:26.770 18269 18269 I holoscope.ui: capture end move
+12-05 11:28:27.430 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:27.901 17605 17605 I holoscope.ui: measure a=0.299361,0.500000 b=0.701056,0.500000
+12-05 11:28:28.440 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:29.443 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:30.451 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:31.452 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:32.303 18306 18306 I holoscope.ui: capture begin move
+12-05 11:28:32.463 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:33.473 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:34.474 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:35.474 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:36.485 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:36.586 18313 18313 I holoscope.ui: capture end move
+12-05 11:28:37.487 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:38.497 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:39.507 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:40.508 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:40.858 18339 18339 I holoscope.ui: capture begin hint-long
+12-05 11:28:41.509 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:42.509 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:43.520 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:44.521 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:45.120 18346 18346 I holoscope.ui: capture end hint-long
+12-05 11:28:45.532 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:46.532 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:47.543 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:48.358 18372 18372 I holoscope.ui: capture begin check-refused-start
+12-05 11:28:48.544 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:49.544 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:50.545 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:51.556 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:52.557 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:52.615 18379 18379 I holoscope.ui: capture end check-refused-start
+12-05 11:28:53.567 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:53.766 17605 17605 I holoscope.ui: measure a=0.299886,0.500000 b=0.701056,0.500000
+12-05 11:28:54.568 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:55.568 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:56.580 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:57.592 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:58.265 18410 18410 I holoscope.ui: capture begin move
+12-05 11:28:58.601 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:28:59.601 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:00.612 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:01.613 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:02.613 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:02.660 18418 18418 I holoscope.ui: capture end move
+12-05 11:29:03.616 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:03.866 17605 17605 I holoscope.ui: measure a=0.299886,0.500000 b=0.700016,0.500000
+12-05 11:29:04.617 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:05.626 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:06.636 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:07.637 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:08.403 18449 18449 I holoscope.ui: capture begin move
+12-05 11:29:08.638 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:09.648 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:10.650 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:11.659 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:12.665 18456 18456 I holoscope.ui: capture end move
+12-05 11:29:12.670 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:13.676 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:14.682 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:15.693 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:16.705 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:17.412 18488 18488 I holoscope.ui: capture begin length
+12-05 11:29:17.714 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:18.724 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:19.725 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:20.726 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:21.649 18495 18495 I holoscope.ui: capture end length
+12-05 11:29:21.726 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:22.740 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:23.748 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:24.749 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:25.759 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:26.251 18526 18526 I holoscope.ui: capture begin length
+12-05 11:29:26.774 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:27.781 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:28.782 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:29.783 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:30.482 18534 18534 I holoscope.ui: capture end length
+12-05 11:29:30.794 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:31.795 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:32.804 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:33.805 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:34.807 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:35.102 18566 18566 I holoscope.ui: capture begin length
+12-05 11:29:35.807 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:36.817 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:37.818 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:38.818 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:39.402 18573 18573 I holoscope.ui: capture end length
+12-05 11:29:39.825 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:40.830 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:41.830 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:42.841 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:43.852 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:44.035 18604 18604 I holoscope.ui: capture begin length
+12-05 11:29:44.853 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:45.863 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:46.864 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:47.864 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:48.240 18611 18611 I holoscope.ui: capture end length
+12-05 11:29:48.865 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:49.876 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:50.877 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:51.877 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:52.887 18642 18642 I holoscope.ui: capture begin length
+12-05 11:29:52.888 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:53.892 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:54.900 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:55.910 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:56.912 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:57.169 18650 18650 I holoscope.ui: capture end length
+12-05 11:29:57.922 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:58.922 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:29:59.923 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:00.937 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:01.790 18682 18682 I holoscope.ui: capture begin check-refused-drag1
+12-05 11:30:01.945 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:02.955 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:03.961 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:04.966 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:05.977 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:05.979 18689 18689 I holoscope.ui: capture end check-refused-drag1
+12-05 11:30:06.978 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:07.104 17605 17605 I holoscope.ui: measure a=0.299886,0.500000 b=0.700016,0.500000
+12-05 11:30:07.980 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:08.990 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:09.990 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:10.995 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:11.566 18720 18720 I holoscope.ui: capture begin move
+12-05 11:30:14.003 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:15.004 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:15.850 18727 18727 I holoscope.ui: capture end move
+12-05 11:30:16.004 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:17.015 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:18.029 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:19.036 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:20.037 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:20.473 18759 18759 I holoscope.ui: capture begin check-refused-drag2
+12-05 11:30:21.039 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:22.048 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:23.050 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:24.051 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:24.783 18766 18766 I holoscope.ui: capture end check-refused-drag2
+12-05 11:30:25.061 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:25.907 17605 17605 I holoscope.ui: measure a=0.299886,0.500000 b=0.700016,0.500000
+12-05 11:30:26.071 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:27.082 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:28.082 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:29.093 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:30.094 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:30.342 18799 18799 I holoscope.ui: capture begin move
+12-05 11:30:31.095 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:32.097 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:33.106 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:34.109 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:34.643 18806 18806 I holoscope.ui: capture end move
+12-05 11:30:35.117 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:36.118 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:37.119 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:38.130 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:39.140 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:39.270 18838 18838 I holoscope.ui: capture begin length
+12-05 11:30:40.141 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:41.142 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:42.152 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:43.153 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:43.467 18845 18845 I holoscope.ui: capture end length
+12-05 11:30:44.154 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:45.155 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:46.170 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:47.176 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:48.117 18876 18876 I holoscope.ui: capture begin length
+12-05 11:30:48.186 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:49.188 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:50.199 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:51.208 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:52.219 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:52.321 18883 18883 I holoscope.ui: capture end length
+12-05 11:30:53.230 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:54.234 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:55.241 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:56.242 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:56.943 18914 18914 I holoscope.ui: capture begin check-refused-drag3
+12-05 11:30:57.243 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:58.244 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:30:59.255 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:00.256 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:01.184 18922 18922 I holoscope.ui: capture end check-refused-drag3
+12-05 11:31:01.266 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:01.428 17605 17605 I holoscope: report_20261205-113101.json written
+12-05 11:31:02.276 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:03.287 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:04.289 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:05.298 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:06.300 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:07.310 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:07.867 18954 18954 I holoscope.ui: capture begin check-refused
+12-05 11:31:08.314 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:09.314 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:10.322 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:11.333 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:12.245 18961 18961 I holoscope.ui: capture end check-refused
+12-05 11:31:12.344 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:13.345 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:14.346 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:15.355 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.06 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:15.732 18990 18990 I holoscope.ui: capture begin rot-pre
+12-05 11:31:16.356 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:17.357 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:18.357 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:19.368 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:20.066 18997 18997 I holoscope.ui: capture end rot-pre
+12-05 11:31:20.369 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:21.370 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:22.371 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:23.372 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:23.912 17605 17605 I holoscope.ui: level turn=0 text=33.4° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 11:31:24.382 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.06 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:24.693 19029 19029 I holoscope.ui: capture begin length
+12-05 11:31:25.384 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:26.393 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:27.394 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:28.394 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:29.093 19036 19036 I holoscope.ui: capture end length
+12-05 11:31:29.397 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:30.398 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:31.406 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:32.407 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:33.408 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:33.693 19071 19071 I holoscope.ui: capture begin length
+12-05 11:31:34.408 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:35.410 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:36.420 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:37.420 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:37.949 19078 19078 I holoscope.ui: capture end length
+12-05 11:31:38.425 17605 17605 I holoscope.ui: orient g=0.23,5.58,8.06 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:39.432 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:40.433 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:41.443 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:42.444 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:42.559 19109 19109 I holoscope.ui: capture begin length
+12-05 11:31:43.446 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:44.455 17605 17605 I holoscope.ui: orient g=0.23,5.58,8.06 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:45.456 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:46.457 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:46.767 19116 19116 I holoscope.ui: capture end length
+12-05 11:31:47.457 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:48.469 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:49.483 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:50.490 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:51.356 19147 19147 I holoscope.ui: capture begin length
+12-05 11:31:51.490 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:52.501 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:53.502 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:54.502 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:55.513 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:55.612 19154 19154 I holoscope.ui: capture end length
+12-05 11:31:56.514 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:57.524 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:58.526 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:59.527 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:31:59.912 19180 19180 I holoscope.ui: capture begin pin
+12-05 11:32:00.541 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:32:01.547 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:32:02.548 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:32:03.549 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:32:04.096 19188 19188 I holoscope.ui: capture end pin
+12-05 11:32:04.318 17605 17605 I holoscope.ui: orient pin=0
+12-05 11:32:04.318 17605 17605 I holoscope.ui: orient source=PIN pin=0 gravity_rot=0 turn=0
+12-05 11:32:04.549 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:05.560 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:06.562 17605 17605 I holoscope.ui: orient g=0.23,5.58,8.06 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:07.571 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:08.582 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:09.089 19221 19221 I holoscope.ui: capture begin pin
+12-05 11:32:09.583 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:10.583 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:11.585 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:12.597 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:13.382 19229 19229 I holoscope.ui: capture end pin
+12-05 11:32:13.606 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=0 source=PIN
+12-05 11:32:13.607 17605 17605 I holoscope.ui: orient pin=90
+12-05 11:32:13.607 17605 17605 I holoscope.ui: orient source=PIN pin=90 gravity_rot=0 turn=90
+12-05 11:32:13.627 17605 17605 I holoscope.ui: level turn=90 text=33.4° text_rect=956,1778,1017,1872 view=954,1776,1242,2064
+12-05 11:32:14.616 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:15.628 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:16.638 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:17.638 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:18.369 19266 19266 I holoscope.ui: capture begin pin
+12-05 11:32:18.640 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:19.650 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:20.650 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:21.662 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:22.672 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:22.760 19274 19274 I holoscope.ui: capture end pin
+12-05 11:32:23.673 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:24.683 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:25.686 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:26.695 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:27.705 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:28.016 19301 19301 I holoscope.ui: capture begin rot-pin90
+12-05 11:32:28.706 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:29.718 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:30.732 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:31.738 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.3 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:32.182 19309 19309 I holoscope.ui: capture end rot-pin90
+12-05 11:32:32.740 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:33.750 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:34.751 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:35.365 19337 19337 I holoscope.ui: capture begin pin
+12-05 11:32:35.761 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:36.762 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:37.763 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:38.777 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:39.682 19344 19344 I holoscope.ui: capture end pin
+12-05 11:32:39.784 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=90 source=PIN
+12-05 11:32:39.893 17605 17605 I holoscope.ui: orient pin=180
+12-05 11:32:39.893 17605 17605 I holoscope.ui: orient source=PIN pin=180 gravity_rot=0 turn=180
+12-05 11:32:39.909 17605 17605 I holoscope.ui: level turn=180 text=33.4° text_rect=222,1610,316,1671 view=30,1608,318,1896
+12-05 11:32:40.796 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:41.797 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:42.806 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:43.806 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:44.655 19377 19377 I holoscope.ui: capture begin pin
+12-05 11:32:44.817 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:45.830 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:46.831 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:47.840 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:48.850 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:48.956 19384 19384 I holoscope.ui: capture end pin
+12-05 11:32:49.861 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:50.862 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:51.866 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:52.873 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:53.884 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:54.129 19410 19410 I holoscope.ui: capture begin rot-pin180
+12-05 11:32:54.898 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:55.905 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:56.906 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:57.916 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:58.405 19417 19417 I holoscope.ui: capture end rot-pin180
+12-05 11:32:58.917 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:32:59.918 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:00.918 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:01.580 19444 19444 I holoscope.ui: capture begin pin
+12-05 11:33:01.929 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:02.930 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:03.931 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:04.941 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:05.750 19451 19451 I holoscope.ui: capture end pin
+12-05 11:33:05.942 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=180 source=PIN
+12-05 11:33:05.964 17605 17605 I holoscope.ui: orient pin=270
+12-05 11:33:05.965 17605 17605 I holoscope.ui: orient source=PIN pin=270 gravity_rot=0 turn=270
+12-05 11:33:05.980 17605 17605 I holoscope.ui: level turn=270 text=33.4° text_rect=423,222,484,316 view=198,30,486,318
+12-05 11:33:06.942 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:07.955 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:08.964 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:09.965 17605 17605 I holoscope.ui: orient g=0.23,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:10.745 19484 19484 I holoscope.ui: capture begin pin
+12-05 11:33:10.967 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:11.976 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:12.982 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:13.987 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:14.999 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:15.178 19492 19492 I holoscope.ui: capture end pin
+12-05 11:33:16.011 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:17.011 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.4 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:18.013 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:19.021 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:20.022 17605 17605 I holoscope.ui: orient g=0.24,5.57,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:20.659 19518 19518 I holoscope.ui: capture begin rot-pin270
+12-05 11:33:21.024 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:21.215 17605 17605 I holoscope.ui: level turn=270 text=33.3° text_rect=423,222,484,316 view=198,30,486,318
+12-05 11:33:22.033 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:23.034 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:24.034 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:24.926 19525 19525 I holoscope.ui: capture end rot-pin270
+12-05 11:33:25.045 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:26.046 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:27.056 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:28.069 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:28.241 19552 19552 I holoscope.ui: capture begin pin
+12-05 11:33:29.070 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:30.078 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:31.089 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:32.090 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=270 source=PIN
+12-05 11:33:32.547 19560 19560 I holoscope.ui: capture end pin
+12-05 11:33:32.785 17605 17605 I holoscope.ui: orient pin=-1
+12-05 11:33:32.785 17605 17605 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-05 11:33:32.801 17605 17605 I holoscope.ui: level turn=0 text=33.3° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 11:33:33.091 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:34.091 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:35.092 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:36.103 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:37.107 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.07 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:37.698 19592 19592 I holoscope.ui: capture begin pin
+12-05 11:33:39.115 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:40.116 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:41.127 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:42.128 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:42.230 19599 19599 I holoscope.ui: capture end pin
+12-05 11:33:43.138 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:44.139 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:45.149 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:46.160 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:47.161 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:47.565 19625 19625 I holoscope.ui: capture begin rot-auto
+12-05 11:33:48.171 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:49.172 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:50.172 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:51.183 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:51.881 19632 19632 I holoscope.ui: capture end rot-auto
+12-05 11:33:52.194 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:53.195 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:54.195 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:55.193 19658 19658 I holoscope.ui: capture begin close
+12-05 11:33:55.206 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:56.207 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:57.207 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:58.219 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:59.229 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:33:59.416 19665 19665 I holoscope.ui: capture end close
+12-05 11:34:00.230 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:01.231 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:02.241 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:03.242 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:04.098 19698 19698 I holoscope.ui: capture begin close
+12-05 11:34:04.252 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:05.253 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:06.254 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:07.266 17605 17605 I holoscope.ui: orient g=0.24,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:08.275 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:08.492 19705 19705 I holoscope.ui: capture end close
+12-05 11:34:08.725 17605 17605 I holoscope: mode LIVE
+12-05 11:34:09.276 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:10.276 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:11.287 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:12.288 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:13.288 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:14.289 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:15.290 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:15.362 19737 19737 I holoscope.ui: capture begin pre-card
+12-05 11:34:16.292 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:17.301 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:18.312 17605 17605 I holoscope.ui: orient g=0.25,5.55,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:19.314 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:19.815 19744 19744 I holoscope.ui: capture end pre-card
+12-05 11:34:20.315 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:21.325 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:22.335 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:23.335 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:24.346 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:24.704 19776 19776 I holoscope.ui: capture begin card
+12-05 11:34:25.361 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:26.368 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:27.378 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:28.391 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:28.695 19783 19783 I holoscope.ui: capture end card
+12-05 11:34:29.400 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:30.401 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:31.411 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:32.412 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:33.164 19815 19815 I holoscope.ui: capture begin pin
+12-05 11:34:33.413 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:34.414 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:35.424 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:36.425 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:37.435 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:37.615 19822 19822 I holoscope.ui: capture end pin
+12-05 11:34:38.453 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:39.457 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:40.457 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:41.066 19850 19850 I holoscope.ui: capture begin restore-af
+12-05 11:34:41.460 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.07 angle=2.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:42.469 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:43.470 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:44.475 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:45.481 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 11:34:45.586 19857 19857 I holoscope.ui: capture end restore-af
+12-05 11:34:45.794 17605 17605 I holoscope: mode LIVE
+12-05 11:34:46.482 17605 17605 I holoscope.ui: orient g=0.25,5.56,8.08 angle=2.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
