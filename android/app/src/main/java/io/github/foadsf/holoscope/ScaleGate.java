@@ -46,8 +46,9 @@ final class ScaleGate {
     }
 
     /**
-     * As above, with G-SCALE-3: poseStale (Plane.poseStale), when not null, says the stored plane pose no longer
-     * applies; the calibrated plane distance belongs to that pose, so the scale is at most APPROX, with that reason.
+     * As above, with G-SCALE-3 and G-SCALE-4: poseStale (Plane.demoteReason), when not null, says the calibrated plane
+     * distance does not apply as calibrated (the pose it belongs to is stale, or its plane model's limit), so the
+     * scale is at most APPROX, with that reason.
      */
     static Verdict decide(double focusD, boolean afManual, Integer afState, double[] calibratedD, double minFocusD,
                           boolean focusUncalibrated, String poseStale) {

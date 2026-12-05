@@ -20,6 +20,16 @@ final class Plane {
     double poseMovedDeg = Double.NaN;
     /** Why a stored pose was not used (G-SCALE-3: "pose stale: moved X°"), or null. */
     String poseStale;
+    /** Why the calibrated height used cannot be CALIBRATED on this plane model (G-SCALE-4), or null. */
+    String calLimit;
+    /** The stored height used (Calibration.applyHeight: run_id, focus_d, plane_from, spread), or null. */
+    org.json.JSONObject heightUsed;
+
+    /** The reason a calibrated scale is at most APPROX here (ScaleGate.decide), or null: the pose first. */
+    String demoteReason() {
+        return poseStale != null ? poseStale : calLimit;
+    }
+
     /** The reported focus distance this model was made at, diopters (NaN when unknown). */
     double focusD = Double.NaN;
     String source = "focus_model";  // or "ruler_calibration" (gravity normal), "image_calibration" (image normal)

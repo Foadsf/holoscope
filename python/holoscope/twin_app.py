@@ -160,6 +160,16 @@ def pose_stale(moved_deg: float) -> str | None:
     return f"pose stale: moved {moved_deg:.2f}°" if moved_deg > POSE_STALE_DEG else None
 
 
+GRAVITY_SPREAD_MAX = 0.005  # Calibration.GRAVITY_SPREAD_MAX (G-SCALE-4)
+
+
+def gravity_spread_limit(spread: float | None) -> str | None:
+    """Calibration.gravitySpreadLimit: why a "gravity" height with this stored spread is not CALIBRATED, or None."""
+    if spread is None or not spread > GRAVITY_SPREAD_MAX + 1e-12:
+        return None
+    return f"calibration spread {100 * spread:.2f} % over {100 * GRAVITY_SPREAD_MAX:.1f} % on the gravity plane"
+
+
 def scale_gate(focus_d: float, af_manual: bool, af_state: int | None, calibrated_d: list[float], min_focus_d: float,
                focus_uncalibrated: bool, stale: str | None = None) -> tuple[str, str | None]:
     """ScaleGate.decide (G-SCALE-0, docs/GATES.md): (tier, reason); tier CALIBRATED, APPROX or UNKNOWN. A stale pose
@@ -321,7 +331,7 @@ class HoloscopeApp(VirtualApp):
         cal = self.calibration.get(spec.id, {})
         source = "focus_model"
         m.gravity_down, m.from_image, m.pose_moved_deg = g, False, math.nan  # type: ignore[attr-defined]
-        m.pose_stale = None  # type: ignore[attr-defined]
+        m.pose_stale = m.cal_limit = m.height_used = None  # type: ignore[attr-defined]
         if "lens" in cal:
             lens = cal["lens"]
             m.f, m.k1, m.k2 = lens["f_px"] * width / lens["width"], lens["k1"], lens["k2"]
@@ -334,18 +344,39 @@ class HoloscopeApp(VirtualApp):
                 m.from_image = True  # type: ignore[attr-defined]
         for h in cal.get("heights", []):
             if focus_matches(h["focus_d"], focus_d):
-                m.height_mm = h["height_mm"]
-                if "gravity_ref" in h:  # Calibration.heightStale: an in-app height belongs to the pose it was made at
-                    moved = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(unit(h["gravity_ref"]), unit(g)))))))
-                    if math.isnan(m.pose_moved_deg):  # type: ignore[attr-defined]
-                        m.pose_moved_deg = moved  # type: ignore[attr-defined]
-                    if m.pose_stale is None:  # type: ignore[attr-defined]
-                        m.pose_stale = pose_stale(moved)  # type: ignore[attr-defined]
-                source = "image_calibration" if m.from_image else "ruler_calibration"  # type: ignore[attr-defined]
+                source = self.apply_height(m, h, g)
         if source == "focus_model":
             m.height_mm = 1000.0 / focus_d * m.down[2] if focus_d > 0 else math.nan
         m.source = source  # type: ignore[attr-defined]
         return m
+
+    @staticmethod
+    def apply_height(m: PlaneModel, h: dict[str, Any], g) -> str:
+        """Calibration.applyHeight (G-SCALE-4): a height applies only on the plane model it was measured on; returns
+        the scale source."""
+        m.height_mm = h["height_mm"]
+        frm, spread = h.get("plane_from"), h.get("spread")
+        m.height_used = {"run_id": h.get("run_id"), "focus_d": h["focus_d"], "plane_from": frm,  # type: ignore
+                         "spread": spread}
+
+        def height_stale() -> None:  # Calibration.heightStale: an in-app height belongs to the pose it was made at
+            moved = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(unit(h["gravity_ref"]), unit(g)))))))
+            if math.isnan(m.pose_moved_deg):  # type: ignore[attr-defined]
+                m.pose_moved_deg = moved  # type: ignore[attr-defined]
+            if m.pose_stale is None:  # type: ignore[attr-defined]
+                m.pose_stale = pose_stale(moved)  # type: ignore[attr-defined]
+        if frm == "gravity":  # the gravity-normal plane, whatever image pose is stored
+            m.from_image, m.pose_stale, m.pose_moved_deg = False, None, math.nan  # type: ignore[attr-defined]
+            m.down = g  # the twin always has gravity at capture
+            if "gravity_ref" in h:
+                height_stale()
+            m.cal_limit = gravity_spread_limit(spread)  # type: ignore[attr-defined]
+            return "ruler_calibration"
+        if frm == "image" and not m.from_image and m.pose_stale is None:  # type: ignore[attr-defined]
+            m.cal_limit = "calibrated on the image plane, and no image pose applies"  # type: ignore[attr-defined]
+        if "gravity_ref" in h:
+            height_stale()
+        return "image_calibration" if m.from_image else "ruler_calibration"  # type: ignore[attr-defined]
 
     # -- helpers -------------------------------------------------------------------------------
     def provenance(self) -> dict[str, Any]:
@@ -645,13 +676,14 @@ class HoloscopeApp(VirtualApp):
                  "spread": None if math.isnan(r["spread"]) else r["spread"],
                  "focus_d": None if math.isnan(r["focus_d"]) else r["focus_d"],
                  "thin_height_mm": None if math.isnan(thin) else thin, "heights_mm": r["heights_mm"],
-                 "segment_px": px, "drags": len(drags), "saved": False}
+                 "segment_px": px, "drags": len(drags), "saved": False,
+                 "plane_from": "image" if m.from_image else "gravity"}  # type: ignore[attr-defined]
             if r["accepted"] and not dry:
                 g = list(m.gravity_down)  # type: ignore[attr-defined]
                 cal["heights"] = [x for x in cal.get("heights", []) if not focus_matches(x["focus_d"], r["focus_d"])]
                 cal["heights"].append({"focus_d": r["focus_d"], "height_mm": r["height_mm"], "run_id": rep["run_id"],
                                        "gravity_ref": g, "source": "in_app", "drags": len(drags),
-                                       "spread": r["spread"]})
+                                       "spread": r["spread"], "plane_from": j["plane_from"]})
                 j.update({"saved": True, "gravity_ref": g})
             rep["in_app"] = j
             rep["calibration"] = {**cal, "camera": spec.id}
@@ -696,7 +728,7 @@ class HoloscopeApp(VirtualApp):
         tier, why = scale_gate(reported_d, not c["af_auto"], AF_FOCUSED_LOCKED,
                                [h["focus_d"] for h in self.calibration.get(spec.id, {}).get("heights", [])],
                                spec.min_focus_true_d - spec.focus_bias_d, False,
-                               model.pose_stale)  # type: ignore[attr-defined]
+                               model.pose_stale or model.cal_limit)  # type: ignore[attr-defined]
         known = tier == "CALIBRATED"  # a photo records only a measured scale
         umx, umy = ((1000.0 * v for v in model.mm_per_px(model.cx, model.cy)) if known else (math.nan, math.nan))
         um = math.sqrt(umx * umy)
@@ -718,6 +750,7 @@ class HoloscopeApp(VirtualApp):
                 "tilt_deg": tilt_deg(model.down), "plane_from": "image" if model.from_image else "gravity",
                 "pose_moved_deg": None if math.isnan(model.pose_moved_deg) else model.pose_moved_deg,
                 "pose_stale_reason": model.pose_stale,  # type: ignore[attr-defined]
+                "calibration_height": model.height_used,  # type: ignore[attr-defined]
                 "gravity_down": model.gravity_down, "gravity": grav, "plane_model": plane_dict,
                 "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
                 "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,

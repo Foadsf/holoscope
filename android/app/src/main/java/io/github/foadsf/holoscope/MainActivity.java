@@ -1233,13 +1233,17 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 .put("height_mm", Plane.json(r.heightMm)).put("spread", Plane.json(r.spread))
                 .put("focus_d", Plane.json(r.focusD)).put("thin_height_mm", Plane.json(thin))
                 .put("heights_mm", hs).put("segment_px", px).put("drags", drags.size()).put("saved", false);
+        // G-SCALE-4: the plane model the drags were measured on; the height applies only on it
+        String planeFrom = pl != null && pl.fromImage ? "image" : "gravity";
+        j.put("plane_from", planeFrom);
         if (r.accepted && !dryRun) {
             if (pl == null || pl.gravityDown == null)
                 throw new IllegalStateException("no gravity: an in-app calibration stores the gravity it was made at");
             org.json.JSONArray g = new org.json.JSONArray().put(pl.gravityDown[0]).put(pl.gravityDown[1])
                     .put(pl.gravityDown[2]);
             calibration.addHeight(cam.cameraId(), r.focusD, r.heightMm, runId, new JSONObject()
-                    .put("gravity_ref", g).put("source", "in_app").put("drags", drags.size()).put("spread", r.spread));
+                    .put("gravity_ref", g).put("source", "in_app").put("drags", drags.size()).put("spread", r.spread)
+                    .put("plane_from", planeFrom));
             j.put("saved", true).put("gravity_ref", g);
         }
         report.put("in_app", j);

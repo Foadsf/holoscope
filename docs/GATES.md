@@ -137,6 +137,19 @@ Negative controls, in a unit test: 0.49° gives the pose ("image", CALIBRATED at
   - once gravity has turned more than POSE_STALE_DEG from the height's `gravity_ref`, APPROX with "pose stale: moved X.XX°" (the same function as G-SCALE-3: a height measured on this bench belongs to this pose);
   - autofocus not locked, or the focus at infinity, UNKNOWN as before.
   - On a temporary bench, the calibration is valid only for the phone's pose at acceptance; that is what the staleness check is for.
+- **The plane model a calibration was measured on** (added 2026-12-05, before any saved in-app calibration on the phone). An in-app calibration is measured on the plane in use: the gravity-normal plane when the stored image pose is stale (G-SCALE-3) or absent, the image plane when a fresh pose was used. A stale image pose would otherwise take every later photo to APPROX, whatever was calibrated on the gravity plane since.
+  - The saved height records it: `plane_from` "gravity" or "image".
+  - A height applies only on the plane model it was measured on.
+    - A **"gravity"** height is used on the gravity-normal plane, even when an image pose is stored. Whether that pose is stale or fresh, it is not used for that height. It is not deleted either, and it still applies at other focus settings. The height is CALIBRATED at its focus setting while gravity is within POSE_STALE_DEG of the height's own `gravity_ref`; past that, APPROX with "pose stale: moved X.XX°". Without gravity at capture there is nothing to check it against, so APPROX.
+    - An **"image"** height is used only on the image plane: with the pose stale, APPROX as G-SCALE-3 says; with no image pose applied, APPROX.
+    - A height with no `plane_from` (from a computer calibration, or saved before this clause) behaves as before.
+  - **Bound on the gravity plane:** an unmodelled tilt of the card shows up as a steady trend of H_i along the drags. On the 2026-12-05 bench it was about 0.3 % (0.28–0.29 % spread in three dry runs, `docs/evidence/G-SCALE-4/2026-12-05-dry-runs/`). The spread is stored with each calibration. A "gravity" height whose stored spread exceeds **0.5 %** (G-SCALE-1's length tolerance) does not reach CALIBRATED: APPROX, with "calibration spread X.XX % over 0.5 % on the gravity plane". The 0.5 % limit is fixed here, before the saved run, and is not tuned after it.
+  - A photo records the plane it used (`plane_from`) and the height it used (`calibration_height`: run_id, focus_d, plane_from, spread; null when none applies).
+  - Unit tests at the boundaries:
+    - gravity at 0.49° / 0.51° from a "gravity" height's `gravity_ref`;
+    - a stale image pose with a fresh "gravity" height gives CALIBRATED;
+    - an "image" height with a stale pose gives APPROX;
+    - a "gravity" height's spread at 0.5 % / 0.51 %.
 
 Why these numbers:
 - **(b)** For a drag in the 1440 px preview at 8.5 D, 300 px is about 28 mm of the card's 50 mm ruler.

@@ -116,13 +116,55 @@ final class Calibration {
         if (hs != null)
             for (int i = 0; i < hs.length(); i++) {
                 JSONObject h = hs.getJSONObject(i);
-                if (focusMatches(h.getDouble("focus_d"), focusDiopters)) {
-                    p.heightMm = h.getDouble("height_mm");
-                    p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
-                    JSONArray gr = h.optJSONArray("gravity_ref");
-                    if (gr != null) heightStale(p, vec(gr));
-                }
+                if (focusMatches(h.getDouble("focus_d"), focusDiopters)) applyHeight(p, h);
             }
+    }
+
+    /**
+     * G-SCALE-4: above this stored spread a height measured on the gravity-normal plane does not reach CALIBRATED;
+     * the unmodelled card tilt shows as the drags' spread there (G-SCALE-1's 0.5 % length tolerance).
+     */
+    static final double GRAVITY_SPREAD_MAX = 0.005;
+
+    /** Why a "gravity" height with this stored spread cannot be CALIBRATED, or null (also when no spread is stored). */
+    static String gravitySpreadLimit(double spread) {
+        return spread > GRAVITY_SPREAD_MAX + InAppCalibration.EPS
+                ? String.format(java.util.Locale.US, "calibration spread %.2f %% over %.1f %% on the gravity plane",
+                100 * spread, 100 * GRAVITY_SPREAD_MAX) : null;
+    }
+
+    /**
+     * Applies a stored height that matches the focus setting, after the pose (applyPose). G-SCALE-4: a height applies
+     * only on the plane model it was measured on (its plane_from). A "gravity" height takes the gravity-normal plane
+     * whatever image pose is stored (that pose stays stored, unused for this height) and is checked against its own
+     * gravity_ref and its spread; an "image" height needs the image plane in use. A height without plane_from (a
+     * computer calibration) applies as before. The height used is recorded in p.heightUsed.
+     */
+    static void applyHeight(Plane p, JSONObject h) throws JSONException {
+        p.heightMm = h.getDouble("height_mm");
+        String from = h.optString("plane_from", "");
+        double spread = h.optDouble("spread", Double.NaN);
+        p.heightUsed = new JSONObject().put("run_id", h.opt("run_id")).put("focus_d", h.getDouble("focus_d"))
+                .put("plane_from", from.isEmpty() ? JSONObject.NULL : from).put("spread", Plane.json(spread));
+        JSONArray gr = h.optJSONArray("gravity_ref");
+        if ("gravity".equals(from)) {
+            p.fromImage = false;
+            p.poseStale = null;
+            p.poseMovedDeg = Double.NaN;
+            p.source = "ruler_calibration";
+            if (p.gravityDown == null) {
+                p.calLimit = "no gravity at capture to check the calibration's pose";
+                return;
+            }
+            p.down = p.gravityDown;
+            if (gr != null) heightStale(p, vec(gr));
+            p.calLimit = gravitySpreadLimit(spread);
+            return;
+        }
+        p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
+        if ("image".equals(from) && !p.fromImage && p.poseStale == null)
+            p.calLimit = "calibrated on the image plane, and no image pose applies";
+        if (gr != null) heightStale(p, vec(gr));
     }
 
     /**
