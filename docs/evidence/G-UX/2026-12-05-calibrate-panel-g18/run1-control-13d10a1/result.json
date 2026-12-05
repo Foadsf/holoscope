@@ -1,0 +1,109 @@
+{
+ "verdicts": {
+  "G-UX-18-entry": "FAIL",
+  "G-UX-18-accepted_check": "FAIL",
+  "G-UX-18-refused_check": "FAIL",
+  "G-UX-18-size_hint": "FAIL",
+  "G-UX-18-nothing_saved": "PASS",
+  "G-UX-18-scale_card": "FAIL",
+  "G-UX-18-labels": "FAIL"
+ },
+ "entry": {
+  "in_live": false,
+  "in_measure": false,
+  "length_node": null,
+  "length_steps": [],
+  "controls": {
+   "Add drag": false,
+   "Check": false,
+   "Save": false,
+   "Cancel": false
+  },
+  "panel_box": null,
+  "handles": [
+   [
+    636,
+    871,
+    804,
+    1039
+   ],
+   [
+    636,
+    1255,
+    804,
+    1423
+   ]
+  ],
+  "handles_clear_of_panel": false,
+  "status": "FAIL"
+ },
+ "accepted_check": {
+  "in_app": {},
+  "lengths": null,
+  "status": "FAIL",
+  "error": "no dump or no report with in_app"
+ },
+ "refused_check": {
+  "in_app": {},
+  "lengths": null,
+  "status": "FAIL",
+  "error": "no dump or no report with in_app"
+ },
+ "size_hint": {
+  "hint-short": {
+   "px": null,
+   "add_enabled": null
+  },
+  "hint-long": {
+   "px": null,
+   "add_enabled": null
+  },
+  "status": "FAIL"
+ },
+ "nothing_saved": {
+  "before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "saved_reports": [],
+  "status": "PASS"
+ },
+ "scale_card": {
+  "how": "How to calibrate: set the focus by hand, photograph a ruler at that focus and give the app a known length on it. A calibration holds at its own focus setting. There is no button for this in the app yet: it runs from a computer (see the project's MEASURE guide).",
+  "status": "FAIL"
+ },
+ "labels": {
+  "dumps": {
+   "panel": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-short": null,
+   "hint-long": null,
+   "check-ok": null,
+   "check-refused": null
+  },
+  "status": "FAIL"
+ },
+ "reference": {
+  "accepted": true,
+  "dry_run": true,
+  "reason": null,
+  "height_mm": 107.94878758545296,
+  "spread": 0.002624797178352362,
+  "focus_d": 8.619999885559082,
+  "thin_height_mm": 111.48689963581141,
+  "heights_mm": [
+   108.08513124607028,
+   107.94878758545296,
+   107.80178757300942
+  ],
+  "segment_px": [
+   370.17566781642296,
+   429.31297712921474,
+   490.2225966174551
+  ],
+  "drags": 3,
+  "saved": false
+ }
+}

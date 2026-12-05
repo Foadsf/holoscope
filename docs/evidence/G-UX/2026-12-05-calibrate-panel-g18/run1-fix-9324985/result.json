@@ -1,0 +1,187 @@
+{
+ "verdicts": {
+  "G-UX-18-entry": "PASS",
+  "G-UX-18-accepted_check": "PASS",
+  "G-UX-18-refused_check": "PASS",
+  "G-UX-18-size_hint": "PASS",
+  "G-UX-18-nothing_saved": "PASS",
+  "G-UX-18-scale_card": "PASS",
+  "G-UX-18-labels": "PASS"
+ },
+ "entry": {
+  "in_live": false,
+  "in_measure": true,
+  "length_node": "Length 10 mm",
+  "length_steps": [
+   "Length 1 mm shorter",
+   "Length 1 mm longer"
+  ],
+  "controls": {
+   "Add drag": true,
+   "Check": true,
+   "Save": true,
+   "Cancel": true
+  },
+  "panel_box": [
+   60,
+   1583,
+   1242,
+   2185
+  ],
+  "handles": [
+   [
+    636,
+    871,
+    804,
+    1039
+   ],
+   [
+    636,
+    1255,
+    804,
+    1423
+   ]
+  ],
+  "handles_clear_of_panel": true,
+  "status": "PASS"
+ },
+ "accepted_check": {
+  "in_app": {
+   "accepted": true,
+   "dry_run": true,
+   "reason": null,
+   "height_mm": 107.91178074863296,
+   "spread": 0.004104958503547932,
+   "focus_d": 8.619999885559082,
+   "thin_height_mm": 111.54613163853766,
+   "heights_mm": [
+    108.2406543617372,
+    107.91178074863296,
+    107.7976809797201
+   ],
+   "segment_px": [
+    369.8929429984592,
+    429.7754885795559,
+    490.5469210578954
+   ],
+   "drags": 3,
+   "saved": false
+  },
+  "lengths": {
+   "35": 35,
+   "40": 40,
+   "45": 45
+  },
+  "panel_line": "Check passed: plane distance 107.91 mm at 8.62 D; the drags agree within 0.41 %. Save stores it for this focus.",
+  "shown_mm": "107.91",
+  "same_as_report": true,
+  "status": "PASS"
+ },
+ "refused_check": {
+  "in_app": {
+   "accepted": false,
+   "dry_run": true,
+   "reason": "the drags disagree by 5.15 % (at most 1.0 %): check the lengths entered",
+   "height_mm": 108.03733442518562,
+   "spread": 0.05151855091633355,
+   "focus_d": 8.619999885559082,
+   "thin_height_mm": 111.5489977391367,
+   "heights_mm": [
+    108.03733442518562,
+    113.36995925300529,
+    107.80403233855641
+   ],
+   "segment_px": [
+    370.68680634937294,
+    429.5550915730429,
+    490.56374719074137
+   ],
+   "drags": 3,
+   "saved": false
+  },
+  "lengths": {
+   "35": 35,
+   "40": 42,
+   "45": 45
+  },
+  "panel_line": "Not calibrated: the drags disagree by 5.15 % (at most 1.0 %): check the lengths entered",
+  "status": "PASS"
+ },
+ "size_hint": {
+  "hint-short": {
+   "px": 185,
+   "add_enabled": false
+  },
+  "hint-long": {
+   "px": 370,
+   "add_enabled": true
+  },
+  "status": "PASS"
+ },
+ "nothing_saved": {
+  "before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "saved_reports": [],
+  "status": "PASS"
+ },
+ "scale_card": {
+  "how": "How to calibrate: set the focus by hand and lay a ruler in view. In Measure mode, tap Calibrate scale, drag the two points onto ruler marks and enter the length between them, three times or more with at least two different lengths, then Check and Save. A calibration holds at its own focus setting.",
+  "status": "PASS"
+ },
+ "labels": {
+  "dumps": {
+   "panel": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-short": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-long": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "check-ok": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "check-refused": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   }
+  },
+  "status": "PASS"
+ },
+ "reference": {
+  "accepted": true,
+  "dry_run": true,
+  "reason": null,
+  "height_mm": 108.06473617066582,
+  "spread": 0.002872826001433606,
+  "focus_d": 8.619999885559082,
+  "thin_height_mm": 111.56608886918777,
+  "heights_mm": [
+   108.21462204951035,
+   108.06473617066582,
+   107.9041708656012
+  ],
+  "segment_px": [
+   370.17566781642296,
+   429.31297712921474,
+   490.2225966174551
+  ],
+  "drags": 3,
+  "saved": false
+ }
+}
