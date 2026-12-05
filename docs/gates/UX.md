@@ -239,6 +239,36 @@ Parts, all must pass:
 
 Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check. For "camera refused", e0ab521's build is run as a control, and its result is reported as measured. It is not required to fail: its API 21 failure came from a dead camera service, which a refused uid may not reproduce.
 
+**G-UX-18, calibrating the scale from Measure mode.** Background: G-SCALE-4 (docs/GATES.md, #55) decides whether drags on a ruler in view, each with its entered length, make a calibration. This gate covers the screen around it. On the phone every check is a dry run; nothing is saved until Foad says so.
+
+Setup:
+
+- The card with its ruler is in view on the stand. The focus is set by hand to the focus of the scale lead's accepted dry runs, and read back as in G-UX-14 run 4.
+- The segments are those dry runs' ends, in buffer coordinates; the evidence names the file they came from.
+- The capture moves each Measure end point onto a segment's end by a swipe on its handle node. The app logs both end points on every drag end (`measure a=… b=…`), and the judge takes the positions from that log.
+- The app's stored calibration (`shared_prefs/calibration.xml`, read with `run-as`) is hashed before and after the run.
+- Judged by `python -m holoscope.gates.ux <run> --g18`.
+
+Parts:
+
+- **Entry.** In Measure mode a node described "Calibrate scale" exists; no such node exists in Live mode.
+  - Tapping it shows a panel with: the length control (a node whose description gives the length in mm, with controls to lower and raise it), "Add drag", "Check", "Save" and "Cancel".
+  - With the panel open, both handles lie in the image area and do not overlap the panel.
+- **Accepted check.** Three drags on the segments, entered as 35, 40 and 45 mm, then "Check". The lengths are set with the length control and read back from its description.
+  - The panel shows a line starting "Check passed" with a plane distance.
+  - The report written for that check has action "calibrate", and an `in_app` block with accepted true, dry_run true, saved false and drags 3.
+  - The plane distance on screen equals `in_app.height_mm` to the digits shown.
+  - If `in_app` refuses these drags (the bench or the placement may have moved), this part is reported as not measured, with the reason.
+- **Refused check.** The same three drags with the 40 mm one entered as 42 mm, then "Check".
+  - The panel shows "Not calibrated: " followed by exactly the report's `in_app.reason`.
+  - The report has accepted false and saved false.
+- **Size hint.** With the end points placed less than 300 preview px apart, the panel shows the drag's px and "Add drag" is not enabled. On a segment of 300 px or more it is enabled. This is a hint only: the engine's refusal decides.
+- **Nothing saved.** No report of the run has `in_app.saved` true, and the stored calibration's hash is the same before and after.
+- **Scale card.** The G-UX-16 card's how-to text names Measure and "Calibrate scale", and no longer says that calibration runs from a computer.
+- **Labels.** G-UX-1, -3 and -7 pass in every dump with the panel open.
+
+Negative control: the Entry part, on #55's build (13d10a1), must fail.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
