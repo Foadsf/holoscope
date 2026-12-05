@@ -55,6 +55,7 @@ final class MeasureOverlay extends FrameLayout {
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = Style.dp(c, 64);
+        readoutMargin = lp.topMargin;
         addView(readout, lp);
 
         // G-UX-18: the calibration panel, opened from a chip; every decision is the host's (G-SCALE-4)
@@ -432,30 +433,75 @@ final class MeasureOverlay extends FrameLayout {
         v.addOnLayoutChangeListener((w, l, t, r, b, ol, ot, or, ob) -> post(this::clearReadout));
     }
 
+    /** The screen's turn for the viewer (clockwise degrees), as the labels use. */
+    private int turn;
+
+    /** Turns the readout with the labels and places it again at the viewer's top. */
+    void setTurn(int deg) {
+        turn = ((deg % 360) + 360) % 360;
+        clearReadout();
+    }
+
     /**
-     * Moves the readout down, below every avoided view it would overlap on screen (G-UX-19 run 1: the exposure readout
-     * covered its first line, and the level its end). Window rectangles, so the readouts' turns and moves count.
+     * Puts the readout upright for the viewer at the middle of the viewer's top edge, then moves it toward the viewer's
+     * bottom, past every avoided view it would overlap on screen. G-UX-19 run 1: the exposure readout covered its
+     * first line, and the level its end. At pins 90 and 270 the unturned readout ran under the turned readouts. Window
+     * rectangles, so the readouts' own turns and moves count.
      */
     private void clearReadout() {
-        if (readout.getWidth() == 0) return;
+        int w = readout.getWidth(), h = readout.getHeight();
+        if (w == 0 || getWidth() == 0) return;
+        float[] c = readoutCentre(turn, getWidth(), getHeight(), w, h, readoutMargin);
+        int[] d = DOWN[turn / 90];
+        boolean swap = turn % 180 != 0;
+        float bw = swap ? h : w, bh = swap ? w : h;  // the turned readout's box on screen
         int[] at = new int[2];
         getLocationInWindow(at);  // the same frame as getGlobalVisibleRect
         android.graphics.Rect r = new android.graphics.Rect();
         int gap = Style.dp(getContext(), 8);
-        float shift = 0;
-        for (int pass = 0; pass < 4; pass++) {  // a move can bring it under the next view down
-            int top = at[1] + readout.getTop() + Math.round(shift), bottom = top + readout.getHeight();
-            int left = at[0] + readout.getLeft(), right = left + readout.getWidth();
-            float need = shift;
+        for (int pass = 0; pass < 4; pass++) {  // a move can bring it against the next view along
+            float l = at[0] + c[0] - bw / 2, t = at[1] + c[1] - bh / 2, rr = l + bw, b = t + bh;
+            float move = 0;
             for (View v : avoid) {
                 if (!v.isShown() || !v.getGlobalVisibleRect(r)) continue;
-                if (r.left < right && left < r.right && r.top < bottom && top < r.bottom)
-                    need = Math.max(need, shift + r.bottom + gap - top);
+                if (!(r.left < rr && l < r.right && r.top < b && t < r.bottom)) continue;
+                float need = d[1] > 0 ? r.bottom + gap - t : d[1] < 0 ? b - (r.top - gap)
+                        : d[0] > 0 ? r.right + gap - l : rr - (r.left - gap);
+                move = Math.max(move, need);
             }
-            if (need == shift) break;
-            shift = need;
+            if (move <= 0) break;
+            c[0] += d[0] * move;
+            c[1] += d[1] * move;
         }
-        if (readout.getTranslationY() != shift) readout.setTranslationY(shift);
+        readout.setPivotX(w / 2f);
+        readout.setPivotY(h / 2f);
+        if (readout.getRotation() != turn) readout.setRotation(turn);
+        readout.setTranslationX(c[0] - (readout.getLeft() + w / 2f));
+        readout.setTranslationY(c[1] - (readout.getTop() + h / 2f));
+    }
+
+    /** The viewer's "down" on screen at turns 0, 90, 180 and 270. */
+    private static final int[][] DOWN = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
+
+    /** Space between the viewer's top edge and the readout before any avoidance (the readout's top margin). */
+    private int readoutMargin;
+
+    /**
+     * Pure geometry: the centre of a w × h readout turned by {@code turn}, in an overlay of ow × oh, at the middle of
+     * the viewer's top edge and {@code margin} below it.
+     */
+    static float[] readoutCentre(int turn, float ow, float oh, float w, float h, float margin) {
+        float a = margin + h / 2;
+        switch (turn) {
+            case 90:
+                return new float[]{ow - a, oh / 2};
+            case 180:
+                return new float[]{ow / 2, oh - a};
+            case 270:
+                return new float[]{a, oh / 2};
+            default:
+                return new float[]{ow / 2, a};
+        }
     }
 
     @Override
