@@ -334,6 +334,51 @@ Negative control, which must fail the Pixels part: main a903209's build, where t
 
 Not covered: landscape and the pins; a calibrated scale (G-UX-14 covers the length then); how far the pixel count is from the photo's pixels (it counts preview buffer pixels, not photo pixels).
 
+**G-UX-20, the gallery shows the user's captures, with the test output behind a toggle.** Added 2026-12-05 before its first run. Background: most captures on the test phone are automated test output (intents), and the gallery listed them all. The lead's change adds a top-level "source", "user" or "automated", to every report.
+
+Rule under test: a capture's report (`report_<run>.json`, where `<run>` is the capture's name between `photo_` and the extension) decides by its top-level "source". With no report, or no such field, the capture counts as the user's only if its name is `photo_yyyymmdd-hhmmss.png` or `.jpg` (the UI shutter's).
+
+Setup:
+- The phone is on its stand, with the pin on Auto and the bench rotation settings (1 and 0), read before and after.
+- The capture lists the app's folder with `ls`, and reads each `photo_*` file's report with `cat`. The judge applies the rule in Python, apart from the app, which gives the expected user set U and test set T.
+- The app is force-stopped and started. The capture opens the gallery with its button and waits 3 s, then dumps (`grid`). It taps the first cell and dumps after 3 s (`viewer`), then goes back.
+- It taps the toggle and dumps after 2 s (`grid-all`). It taps the first cell and dumps after 3 s (`viewer-all`), then goes back twice.
+- The app's `holoscope.ui` log is saved, and the folder is listed again at the end.
+- If U has fewer than one photo or T fewer than ten, the run is reported as not measured. Fewer than 90 captures in all is not "the full gallery".
+- Judged by `python -m holoscope.gates.ux <run> --g20`.
+
+Parts, all must pass:
+
+- **User captures by default.** In `grid`, the title reads "Captures · |U|", the toggle reads "Show test captures (|T|)", and every cell's name (its content description) is in U. If |U| ≤ 6 (all on screen), the cells' names must equal U.
+- **Toggle.** In `grid-all`, the title reads "Captures · |U| + |T|" and the toggle reads "Hide test captures (|T|)". Its first cell, the newest capture in the folder, is the newest file of U ∪ T by modification time; a GridView may leave the first cell out of the tree, so it is placed as in G-UX-13.
+- **Newest opens within a second.** In each view, the app's log has a "gallery open" line for the first cell's photo, then a "gallery shown" line within 1000 ms. Each viewer dump has the photo's name on screen.
+- **Nothing deleted.** The folder's listing at the end has every file of the first listing.
+- **Labels.** `grid` and `grid-all` pass G-UX-1, -3 and -7.
+
+Negative control, which must fail "user captures by default": main 870e5a1's build, which lists every capture and has no toggle.
+
+Not covered: captures from before the field whose names match the shutter's pattern but came from an intent. The rule counts them as the user's, which this gate accepts.
+
+**G-UX-20b, the same gate on main after #68 and #70.** Revised 2026-12-05, before its first run on the rebased build. G-UX-20's run 1 stays as it was.
+
+Why the rule changed under the gate:
+- #68 made the gallery list Stitch mosaics (`stitch_<run>.png`) as captures.
+- #70 made a shutter RAW or HDR shot save its preview as `photo_<run>_raw.png` or `_hdr.png`, and Surface saves `photo_<run>_height.png`.
+
+Under G-UX-20's rule, such a preview has no `report_<run>_hdr.json`, so it would be test output even when its run is the user's.
+
+The revised rule (app and judge):
+- Captures are `photo_*` and `stitch_*`, `.png` or `.jpg`.
+- A capture's report is `report_<id>.json`, where `<id>` is its name between the first `_` and the extension. If that report is missing, `<id>` loses its trailing `_part`, one part at a time, longest first.
+- The shutter-name fallback and the parts are unchanged.
+- The capture (`ux_audit.py --g20`) reads each capture's report this way, and the judge counts `stitch_*` cells.
+
+**G-UX-20c, the same gate on main after #71.** Revised 2026-12-05, before any run against it. G-UX-20b's run passed at 32bd325, on main 4f0ad8c.
+
+- #71 made the gallery list super-res results: `sr_<run>.png`, but not their `_single.png` comparisons.
+- The test phone had two such results (`sr_sra0.png`, `sr_sra1.png`) at G-UX-20b's run. G-UX-20b's judge does not count them, so on main after #71 its counts would differ from the app's by those two.
+- The revision: super-res results are captures too, with their report found as above. The parts are unchanged.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

@@ -1748,6 +1748,115 @@ def g19_overlaps(nodes: list[Node]) -> list[dict[str, Any]] | None:
     return out
 
 
+G20_SHUTTER = re.compile(r"photo_\d{8}-\d{6}\.(png|jpg)")
+G20_OPEN_MS = 1000.0
+G20_MIN_TOTAL, G20_MIN_USER, G20_MIN_TEST = 90, 1, 10
+G20_PARTS = ("default", "toggle", "newest", "nothing_deleted", "labels")
+_G20_OPEN = re.compile(r"gallery open (\S+)")
+_G20_SHOWN = re.compile(r"gallery shown (\w+) (\S+) (\d+) ms")
+_G20_COUNT = re.compile(r"\((\d+)\)")
+
+
+def g20_split(listing: dict[str, list[int]], reports: dict[str, str | None]) -> tuple[list[str], list[str]]:
+    """The user's captures and the test captures, each newest first, by G-UX-20's rule: the report's top-level
+    "source", else the UI shutter's name pattern. Written apart from the app's code, as the check of it. G-UX-20b:
+    Stitch mosaics (stitch_*) are captures too, and `reports` holds each capture's run report as the capture found it
+    (ux_audit.py g20_run, a derived image following its run)."""
+    user, test = [], []
+    for name in sorted((n for n in listing if n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg"))
+                        or n.startswith("sr_") and n.endswith(".png") and not n.endswith("_single.png")),  # G-UX-20c
+                       key=lambda n: -listing[n][0]):
+        src = None
+        try:
+            o = json.loads(reports.get(name) or "")
+            src = o.get("source") if isinstance(o, dict) else None
+        except ValueError:
+            pass
+        mine = src == "user" or (src != "automated" and G20_SHUTTER.fullmatch(name) is not None)
+        (user if mine else test).append(name)
+    return user, test
+
+
+def judge_g20(run: Path) -> dict[str, Any]:
+    """G-UX-20 from a g20 run (ux_audit.py --g20): user captures by default, the toggle, the newest photo open within
+    a second in each view, nothing deleted, labels."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    g = json.loads((run / "g20.json").read_text(encoding="utf-8"))
+    before, after = g["before"], g["after"]
+    user, test = g20_split(before, g["reports"])
+    res: dict[str, Any] = {"user": len(user), "test": len(test), "user_names": user}
+    if len(user) < G20_MIN_USER or len(test) < G20_MIN_TEST or len(user) + len(test) < G20_MIN_TOTAL:
+        return {"verdicts": {f"G-UX-20-{k}": "NOT MEASURED" for k in G20_PARTS}, **res,
+                "error": "too few captures of a kind, or not the full gallery"}
+
+    def load(key: str) -> tuple[list[Node], tuple[int, int, int, int]] | None:
+        p = run / f"{key}.xml"
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        return parse_dump(t) if t.startswith("<?xml") else None
+
+    def state(nodes: list[Node]) -> dict[str, Any]:
+        title = next((n.text for n in nodes if n.text.startswith("Captures · ")), None)
+        tog = next((n.desc for n in nodes if n.desc.startswith(("Show test captures", "Hide test captures"))), None)
+        cells = [n for n in nodes if n.desc.startswith(("photo_", "stitch_", "sr_")) and n.cls.endswith("ImageView")]
+        fb = first_grid_cell(nodes)
+        first = next((n.desc for n in cells if fb and n.bounds == tuple(fb)), None)
+        m = _G20_COUNT.search(tog or "")
+        return {"title": title, "toggle": tog, "toggle_n": int(m.group(1)) if m else None,
+                "cells": [n.desc for n in cells], "first": first}
+
+    grid, grid_all = load("grid"), load("grid-all")
+    sg = state(grid[0]) if grid else None
+    sa = state(grid_all[0]) if grid_all else None
+    res["grid"], res["grid_all"] = sg, sa
+    ok = bool(sg) and sg["title"] == f"Captures · {len(user)}" and bool(sg["toggle"]) \
+        and sg["toggle"].startswith("Show test captures") and sg["toggle_n"] == len(test) \
+        and bool(sg["cells"]) and set(sg["cells"]) <= set(user) \
+        and (len(user) > 6 or set(sg["cells"]) == set(user))
+    res["default"] = {"status": "PASS" if ok else "FAIL"}
+    newest_all = max(user + test, key=lambda n: before[n][0])
+    tied = {n for n in user + test if before[n][0] == before[newest_all][0]}
+    ok = bool(sa) and sa["title"] == f"Captures · {len(user) + len(test)}" and bool(sa["toggle"]) \
+        and sa["toggle"].startswith("Hide test captures") and sa["toggle_n"] == len(test) and sa["first"] in tied
+    res["toggle"] = {"newest_of_all": sorted(tied), "status": "PASS" if ok else "FAIL"}
+    log = (run / "log.txt").read_text(encoding="utf-8") if (run / "log.txt").exists() else ""
+    opens: list[dict[str, Any]] = []
+    for ln in log.splitlines():
+        m = _G20_OPEN.search(ln)
+        if m:
+            opens.append({"name": m.group(1), "shown": []})
+            continue
+        m = _G20_SHOWN.search(ln)
+        if m and opens and m.group(2) == opens[-1]["name"]:
+            opens[-1]["shown"].append([m.group(1), int(m.group(3))])
+    want = [user[0], None]  # the default view's first cell is the newest user capture; the full view's, any tied
+    views = []
+    for i, (key, w) in enumerate(zip(("viewer", "viewer-all"), want)):
+        o = opens[i] if i < len(opens) else None
+        vd = load(key)
+        name_ok = o is not None and (o["name"] == w if w else o["name"] in tied)
+        fast = o is not None and bool(o["shown"]) and o["shown"][0][1] <= G20_OPEN_MS
+        on_screen = bool(vd) and o is not None and any(n.text.startswith(o["name"]) for n in vd[0])
+        views.append({"open": o, "name_ok": name_ok, "fast": fast, "on_screen": on_screen})
+    res["newest"] = {"views": views, "status": "PASS" if all(v["name_ok"] and v["fast"] and v["on_screen"]
+                                                             for v in views) else "FAIL"}
+    gone = sorted(set(before) - set(after))
+    res["nothing_deleted"] = {"gone": gone[:20], "status": "PASS" if not gone else "FAIL"}
+    labs: dict[str, Any] = {}
+    lab_ok = grid is not None and grid_all is not None
+    for key, d in (("grid", grid), ("grid-all", grid_all)):
+        if d is None:
+            continue
+        png = run / f"{key}.png"
+        js = judge_state(d[0], d[1], density, read_screencap(png) if png.exists() else None)
+        ok = not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+        labs[key] = {"small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"],
+                     "contrast_measured": js["contrast_measured"]}
+        lab_ok = lab_ok and ok
+    res["labels"] = {**labs, "status": "PASS" if lab_ok else "FAIL"}
+    return {"verdicts": {f"G-UX-20-{k}": res[k]["status"] for k in G20_PARTS}, **res}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -1766,8 +1875,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g18", action="store_true", help="judge G-UX-18 (a g18 run directory)")
     ap.add_argument("--g18b", action="store_true", help="judge G-UX-18b's screen parts (a g18b-screen run)")
     ap.add_argument("--g19", action="store_true", help="judge G-UX-19 (a g19 run directory)")
+    ap.add_argument("--g20", action="store_true", help="judge G-UX-20 (a g20 run directory)")
     a = ap.parse_args(argv)
-    if a.g19:
+    if a.g20:
+        res = judge_g20(a.run)
+    elif a.g19:
         res = judge_g19(a.run)
     elif a.g18b:
         res = judge_g18b(a.run)

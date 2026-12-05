@@ -429,6 +429,69 @@ def p12_run(adb: Adb, out: Path, light: bool = False) -> None:
         time.sleep(1)
 
 
+def g20_listing(adb: Adb) -> dict[str, list[int]]:
+    """Every file in the app's folder: name -> [mtime s, size]."""
+    d = f"/sdcard/Android/data/{PKG}/files"
+    txt = adb.sh(f"cd {d} && stat -c '%Y %s %n' *", check=False)
+    out = {}
+    for ln in txt.splitlines():
+        p = ln.split(" ", 2)
+        if len(p) == 3 and p[0].isdigit():
+            out[p[2]] = [int(p[0]), int(p[1])]
+    return out
+
+
+def g20_super_res(n: str) -> bool:
+    """G-UX-20c: a super-res result (#71) is a capture; its single-frame comparison is not."""
+    return n.startswith("sr_") and n.endswith(".png") and not n.endswith("_single.png")
+
+
+def g20_run(adb: Adb, out: Path) -> None:
+    """G-UX-20: the folder and each photo's report, then the gallery by its button (grid, first cell), the test
+    toggle (grid-all, first cell), the app's log and the folder again. Nothing on the phone is changed."""
+    d = f"/sdcard/Android/data/{PKG}/files"
+    before = g20_listing(adb)
+    reports: dict[str, str | None] = {}
+    for n in sorted(before):
+        if (n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg"))) or g20_super_res(n):
+            # G-UX-20b: the run id, then with trailing _parts removed, longest first: a derived image
+            # (photo_<run>_hdr.png) follows the report of the run that made it
+            run, r = n[n.index("_") + 1:n.rindex(".")], None
+            while run:
+                if f"report_{run}.json" in before:
+                    r = f"report_{run}.json"
+                    break
+                run = run[:run.rindex("_")] if "_" in run else ""
+            reports[n] = adb.sh(f"cat {d}/{r}", check=False) if r else None
+    adb.sh(f"am force-stop {PKG}")
+    adb.sh("logcat -c", check=False)
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(6)
+    xml = dump(adb, out, "live", tries=10)
+    if tap_desc(adb, xml, "Gallery"):
+        for key, toggle in (("grid", None), ("grid-all", "Show test captures")):
+            if toggle:
+                if not tap_any(adb, xml, toggle):
+                    break
+            else:
+                time.sleep(3)
+            xml = dump(adb, out, key, tries=10)
+            cell = first_grid_cell(parse_dump(xml)[0]) if xml.startswith("<?xml") else None
+            if cell:
+                adb.sh(f"input tap {(cell[0] + cell[2]) // 2} {(cell[1] + cell[3]) // 2}")
+                time.sleep(3)
+                dump(adb, out, key.replace("grid", "viewer"), tries=10)
+                adb.sh("input keyevent 4")
+                time.sleep(1.5)
+                xml = dump(adb, out, f"{key}-back", tries=10)
+        adb.sh("input keyevent 4")
+        time.sleep(1)
+    (out / "log.txt").write_text(adb.sh("logcat -d -v time -s holoscope.ui:I", check=False), encoding="utf-8")
+    after = g20_listing(adb)
+    (out / "g20.json").write_text(json.dumps({"before": before, "after": after, "reports": reports}, indent=1)
+                                  + "\n", encoding="utf-8")
+
+
 def g13_run(adb: Adb, out: Path) -> None:
     """G-UX-13: the gallery from Live by its button, then the first cell node in tree order tapped. No inferred
     bounds: a cell missing from the tree is not tapped in its place. No system setting is changed."""
@@ -1180,6 +1243,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g18-marks",
                     help="x0,y0,x1,y1: photo px along a ruler's ticks, when the automatic locate found none")
     ap.add_argument("--g19", action="store_true", help="G-UX-19: Measure shows pixels, the reason and how to calibrate")
+    ap.add_argument("--g20", action="store_true", help="G-UX-20: the gallery shows the user's captures, tests behind a toggle")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -1230,6 +1294,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.g19:
         g19_run(adb, a.out)
+        return 0
+    if a.g20:
+        g20_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

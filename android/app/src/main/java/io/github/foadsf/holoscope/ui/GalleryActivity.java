@@ -24,10 +24,17 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,8 +43,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 import io.github.foadsf.holoscope.R;
+import io.github.foadsf.holoscope.Report;
 
 /**
  * The captures of this app (photo_*.png / .jpg and super-res results sr_*.png in its files folder), newest first, as a
@@ -88,6 +97,64 @@ public final class GalleryActivity extends Activity {
         if (!isSuperRes(f.getName())) return null;
         File c = new File(f.getParentFile(), f.getName().replace(".png", "_single.png"));
         return c.isFile() ? c : null;
+    }
+
+    /** The user's own captures in a folder, newest first: what the gallery and its button show by default. */
+    public static List<File> userCaptures(File dir) {
+        List<File> out = new ArrayList<>();
+        for (File f : captures(dir)) if (isUser(f.getName(), reportSource(f))) out.add(f);
+        return out;
+    }
+
+    /** The UI shutter's photo names: photo_yyyymmdd-hhmmss.png or .jpg. */
+    private static final Pattern SHUTTER_NAME = Pattern.compile("photo_\\d{8}-\\d{6}\\.(png|jpg)");
+
+    /**
+     * Whether a capture is the user's own, shown by default, or test output. Its report's "source" decides: "user" or
+     * "automated". With no report, or no such field (captures from before the field), it counts as automated unless
+     * its name is the UI shutter's pattern. Nothing is deleted either way.
+     */
+    static boolean isUser(String name, String reportSource) {
+        if (Report.SOURCE_USER.equals(reportSource)) return true;
+        if (Report.SOURCE_AUTOMATED.equals(reportSource)) return false;
+        return SHUTTER_NAME.matcher(name).matches();
+    }
+
+    /** The run id in a capture's name: photo_&lt;run&gt;.png gives &lt;run&gt;; null without one. */
+    static String runId(String name) {
+        int u = name.indexOf('_'), d = name.lastIndexOf('.');
+        return u < 0 || d <= u + 1 ? null : name.substring(u + 1, d);
+    }
+
+    /**
+     * The capture's report: report_&lt;run&gt;.json beside it, trying the run id and then the id with its trailing
+     * _parts removed, longest first, so a derived image (photo_&lt;run&gt;_hdr.png, _height.png, ...) follows the
+     * run that made it. Null when there is none.
+     */
+    static File reportOf(File f) {
+        String run = runId(f.getName());
+        while (run != null && !run.isEmpty()) {
+            File r = new File(f.getParentFile(), "report_" + run + ".json");
+            if (r.isFile()) return r;
+            int u = run.lastIndexOf('_');
+            run = u > 0 ? run.substring(0, u) : null;
+        }
+        return null;
+    }
+
+    /** The top-level "source" of the capture's report (reportOf), or null when there is none. */
+    static String reportSource(File f) {
+        File r = reportOf(f);
+        if (r == null || r.length() > (1 << 20)) return null;
+        try (InputStream in = new FileInputStream(r)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            JSONObject o = new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8));
+            return o.has("source") ? o.optString("source", null) : null;
+        } catch (IOException | JSONException e) {
+            return null;  // an unreadable report is no report
+        }
     }
 
     /**
@@ -166,35 +233,74 @@ public final class GalleryActivity extends Activity {
         back.setOnClickListener(v -> finish());
         int t = Style.dp(this, Style.TOUCH_DP);
         bar.addView(back, new LinearLayout.LayoutParams(t, t));
-        TextView title = new TextView(this);
+        title = new TextView(this);
         Style.text(title, Style.TEXT_TITLE_SP, Style.TEXT);
-        bar.addView(title);
+        bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.setPadding(Style.dp(this, 4), Style.dp(this, 4), 0, Style.dp(this, 4));
+        // Test output (captures an intent started) is hidden by default; the toggle shows it. Nothing is deleted.
+        long t0 = System.nanoTime();
+        all = captures(dir(this));
+        for (File f : all) (isUser(f.getName(), reportSource(f)) ? mine : tests).add(f);
+        Log.i("holoscope.ui", String.format(Locale.US, "gallery listed %d captures: %d user, %d test, %.0f ms",
+                all.size(), mine.size(), tests.size(), (System.nanoTime() - t0) / 1e6));
+        testsToggle = new Chip(this, "", false);
+        testsToggle.setOnClickListener(v -> {
+            showTests = !showTests;
+            refreshList();
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.rightMargin = Style.dp(this, 8);
+        bar.addView(testsToggle, clp);
+        testsToggle.setVisibility(tests.isEmpty() ? View.GONE : View.VISIBLE);
         col.addView(bar);
-        files = captures(dir(this));
-        title.setText(getString(R.string.gallery_title) + " · " + files.size());
-        if (files.isEmpty()) {
-            TextView empty = new TextView(this);
-            Style.text(empty, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
-            empty.setText(R.string.gallery_empty);
-            empty.setGravity(Gravity.CENTER);
-            col.addView(empty, new LinearLayout.LayoutParams(-1, -1));
-        } else {
-            GridView grid = new GridView(this);
-            grid.setNumColumns(GridView.AUTO_FIT);
-            grid.setColumnWidth(Style.dp(this, 112));
-            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-            int g = Style.dp(this, 4);
-            grid.setHorizontalSpacing(g);
-            grid.setVerticalSpacing(g);
-            grid.setPadding(g, g, g, g);
-            grid.setContentDescription(getString(R.string.gallery_grid_desc, files.size()));
-            grid.setAdapter(new Adapter());
-            grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
-            col.addView(grid, new LinearLayout.LayoutParams(-1, -1));
-        }
+        FrameLayout body = new FrameLayout(this);
+        empty = new TextView(this);
+        Style.text(empty, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        empty.setGravity(Gravity.CENTER);
+        int ep = Style.dp(this, 24);
+        empty.setPadding(ep, ep, ep, ep);
+        grid = new GridView(this);
+        grid.setNumColumns(GridView.AUTO_FIT);
+        grid.setColumnWidth(Style.dp(this, 112));
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        int g = Style.dp(this, 4);
+        grid.setHorizontalSpacing(g);
+        grid.setVerticalSpacing(g);
+        grid.setPadding(g, g, g, g);
+        adapter = new Adapter();
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
+        body.addView(grid, new FrameLayout.LayoutParams(-1, -1));
+        body.addView(empty, new FrameLayout.LayoutParams(-1, -1));
+        col.addView(body, new LinearLayout.LayoutParams(-1, -1));
+        refreshList();
         root.addView(col);
         setContentView(root);
+    }
+
+    private TextView title, empty;
+    private GridView grid;
+    private Adapter adapter;
+    private Chip testsToggle;
+    /** Every capture, the user's own and the test output, each newest first. */
+    private List<File> all = new ArrayList<>();
+    private final List<File> mine = new ArrayList<>(), tests = new ArrayList<>();
+    private boolean showTests;
+
+    /** Shows the user's captures, or all of them while the toggle is on, with the title, toggle and empty text. */
+    private void refreshList() {
+        files = showTests ? all : mine;
+        title.setText(getString(R.string.gallery_title) + " · " + files.size());
+        String t = getString(showTests ? R.string.gallery_hide_tests : R.string.gallery_show_tests, tests.size());
+        testsToggle.setText(t);
+        testsToggle.setDescName(t);  // the action it takes, as its label says
+        testsToggle.setBadge(showTests);  // amber while the test captures are shown
+        grid.setContentDescription(getString(R.string.gallery_grid_desc, files.size()));
+        grid.setVisibility(files.isEmpty() ? View.GONE : View.VISIBLE);
+        empty.setVisibility(files.isEmpty() ? View.VISIBLE : View.GONE);
+        empty.setText(tests.isEmpty() ? R.string.gallery_empty : R.string.gallery_empty_mine);
+        adapter.notifyDataSetChanged();
     }
 
     @Override

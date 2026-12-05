@@ -1,0 +1,99 @@
+{
+ "verdicts": {
+  "G-UX-20-default": "FAIL",
+  "G-UX-20-toggle": "FAIL",
+  "G-UX-20-newest": "FAIL",
+  "G-UX-20-nothing_deleted": "PASS",
+  "G-UX-20-labels": "FAIL"
+ },
+ "user": 6,
+ "test": 112,
+ "user_names": [
+  "photo_20261205-122317.png",
+  "photo_20261205-121937.png",
+  "photo_20261205-114814.png",
+  "photo_20261204-145834.png",
+  "photo_20261204-145550.png",
+  "photo_20261204-144931.png"
+ ],
+ "grid": {
+  "title": "Captures \u00b7 118",
+  "toggle": null,
+  "toggle_n": null,
+  "cells": [
+   "photo_20261205-132032_raw.png",
+   "photo_20261205-131956_hdr.png",
+   "photo_20261205-131923_hdr.png",
+   "photo_20261205-131629_height.png",
+   "photo_20261205-131629_aif.png",
+   "photo_20261205-131359_height.png",
+   "photo_20261205-131359_aif.png",
+   "photo_20261205-131221_hdr.png",
+   "photo_20261205-130333_hdr.png",
+   "photo_20261205-125355_hdr.png",
+   "photo_20261205-125255_raw.png",
+   "photo_20261205-124947_height.png",
+   "photo_20261205-124947_aif.png",
+   "photo_20261205-124803_raw.png",
+   "photo_20261205-123000_height.png",
+   "photo_20261205-123000_aif.png",
+   "photo_20261205-122317.png",
+   "photo_20261205-122056_height.png",
+   "photo_20261205-122056_aif.png",
+   "photo_20261205-121937.png",
+   "photo_20261205-121527_height.png",
+   "photo_20261205-121527_aif.png",
+   "photo_20261205-120942_height.png",
+   "photo_20261205-120942_aif.png",
+   "photo_20261205-120622_aif.png",
+   "photo_20261205-120622_height.png",
+   "photo_20261205-114814.png",
+   "photo_g18loc.png",
+   "photo_gs0fixphoto.png",
+   "photo_gs0s850.png",
+   "photo_pm3.png",
+   "photo_pm2.png"
+  ],
+  "first": "photo_20261205-132032_raw.png"
+ },
+ "grid_all": null,
+ "default": {
+  "status": "FAIL"
+ },
+ "toggle": {
+  "newest_of_all": [
+   "photo_20261205-132032_raw.png"
+  ],
+  "status": "FAIL"
+ },
+ "newest": {
+  "views": [
+   {
+    "open": null,
+    "name_ok": false,
+    "fast": false,
+    "on_screen": false
+   },
+   {
+    "open": null,
+    "name_ok": false,
+    "fast": false,
+    "on_screen": false
+   }
+  ],
+  "status": "FAIL"
+ },
+ "nothing_deleted": {
+  "gone": [],
+  "status": "PASS"
+ },
+ "labels": {
+  "grid": {
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "contrast_measured": true
+  },
+  "status": "FAIL"
+ }
+}
