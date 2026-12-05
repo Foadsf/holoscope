@@ -24,6 +24,7 @@ add_library(holoscope_static STATIC
 src/measure.cpp
   src/dng.cpp
   src/raw_merge.cpp
+  src/raw_sr.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)

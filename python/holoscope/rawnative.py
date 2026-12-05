@@ -78,6 +78,11 @@ def lib() -> C.CDLL:
         "hsp_burst_merge": (i, [vp, i, vp, i, i, C.POINTER(NoiseC), i, vp, vp]),
         "hsp_burst_merged": (i, [vp, i, vp]),
         "hsp_burst_merged_dng": (i, [vp, i, C.c_char_p, C.POINTER(DngMetaC), d, d]),
+        "hsp_burst_sr": (i, [vp, vp, i, i, i, C.POINTER(NoiseC), vp, vp]),
+        "hsp_burst_sr_progress": (i, [vp]),
+        "hsp_burst_sr_params": (i, [vp, vp, i]),
+        "hsp_burst_sr_get": (i, [vp, vp, vp]),
+        "hsp_burst_sr_png": (i, [vp, C.c_char_p, C.c_char_p, vp, vp, d, C.c_char_p, vp]),
     }
     for name, (res, args) in sigs.items():
         fn = getattr(L, name)
@@ -150,6 +155,45 @@ class Burst:
         return out, {"mean_weight": st[0], "rejected_fraction": st[1], "clipped_out": int(st[2]),
                      "default_noise": bool(st[3]), "tiles": (int(st[4]), int(st[5])), "ms": st[6],
                      "offsets_raw": offs.reshape(-1, 2).tolist()}
+
+    def super_res(self, idx: list[int], ref_pos: int, cfa: int, nm: NoiseModel | None,
+                  params: list[float] | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+        """Classical 2x multi-frame super-resolution (core raw_sr.hpp): (result, reference's own 2x upscale, stats);
+        both images are (2h, 2w, 3) linear RGB, DN above black in the reference's exposure. params: the first values
+        of hsp_burst_sr_params (None: the defaults the app uses)."""
+        pv = np.asarray(params or [], dtype=np.float64)
+        if lib().hsp_burst_sr_params(self.h_, _p(pv) if pv.size else None, int(pv.size)) != 0:
+            raise RuntimeError("hsp_burst_sr_params")
+        ia = np.asarray(idx, dtype=np.int32)
+        st = np.zeros(16)
+        fr = np.zeros(10 * len(idx))
+        nc = None if nm is None else C.byref(NoiseC(nm.shot_per_iso, nm.read_per_iso2, nm.read_floor))
+        r = lib().hsp_burst_sr(self.h_, _p(ia), len(idx), ref_pos, cfa, nc, _p(st), _p(fr))
+        if r != 0:
+            raise RuntimeError(f"hsp_burst_sr {r}")
+        ow, oh = int(st[4]), int(st[5])
+        sr = np.zeros((oh, ow, 3), dtype=np.float32)
+        base = np.zeros((oh, ow, 3), dtype=np.float32)
+        lib().hsp_burst_sr_get(self.h_, _p(sr), _p(base))
+        models = ("identity", "affine", "translation", "global")
+        frames = [{"A": f[:6].tolist(), "model": models[int(f[6])], "tiles_used": int(f[7]), "resid_rms_px": f[8],
+                   "mean_weight": f[9]} for f in fr.reshape(-1, 10)]
+        return sr, base, {"verdict": "gain" if st[0] > 0 else "no_gain", "gain_fraction": st[1],
+                          "points": int(st[2]), "hole_fraction": st[3], "sigma_px": (st[11], st[12]),
+                          "ms": {"grey": st[6], "register": st[7], "weights": st[8], "gather": st[9],
+                                 "total": st[10]},
+                          "frames": frames}
+
+    def super_res_png(self, sr_path: str | None, base_path: str | None, wb: tuple[float, float, float],
+                      ccm: tuple[float, ...], ppm: float = 0, text: str | None = None) -> float:
+        """Writes the last super_res result and its comparison as 8-bit sRGB PNGs; returns the render gain."""
+        w3, c9, g = np.asarray(wb, dtype=np.float64), np.asarray(ccm, dtype=np.float64), np.zeros(1)
+        r = lib().hsp_burst_sr_png(self.h_, None if sr_path is None else sr_path.encode(),
+                                   None if base_path is None else base_path.encode(), _p(w3), _p(c9), ppm,
+                                   None if text is None else text.encode(), _p(g))
+        if r != 0:
+            raise RuntimeError(f"hsp_burst_sr_png {r}")
+        return float(g[0])
 
 
 def fit_ptc(mean: np.ndarray, var: np.ndarray, bins: int) -> dict:

@@ -35,8 +35,10 @@ import java.util.concurrent.Executors;
 import io.github.foadsf.holoscope.R;
 
 /**
- * The captures of this app (photo_*.png / .jpg in its files folder), newest first, as a grid of thumbnails; a tap
- * opens one full screen with pinch zoom. Read-only: nothing is deleted or shared from here.
+ * The captures of this app (photo_*.png / .jpg and super-res results sr_*.png in its files folder), newest first, as a
+ * grid of thumbnails; a tap opens one full screen with pinch zoom. A super-res result opens with a switch to its
+ * comparison, the same view from one frame upscaled 2x (sr_*_single.png), at the same zoom and position. Read-only:
+ * nothing is deleted or shared from here.
  */
 public final class GalleryActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -60,9 +62,22 @@ public final class GalleryActivity extends Activity {
         for (File f : all) {
             String n = f.getName();
             if (n.startsWith("photo_") && (n.endsWith(".png") || n.endsWith(".jpg"))) out.add(f);
+            else if (isSuperRes(n)) out.add(f);
         }
         Collections.sort(out, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return out;
+    }
+
+    /** A super-res result (not its single-frame comparison, nor a file still being written). */
+    static boolean isSuperRes(String name) {
+        return name.startsWith("sr_") && name.endsWith(".png") && !name.endsWith("_single.png");
+    }
+
+    /** The single-frame comparison of a super-res result, or null if it has none. */
+    static File comparison(File f) {
+        if (!isSuperRes(f.getName())) return null;
+        File c = new File(f.getParentFile(), f.getName().replace(".png", "_single.png"));
+        return c.isFile() ? c : null;
     }
 
     /**
@@ -191,6 +206,43 @@ public final class GalleryActivity extends Activity {
         viewer = box;
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
         int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+        File other = comparison(f);
+        if (other != null) {
+            name.setText(getString(R.string.gallery_superres) + "  ·  " + name.getText());
+            TextView swap = new TextView(this);
+            Style.text(swap, Style.TEXT_LABEL_SP, Style.TEXT);
+            swap.setBackground(Style.pressable(this, Style.SURFACE, Style.CORNER_DP));
+            swap.setPadding(2 * p, p, 2 * p, p);
+            swap.setMinHeight(Style.dp(this, Style.TOUCH_DP));
+            swap.setGravity(Gravity.CENTER);
+            swap.setText(R.string.gallery_show_single);
+            swap.setContentDescription(getString(R.string.gallery_show_single_desc));
+            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            slp.topMargin = Style.dp(this, 16);
+            slp.rightMargin = Style.dp(this, 16);
+            box.addView(swap, slp);
+            final Bitmap[] pics = new Bitmap[2];
+            final boolean[] single = {false};
+            swap.setOnClickListener(v -> {
+                if (pics[0] == null || pics[1] == null) return;
+                single[0] = !single[0];
+                iv.swapBitmap(pics[single[0] ? 1 : 0]);
+                swap.setText(single[0] ? R.string.gallery_show_superres : R.string.gallery_show_single);
+                swap.setContentDescription(getString(single[0] ? R.string.gallery_show_superres_desc
+                        : R.string.gallery_show_single_desc));
+                name.setText(getString(single[0] ? R.string.gallery_single : R.string.gallery_superres) + "  ·  "
+                        + f.getName());
+            });
+            io.execute(() -> {
+                Bitmap a = thumbnail(this, f, px), c = thumbnail(this, other, px);
+                ui.post(() -> {
+                    pics[0] = a;
+                    pics[1] = c;
+                    iv.setImageBitmap(a);
+                });
+            });
+            return;
+        }
         io.execute(() -> {
             Bitmap bm = thumbnail(this, f, px);
             ui.post(() -> iv.setImageBitmap(bm));
@@ -280,6 +332,12 @@ public final class GalleryActivity extends Activity {
         public void setImageBitmap(Bitmap bm) {
             super.setImageBitmap(bm);
             fit();
+        }
+
+        /** Shows another picture of the same size at the current zoom and position. */
+        void swapBitmap(Bitmap bm) {
+            super.setImageBitmap(bm);
+            setImageMatrix(m);
         }
 
         @Override
