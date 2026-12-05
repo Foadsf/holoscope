@@ -16,7 +16,7 @@
     <string name="mode_stack_hint">Focus stacking is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_superres_hint">Super-resolution is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
-    <string name="mode_measure_hint">Measuring is not built yet: calibrated lengths come with the scale work. Nothing is measured in this mode.</string>
+    <string name="mode_measure_hint">This build has no measurement engine, so nothing is measured in this mode.</string>
     <string name="mode_surface_hint">Surface height and roughness are not built yet. Nothing is captured in this mode.</string>
     <string name="not_yet">Not yet</string>
     <string name="not_yet_desc">%1$s mode, not yet available</string>
@@ -94,4 +94,5 @@
     <string name="cal_check">Check</string>
     <string name="cal_save">Save</string>
     <string name="cal_cancel">Cancel</string>
+    <string name="measure_how_to">How to calibrate: set the focus by hand, then tap Calibrate scale.</string>
 </resources>

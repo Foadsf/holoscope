@@ -178,6 +178,8 @@ public final class MicroscopeScreen extends FrameLayout {
         rotate.setOnClickListener(v -> l.onCycleOrientation());
         setOrientationPin(OrientationFollower.AUTO);
         addView(rotate, rotateParams());
+        // the Measure readout keeps clear of the top readouts, the status line and the pin (G-UX-19)
+        for (View v : new View[]{umPerPx, shake, focusDist, expIso, status, rotate}) measure.avoid(v);
 
         // ---- "not yet" card for modes that are not built
         notYet = new LinearLayout(c);
@@ -340,6 +342,7 @@ public final class MicroscopeScreen extends FrameLayout {
      */
     public void setCornerIndicator(View v, int sizeDp) {
         corner = v;
+        measure.avoid(v);
         cornerDp = sizeDp;
         addView(v, indexOfChild(top), cornerParams());
         v.addOnLayoutChangeListener((w, a, b, cc, d, e, f, g, h) -> post(this::anchorBlocks));

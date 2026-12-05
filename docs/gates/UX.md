@@ -308,6 +308,32 @@ Screen parts: these need no ruler and no focus, so any bench serves. Every point
 
 Negative control: the build of main eb84451, which has no panel. Entry must fail on it.
 
+**G-UX-19, Measure measures in pixels until the scale is calibrated.** Added 2026-12-05 before its first run. Background: the measure engine exists (#28, #36), and G-SCALE-0 lets it give a length only on a CALIBRATED scale. Otherwise the readout showed only the refusal, which reads as if Measure does nothing. A pixel count needs no scale. The "not yet" card is kept for modes whose feature does not exist.
+
+Setup:
+
+- The phone is on its stand, with the pin on Auto and the bench rotation settings (`accelerometer_rotation` 1, `user_rotation` 0), read before and after. Portrait only.
+- The capture never changes the phone's calibration. The app is force-stopped and started; it starts with autofocus, as every start does. After 8 s the capture taps the Measure tab and dumps 3 s later (`m1`, with a screenshot).
+- It then drags the end point handle (content description "Measure end point") by (+150, +250) view px with `input swipe` over 800 ms, and dumps 2 s later (`m2`).
+- The readout is the node whose content description starts with "Length". Its text is split into lines.
+- If the readout in `m1` shows a length (a number followed by µm or mm), the scale was calibrated at that focus, and the run is reported as not measured.
+- Judged by `python -m holoscope.gates.ux <run> --g19`.
+
+Parts, all must pass:
+
+- **No "not built" card.** In `m1`, the Measure tab's content description does not contain "not yet available", and no node's text contains "not built" or starts with "Measure · Not yet" (the card's title), ignoring case. The tabs of modes that are not built keep their "not yet available".
+- **Pixels.** In `m1` and `m2`, the readout's first line is a whole number followed by " px", and no line of the readout has a length in µm or mm.
+- **Pixels follow the handles.** The view distance between the two handles' centres (from their bounds) is d1 in `m1` and d2 in `m2`; the readouts give p1 and p2. (p2 / p1) / (d2 / d1) must be within 3 % of 1. The buffer is drawn at one scale on both axes, so pixel counts are proportional to view distances. If d2 / d1 < 1.3, the drag did not move the handle enough, and this part is reported as not measured.
+- **Reason and how-to.** In `m1`, the readout's second line is the engine's reason and starts with "no scale", "no measurement" or "measurement library". Its last line starts with "How to calibrate" and names "Calibrate scale". In `m1`, a control labelled "Calibrate scale" (G-UX-18's entry) is on screen, so the line points at something that is there.
+- **Labels.** `m1` and `m2` pass G-UX-1, -3 and -7.
+- **Clear of other text** (added 2026-12-05 after run 1, before this part's first run; the parts above are unchanged). Run 1 passed every part above, while its screenshots show the exposure readout over the pixel count and the level over the readout's end.
+  - In `m1` and `m2`, the readout's bounds must not intersect the bounds of any other node that shows text or has a content description. Nodes whose bounds contain the whole readout (the screen's layers) are exempt.
+  - The level draws no node in the dump, so the judge cannot see it. Each run's README says, from the screenshots, whether the readout is clear of it.
+
+Negative control, which must fail the Pixels part: main a903209's build, where the readout shows only the reason.
+
+Not covered: landscape and the pins; a calibrated scale (G-UX-14 covers the length then); how far the pixel count is from the photo's pixels (it counts preview buffer pixels, not photo pixels).
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

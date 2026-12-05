@@ -1,0 +1,71 @@
+{
+ "verdicts": {
+  "G-UX-19-no_card": "PASS",
+  "G-UX-19-pixels": "PASS",
+  "G-UX-19-follows": "PASS",
+  "G-UX-19-reason": "PASS",
+  "G-UX-19-labels": "PASS",
+  "G-UX-19-clear": "PASS"
+ },
+ "readout1": [
+  "288 px",
+  "no measurement: focus 3.32 D is outside the calibrated 8.50–8.50 D",
+  "How to calibrate: set the focus by hand, then tap Calibrate scale."
+ ],
+ "readout2": [
+  "489 px",
+  "no measurement: focus 3.32 D is outside the calibrated 8.50–8.50 D",
+  "How to calibrate: set the focus by hand, then tap Calibrate scale."
+ ],
+ "no_card": {
+  "measure_tab": [
+   "Measure mode"
+  ],
+  "not_built_texts": [],
+  "status": "PASS"
+ },
+ "pixels": {
+  "p1": 288,
+  "p2": 489,
+  "lengths": [],
+  "status": "PASS"
+ },
+ "follows": {
+  "d1": 384.0,
+  "d2": 651.5028779675497,
+  "p1": 288,
+  "p2": 489,
+  "status": "PASS",
+  "drag_ratio": 1.697,
+  "px_ratio": 1.698,
+  "q": 1.0008
+ },
+ "reason": {
+  "reason": "no measurement: focus 3.32 D is outside the calibrated 8.50–8.50 D",
+  "how_to": "How to calibrate: set the focus by hand, then tap Calibrate scale.",
+  "entry_on_screen": true,
+  "status": "PASS"
+ },
+ "labels": {
+  "m1": {
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "ok": true
+  },
+  "m2": {
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "ok": true
+  },
+  "status": "PASS"
+ },
+ "clear": {
+  "m1": [],
+  "m2": [],
+  "status": "PASS"
+ }
+}
