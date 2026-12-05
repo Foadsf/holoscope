@@ -1,0 +1,4 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action imu_burst --es run_id tburst1 
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action focus_stack --es run_id tstack1 

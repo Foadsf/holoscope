@@ -1,0 +1,8 @@
+--- topo hold 2026-12-05T02:44:34 rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+ref start 2026-12-05T02:44:40 temperature: 290
+ref end 2026-12-05T02:45:01 temperature: 290
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
