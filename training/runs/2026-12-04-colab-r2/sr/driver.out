@@ -1,0 +1,280 @@
++ git clone -q https://github.com/Foadsf/holoscope /content/hsnn/holoscope
++ git -C /content/hsnn/holoscope fetch -q origin a41d7f165e3634a6f3c42ca422f59c3e39e069e4
++ git -C /content/hsnn/holoscope checkout -q FETCH_HEAD
+/bin/sh: 1: nvidia-smi: not found
+no GPU
+8
+               total        used        free      shared  buff/cache   available
+Mem:              50           1          47           0           2          49
++ cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=OFF -DHOLOSCOPE_BUILD_TESTS=OFF
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (1.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /content/hsnn/holoscope/build/core
++ cmake --build build/core --parallel 4
+[  9%] Building CXX object CMakeFiles/holoscope_static.dir/src/crc32.cpp.o
+[ 18%] Building CXX object CMakeFiles/holoscope_static.dir/src/capture.cpp.o
+[ 27%] Building CXX object CMakeFiles/holoscope_static.dir/src/mcap_writer.cpp.o
+[ 36%] Building CXX object CMakeFiles/holoscope_static.dir/src/focus.cpp.o
+[ 45%] Building CXX object CMakeFiles/holoscope_static.dir/src/nn_model.cpp.o
+[ 54%] Building CXX object CMakeFiles/holoscope_static.dir/src/nn_cpu.cpp.o
+[ 63%] Building CXX object CMakeFiles/holoscope_static.dir/src/topo_dff.cpp.o
+[ 72%] Building CXX object CMakeFiles/holoscope_static.dir/src/image_io.cpp.o
+[ 81%] Linking CXX static library libholoscope_static.a
+[ 81%] Built target holoscope_static
+[ 90%] Building CXX object CMakeFiles/holoscope.dir/src/c_api.cpp.o
+[100%] Linking CXX shared library libholoscope.so
+[100%] Built target holoscope
++ /usr/bin/python3 training/train.py --task sr --out /content/hsnn/out/sr --run-url colab runtime hs-nn-train-r2-sr3 (Colab Pro+, NONE), driven by training/kaggle/run.py at a41d7f165e3634a6f3c42ca422f59c3e39e069e4 --steps 20000 --sweep 0:0,0.5:1,1:4 --name hs_sr_v2
+task sr name hs_sr_v2 device cpu x86_64 torch 2.14.1+cpu commit a41d7f165e3634a6f3c42ca422f59c3e39e069e4
+generated 6000 sr samples in 515 s with 8 workers; kinds dead_leaves 2111, card_lines 780, card_reticle 824, card_grating 814, paper 892, edge 579
+generated 600 sr samples in 53 s with 8 workers; kinds dead_leaves 207, card_lines 79, card_reticle 71, card_grating 89, paper 93, edge 61
+[hs_sr_v2_g0_h0] lambda_grad 0.0 lambda_harm 0.0 parameters 1971
+[hs_sr_v2_g0_h0] step 0 l1_dn 53.223 grad_dn 15.763 harm_dn 44.425 t 1s
+[hs_sr_v2_g0_h0] step 1000 l1_dn 13.228 grad_dn 21.387 harm_dn 1.027 t 145s
+[hs_sr_v2_g0_h0] step 2000 l1_dn 9.081 grad_dn 12.477 harm_dn 0.952 t 292s
+[hs_sr_v2_g0_h0] step 3000 l1_dn 13.370 grad_dn 19.189 harm_dn 1.399 t 440s
+[hs_sr_v2_g0_h0] step 4000 l1_dn 8.496 grad_dn 13.100 harm_dn 1.083 t 586s
+[hs_sr_v2_g0_h0] step 5000 l1_dn 9.752 grad_dn 13.539 harm_dn 1.401 t 733s
+[hs_sr_v2_g0_h0] step 6000 l1_dn 10.023 grad_dn 14.744 harm_dn 1.219 t 880s
+[hs_sr_v2_g0_h0] step 7000 l1_dn 10.193 grad_dn 17.454 harm_dn 1.357 t 1028s
+[hs_sr_v2_g0_h0] step 8000 l1_dn 10.572 grad_dn 17.599 harm_dn 1.420 t 1175s
+[hs_sr_v2_g0_h0] step 9000 l1_dn 11.305 grad_dn 18.522 harm_dn 1.531 t 1323s
+[hs_sr_v2_g0_h0] step 10000 l1_dn 7.471 grad_dn 10.755 harm_dn 1.429 t 1471s
+[hs_sr_v2_g0_h0] step 11000 l1_dn 8.058 grad_dn 12.151 harm_dn 1.038 t 1620s
+[hs_sr_v2_g0_h0] step 12000 l1_dn 13.673 grad_dn 24.637 harm_dn 1.185 t 1768s
+[hs_sr_v2_g0_h0] step 13000 l1_dn 5.850 grad_dn 7.856 harm_dn 1.032 t 1917s
+[hs_sr_v2_g0_h0] step 14000 l1_dn 6.732 grad_dn 9.646 harm_dn 1.098 t 2065s
+[hs_sr_v2_g0_h0] step 15000 l1_dn 8.374 grad_dn 12.240 harm_dn 1.438 t 2213s
+[hs_sr_v2_g0_h0] step 16000 l1_dn 8.448 grad_dn 11.046 harm_dn 1.380 t 2362s
+[hs_sr_v2_g0_h0] step 17000 l1_dn 12.157 grad_dn 22.648 harm_dn 1.483 t 2512s
+[hs_sr_v2_g0_h0] step 18000 l1_dn 5.332 grad_dn 7.212 harm_dn 0.878 t 2661s
+[hs_sr_v2_g0_h0] step 19000 l1_dn 8.703 grad_dn 12.005 harm_dn 1.177 t 2810s
+[hs_sr_v2_g0_h0] step 19999 l1_dn 7.538 grad_dn 10.110 harm_dn 1.220 t 2959s
+[hs_sr_v2_g0_h0] hidden activation max (float units) [1.7125, 1.5861]
+{
+ "task": "sr",
+ "name": "hs_sr_v2_g0_h0",
+ "sha256": "6f9f8b997f9c5995cb6904abcd36e771622ee08d3f5a07337313336ac0e11e3b",
+ "val_samples": 600,
+ "int_backend": "native core",
+ "lambda_grad": 0.0,
+ "lambda_harm": 0.0,
+ "psnr_db_baseline": 40.05268633683522,
+ "psnr_db_float": 42.75198301633199,
+ "psnr_db_int": 42.62746722847193,
+ "harm_rate": 0.15666666666666668,
+ "per_kind": {
+  "dead_leaves": {
+   "samples": 207,
+   "psnr_db_baseline": 39.12864233560608,
+   "psnr_db_int": 39.167836882367546,
+   "harm_rate": 0.42028985507246375
+  },
+  "card_lines": {
+   "samples": 79,
+   "psnr_db_baseline": 34.94955676115012,
+   "psnr_db_int": 41.38600710209017,
+   "harm_rate": 0.0
+  },
+  "card_reticle": {
+   "samples": 71,
+   "psnr_db_baseline": 36.3941334200577,
+   "psnr_db_int": 40.327965476515935,
+   "harm_rate": 0.014084507042253521
+  },
+  "card_grating": {
+   "samples": 89,
+   "psnr_db_baseline": 40.864555198155095,
+   "psnr_db_int": 43.305151037250624,
+   "harm_rate": 0.0449438202247191
+  },
+  "paper": {
+   "samples": 93,
+   "psnr_db_baseline": 45.34244631695491,
+   "psnr_db_int": 48.128605766874074,
+   "harm_rate": 0.021505376344086023
+  },
+  "edge": {
+   "samples": 61,
+   "psnr_db_baseline": 44.806417402673944,
+   "psnr_db_int": 49.27605268689715,
+   "harm_rate": 0.0
+  }
+ },
+ "max_abs_float_minus_int_dn": 13.292724609375,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic held-out validation (simraw twin); not a phone measurement"
+}
+wrote hs_sr_v2_g0_h0
+[hs_sr_v2_g0.5_h1] lambda_grad 0.5 lambda_harm 1.0 parameters 1971
+[hs_sr_v2_g0.5_h1] step 0 l1_dn 53.223 grad_dn 15.763 harm_dn 44.425 t 0s
+[hs_sr_v2_g0.5_h1] step 1000 l1_dn 13.216 grad_dn 21.246 harm_dn 0.439 t 133s
+[hs_sr_v2_g0.5_h1] step 2000 l1_dn 9.613 grad_dn 12.834 harm_dn 0.495 t 267s
+[hs_sr_v2_g0.5_h1] step 3000 l1_dn 13.714 grad_dn 19.322 harm_dn 0.786 t 401s
+[hs_sr_v2_g0.5_h1] step 4000 l1_dn 8.927 grad_dn 13.359 harm_dn 0.595 t 535s
+[hs_sr_v2_g0.5_h1] step 5000 l1_dn 10.119 grad_dn 13.614 harm_dn 0.858 t 669s
+[hs_sr_v2_g0.5_h1] step 6000 l1_dn 10.418 grad_dn 15.068 harm_dn 0.802 t 803s
+[hs_sr_v2_g0.5_h1] step 7000 l1_dn 10.320 grad_dn 17.249 harm_dn 0.929 t 937s
+[hs_sr_v2_g0.5_h1] step 8000 l1_dn 10.771 grad_dn 17.354 harm_dn 0.920 t 1070s
+[hs_sr_v2_g0.5_h1] step 9000 l1_dn 11.337 grad_dn 18.207 harm_dn 0.925 t 1204s
+[hs_sr_v2_g0.5_h1] step 10000 l1_dn 7.563 grad_dn 10.405 harm_dn 0.902 t 1339s
+[hs_sr_v2_g0.5_h1] step 11000 l1_dn 8.432 grad_dn 12.253 harm_dn 0.695 t 1472s
+[hs_sr_v2_g0.5_h1] step 12000 l1_dn 13.649 grad_dn 24.282 harm_dn 0.780 t 1607s
+[hs_sr_v2_g0.5_h1] step 13000 l1_dn 5.843 grad_dn 7.456 harm_dn 0.716 t 1740s
+[hs_sr_v2_g0.5_h1] step 14000 l1_dn 6.888 grad_dn 9.428 harm_dn 0.713 t 1874s
+[hs_sr_v2_g0.5_h1] step 15000 l1_dn 8.439 grad_dn 11.957 harm_dn 0.838 t 2007s
+[hs_sr_v2_g0.5_h1] step 16000 l1_dn 8.473 grad_dn 10.657 harm_dn 0.848 t 2140s
+[hs_sr_v2_g0.5_h1] step 17000 l1_dn 12.316 grad_dn 22.325 harm_dn 0.951 t 2274s
+[hs_sr_v2_g0.5_h1] step 18000 l1_dn 5.424 grad_dn 7.172 harm_dn 0.597 t 2408s
+[hs_sr_v2_g0.5_h1] step 19000 l1_dn 8.760 grad_dn 11.539 harm_dn 0.763 t 2542s
+[hs_sr_v2_g0.5_h1] step 19999 l1_dn 7.653 grad_dn 9.808 harm_dn 0.797 t 2676s
+[hs_sr_v2_g0.5_h1] hidden activation max (float units) [1.3745, 0.8018]
+{
+ "task": "sr",
+ "name": "hs_sr_v2_g0.5_h1",
+ "sha256": "e59aa0dffafdfa4e81e6997174d5a11819707d44de2e19e4c49d74a5d7bf2428",
+ "val_samples": 600,
+ "int_backend": "native core",
+ "lambda_grad": 0.5,
+ "lambda_harm": 1.0,
+ "psnr_db_baseline": 40.05268633683522,
+ "psnr_db_float": 42.70288919289907,
+ "psnr_db_int": 42.646482080770284,
+ "harm_rate": 0.11666666666666667,
+ "per_kind": {
+  "dead_leaves": {
+   "samples": 207,
+   "psnr_db_baseline": 39.12864233560608,
+   "psnr_db_int": 39.26749213447725,
+   "harm_rate": 0.30917874396135264
+  },
+  "card_lines": {
+   "samples": 79,
+   "psnr_db_baseline": 34.94955676115012,
+   "psnr_db_int": 41.637942550863976,
+   "harm_rate": 0.0
+  },
+  "card_reticle": {
+   "samples": 71,
+   "psnr_db_baseline": 36.3941334200577,
+   "psnr_db_int": 40.12969003645987,
+   "harm_rate": 0.014084507042253521
+  },
+  "card_grating": {
+   "samples": 89,
+   "psnr_db_baseline": 40.864555198155095,
+   "psnr_db_int": 43.20499907989499,
+   "harm_rate": 0.033707865168539325
+  },
+  "paper": {
+   "samples": 93,
+   "psnr_db_baseline": 45.34244631695491,
+   "psnr_db_int": 48.0153759282014,
+   "harm_rate": 0.021505376344086023
+  },
+  "edge": {
+   "samples": 61,
+   "psnr_db_baseline": 44.806417402673944,
+   "psnr_db_int": 49.34816464073913,
+   "harm_rate": 0.0
+  }
+ },
+ "max_abs_float_minus_int_dn": 16.90252685546875,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic held-out validation (simraw twin); not a phone measurement"
+}
+wrote hs_sr_v2_g0.5_h1
+[hs_sr_v2_g1_h4] lambda_grad 1.0 lambda_harm 4.0 parameters 1971
+[hs_sr_v2_g1_h4] step 0 l1_dn 53.223 grad_dn 15.763 harm_dn 44.425 t 0s
+[hs_sr_v2_g1_h4] step 1000 l1_dn 13.467 grad_dn 21.510 harm_dn 0.348 t 133s
+[hs_sr_v2_g1_h4] step 2000 l1_dn 10.146 grad_dn 13.352 harm_dn 0.227 t 266s
+[hs_sr_v2_g1_h4] step 3000 l1_dn 14.060 grad_dn 19.842 harm_dn 0.346 t 401s
+[hs_sr_v2_g1_h4] step 4000 l1_dn 9.336 grad_dn 14.155 harm_dn 0.211 t 538s
+[hs_sr_v2_g1_h4] step 5000 l1_dn 10.567 grad_dn 14.419 harm_dn 0.334 t 674s
+[hs_sr_v2_g1_h4] step 6000 l1_dn 10.953 grad_dn 15.958 harm_dn 0.243 t 811s
+[hs_sr_v2_g1_h4] step 7000 l1_dn 10.955 grad_dn 18.259 harm_dn 0.351 t 947s
+[hs_sr_v2_g1_h4] step 8000 l1_dn 11.167 grad_dn 18.054 harm_dn 0.384 t 1083s
+[hs_sr_v2_g1_h4] step 9000 l1_dn 12.021 grad_dn 19.331 harm_dn 0.355 t 1219s
+[hs_sr_v2_g1_h4] step 10000 l1_dn 8.039 grad_dn 11.183 harm_dn 0.449 t 1355s
+[hs_sr_v2_g1_h4] step 11000 l1_dn 9.259 grad_dn 13.012 harm_dn 0.339 t 1492s
+[hs_sr_v2_g1_h4] step 12000 l1_dn 14.337 grad_dn 25.295 harm_dn 0.291 t 1628s
+[hs_sr_v2_g1_h4] step 13000 l1_dn 6.376 grad_dn 8.279 harm_dn 0.344 t 1764s
+[hs_sr_v2_g1_h4] step 14000 l1_dn 7.390 grad_dn 10.087 harm_dn 0.369 t 1899s
+[hs_sr_v2_g1_h4] step 15000 l1_dn 8.814 grad_dn 12.510 harm_dn 0.395 t 2035s
+[hs_sr_v2_g1_h4] step 16000 l1_dn 9.006 grad_dn 11.287 harm_dn 0.452 t 2170s
+[hs_sr_v2_g1_h4] step 17000 l1_dn 12.957 grad_dn 23.160 harm_dn 0.505 t 2306s
+[hs_sr_v2_g1_h4] step 18000 l1_dn 5.890 grad_dn 7.880 harm_dn 0.276 t 2442s
+[hs_sr_v2_g1_h4] step 19000 l1_dn 9.380 grad_dn 12.415 harm_dn 0.381 t 2578s
+[hs_sr_v2_g1_h4] step 19999 l1_dn 8.182 grad_dn 10.502 harm_dn 0.407 t 2714s
+[hs_sr_v2_g1_h4] hidden activation max (float units) [1.423, 0.5037]
+{
+ "task": "sr",
+ "name": "hs_sr_v2_g1_h4",
+ "sha256": "810e388bce1c54d686cefb83bf28c5492fb574627b8cf0bdfaa88ff484f123d7",
+ "val_samples": 600,
+ "int_backend": "native core",
+ "lambda_grad": 1.0,
+ "lambda_harm": 4.0,
+ "psnr_db_baseline": 40.05268633683522,
+ "psnr_db_float": 41.89106290340423,
+ "psnr_db_int": 41.55470806557581,
+ "harm_rate": 0.2,
+ "per_kind": {
+  "dead_leaves": {
+   "samples": 207,
+   "psnr_db_baseline": 39.12864233560608,
+   "psnr_db_int": 39.2035973841723,
+   "harm_rate": 0.40096618357487923
+  },
+  "card_lines": {
+   "samples": 79,
+   "psnr_db_baseline": 34.94955676115012,
+   "psnr_db_int": 40.66764830674033,
+   "harm_rate": 0.0
+  },
+  "card_reticle": {
+   "samples": 71,
+   "psnr_db_baseline": 36.3941334200577,
+   "psnr_db_int": 39.38772831382079,
+   "harm_rate": 0.014084507042253521
+  },
+  "card_grating": {
+   "samples": 89,
+   "psnr_db_baseline": 40.864555198155095,
+   "psnr_db_int": 41.58508730172809,
+   "harm_rate": 0.14606741573033707
+  },
+  "paper": {
+   "samples": 93,
+   "psnr_db_baseline": 45.34244631695491,
+   "psnr_db_int": 45.834579288735064,
+   "harm_rate": 0.17204301075268819
+  },
+  "edge": {
+   "samples": 61,
+   "psnr_db_baseline": 44.806417402673944,
+   "psnr_db_int": 46.63473132134257,
+   "harm_rate": 0.11475409836065574
+  }
+ },
+ "max_abs_float_minus_int_dn": 18.0423583984375,
+ "macs_per_pixel": 1944,
+ "radius": 3,
+ "parameters": 1971,
+ "label": "synthetic held-out validation (simraw twin); not a phone measurement"
+}
+wrote hs_sr_v2_g1_h4
+selection {"rule": "every kind: int PSNR >= baseline PSNR and harm rate <= 0.10; then max overall int PSNR", "qualified": [], "selected": null}

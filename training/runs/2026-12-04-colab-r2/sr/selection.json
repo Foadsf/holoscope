@@ -1,0 +1,5 @@
+{
+ "rule": "every kind: int PSNR >= baseline PSNR and harm rate <= 0.10; then max overall int PSNR",
+ "qualified": [],
+ "selected": null
+}
