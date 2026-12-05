@@ -146,6 +146,12 @@ final class CameraController {
 
     private FocusSearchCallback searchCb;
     private float[] searchSteps;
+    /** Focus search: the contrast of each tile of a TILES x TILES grid over the whole frame, per step (auto-range). */
+    static final int TILES = 4;
+    private volatile boolean searching;
+    private volatile double[] lastTileScores;
+    private double[][] searchTiles;
+    private volatile double[][] lastSearchTiles;
     private double[] searchScores;
     private int searchIdx, searchSamples;
     private long searchStepT0;
@@ -268,6 +274,11 @@ final class CameraController {
 
     TotalCaptureResult lastResult() {
         return lastResult;
+    }
+
+    /** The last focus search's tile contrasts, [step][tile] (TILES x TILES, row-major); null before one. */
+    double[][] lastSearchTiles() {
+        return lastSearchTiles;
     }
 
     double lastFocusScore() {
@@ -518,6 +529,7 @@ final class CameraController {
         gen++;  // callbacks of this open are stale from here; the listener's next open() starts afresh
         closeDevice();
         searchCb = null;
+        searching = false;
         failPhoto("camera lost: " + why);
         listener.onLost(why);
     }
@@ -1231,6 +1243,7 @@ final class CameraController {
         final byte[] copy;
         final long ts;
         double fs = Double.NaN, mean = Double.NaN, clip = Double.NaN;
+        double[] tiles = null;
         synchronized (analysisLock) {
             Image img;
             try {
@@ -1259,6 +1272,13 @@ final class CameraController {
                     if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
                     int[] fr = focusBox(w, h);
                 fs = Native.focusScore(buf, w, h, stride, fr[0], fr[1], fr[2], fr[3]);
+                    if (searching) {
+                        tiles = new double[TILES * TILES];
+                        for (int ty = 0; ty < TILES; ty++)
+                            for (int tx = 0; tx < TILES; tx++)
+                                tiles[ty * TILES + tx] = Native.focusScore(buf, w, h, stride, tx * w / TILES,
+                                        ty * h / TILES, (tx + 1) * w / TILES, (ty + 1) * h / TILES);
+                    }
                     double[] st = Native.lumaStats(buf, w, h, stride);
                     mean = st[0];
                     clip = st[1];
@@ -1270,6 +1290,7 @@ final class CameraController {
             }
         }
         final double fs0 = fs, mean0 = mean, clip0 = clip;
+        final double[] tiles0 = tiles;
         handler.post(() -> {
             if (copy != null) {
                 pendingY.put(ts, copy);
@@ -1277,6 +1298,7 @@ final class CameraController {
                 return;
             }
             lastFocusScore = fs0;
+            if (tiles0 != null) lastTileScores = tiles0;
             lastMeanLuma = mean0;
             lastClipped = clip0;
             analysisFrames++;
@@ -1293,6 +1315,9 @@ final class CameraController {
             }
             searchSteps = FocusSearch.steps(lo, hi, n);
             searchScores = new double[searchSteps.length];
+            searchTiles = new double[searchSteps.length][TILES * TILES];
+            lastTileScores = null;
+            searching = true;
             searchIdx = 0;
             searchSamples = 0;
             searchCb = cb;
@@ -1314,8 +1339,11 @@ final class CameraController {
         if (!settled && age < 400) return;
         if (age < 70) return;  // at least two frames after the request
         searchScores[searchIdx] += lastFocusScore;
+        double[] lt = lastTileScores;
+        for (int t = 0; t < TILES * TILES; t++) searchTiles[searchIdx][t] += lt == null ? Double.NaN : lt[t];
         if (++searchSamples < 2) return;
         searchScores[searchIdx] /= searchSamples;
+        for (int t = 0; t < TILES * TILES; t++) searchTiles[searchIdx][t] /= searchSamples;
         searchSamples = 0;
         if (++searchIdx < searchSteps.length) {
             controls.focusDiopters = searchSteps[searchIdx];
@@ -1326,6 +1354,8 @@ final class CameraController {
         double peak = FocusSearch.peak(searchSteps, searchScores);
         FocusSearchCallback cb = searchCb;
         searchCb = null;
+        searching = false;
+        lastSearchTiles = searchTiles;
         if (!Double.isNaN(peak)) controls.focusDiopters = (float) peak;
         applyControlsNow();
         cb.onDone(peak, searchSteps, searchScores);
@@ -1978,6 +2008,7 @@ final class CameraController {
                 previewSurface = null;
             }
             searchCb = null;
+            searching = false;
             failPhoto("closed");
         });
     }
