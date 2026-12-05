@@ -1629,6 +1629,7 @@ G19_REASONS = ("no scale", "no measurement", "measurement library")
 _PX = re.compile(r"([0-9]+) px")
 G19_HANDLES = ("Measure start point", "Measure end point")
 G19_ENTRY = "Calibrate scale"  # G-UX-18's entry control, which the how-to line names
+G19_PARTS = ("no_card", "pixels", "follows", "reason", "labels", "clear")
 
 
 def _g19_handle_gap(nodes: list[Node]) -> float | None:
@@ -1664,14 +1665,14 @@ def judge_g19(run: Path, tol: float = G19_TOL, min_drag_ratio: float = G19_MIN_D
     d1, d2 = load("m1"), load("m2")
     res: dict[str, Any] = {}
     if d1 is None:
-        v = {f"G-UX-19-{k}": "FAIL" for k in ("no_card", "pixels", "follows", "reason", "labels")}
+        v = {f"G-UX-19-{k}": "FAIL" for k in G19_PARTS}
         return {"verdicts": v, "error": "m1.xml not captured"}
     n1 = d1[0]
     r1 = readout(n1)
     r2 = readout(d2[0]) if d2 else None
     res["readout1"], res["readout2"] = r1, r2
     if r1 and any(_LENGTH.search(x) for x in r1):
-        v = {f"G-UX-19-{k}": "NOT MEASURED" for k in ("no_card", "pixels", "follows", "reason", "labels")}
+        v = {f"G-UX-19-{k}": "NOT MEASURED" for k in G19_PARTS}
         return {"verdicts": v, **res, "error": "the readout shows a length: the scale is calibrated at this focus"}
     tab = [n.desc for n in n1 if n.desc.startswith("Measure mode")]
     built = [n.text for n in n1 if "not built" in n.text.lower() or n.text.lower().startswith("measure · not yet")]
@@ -1714,9 +1715,37 @@ def judge_g19(run: Path, tol: float = G19_TOL, min_drag_ratio: float = G19_MIN_D
                      "contrast_measured": js["contrast_measured"], "ok": ok}
         lab_ok = lab_ok and ok
     res["labels"] = {**labs, "status": "PASS" if lab_ok else "FAIL"}
+    clear: dict[str, Any] = {}
+    clear_ok = d2 is not None
+    for key, d in (("m1", d1), ("m2", d2)):
+        if d is None:
+            continue
+        hits = g19_overlaps(d[0])
+        clear[key] = hits
+        clear_ok = clear_ok and hits is not None and not hits
+    res["clear"] = {**clear, "status": "PASS" if clear_ok else "FAIL"}
     v = {f"G-UX-19-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
-         for k in ("no_card", "pixels", "follows", "reason", "labels")}
+         for k in G19_PARTS}
     return {"verdicts": v, **res}
+
+
+def g19_overlaps(nodes: list[Node]) -> list[dict[str, Any]] | None:
+    """Nodes with text or a description whose bounds meet the Measure readout's, except those that contain all of it
+    (the screen's layers); None when there is no readout."""
+    ro = [n for n in nodes if n.desc.startswith("Length")]
+    if not ro:
+        return None
+    r = ro[0].bounds
+    out = []
+    for n in nodes:
+        b = n.bounds
+        if n is ro[0] or not (n.text.strip() or n.desc.strip()):
+            continue
+        if b[0] <= r[0] and b[1] <= r[1] and b[2] >= r[2] and b[3] >= r[3]:
+            continue
+        if b[0] < r[2] and r[0] < b[2] and b[1] < r[3] and r[1] < b[3]:
+            out.append({"node": (n.text or n.desc)[:60], "bounds": list(b)})
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -78,6 +78,15 @@ def test_how_to_without_its_control_fails(tmp_path: Path) -> None:
     assert r["verdicts"]["G-UX-19-reason"] == "FAIL"
 
 
+def test_readout_under_another_readout_fails_clear(tmp_path: Path) -> None:
+    exposure = node("", (30, 192, 582, 277), text="30.0 ms · ISO 250 · clip 1%", clickable=False)
+    m1 = measure(f"384 px\n{WHY}\n{HOW}", (600, 1000)).replace("</node></hierarchy>", exposure + "</node></hierarchy>")
+    r = judge_g19(run(tmp_path, m1, measure(f"826 px\n{WHY}\n{HOW}", (750, 1250))))
+    assert r["verdicts"]["G-UX-19-clear"] == "FAIL"
+    assert r["clear"]["m1"][0]["node"].startswith("30.0 ms")
+    assert r["clear"]["m2"] == []
+
+
 def test_calibrated_length_is_not_measured(tmp_path: Path) -> None:
     r = judge_g19(run(tmp_path, measure("27.000 mm", (600, 1000)), measure("58.060 mm", (750, 1250))))
     assert set(r["verdicts"].values()) == {"NOT MEASURED"}
