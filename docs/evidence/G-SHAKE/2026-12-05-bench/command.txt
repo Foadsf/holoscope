@@ -1,0 +1,9 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id scene1 --ei frames 10 --ez imu false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id slucky1 --ei frames 30 --es crop 1512,1072,1008,1764 --ei lucky 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff1 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff2 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff3 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff4 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff5 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id soff6 --ei frames 60 --es crop 1512,1072,1008,1764 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id srec1 --ei frames 100
