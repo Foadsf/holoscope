@@ -643,7 +643,16 @@ def main(argv: list[str] | None = None) -> int:
         g13_run(adb, a.out)
         return 0
     if a.g14:
-        g14_run(adb, a.out, a.light, a.focus_d)
+        try:
+            g14_run(adb, a.out, a.light, a.focus_d)
+        finally:
+            if a.focus_d is not None:  # the manual focus turned autofocus off: switch it back on
+                xml = dump(adb, a.out, "restore-af", tries=10)
+                if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+                    xml = dump(adb, a.out, "restore-af", tries=10)
+                    tap_desc(adb, xml, "Focus mode: manual")
+                    xml = dump(adb, a.out, "restore-af", tries=10)
+                    tap_desc(adb, xml, "Hide camera settings")
         return 0
     if a.g15:
         g15_run(adb, a.out)

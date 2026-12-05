@@ -1,0 +1,29 @@
+
+acquired
+  fix: 15008 B xml
+  fix: 28314 B xml
+  fix: 28312 B xml
+focus chip: ['Focus mode: auto. Tap to switch']
+  fix: 15008 B xml
+  fix: 14017 B xml
+live selected: [True] measure handles shown: False
+top by cpu:
+Tasks: 376 total,   3 running, 373 sleeping,   0 stopped,   0 zombie
+  Mem:  5506552K total,  3266408K used,  2240144K free,    30980K buffers
+ Swap:  2097148K total,        0K used,  2097148K free,  1364256K cached
+800%cpu 193%user   0%nice 103%sys 500%idle   3%iow   0%irq   0%sirq   0%host
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+23421 u0_a147      10 -10  15G 214M 102M S  117   3.9   7:56.67 io.github.foadsf.holoscope
+ 4442 system       -3  -8  12G  68M  43M R 41.3   1.2  13:26.21 surfaceflinger
+ 4389 cameraserver 20   0 206M  70M  42M S 34.4   1.2   8:17.07 android.hardware.camera.provider@2.5-service
+ 4407 system       RT   0  10G 6.3M 4.1M S 24.1   0.1   5:44.36 android.hardware.sensors@1.0-service
+24735 root         RT   0    0    0    0 S 17.2   0.0   0:07.05 [lib_4_worker]
+ 4517 cameraserver 20   0  11G  28M  24M S 13.7   0.5   2:38.30 cameraserver
+24977 shell        20   0  10G 4.4M 3.6M R 10.3   0.0   0:00.07 top -b -n 1 -s 9
+12094 root          0 -20    0    0    0 S 10.3   0.0   1:00.98 [kworker/u17:5]
+ 4703 system       18  -2  18G 545M 444M S 10.3  10.1   4:31.17 system_server
+ 5487 root          0 -20    0    0    0 S  6.8   0.0   1:28.38 [kworker/u17:4]
+ 4547 gps          19  -1  10G 5.1M 4.0M S  6.8   0.0   1:04.80 lhd /vendor/etc/sensor/lhd.conf
+after: accel=1 user_rotation=0
+released
+

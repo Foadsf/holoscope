@@ -1,0 +1,24 @@
+{
+ "verdicts": {
+  "G-UX-14-untouched": "PASS",
+  "G-UX-14-zoom": "PASS"
+ },
+ "untouched": {
+  "pass": true,
+  "readout": "27.722 mm",
+  "length_um": 27722.0,
+  "scale_unknown": false
+ },
+ "zoom": {
+  "z1": 1.0,
+  "z2": 3.2,
+  "L1_um": 27722.0,
+  "L2_um": 8765.0,
+  "readout1": "27.722 mm",
+  "readout2": "8.765 mm",
+  "status": "PASS",
+  "zoom_ratio": 3.2,
+  "length_ratio": 3.163,
+  "q": 0.988
+ }
+}
