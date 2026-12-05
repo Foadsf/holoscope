@@ -1,0 +1,51 @@
+{
+ "photos": 102,
+ "settle_s": 1.0,
+ "level": 40.0,
+ "name": "photo_20261205-114814.png",
+ "clear_cache": false,
+ "trials": [
+  {
+   "first_pixel_s": 2.68,
+   "polls": [
+    [
+     1.357,
+     0.0
+    ],
+    [
+     2.68,
+     156.6
+    ]
+   ],
+   "poll_interval_s": 1.323
+  },
+  {
+   "first_pixel_s": 2.6,
+   "polls": [
+    [
+     1.286,
+     0.0
+    ],
+    [
+     2.6,
+     156.6
+    ]
+   ],
+   "poll_interval_s": 1.314
+  },
+  {
+   "first_pixel_s": 2.614,
+   "polls": [
+    [
+     1.279,
+     0.0
+    ],
+    [
+     2.614,
+     156.6
+    ]
+   ],
+   "poll_interval_s": 1.335
+  }
+ ]
+}
