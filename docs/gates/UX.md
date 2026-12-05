@@ -270,8 +270,10 @@ Parts:
   - In every dump with the panel open, the panel's box overlaps no other visible node of the app, except its own children and the handles' line.
   - The box is the union of the title, the length control, the "Add drag"…"Cancel" controls and the status text.
   - The other nodes include the readouts, the level, the pin control and the scale bar.
+- **Steady image** (added 2026-12-05 after run 3, before its first run; the parts above are unchanged). In run 3 the image area gave way to the docked panel and moved again on every "Add drag" as the panel grew. The picture and both handles jumped while a person was placing the next drag.
+  - The image area's box is the bounds of the gesture layer ("Drag up or down to focus"). It must be the same as in the "panel" dump in every other dump with the panel open: hint-short, hint-long, and for both checks the start dump, the dump after each "Add drag", and the dump after "Check".
 
-Negative control: the Entry part, on #55's build (13d10a1), must fail. For "Clear of the screen", run 1's fix build (9324985) is the control and must fail.
+Negative control: the Entry part, on #55's build (13d10a1), must fail. For "Clear of the screen", run 1's fix build (9324985) is the control and must fail. For "Steady image", run 3's build (7c194e2) is the control and must fail.
 
 ## Not covered by these gates
 

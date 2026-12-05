@@ -1521,10 +1521,22 @@ def judge_g18(run: Path) -> dict[str, Any]:
         clear[k] = {"panel_box": box, "overlaps": hits}
     res["clear_of_screen"] = {"dumps": clear, "status": "PASS" if all(
         v and "overlaps" in v and not v["overlaps"] for v in clear.values()) else "FAIL"}
+    # Steady image (amended after run 3): the image area (the gesture layer's box) does not move while the panel is open
+    steady_keys = ["hint-short", "hint-long"] + [f"{c}{s}" for c in ("check-ok", "check-refused")
+                                                 for s in ("-start", "-drag35", "-drag40", "-drag45", "")]
+    ref = load("panel")
+    ref_box = next((n.bounds for n in ref[0] if n.desc == GESTURE_DESC), None) if ref else None
+    boxes: dict[str, Any] = {}
+    for k in steady_keys:
+        st = load(k)
+        boxes[k] = next((n.bounds for n in st[0] if n.desc == GESTURE_DESC), None) if st else None
+    moved = [k for k, b in boxes.items() if b != ref_box]
+    res["steady_image"] = {"panel": ref_box, "dumps": boxes, "moved": moved,
+                           "status": "PASS" if ref_box is not None and not moved else "FAIL"}
     res["reference"] = (info.get("reference") or {}).get("in_app")
     v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
          for k in ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels",
-                   "clear_of_screen")}
+                   "clear_of_screen", "steady_image")}
     return {"verdicts": v, **res}
 
 
