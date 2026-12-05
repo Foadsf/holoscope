@@ -399,3 +399,35 @@ def test_photo_files_are_readable(reports):
     else:
         assert ppm == pytest.approx(1e6 / um, abs=1)
     assert json.loads(text["holoscope"])["schema"] == "holoscope.image/1"
+
+
+def test_stitch_joins_a_crop_driven_grid(tmp_path):
+    """Stitch mode on the twin, driven by the crop: nine halved crops in a spiral, joined into stitch_RUN.png with the
+    report blocks of the app; armed, it only sets the next shutter press; by hand it refuses (the twin has no hand)."""
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import HoloscopeApp, stitch_spiral
+
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+
+    def run(run_id: str, **extras):
+        app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                    extras={"run_id": run_id, "action": "stitch", **extras}))
+        return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
+
+    assert stitch_spiral(3, 3)[0] == (0, 0) and len(set(stitch_spiral(3, 3))) == 9
+    armed = run("s0", arm="true", drive="crop")
+    assert armed["status"] == "ok" and armed["params"] == {"arm": True, "drive": "crop"} and not armed["files"]
+    rep = run("s1", drive="crop")
+    assert rep["status"] == "ok", rep["warnings"]
+    st = rep["stitch"]
+    assert len(st["tiles"]) == 9 and st["pairs_used"] == 20 and st["pairs_rejected"] == 0
+    tw, th = st["tile_width"], st["tile_height"]
+    assert st["width"] == pytest.approx(tw * (1 + 2 * 0.7), abs=4) and st["height"] == pytest.approx(th * 2.4, abs=4)
+    png = dev.vfs.host(f"{app.files_dir}/{rep['files']['png']}")
+    img, _, text = read_png(png)
+    meta = json.loads(text["holoscope"])
+    assert img.shape[:2] == (st["height"], st["width"])
+    assert meta["mode"] == "stitch" and meta["tiles"] == 9 and meta["um_per_px"] is None
+    assert {"capture_ms", "join_ms", "result_ms"} <= set(rep["timings_ms"])
+    assert run("s2")["status"] == "failed"

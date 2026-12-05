@@ -60,6 +60,11 @@ final class CameraController {
         volatile int iso = 100;
         volatile boolean torch;
         volatile float zoom = 1f;
+        /**
+         * Where the zoomed crop sits, from −1 to 1 of its free margin on each side (0: centred). Stitch mode's crop
+         * drive moves it to bring the view to each tile without anything moving on the bench.
+         */
+        volatile float panX, panY;
         volatile boolean ois;
         volatile int flickerHz = 50;   // 0: off; manual exposures ≥ one flicker period are rounded to a multiple
         volatile float evComp;         // AE compensation in EV (auto exposure only)
@@ -809,7 +814,7 @@ final class CameraController {
         if (ois != null && ois.length > 1)
             b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, c.ois
                     ? CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON : CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
-        Rect crop = cropRegion(c.zoom);
+        Rect crop = cropRegion(c.zoom, c.panX, c.panY);
         b.set(CaptureRequest.SCALER_CROP_REGION, crop);
         Integer maxAf = chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
         if (focusRegionSet && (c.afAuto || !manualFocus()) && crop != null && maxAf != null && maxAf > 0) {
@@ -1116,13 +1121,33 @@ final class CameraController {
     }
 
     Rect cropRegion(float zoom) {
+        return cropRegion(zoom, 0, 0);
+    }
+
+    /** The crop at this zoom, panned by (panX, panY) of its free margin each side (see Controls.panX). */
+    Rect cropRegion(float zoom, float panX, float panY) {
         Rect a = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         if (a == null) return null;
         float z = Math.max(1f, Math.min(maxZoom(), zoom));
         int w = Math.round(a.width() / z), h = Math.round(a.height() / z);
-        int x = a.left + (a.width() - w) / 2, y = a.top + (a.height() - h) / 2;
+        float px = Math.max(-1f, Math.min(1f, panX)), py = Math.max(-1f, Math.min(1f, panY));
+        int x = a.left + Math.round((a.width() - w) / 2f * (1 + px)), y = a.top + Math.round((a.height() - h) / 2f * (1 + py));
         return new Rect(x & ~1, y & ~1, (x & ~1) + (w & ~1), (y & ~1) + (h & ~1));
     }
+
+    /** The sensor's active array width and height, pixels; null when unknown. */
+    int[] activeArraySize() {
+        Rect a = chars == null ? null : chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+        return a == null ? null : new int[]{a.width(), a.height()};
+    }
+
+    /** Receives each live analysis frame's luma (a copy, w × h, no padding), on the analysis thread. */
+    interface LumaSink {
+        void onLuma(byte[] y, int w, int h, long timestampNs);
+    }
+
+    /** Stitch mode's tracker, while a session runs; null otherwise. */
+    volatile LumaSink lumaSink;
 
     private void applyControlsNow() {
         if (session == null || device == null || burstRun != null) return;  // a RAW burst owns the repeating request
@@ -1234,6 +1259,17 @@ final class CameraController {
                     buf.rewind();
                 } else {
                     copy = null;
+                    LumaSink sink = lumaSink;
+                    if (sink != null && y.getPixelStride() == 1) {
+                        // a copy for the tracker (a few ms per frame), before the statistics read the same buffer
+                        byte[] luma = new byte[w * h];
+                        for (int row = 0; row < h; row++) {
+                            buf.position(row * stride);
+                            buf.get(luma, row * w, w);
+                        }
+                        buf.rewind();
+                        sink.onLuma(luma, w, h, ts);
+                    }
                     if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
                     int[] fr = focusBox(w, h);
                 fs = Native.focusScore(buf, w, h, stride, fr[0], fr[1], fr[2], fr[3]);

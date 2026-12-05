@@ -14,8 +14,12 @@ final class StitchTracker {
     /** A new key frame is taken once the view is this far from the current one, analysis pixels. */
     static final double REKEY_PX = N * F / 4.0;
 
+    /** After this many lost frames in a row the current frame becomes the key, the position held where it was. */
+    static final int REKEY_AFTER_LOST = 8;
+
     private double[] key;
     private double keyX, keyY;
+    private int lostRun;
     double x, y;
     int steady, lost, frames;
     double lastPeak = Double.NaN;
@@ -38,8 +42,15 @@ final class StitchTracker {
         if (!(r[2] >= MIN_PEAK)) {
             lost++;
             steady = 0;
+            if (++lostRun >= REKEY_AFTER_LOST) {
+                key = p;
+                keyX = x;
+                keyY = y;
+                lostRun = 0;
+            }
             return false;
         }
+        lostRun = 0;
         double nx = keyX - r[0] * F, ny = keyY - r[1] * F;
         if (Math.hypot(nx - x, ny - y) <= StitchPlan.STILL_PX) steady++;
         else steady = 0;
