@@ -13,12 +13,13 @@
     <!-- Modes: what each one does, or why it is not available yet. -->
     <string name="mode_live_hint">Live view. The shutter saves a full-resolution photo at the current focus.</string>
     <string name="mode_photo_hint">Sharpest photo: the shutter first searches focus, then saves a full-resolution photo.</string>
-    <string name="mode_stack_hint">Focus stacking is not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_stack_hint">All in focus: the shutter takes photos over a range of focus around the current one and merges their sharpest parts. Hold the phone still. Slices and range are in the settings.</string>
     <string name="mode_superres_hint">Super-resolution is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_measure_hint">Measuring is not built yet: calibrated lengths come with the scale work. Nothing is measured in this mode.</string>
     <string name="mode_surface_hint">Surface: the shutter takes a focus stack around the current focus and maps the height. Hold the phone still.</string>
     <string name="shutter_desc_surface">Shutter, take a focus stack and map the surface height</string>
+    <string name="shutter_desc_stack">Shutter, take a focus stack and merge it into one all-in-focus photo</string>
     <string name="surface_title">Surface %1$s</string>
     <string name="surface_label">Surface</string>
     <string name="surface_aif">All in focus</string>
@@ -43,6 +44,12 @@
     <string name="exposure">Exposure</string>
     <string name="iso">ISO</string>
     <string name="zoom">Zoom</string>
+    <string name="stack_slices">Slices</string>
+    <string name="stack_range">Range</string>
+    <string name="stack_progress">Stack: photo %1$d of %2$d</string>
+    <string name="stack_merging">Stack: merging %1$d photos…</string>
+    <string name="stack_saved">Saved all-in-focus photo</string>
+    <string name="stack_no_focus">Stack needs manual focus, which this camera does not have</string>
     <string name="af">AF</string>
     <string name="mf">MF</string>
     <string name="ae">AE</string>

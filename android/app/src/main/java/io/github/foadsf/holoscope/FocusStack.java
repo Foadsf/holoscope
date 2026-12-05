@@ -119,6 +119,46 @@ final class FocusStack {
         new Thread(() -> run(rec, name, n, perSlice, lo, hi, savedOis), "focus_stack").start();
     }
 
+    /** Where the lens ended up after settleAt: the last result's focus and lens state, settled or not, and how long. */
+    static final class Settle {
+        Float focusD;
+        Integer lensState;
+        boolean settled;
+        long ms;
+    }
+
+    /**
+     * Sets manual focus d and waits until 3 consecutive new results report it (within 0.05 D) with the lens
+     * stationary, 1.5 s at most. Blocks the calling thread; used by this action and by Stack mode.
+     */
+    static Settle settleAt(CameraController cam, float d) {
+        cam.controls.afAuto = false;
+        cam.controls.focusDiopters = d;
+        cam.applyControls();
+        long ts = SystemClock.elapsedRealtime();
+        int good = 0;
+        TotalCaptureResult r = null;
+        long seen = Long.MIN_VALUE;
+        while (good < 3 && SystemClock.elapsedRealtime() - ts < SETTLE_TIMEOUT_MS) {
+            SystemClock.sleep(10);
+            r = cam.lastResult();
+            Long fts = r == null ? null : r.get(CaptureResult.SENSOR_TIMESTAMP);
+            if (fts == null || fts == seen) continue;
+            seen = fts;
+            Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            Integer ls = r.get(CaptureResult.LENS_STATE);
+            boolean at = fd != null && Math.abs(fd - d) <= TOLERANCE_D
+                    && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
+            good = at ? good + 1 : 0;
+        }
+        Settle s = new Settle();
+        s.focusD = r == null ? null : r.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        s.lensState = r == null ? null : r.get(CaptureResult.LENS_STATE);
+        s.settled = good >= 3;
+        s.ms = SystemClock.elapsedRealtime() - ts;
+        return s;
+    }
+
     private void run(Recorder rec, String name, int n, int perSlice, float lo, float hi, boolean savedOis) {
         final CameraController cam = host.cam();
         final CameraController.Controls c = cam.controls;
@@ -130,31 +170,13 @@ final class FocusStack {
         try {
             for (int i = 0; i < n; i++) {
                 float d = lo + (hi - lo) * i / (n - 1);
-                c.focusDiopters = d;
-                cam.applyControls();
-                long ts = SystemClock.elapsedRealtime();
-                int good = 0;
-                TotalCaptureResult r = null;
-                long seen = Long.MIN_VALUE;
-                while (good < 3 && SystemClock.elapsedRealtime() - ts < SETTLE_TIMEOUT_MS) {
-                    SystemClock.sleep(10);
-                    r = cam.lastResult();
-                    Long fts = r == null ? null : r.get(CaptureResult.SENSOR_TIMESTAMP);
-                    if (fts == null || fts == seen) continue;
-                    seen = fts;
-                    Float fd = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-                    Integer ls = r.get(CaptureResult.LENS_STATE);
-                    boolean at = fd != null && Math.abs(fd - d) <= TOLERANCE_D
-                            && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
-                    good = at ? good + 1 : 0;
-                }
-                Float fd = r == null ? null : r.get(CaptureResult.LENS_FOCUS_DISTANCE);
-                Integer ls = r == null ? null : r.get(CaptureResult.LENS_STATE);
+                Settle st = settleAt(cam, d);
                 req.put(Float.valueOf(d));
-                got.put(fd == null ? JSONObject.NULL : fd);
-                state.put(ls == null ? JSONObject.NULL : ls == CaptureResult.LENS_STATE_STATIONARY ? "stationary" : "moving");
-                settled.put(good >= 3);
-                settleMs.put(SystemClock.elapsedRealtime() - ts);
+                got.put(st.focusD == null ? JSONObject.NULL : st.focusD);
+                state.put(st.lensState == null ? JSONObject.NULL
+                        : st.lensState == CaptureResult.LENS_STATE_STATIONARY ? "stationary" : "moving");
+                settled.put(st.settled);
+                settleMs.put(st.ms);
                 CountDownLatch l = new CountDownLatch(1);
                 cam.record(rec, perSlice, l::countDown);
                 if (!l.await(3, TimeUnit.SECONDS)) {

@@ -175,6 +175,23 @@ JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffAddSlice(JNIEnv
     return rc;
 }
 
+// An NV21 slice (luma w x height, then interleaved VU at half resolution, rows of 2*ceil(w/2) bytes).
+JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffAddSliceNv21(JNIEnv* env, jclass, jlong h,
+                                                                            jbyteArray nv21, jint w, jint height,
+                                                                            jdouble focus_d, jdouble scale,
+                                                                            jdouble tx, jdouble ty) {
+    if (!h || !nv21 || w <= 0 || height <= 0) return -1;
+    const jsize need = static_cast<jsize>(w) * height + 2 * ((w + 1) / 2) * ((height + 1) / 2);
+    if (env->GetArrayLength(nv21) < need) return -1;
+    void* p = env->GetPrimitiveArrayCritical(nv21, nullptr);
+    if (!p) return -1;
+    const auto* y = static_cast<const uint8_t*>(p);
+    int rc = hsp_dff_add_slice_vu(reinterpret_cast<void*>(h), y, w, y + static_cast<size_t>(w) * height,
+                                  2 * ((w + 1) / 2), focus_d, scale, tx, ty);
+    env->ReleasePrimitiveArrayCritical(nv21, p, JNI_ABORT);
+    return rc;
+}
+
 JNIEXPORT jintArray JNICALL Java_io_github_foadsf_holoscope_Native_dffGridSize(JNIEnv* env, jclass, jlong h) {
     int gw = 0, gh = 0;
     if (!h || hsp_dff_grid_size(reinterpret_cast<void*>(h), &gw, &gh) != HSP_OK) return nullptr;
@@ -188,16 +205,18 @@ JNIEXPORT jintArray JNICALL Java_io_github_foadsf_holoscope_Native_dffGridSize(J
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffFinish(JNIEnv* env, jclass, jlong h,
                                                                        jfloatArray depth_d, jfloatArray sigma_d,
                                                                        jfloatArray peak, jbyteArray flags,
-                                                                       jbyteArray aif, jbyteArray index,
-                                                                       jdoubleArray noise) {
+                                                                       jbyteArray aif, jbyteArray aif_vu,
+                                                                       jbyteArray index, jdoubleArray noise) {
     if (!h) return -1;
     auto f = [&](jfloatArray a) { return a ? env->GetFloatArrayElements(a, nullptr) : nullptr; };
     auto b = [&](jbyteArray a) { return a ? env->GetByteArrayElements(a, nullptr) : nullptr; };
     jfloat *d = f(depth_d), *s = f(sigma_d), *pk = f(peak);
-    jbyte *fl = b(flags), *ai = b(aif), *ix = b(index);
+    jbyte *fl = b(flags), *ai = b(aif), *av = b(aif_vu), *ix = b(index);
     double nf = 0;
-    int rc = hsp_dff_finish(reinterpret_cast<void*>(h), d, s, pk, reinterpret_cast<uint8_t*>(fl),
-                            reinterpret_cast<uint8_t*>(ai), reinterpret_cast<uint8_t*>(ix), &nf);
+    int rc = hsp_dff_finish_vu(reinterpret_cast<void*>(h), d, s, pk, reinterpret_cast<uint8_t*>(fl),
+                               reinterpret_cast<uint8_t*>(ai), reinterpret_cast<uint8_t*>(av),
+                               reinterpret_cast<uint8_t*>(ix), &nf);
+    if (av) env->ReleaseByteArrayElements(aif_vu, av, 0);
     if (d) env->ReleaseFloatArrayElements(depth_d, d, 0);
     if (s) env->ReleaseFloatArrayElements(sigma_d, s, 0);
     if (pk) env->ReleaseFloatArrayElements(peak, pk, 0);
