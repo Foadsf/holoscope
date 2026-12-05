@@ -24,6 +24,7 @@ include = ["holoscope*"]
 
 [tool.setuptools.package-data]
 "holoscope.nn" = ["models/*.hsnn", "models/*.json"]
+"holoscope.gates" = ["raw_step_bound.json"]
 
 [tool.pytest.ini_options]
 markers = ["twin: needs a running sim3d twin"]

@@ -27,6 +27,16 @@ android {
                 cppFlags += "-std=c++17"
             }
         }
+        // G-RAW-1's step bound, one copy shared with the Python judges (python/holoscope/gates/raw.py).
+        val stepBound = groovy.json.JsonSlurper()
+            .parse(rootProject.file("../python/holoscope/gates/raw_step_bound.json")) as Map<*, *>
+        buildConfigField("long", "RAW_STEP_NUM", "${stepBound["num"]}L")
+        buildConfigField("long", "RAW_STEP_DEN", "${stepBound["den"]}L")
+        buildConfigField("long", "RAW_STEP_CAP_NS", "${stepBound["cap_ns"]}L")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     externalNativeBuild {

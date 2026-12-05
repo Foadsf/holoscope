@@ -1,0 +1,65 @@
+=== factor mutated to 5/4 (cap 40 ms binds on camera 0): {"num":5,"den":4,"cap_ns":40000000}
+--- python (tests/test_step_bound.py, tests/test_raw4.py)
+
+PASSED tests/test_step_bound.py::test_g_raw_1_boundary_is_the_constant
+PASSED tests/test_step_bound.py::test_long_exposure_is_uncapped_outside_g_raw_1
+PASSED tests/test_step_bound.py::test_g_raw_4_expects_the_same_limit_as_g_raw_1
+PASSED tests/test_step_bound.py::test_the_app_reads_the_same_file
+PASSED tests/test_raw4.py::test_burst_without_restart_passes
+PASSED tests/test_raw4.py::test_gap_restart_on_record_passes_and_is_classified
+PASSED tests/test_raw4.py::test_missing_diagnostics_fail
+PASSED tests/test_raw4.py::test_gap_at_or_below_the_bound_must_not_have_restarted
+PASSED tests/test_raw4.py::test_limit_other_than_the_gates_fails
+PASSED tests/test_raw4.py::test_delivered_step_above_the_limit_fails
+PASSED tests/test_raw4.py::test_final_attempt_must_be_the_reported_frames
+FAILED tests/test_step_bound.py::test_todays_value_pinned - assert (5, 4, 400...
+1 failed, 11 passed in 1.09s
+--- app (BurstGapTest)
+PASSED BurstGapTest::restartsAboveTheBoundOnly
+PASSED BurstGapTest::limitIsTheSharedConstant
+FAILED BurstGapTest::todaysValuePinned
+PASSED BurstGapTest::unknownLimitFallsBackToTheFrameDuration
+
+=== cap mutated to 39 ms: {"num":6,"den":5,"cap_ns":39000000}
+--- python (tests/test_step_bound.py, tests/test_raw4.py)
+
+PASSED tests/test_step_bound.py::test_g_raw_1_boundary_is_the_constant
+PASSED tests/test_step_bound.py::test_long_exposure_is_uncapped_outside_g_raw_1
+PASSED tests/test_step_bound.py::test_g_raw_4_expects_the_same_limit_as_g_raw_1
+PASSED tests/test_step_bound.py::test_the_app_reads_the_same_file
+PASSED tests/test_raw4.py::test_burst_without_restart_passes
+PASSED tests/test_raw4.py::test_gap_restart_on_record_passes_and_is_classified
+PASSED tests/test_raw4.py::test_missing_diagnostics_fail
+PASSED tests/test_raw4.py::test_gap_at_or_below_the_bound_must_not_have_restarted
+PASSED tests/test_raw4.py::test_limit_other_than_the_gates_fails
+PASSED tests/test_raw4.py::test_delivered_step_above_the_limit_fails
+PASSED tests/test_raw4.py::test_final_attempt_must_be_the_reported_frames
+FAILED tests/test_step_bound.py::test_todays_value_pinned - assert (6, 5, 390...
+1 failed, 11 passed in 1.11s
+--- app (BurstGapTest)
+PASSED BurstGapTest::restartsAboveTheBoundOnly
+PASSED BurstGapTest::limitIsTheSharedConstant
+FAILED BurstGapTest::todaysValuePinned
+PASSED BurstGapTest::unknownLimitFallsBackToTheFrameDuration
+
+=== restored 6/5: {"num":6,"den":5,"cap_ns":40000000}
+--- python (tests/test_step_bound.py, tests/test_raw4.py)
+
+PASSED tests/test_step_bound.py::test_g_raw_1_boundary_is_the_constant
+PASSED tests/test_step_bound.py::test_long_exposure_is_uncapped_outside_g_raw_1
+PASSED tests/test_step_bound.py::test_g_raw_4_expects_the_same_limit_as_g_raw_1
+PASSED tests/test_step_bound.py::test_todays_value_pinned
+PASSED tests/test_step_bound.py::test_the_app_reads_the_same_file
+PASSED tests/test_raw4.py::test_burst_without_restart_passes
+PASSED tests/test_raw4.py::test_gap_restart_on_record_passes_and_is_classified
+PASSED tests/test_raw4.py::test_missing_diagnostics_fail
+PASSED tests/test_raw4.py::test_gap_at_or_below_the_bound_must_not_have_restarted
+PASSED tests/test_raw4.py::test_limit_other_than_the_gates_fails
+PASSED tests/test_raw4.py::test_delivered_step_above_the_limit_fails
+PASSED tests/test_raw4.py::test_final_attempt_must_be_the_reported_frames
+12 passed in 0.95s
+--- app (BurstGapTest)
+PASSED BurstGapTest::restartsAboveTheBoundOnly
+PASSED BurstGapTest::limitIsTheSharedConstant
+PASSED BurstGapTest::todaysValuePinned
+PASSED BurstGapTest::unknownLimitFallsBackToTheFrameDuration

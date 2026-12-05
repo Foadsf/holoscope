@@ -1,0 +1,6 @@
+{
+ "doc": "G-RAW-1's step bound: num/den of the minimum frame duration, at most cap_ns (GATES.md: 1.2 x, <= 40 ms). The one copy: python/holoscope/gates/raw.py reads it for the judges, android/app/build.gradle.kts turns it into BuildConfig.RAW_STEP_NUM/DEN/CAP_NS for the burst restart. A burst whose exposure is longer than the minimum frame duration is outside G-RAW-1: its restart uses num/den of the exposure, uncapped.",
+ "num": 6,
+ "den": 5,
+ "cap_ns": 40000000
+}

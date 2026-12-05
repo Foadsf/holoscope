@@ -21,6 +21,21 @@ from .. import dng
 CFA_NAMES = dng.CFA_NAMES
 LIBRAW_FLIP = {1: 0, 3: 3, 6: 6, 8: 5}  # TIFF orientation -> LibRaw sizes.flip
 
+# G-RAW-1's step bound (6/5 of the frame duration). The app's burst restart reads the same file (BuildConfig).
+_BOUND = json.loads((Path(__file__).with_name("raw_step_bound.json")).read_text(encoding="utf-8"))
+RAW_STEP_NUM, RAW_STEP_DEN, RAW_STEP_CAP_NS = int(_BOUND["num"]), int(_BOUND["den"]), int(_BOUND["cap_ns"])
+
+
+def raw_step_limit_ns(min_frame_ns: int, exposure_ns: int = 0) -> int:
+    """Largest step a burst keeps (CameraController.rawStepLimitNs computes the same, integer): num/den of the minimum
+    frame duration capped at cap_ns (G-RAW-1); for an exposure longer than that, num/den of the exposure, uncapped."""
+    m, e = int(min_frame_ns), int(exposure_ns)
+    if m <= 0 and e <= 0:
+        return 0
+    if e > m:
+        return e * RAW_STEP_NUM // RAW_STEP_DEN
+    return min(m * RAW_STEP_NUM // RAW_STEP_DEN, RAW_STEP_CAP_NS)
+
 
 XYZ_RGB = np.array([[0.412453, 0.357580, 0.180423], [0.212671, 0.715160, 0.072169], [0.019334, 0.119193, 0.950227]])
 
@@ -54,12 +69,12 @@ def _roi(shape: tuple[int, int], frac: float = 0.5) -> tuple[slice, slice]:
 
 # ----------------------------------------------------------------------------- G-RAW-1
 
-def g_raw_1(rep: dict, n_required: int = 8, step_factor: float = 1.2, step_cap_ns: int = 40_000_000) -> dict[str, Any]:
+def g_raw_1(rep: dict, n_required: int = 8) -> dict[str, Any]:
     raw = rep.get("raw") or {}
     frames = raw.get("frames") or []
     min_fd = int(raw.get("min_frame_duration_ns") or 0)
     steps = [int(s) for s in raw.get("timestamp_steps_ns") or []]
-    limit = min(step_factor * min_fd, step_cap_ns) if min_fd > 0 else step_cap_ns
+    limit = raw_step_limit_ns(min_fd) if min_fd > 0 else RAW_STEP_CAP_NS
     exp_ok, iso_ok = [], []
     for f in frames:
         req, got = f["requested_exposure_ns"], f["exposure_ns"]
@@ -244,6 +259,55 @@ def g_time_4(reps: list[dict], capture_s: float = 0.5, result_s: float = 5.0) ->
     return {"runs": runs, "pass": bool(runs) and all(x["pass"] for x in runs)}
 
 
+def _restart_side(r: dict, attempt: list[dict], reader_images: int, frame_ms: float) -> str:
+    """'app' when the app held back the camera before this restart: the reader nearly exhausted (held images at the
+    restart ≥ reader_images - 1) or a frame handler of the broken attempt longer than one frame duration; else
+    'camera'. Fixed with G-RAW-4 (docs/gates/CAPTURE.md) before any reading."""
+    held = int(r.get("held_images", 0))
+    slow = max((float(f.get("handler_ms", 0)) for f in attempt), default=0.0)
+    return "app" if held >= reader_images - 1 or slow > frame_ms else "camera"
+
+
+def g_raw_4(reps: list[dict]) -> dict[str, Any]:
+    """G-RAW-4: a uniform burst restarts exactly above G-RAW-1's step bound, and every restart is on record with what
+    it needs to be explained (docs/gates/CAPTURE.md)."""
+    runs = []
+    for rep in reps:
+        raw = rep.get("raw") or {}
+        diag = raw.get("burst_diag") or {}
+        frames = raw.get("frames") or []
+        min_fd = int(raw.get("min_frame_duration_ns") or 0)
+        lim = int(diag.get("step_limit_ns") or 0)
+        g1_lim = g_raw_1(rep)["step_limit_ns"]
+        req = int(frames[0]["requested_exposure_ns"]) if frames else 0
+        want_lim = raw_step_limit_ns(min_fd, req)
+        steps = [int(s) for s in raw.get("timestamp_steps_ns") or []]
+        dframes, rlist = diag.get("frames") or [], diag.get("restarts") or []
+        n_restarts = int(raw.get("restarts") or 0)
+        last_attempt = [f for f in dframes if f.get("attempt") == n_restarts]
+        need_r = ("why", "trigger_frame_number", "trigger_t_ns", "last_frame_number", "last_t_ns", "held_images")
+        need_f = ("frame_number", "t_ns", "latency_ms", "handler_ms", "held_images")
+        recorded = bool(diag) and all(all(k in r for k in need_r) for r in rlist) \
+            and all(all(k in f for k in need_f) for f in dframes) and len(rlist) == n_restarts
+        gaps_ok = all(int(r["trigger_t_ns"]) - int(r["last_t_ns"]) > lim
+                      for r in rlist if str(r.get("why", "")).startswith("gap of") and recorded)
+        frame_ms = (max(min_fd, req) / 1e6) if (min_fd or req) else 33.4
+        reader = int(diag.get("reader_images") or 0)
+        sides = [_restart_side(r, [f for f in dframes if f.get("attempt") == i], reader, frame_ms)
+                 for i, r in enumerate(rlist)] if recorded else []
+        res = {
+            "run": rep.get("run_id"), "step_limit_ns": lim, "expected_limit_ns": want_lim, "g_raw_1_limit_ns": g1_lim,
+            "max_step_ns": max(steps) if steps else None, "restarts": n_restarts, "recorded": recorded,
+            "gap_restarts_above_limit": gaps_ok, "restart_side": sides, "held_peak": diag.get("held_peak"),
+            "handler_ms_max": max((float(f["handler_ms"]) for f in dframes), default=None) if recorded else None,
+            "final_frames_match": [f["frame_number"] for f in last_attempt] == [f["frame_number"] for f in frames],
+        }
+        res["pass"] = bool(rep.get("status") == "ok" and recorded and lim == want_lim and lim <= g1_lim
+                           and steps and max(steps) <= lim and gaps_ok and res["final_frames_match"])
+        runs.append(res)
+    return {"runs": runs, "pass": bool(runs) and all(x["pass"] for x in runs)}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dir", required=True, type=Path)
@@ -252,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--raw3")
     ap.add_argument("--hdr")
     ap.add_argument("--time4", nargs="*", default=[])
+    ap.add_argument("--raw4", nargs="*", default=[])
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
     res: dict[str, Any] = {}
@@ -266,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
         res["G-HDR-1"] = g_hdr_1(a.dir, load_report(a.dir, a.hdr))
     if a.time4:
         res["G-TIME-4"] = g_time_4([load_report(a.dir, r) for r in a.time4])
+    if a.raw4:
+        res["G-RAW-4"] = g_raw_4([load_report(a.dir, r) for r in a.raw4])
     txt = json.dumps(res, indent=1, default=float)
     if a.out:
         a.out.write_text(txt + "\n", encoding="utf-8")
