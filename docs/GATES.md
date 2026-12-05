@@ -104,8 +104,12 @@ The decision gives one of three tiers, and nothing measured gets an unmeasured n
   - **UNKNOWN**: anything else. "Scale unknown": no number, no bar and no length; a photo records `scale_source` "none", `um_per_px` null and the reason.
 
 - **(d) Sharp at the calibrated setting** (added 2026-12-05, before any data of its own). A manual focus says where the lens is, not where the specimen is. A specimen that is not sharp at a calibrated setting D_cal lies at another distance, and its scale is off by about as much as its distance. The calibrated plane distance H holds only for a specimen at that plane. So at a manual focus, CALIBRATED also needs a passing **focus check**:
-  - **The check:** a bracket of 11 focus steps from D_cal − 0.30 D to D_cal + 0.30 D (0.06 D apart), the app's centre focus score on each (the same score and two-frame mean as the focus search), and the peak by `FocusSearch.peak`. The lens is then put back at the setting it was at.
-  - **It passes** when the peak is inside the bracket (not at either end, not a flat curve) and |D_peak − D_cal| ≤ **SHARP_TOL · D_cal**, with **SHARP_TOL = 0.005**. At 8.62 D that is ±0.043 D.
+  - **The check:** a bracket of 11 focus steps from D_cal − 0.30 D to D_cal + 0.30 D (0.06 D apart), with the app's centre focus score on each (the same score and two-frame mean as the focus search). D_peak is the vertex of a least-squares parabola fitted to all 11 scores. The lens is then put back at the setting it was at.
+  - **It passes** when all of these hold:
+    - the parabola opens downwards and its vertex lies inside the bracket;
+    - the curve is not just noise: the parabola's fall over half the bracket, |a| · 0.30², is at least 3 times the fit's residual RMS;
+    - |D_peak − D_cal| ≤ **SHARP_TOL · D_cal**, with **SHARP_TOL = 0.005**. At 8.62 D that is ±0.043 D.
+  - **The estimator was changed on the twin, before any phone data** (amended 2026-12-05; the threshold did not change). The first wording used `FocusSearch.peak`, a parabola through the best score and its two neighbours, with a 1.05 max/min flatness test. On the twin's flat, noisy curve near the peak, that vertex scattered by about ±0.04 D between neighbouring settings, so the check would have passed or failed at random near ±0.045 D. The least-squares fit over all 11 points scattered by 0.0035 D (SD, nine settings). The 1.05 ratio would also have called the phone's curve flat: 13.3 to 13.6 over ±0.3 D in `report_gs4p.json`.
   - **Without a passing check**, CALIBRATED becomes APPROX with the reason:
     - none at this setting: "focus not checked at 8.62 D";
     - a failed check: "not sharp at 8.62 D: best focus 8.41 D (−0.210 D, at most ±0.043 D)", or "no focus peak within ±0.30 D of 8.62 D".
@@ -128,7 +132,7 @@ Negative controls, both in a unit test of the decision and on the phone: focus a
 Checks of (d):
 - **Unit tests** of the decision:
   - an offset of exactly SHARP_TOL · D_cal passes, and just over it fails;
-  - a peak at either end of the bracket, or a flat curve, fails;
+  - a vertex outside the bracket, an upward parabola, or a curve whose fall is under 3 times its residual RMS, fails;
   - no check at a manual calibrated setting gives APPROX "focus not checked";
   - a passing check stops counting once the focus setting moves past FOCUS_MATCH_D, or gravity past POSE_STALE_DEG;
   - autofocus locked at a calibrated setting needs no check.
