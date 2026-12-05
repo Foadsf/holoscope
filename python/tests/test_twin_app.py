@@ -159,9 +159,10 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
 # prove the app writes it.
 ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height"}}
-FRESH = {"choice": ("probe",), "pose_stale_reason": ("photo",)}
-# pose_stale_reason (G-SCALE-3): phone_report_calibrate is not recaptured, because it comes from a length calibration,
-# which overwrites the phone's stored calibration; that waits for the owner's go-ahead.
+FRESH = {"choice": ("probe", "calibrate"), "pose_stale_reason": ("photo", "calibrate"),
+         "calibration_height": ("photo", "calibrate")}
+# phone_report_photo and phone_report_calibrate were recaptured on 2026-12-05 with the owner's go-ahead (G-SCALE-4,
+# docs/evidence/G-SCALE-4/2026-12-05-save-and-tiers/); the calibration was restored byte for byte afterwards.
 
 
 @pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
