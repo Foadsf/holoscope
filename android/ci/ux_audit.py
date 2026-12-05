@@ -441,6 +441,11 @@ def g20_listing(adb: Adb) -> dict[str, list[int]]:
     return out
 
 
+def g20_super_res(n: str) -> bool:
+    """G-UX-20c: a super-res result (#71) is a capture; its single-frame comparison is not."""
+    return n.startswith("sr_") and n.endswith(".png") and not n.endswith("_single.png")
+
+
 def g20_run(adb: Adb, out: Path) -> None:
     """G-UX-20: the folder and each photo's report, then the gallery by its button (grid, first cell), the test
     toggle (grid-all, first cell), the app's log and the folder again. Nothing on the phone is changed."""
@@ -448,7 +453,7 @@ def g20_run(adb: Adb, out: Path) -> None:
     before = g20_listing(adb)
     reports: dict[str, str | None] = {}
     for n in sorted(before):
-        if n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg")):
+        if (n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg"))) or g20_super_res(n):
             # G-UX-20b: the run id, then with trailing _parts removed, longest first: a derived image
             # (photo_<run>_hdr.png) follows the report of the run that made it
             run, r = n[n.index("_") + 1:n.rindex(".")], None

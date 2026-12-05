@@ -111,10 +111,12 @@ def test_thin_gallery_is_not_measured(tmp_path: Path) -> None:
 
 def test_g20b_counts_stitch_mosaics_and_derived_images_follow_their_run():
     listing = {"stitch_20261205-210000.png": [300, 1], "photo_20261205-214438_hdr.png": [200, 1],
-               "photo_hdrcheck_raw.png": [100, 1], "report_20261205-214438.json": [200, 1]}
+               "photo_hdrcheck_raw.png": [100, 1], "report_20261205-214438.json": [200, 1],
+               "sr_sra0.png": [50, 1], "sr_sra0_single.png": [50, 1]}  # G-UX-20c: the result counts, not its comparison
     # the capture reads each capture's run report (ux_audit.py g20_run): the HDR preview gets its shutter run's
     reports = {"stitch_20261205-210000.png": '{"source": "user"}',
-               "photo_20261205-214438_hdr.png": '{"source": "user"}', "photo_hdrcheck_raw.png": None}
+               "photo_20261205-214438_hdr.png": '{"source": "user"}', "photo_hdrcheck_raw.png": None,
+               "sr_sra0.png": '{"source": "automated"}'}
     user, test = g20_split(listing, reports)
     assert user == ["stitch_20261205-210000.png", "photo_20261205-214438_hdr.png"]
-    assert test == ["photo_hdrcheck_raw.png"]  # no report, not the shutter's name
+    assert test == ["photo_hdrcheck_raw.png", "sr_sra0.png"]  # no report, not the shutter's name; an intent's result

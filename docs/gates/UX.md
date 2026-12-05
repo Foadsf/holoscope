@@ -373,6 +373,12 @@ The revised rule (app and judge):
 - The shutter-name fallback and the parts are unchanged.
 - The capture (`ux_audit.py --g20`) reads each capture's report this way, and the judge counts `stitch_*` cells.
 
+**G-UX-20c, the same gate on main after #71.** Revised 2026-12-05, before any run against it. G-UX-20b's run passed at 32bd325, on main 4f0ad8c.
+
+- #71 made the gallery list super-res results: `sr_<run>.png`, but not their `_single.png` comparisons.
+- The test phone had two such results (`sr_sra0.png`, `sr_sra1.png`) at G-UX-20b's run. G-UX-20b's judge does not count them, so on main after #71 its counts would differ from the app's by those two.
+- The revision: super-res results are captures too, with their report found as above. The parts are unchanged.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
