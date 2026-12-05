@@ -69,6 +69,11 @@ On one phone burst of the blade edge (8 frames from the phone on its support; th
 
 ## Status
 
-All gates above are **unmeasured** as of 2026-12-04.
+As of 2026-12-04 evening (#19): G-NN-DET-1 and G-NN-LAT-1/2 pass on the Mali-G71 for `hs_denoise_v1` and `hs_sr_v1`; G-NN-DET-2 and G-NN-PROV-1 pass on the host; G-NN-HAL-1 fails for both models (runs 1 and 2, `results-twin/G-NN-HAL-1/`); G-NN-HAL-2, G-NN-RAW-3 and G-NN-RES-2 are **unmeasured**. Neither model ships.
+
+Instrument notes, 2026-12-04, before the first run each one governs (they change no threshold):
+
+- G-NN-HAL-1 (b) is **undecidable** until it has a pipeline-level control: in run 2 the classical baseline itself exceeds 3 × on blank truth in three of the four cases (3.59, 5.71, 3.05), so a model result above or below 3 × does not yet say whether the model put power there. The control: the baseline on the same blank-truth patch must stay ≤ 3 × at every checked frequency over the same number of repetitions, and an injected alias at the threshold must exceed it, both on merged bursts. Until both hold, (b) is recorded as computed and decides nothing; a model is judged on (a), (c), (d) and (e).
+- G-NN-HAL-2 noise spectra (used by (a) and (c)): the two 8-frame bursts of one 16-frame capture move independently, so a difference of two merges each on its own reference frame holds texture as well as noise (HAL-1 run 1 showed the bias). Both bursts are therefore merged onto **frame 0's grid**: burst B's shifts are estimated relative to frame 0 (frame 0 sets the grid only; its pixels are not in B's merge), so X_A − X_B holds the outputs' noise plus residual alignment error. Before the first phone run this estimator is validated on the twin: on HAL-1's grain target with 0.8 px motion, its noise power in each 2–4, 4–8 and 8–16 lp/mm band must be within ±15 % of the true output noise power (from the same bursts rendered without noise), for the baseline and for the model.
 
 Amended on 2026-12-04, before any evaluated run of G-NN-HAL: the card's fine line widths are not verified (the 300 dpi scan checks only its global scale), so G-NN-HAL-2 (a) no longer compares widths with the nominal values, a truth whose uncertainty does not fit; it now checks for invented structure against the baseline, the burst mean and the line-spread function. Paper-grain texture checks were added as G-NN-HAL-1 (e) and G-NN-HAL-2 (c).

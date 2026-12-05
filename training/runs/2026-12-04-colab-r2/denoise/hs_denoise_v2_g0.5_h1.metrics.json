@@ -1,0 +1,56 @@
+{
+ "task": "denoise",
+ "name": "hs_denoise_v2_g0.5_h1",
+ "sha256": "d87c9dbf30bd98020fd48581acc37b925415c3c193fe8feb6ade26d72093c1bf",
+ "val_samples": 600,
+ "int_backend": "native core",
+ "lambda_grad": 0.5,
+ "lambda_harm": 1.0,
+ "psnr_db_baseline": 43.58686868349711,
+ "psnr_db_float": 45.40065371831258,
+ "psnr_db_int": 45.26332257666509,
+ "harm_rate": 0.04833333333333333,
+ "per_kind": {
+  "dead_leaves": {
+   "samples": 207,
+   "psnr_db_baseline": 42.96273135678204,
+   "psnr_db_int": 43.67978504910792,
+   "harm_rate": 0.01932367149758454
+  },
+  "card_lines": {
+   "samples": 79,
+   "psnr_db_baseline": 42.042840233331994,
+   "psnr_db_int": 42.825814814793546,
+   "harm_rate": 0.10126582278481013
+  },
+  "card_reticle": {
+   "samples": 71,
+   "psnr_db_baseline": 41.99634030839087,
+   "psnr_db_int": 42.72373386465754,
+   "harm_rate": 0.04225352112676056
+  },
+  "card_grating": {
+   "samples": 89,
+   "psnr_db_baseline": 44.26949479606714,
+   "psnr_db_int": 46.673617411187735,
+   "harm_rate": 0.14606741573033707
+  },
+  "paper": {
+   "samples": 93,
+   "psnr_db_baseline": 45.180453884986136,
+   "psnr_db_int": 48.50863491891287,
+   "harm_rate": 0.010752688172043012
+  },
+  "edge": {
+   "samples": 61,
+   "psnr_db_baseline": 46.13023001248719,
+   "psnr_db_int": 49.74423883638907,
+   "harm_rate": 0.0
+  }
+ },
+ "max_abs_float_minus_int_dn": 29.3526611328125,
+ "macs_per_pixel": 6368,
+ "radius": 4,
+ "parameters": 6388,
+ "label": "synthetic held-out validation (simraw twin); not a phone measurement"
+}

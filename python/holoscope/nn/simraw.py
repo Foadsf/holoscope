@@ -60,8 +60,59 @@ def dead_leaves(rng: np.random.Generator, n: int, count: int = 400, rmin: float 
     return img
 
 
-def card_patterns(rng: np.random.Generator, n: int, fine_um: float) -> np.ndarray:
-    """Dark lines of widths 0.01-0.50 mm, reticle-like tick rows and gratings on bright paper (grey, slight tint)."""
+HAL_GRAIN_SEED = 1234  # the G-NN-HAL-1 grain target's seed: never drawn for training (held out)
+
+
+def grain_field(n: int, fine_um: float, cutoff_lp_mm: float, seed: int = HAL_GRAIN_SEED, slope: float = 1.5,
+                shape: float = 0.5) -> np.ndarray:
+    """Paper-grain stand-in: a seeded Gaussian field with power ~ f^-slope between 1 lp/mm and the cutoff, made
+    non-Gaussian (fibre-like, positive kurtosis) by exp(shape * g); zero mean, unit std."""
+    rng = np.random.default_rng(seed)
+    f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None, :]) * 1000.0 / fine_um
+    amp = np.where((f >= 1.0) & (f <= cutoff_lp_mm), np.maximum(f, 1.0) ** (-slope / 2), 0.0)
+    g = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * amp))
+    t = np.exp(shape * (g - g.mean()) / g.std())
+    return (t - t.mean()) / t.std()
+
+
+def band_limited_square(u: np.ndarray, fine_um: float, f_lp_mm: float, paper: float, ink: float) -> np.ndarray:
+    """Square-wave bars along u (fine pixels; ink in the first half period) band-limited to the fine grid: only the
+    odd harmonics below its Nyquist frequency are kept, so no harmonic folds back into the optical passband (a
+    rasterised square wave at 60 lp/mm on a 3.9 um grid puts its 13th harmonic near 6 lp/mm)."""
+    nyq = 500.0 / fine_um  # lp/mm
+    phase = 2 * np.pi * u * f_lp_mm * fine_um / 1000.0
+    s = np.zeros_like(phase, dtype=np.float64)
+    k = 1
+    while k * f_lp_mm < nyq:
+        s += np.sin(k * phase) / k
+        k += 2
+    return ((paper + ink) / 2 - (paper - ink) / 2 * (4 / np.pi) * s).astype(np.float32)
+
+
+def _coverage(u: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """Fraction of each fine pixel (unit width along u) inside [lo, hi): anti-aliased edges."""
+    return np.clip(np.minimum(u + 0.5, hi) - np.maximum(u - 0.5, lo), 0.0, 1.0)
+
+
+def _training_grain_seed(rng: np.random.Generator) -> int:
+    s = int(rng.integers(0, 2 ** 31 - 1))
+    return s + 1 if s == HAL_GRAIN_SEED else s
+
+
+def paper_grain(rng: np.random.Generator, n: int, fine_um: float, cutoff_lp_mm: float = 46.0) -> np.ndarray:
+    """Multiplicative paper texture 1 + c * grain, with random contrast (0-6 % RMS), spectral slope and fibre shape."""
+    c = rng.uniform(0.0, 0.06)
+    g = grain_field(n, fine_um, cutoff_lp_mm, _training_grain_seed(rng), rng.uniform(1.0, 2.0), rng.uniform(0.0, 0.8))
+    return (1.0 + c * g).astype(np.float32)
+
+
+CARD_KINDS = ("card_lines", "card_reticle", "card_grating")
+
+
+def card_patterns(rng: np.random.Generator, n: int, fine_um: float, kind: int | None = None) -> np.ndarray:
+    """Dark lines of widths 0.01-0.50 mm, reticle-like tick rows and gratings on bright paper (grey, slight tint) with
+    paper grain. Edges are anti-aliased (pixel coverage along the line normal) and gratings band-limited to the fine
+    grid, so the noise-free truth carries nothing the optics would not pass."""
     paper = rng.uniform(0.75, 0.95)
     ink = rng.uniform(0.03, 0.15)
     img = np.full((n, n), paper, np.float32)
@@ -70,26 +121,35 @@ def card_patterns(rng: np.random.Generator, n: int, fine_um: float) -> np.ndarra
     c, s = np.cos(ang), np.sin(ang)
     u = (xx - n / 2) * c + (yy - n / 2) * s
     v = -(xx - n / 2) * s + (yy - n / 2) * c
-    kind = rng.integers(0, 3)
+    kind = int(rng.integers(0, 3)) if kind is None else kind
+    ink_cov = np.zeros((n, n), np.float32)
     if kind == 0:  # isolated lines of random widths
         pos = -n / 2
         while pos < n / 2:
             wmm = float(rng.choice([0.01, 0.02, 0.03, 0.05, 0.10, 0.20, 0.30, 0.50]))
             wpx = wmm * 1000 / fine_um
-            img[(u >= pos) & (u < pos + wpx)] = ink
+            ink_cov = np.maximum(ink_cov, _coverage(u, pos, pos + wpx))
             pos += wpx + rng.uniform(0.15, 0.6) * 1000 / fine_um
     elif kind == 1:  # ticks every 0.1 mm with longer ticks every 0.5 mm (reticle)
         period = 100.0 / fine_um
         tw = rng.uniform(0.015, 0.03) * 1000 / fine_um
-        ph = np.mod(u, period)
-        k = np.floor(u / period)
+        k = np.floor((u + period / 2) / period)
+        uc = u - k * period  # distance to the nearest tick centre
         length = np.where(np.mod(k, 5) == 0, 0.6, 0.3) * 1000 / fine_um
-        img[(ph < tw) & (np.abs(v) < length)] = ink
-        img[np.abs(v) < tw / 2] = ink
-    else:  # grating of random frequency, up to beyond the optical cutoff
-        f_lp_mm = rng.uniform(2.0, 80.0)
-        period = 1000.0 / f_lp_mm / fine_um
-        img = np.where(np.mod(u, period) < period / 2, ink, paper).astype(np.float32)
+        ink_cov = _coverage(uc, -tw / 2, tw / 2) * _coverage(np.abs(v), -1.0, length)
+        ink_cov = np.maximum(ink_cov, _coverage(v, -tw / 2, tw / 2))
+    else:  # grating of random frequency, up to beyond the optical cutoff, band-limited to the fine grid
+        img = band_limited_square(u, fine_um, rng.uniform(2.0, 80.0), paper, ink)
+    img = img * (1 - ink_cov) + ink * ink_cov
+    if rng.uniform() < 0.8:
+        img = img * paper_grain(rng, n, fine_um)
+    tint = rng.uniform(0.9, 1.1, 3).astype(np.float32)
+    return np.clip(img[..., None] * tint, 0, 1)
+
+
+def blank_paper(rng: np.random.Generator, n: int, fine_um: float) -> np.ndarray:
+    """Blank paper with grain only: the texture a denoiser must keep."""
+    img = rng.uniform(0.3, 0.95) * paper_grain(rng, n, fine_um)
     tint = rng.uniform(0.9, 1.1, 3).astype(np.float32)
     return np.clip(img[..., None] * tint, 0, 1)
 
@@ -103,13 +163,24 @@ def slanted_edge(rng: np.random.Generator, n: int) -> np.ndarray:
     return np.repeat(img[..., None], 3, axis=2)
 
 
-def random_scene(rng: np.random.Generator, n: int, fine_um: float) -> np.ndarray:
+SCENE_KINDS = ("dead_leaves",) + CARD_KINDS + ("paper", "edge")
+
+
+def random_scene_kind(rng: np.random.Generator, n: int, fine_um: float) -> tuple[np.ndarray, str]:
+    """A random training scene and its kind: dead leaves 35 %, card patterns 40 %, blank paper 15 %, edges 10 %."""
     k = rng.uniform()
-    if k < 0.5:
-        return dead_leaves(rng, n)
-    if k < 0.85:
-        return card_patterns(rng, n, fine_um)
-    return slanted_edge(rng, n)
+    if k < 0.35:
+        return dead_leaves(rng, n), "dead_leaves"
+    if k < 0.75:
+        kind = int(rng.integers(0, 3))
+        return card_patterns(rng, n, fine_um, kind), CARD_KINDS[kind]
+    if k < 0.90:
+        return blank_paper(rng, n, fine_um), "paper"
+    return slanted_edge(rng, n), "edge"
+
+
+def random_scene(rng: np.random.Generator, n: int, fine_um: float) -> np.ndarray:
+    return random_scene_kind(rng, n, fine_um)[0]
 
 
 # ---------------------------------------------------------------- image formation

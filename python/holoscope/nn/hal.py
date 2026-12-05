@@ -26,15 +26,8 @@ GRAIN_BANDS_LP_MM = [(2.0, 4.0), (4.0, 8.0), (8.0, 16.0)]
 GRAIN_SIZE = 160  # sensor pixels: >= 128 x 128 output pixels after the margin crop
 
 
-def grain_field(n: int, fine_um: float, cutoff_lp_mm: float, seed: int = 1234) -> np.ndarray:
-    """Paper-grain stand-in: a seeded Gaussian field with power ~ f^-1.5 between 1 lp/mm and the cutoff, made
-    non-Gaussian (fibre-like, positive kurtosis) by an exponential; zero mean, unit std."""
-    rng = np.random.default_rng(seed)
-    f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None, :]) * 1000.0 / fine_um
-    amp = np.where((f >= 1.0) & (f <= cutoff_lp_mm), np.maximum(f, 1.0) ** -0.75, 0.0)
-    g = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * amp))
-    t = np.exp(0.5 * (g - g.mean()) / g.std())
-    return (t - t.mean()) / t.std()
+grain_field = simraw.grain_field  # the HAL-1 grain target (seed simraw.HAL_GRAIN_SEED, held out of training)
+grating = simraw.band_limited_square
 
 
 @contextmanager
@@ -45,22 +38,6 @@ def fine(n: int):
         yield
     finally:
         simraw.FINE = old
-
-
-def grating(xx: np.ndarray, fine_um: float, f_lp_mm: float, paper: float, ink: float) -> np.ndarray:
-    """Square-wave bars (ink in the first half period) band-limited to the render grid: the Fourier series keeps only
-    the odd harmonics below the fine grid's Nyquist frequency. A rasterised square wave would fold its higher
-    harmonics back to low frequencies the optics pass (the 13th harmonic of 60 lp/mm lands near 6 lp/mm on a
-    3.9 um grid), so a target meant to carry nothing below the cutoff would carry a visible pattern. At 60 and
-    80 lp/mm only the fundamental remains: a pure sinusoid."""
-    nyq = 500.0 / fine_um  # lp/mm
-    phase = 2 * np.pi * xx * f_lp_mm * fine_um / 1000.0
-    s = np.zeros_like(phase)
-    k = 1
-    while k * f_lp_mm < nyq:
-        s += np.sin(k * phase) / k
-        k += 2
-    return ((paper + ink) / 2 - (paper - ink) / 2 * (4 / np.pi) * s).astype(np.float32)
 
 
 def beyond_cutoff_ratio(p_out: np.ndarray, flat_pow: np.ndarray, f_lp_mm: float, grid_pitches_mm,
