@@ -1,0 +1,115 @@
+{
+ "verdicts": {
+  "G-UX-17-intents": "PASS",
+  "G-UX-17-background": "PASS",
+  "G-UX-17-screen_off": "PASS",
+  "G-UX-17-labels": "PASS",
+  "G-UX-17-taken_while_paused": "FAIL",
+  "G-UX-17-camera_refused": "FAIL"
+ },
+ "intents": {
+  "first_open": [
+   "12-05 07:44:28.776 10750 10750 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "new_intents": [
+   "12-05 07:44:33.305  4703 32683 I wm_new_intent: [0,261670024,277,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 07:44:37.746  4703 13327 I wm_new_intent: [0,261670024,277,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 07:44:42.197  4703 23349 I wm_new_intent: [0,261670024,277,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 07:44:46.634  4703 23349 I wm_new_intent: [0,261670024,277,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 07:44:51.158  4703 23349 I wm_new_intent: [0,261670024,277,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]"
+  ],
+  "creates": [],
+  "reopens": [],
+  "reports_written": {
+   "g17-20261205-074431-0": true,
+   "g17-20261205-074436-1": true,
+   "g17-20261205-074440-2": true,
+   "g17-20261205-074445-3": true,
+   "g17-20261205-074449-4": true
+  },
+  "report_status": {
+   "g17-20261205-074431-0": "ok",
+   "g17-20261205-074436-1": "ok",
+   "g17-20261205-074440-2": "ok",
+   "g17-20261205-074445-3": "ok",
+   "g17-20261205-074449-4": "ok"
+  },
+  "status": "PASS"
+ },
+ "taken_while_paused": {
+  "camera_activity": "org.lineageos.aperture/.CameraActivity",
+  "evict": [
+   "12-05 07:45:12 : EVICT device 0 client held by package io.github.foadsf.holoscope (PID 10750, score 200, state 2)"
+  ],
+  "camera_events": [
+   "12-05 07:45:12 : CONNECT device 0 client for package org.lineageos.aperture (PID 5986)",
+   "12-05 07:45:12 : DISCONNECT device 0 client for package io.github.foadsf.holoscope (PID 10750)",
+   "12-05 07:45:12 : EVICT device 0 client held by package io.github.foadsf.holoscope (PID 10750, score 200, state 2)"
+  ],
+  "crashes": [],
+  "opened_after_return": [],
+  "bench_status": "ok",
+  "bench_frames": 153,
+  "status": "FAIL"
+ },
+ "camera_refused": {
+  "set_uid_state": {
+   "rc": 0,
+   "out": ""
+  },
+  "reset_uid_state": {
+   "rc": 0,
+   "out": ""
+  },
+  "report_after_s": {
+   "ph": 1.4,
+   "fs": 1.4,
+   "lv": 7.3,
+   "after": 7.4
+  },
+  "status": "FAIL",
+  "report_status": {
+   "ph": "failed",
+   "fs": "failed",
+   "lv": "ok",
+   "after": "ok"
+  },
+  "warnings": {
+   "ph": [
+    "photo: camera not ready"
+   ],
+   "fs": [
+    "no focus search: no analysis stream on this camera"
+   ],
+   "lv": [],
+   "after": []
+  },
+  "after_frames": 0,
+  "camera_errors": [
+   "12-05 07:45:36.470 10750 10778 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"1\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"2\" from background (calling UID 10147 proc state 2)]",
+   "12-05 07:45:36.471 10750 10778 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"1\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"2\" from background (calling UID 10147 proc state 2), camera 2 error 3]",
+   "12-05 07:45:36.471 10750 10778 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"1\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \"io.github.foadsf.holoscope\" (PID 10147, UID 10750) cannot open camera \"2\" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3]"
+  ],
+  "crashes": []
+ },
+ "background": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 07:46:09.278 10750 10750 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "screen_off": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 07:46:19.522 10750 10750 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "labels": {
+  "small": [],
+  "unlabeled": [],
+  "low_contrast": [],
+  "status": "PASS"
+ }
+}

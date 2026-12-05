@@ -1,0 +1,10 @@
+{
+ "camera_activity": "org.lineageos.aperture/.CameraActivity",
+ "events": [
+  "12-05 07:47:21 : CONNECT device 0 client for package org.lineageos.aperture (PID 5986)",
+  "12-05 07:47:21 : DISCONNECT device 0 client for package io.github.foadsf.holoscope (PID 11604)",
+  "12-05 07:47:21 : EVICT device 0 client held by package io.github.foadsf.holoscope (PID 11604, score 200, state 2)",
+  "12-05 07:46:37 : CONNECT device 0 client for package io.github.foadsf.holoscope (PID 11604)"
+ ],
+ "note": "cut to lines stamped at or after the run start (12-05 07:46:36)"
+}

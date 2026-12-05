@@ -1,0 +1,40 @@
+{
+ "sends": [
+  {
+   "tag": "ph",
+   "action": "photo",
+   "run_id": "g17-20261205-074745-ph",
+   "report_after_s": 1.4,
+   "report": "{\"schema\":\"holoscope.report\\/1\",\"run_id\":\"g17-20261205-074745-ph\",\"action\":\"photo\",\"status\":\"failed\",\"app_version\":\"0.1.0\",\"files\":{},\"params\":{},\"timings_ms\":{},\"warnings\":[\"camera unavailable: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"0\\\" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"1\\\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"2\\\" from background (calling UID 10147 proc state 2)]\"]}"
+  },
+  {
+   "tag": "fs",
+   "action": "focus_search",
+   "run_id": "g17-20261205-074747-fs",
+   "report_after_s": 1.4,
+   "report": "{\"schema\":\"holoscope.report\\/1\",\"run_id\":\"g17-20261205-074747-fs\",\"action\":\"focus_search\",\"status\":\"failed\",\"app_version\":\"0.1.0\",\"files\":{},\"params\":{},\"timings_ms\":{},\"warnings\":[\"camera unavailable: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"0\\\" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"1\\\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"2\\\" from background (calling UID 10147 proc state 2)]\"]}"
+  },
+  {
+   "tag": "lv",
+   "action": "live_bench",
+   "run_id": "g17-20261205-074749-lv",
+   "report_after_s": 1.4,
+   "report": "{\"schema\":\"holoscope.report\\/1\",\"run_id\":\"g17-20261205-074749-lv\",\"action\":\"live_bench\",\"status\":\"failed\",\"app_version\":\"0.1.0\",\"files\":{},\"params\":{},\"timings_ms\":{},\"warnings\":[\"camera unavailable: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"0\\\" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"1\\\" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller \\\"io.github.foadsf.holoscope\\\" (PID 10147, UID 11604) cannot open camera \\\"2\\\" from background (calling UID 10147 proc state 2)]\"]}"
+  },
+  {
+   "tag": "after",
+   "action": "live_bench",
+   "run_id": "g17-20261205-074756-after",
+   "report_after_s": 7.2,
+   "report": "{\"schema\":\"holoscope.report\\/1\",\"run_id\":\"g17-20261205-074756-after\",\"action\":\"live_bench\",\"status\":\"ok\",\"app_version\":\"0.1.0\",\"files\":{\"live_csv\":\"live_g17-20261205-074756-after.csv\"},\"params\":{\"pacing\":false,\"exposure_us\":-1,\"fit_surface\":true,\"seconds\":5,\"peaking\":true,\"preview\":\"1440x1080\",\"present_timestamps\":true,\"egl_timestamp_support\":447},\"timings_ms\":{},\"warnings\":[],\"camera\":{\"id\":\"0\",\"preview\":\"1440x1080\",\"photo\":\"4032x3024\",\"photo_jpeg\":false,\"config_level\":0,\"notes\":[\"camera 2 tried last: failed before (camera 2: no stream configuration accepted)\"]},\"live\":{\"frames\":153,\"drawn_fps_median\":30.10116278383741,\"interval_p95_ms\":35.806769,\"latency_median_ms\":null,\"latency_p95_ms\":null,\"matched_fraction\":0,\"egl_query_error\":0,\"composition_latency_median_ms\":125.841846,\"composition_latency_p95_ms\":127.846501,\"composition_interval_p95_ms\":33.590116,\"pace_delay_ms\":0,\"surface\":\"1080x1720\"}}"
+  }
+ ],
+ "set_uid_state": {
+  "rc": 0,
+  "out": ""
+ },
+ "reset_uid_state": {
+  "rc": 0,
+  "out": ""
+ }
+}
