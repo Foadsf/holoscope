@@ -9,6 +9,7 @@ Same intents, file names and report keys as android/app (MainActivity):
                                   so it has no effect here)
     ... --es action record|led_interleave [--ei frames N] [--ei period 4] [--ei exposure_us E --ei iso I] \
         [--ef focus_d D] [--ez torch false] [--es tonemap default|linear] [--ez imu true] [--ez anti_flicker true]
+    probe also takes [--es measured "ID=UM[,ID=UM]" --es measured_evidence PATH | --es measured clear] (G-CAM-4)
 
 writes ``report_<run>.json`` (schema holoscope.report/1) plus, per action, ``device_<run>.json``,
 ``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. ``record`` and ``led_interleave``
@@ -136,6 +137,25 @@ DISPLAY_PRESENT_SUPPORTED = False  # EGL_ANDROID_get_frame_timestamps mask 447 o
 EGL_TIMESTAMP_SUPPORT = 447
 
 
+def parse_measured(spec: str) -> dict[str, float]:
+    """CameraChooser.parseMeasured: "ID=UM[,ID=UM]" to id -> µm; ValueError on anything else."""
+    out: dict[str, float] = {}
+    if not spec.strip():
+        raise ValueError("empty measured table")
+    for item in spec.split(","):
+        kv = item.strip().split("=")
+        if len(kv) != 2 or not kv[0].strip():
+            raise ValueError(f"not ID=UM: {item}")
+        try:
+            v = float(kv[1].strip())
+        except ValueError:
+            raise ValueError(f"not a number: {item}") from None
+        if not v > 0 or math.isinf(v):
+            raise ValueError(f"not a positive size: {item}")
+        out[kv[0].strip()] = v
+    return out
+
+
 def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
     """The keys every report starts with (Report.java)."""
     return {"schema": REPORT_SCHEMA, "run_id": run_id, "action": action, "status": "running",
@@ -220,6 +240,9 @@ class HoloscopeApp(VirtualApp):
         super().__init__(device)
         self.world = device.world
         self.calibration: dict[str, dict] = {}  # SharedPreferences "calibration", per camera id
+        # SharedPreferences "cameras" measured_<id>: the probe's measured table (G-CAM-4). The twin's characteristics
+        # never change, so the app's characteristics fingerprint is not modelled.
+        self.measured: dict[str, dict[str, Any]] = {}
 
     def gravity(self) -> dict[str, Any]:
         """The accelerometer mean the app takes before the shutter: the twin's phone lies level, screen up."""
@@ -289,7 +312,31 @@ class HoloscopeApp(VirtualApp):
 
     def camera_json(self, spec: Any) -> dict[str, Any]:
         size = f"{spec.width}x{spec.height}"
-        return {"id": spec.id, "preview": size, "photo": size, "photo_jpeg": False, "config_level": 0, "notes": []}
+        choice: dict[str, Any] = {}
+        for i, r in enumerate(self.ranking()):  # CameraController.choice
+            if r["id"] == spec.id:
+                choice = {"source": r["source"], "object_pixel_um": r["object_pixel_um"], "evidence": r["evidence"],
+                          "rank": i}
+        return {"id": spec.id, "preview": size, "photo": size, "photo_jpeg": False, "config_level": 0, "notes": [],
+                "choice": choice}
+
+    def ranking(self) -> list[dict[str, Any]]:
+        """CameraChooser.rank with the measured table: tier, then the measured object pixel where the table has the
+        camera, else the one its characteristics give at its closest focus."""
+        out = []
+        for cid in self.device.camera_ids():
+            try:
+                s = CamSpec.from_profile(self.device.profile, cid)
+            except KeyError:
+                continue
+            closest = object_pixel_um(s, s.min_focus_true_d - s.focus_bias_d)
+            closest_v = None if math.isnan(closest) else closest
+            m = self.measured.get(cid)
+            out.append({"id": cid, "tier": 0 if s.facing == "back" else 3, "closest_object_pixel_um": closest_v,
+                        "object_pixel_um": m["object_pixel_um"] if m else closest_v,
+                        "source": "measured" if m else "characteristics", "evidence": m["evidence"] if m else None})
+        out.sort(key=lambda r: (r["tier"], math.inf if r["object_pixel_um"] is None else r["object_pixel_um"]))
+        return out
 
     # -- entry point ---------------------------------------------------------------------------
     def run(self, intent: Intent) -> None:
@@ -318,6 +365,22 @@ class HoloscopeApp(VirtualApp):
 
     # -- actions -------------------------------------------------------------------------------
     def do_probe(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        spec = ex.get("measured")
+        if spec is not None:  # MainActivity.runProbe: store the measured table before ranking
+            evidence = ex.get("measured_evidence")
+            rep["params"].update({"measured": spec, "measured_evidence": evidence})
+            if str(spec).strip() == "clear":
+                self.measured = {}
+            else:
+                if not evidence or not str(evidence).strip():
+                    raise ValueError("measured needs measured_evidence")
+                table = parse_measured(str(spec))
+                cams = self.device_info()[0]["cameras"]
+                unknown = [k for k in table if k not in cams]
+                if unknown:
+                    raise ValueError(f"no camera {unknown[0]}")
+                ev = str(evidence).strip().replace("|", "/")
+                self.measured = {k: {"object_pixel_um": v, "evidence": ev} for k, v in table.items()}
         dev, ranking = self.device_info()
         name = f"device_{rep['run_id']}.json"
         self.write_json(name, dev)
@@ -329,21 +392,18 @@ class HoloscopeApp(VirtualApp):
         rep["png_compressed"] = True
 
     def device_info(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        """DeviceInfo.device and CameraChooser's ranking."""
-        cams, ranking = {}, []
+        """DeviceInfo.device and CameraChooser's ranking (with the measured table)."""
+        cams = {}
         for cid in self.device.camera_ids():
             try:
                 s = CamSpec.from_profile(self.device.profile, cid)
             except KeyError:
                 continue
-            closest = object_pixel_um(s, s.min_focus_true_d - s.focus_bias_d)
             cams[cid] = {"id": cid, "facing": s.facing, "focal_length_mm": s.f_mm, "aperture": s.f_number,
                          "min_focus_diopters": s.min_focus_true_d - s.focus_bias_d,
                          "pixel_array": [s.width, s.height], "pixel_pitch_um": s.pitch_mm * 1000.0,
                          "ois": s.ois, "flash": s.facing == "back", "manual_sensor": True, "raw": False}
-            ranking.append({"id": cid, "tier": 0 if s.facing == "back" else 3,
-                            "closest_object_pixel_um": None if math.isnan(closest) else closest})
-        ranking.sort(key=lambda r: (r["tier"], r["closest_object_pixel_um"] or math.inf))
+        ranking = self.ranking()
         dev = {"schema": "holoscope.device/1", "manufacturer": "sim3d", "model": self.device.profile.model,
                "sdk": 28, "cameras": cams, "chosen_camera": ranking[0]["id"] if ranking else None}
         return dev, ranking

@@ -108,6 +108,51 @@ def reports(tmp_path_factory):
     return out
 
 
+def test_probe_measured_table_decides_and_clears(tmp_path):
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import HoloscopeApp
+
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+
+    def probe(run_id, **extras):
+        app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                    extras={"action": "probe", "run_id": run_id, **extras}))
+        return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
+
+    base = probe("m0")
+    order = [r["id"] for r in base["camera_ranking"]]
+    back = [r["id"] for r in base["camera_ranking"] if r["tier"] == 0]
+    assert all(r["source"] == "characteristics" for r in base["camera_ranking"])
+    assert base["camera"]["choice"]["source"] == "characteristics" and base["camera"]["choice"]["rank"] == 0
+    if len(back) < 2:
+        pytest.skip("the twin profile has fewer than two back cameras")
+    last = back[-1]
+    rep = probe("m1", measured=f"{last}=0.5", measured_evidence="docs/evidence/G-CAM/x")
+    assert rep["status"] == "ok", rep["warnings"]
+    top = rep["camera_ranking"][0]
+    assert (top["id"], top["source"], top["object_pixel_um"], top["evidence"]) == (last, "measured", 0.5,
+                                                                                   "docs/evidence/G-CAM/x")
+    assert rep["camera"]["choice"] == {"source": "measured", "object_pixel_um": 0.5,
+                                       "evidence": "docs/evidence/G-CAM/x", "rank": 0}
+    # refused: no evidence path, unknown camera, malformed; the stored table is kept
+    for run_id, extras in [("m2", {"measured": f"{last}=0.5"}),
+                           ("m3", {"measured": "99=1", "measured_evidence": "e"}),
+                           ("m4", {"measured": f"{last}=x", "measured_evidence": "e"})]:
+        assert probe(run_id, **extras)["status"] == "failed"
+    assert probe("m5")["camera_ranking"][0]["id"] == last
+    cleared = probe("m6", measured="clear")
+    assert [r["id"] for r in cleared["camera_ranking"]] == order
+    assert all(r["source"] == "characteristics" for r in cleared["camera_ranking"])
+
+
+# Keys the app and the twin added together after some fixtures were recorded on the phone. A fixture that predates the
+# key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
+# prove the app writes it.
+ADDED_SINCE_FIXTURE = {"camera": {"choice"}}
+FRESH = {"choice": ("probe",)}
+
+
 @pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
                                     "led_interleave"])
 def test_report_keys_match_phone(reports, action):
@@ -123,8 +168,15 @@ def test_report_keys_match_phone(reports, action):
             assert set(led_t) == set(led_r) and set(led_t["tally_during_run"]) == set(led_r["tally_during_run"])
     for block in ("files", "params", "camera", "image", "live", "calibration"):
         if block in ref and isinstance(ref[block], dict) and ref[block]:
-            assert set(twin[block]) == set(ref[block]), block
+            lag = ADDED_SINCE_FIXTURE.get(block, set()) - set(ref[block])
+            assert set(twin[block]) - lag == set(ref[block]), block
     assert set(twin["timings_ms"]) <= set(ref["timings_ms"])
+
+
+def test_fresh_fixtures_carry_the_added_keys():
+    for key, actions in FRESH.items():
+        for action in actions:
+            assert key in phone(action)["camera"], (action, key)
 
 
 @pytest.mark.parametrize("action", ["photo", "live_bench"])

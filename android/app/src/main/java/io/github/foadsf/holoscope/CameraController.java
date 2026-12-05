@@ -118,6 +118,7 @@ final class CameraController {
     private boolean photoJpeg;
     private int configLevel = -1;
     private List<CameraChooser.Lens> ranked = new ArrayList<>();
+    private java.util.Map<String, CameraChooser.Measured> measured = new java.util.HashMap<>();
     private int lensIndex;
     private final List<String> notes = new ArrayList<>();
     private int verifiedResults;
@@ -196,6 +197,69 @@ final class CameraController {
         return new ArrayList<>(notes);
     }
 
+    /**
+     * Where the opened camera's place in the ranking came from (report "camera.choice", docs/gates/CAPTURE.md G-CAM-4):
+     * source "measured" (the probe's table, with its evidence path) or "characteristics", the object pixel used, and
+     * its rank in the order the controller tries (after cameras that failed before were moved last).
+     */
+    org.json.JSONObject choice() throws org.json.JSONException {
+        org.json.JSONObject j = new org.json.JSONObject();
+        for (CameraChooser.Lens l : ranked) {
+            if (!l.id.equals(cameraId)) continue;
+            CameraChooser.Measured m = CameraChooser.measuredFor(l, measured);
+            double v = CameraChooser.objectPixelUm(l, measured);
+            j.put("source", CameraChooser.source(l, measured))
+                    .put("object_pixel_um", Double.isInfinite(v) ? org.json.JSONObject.NULL : v)
+                    .put("evidence", m == null ? org.json.JSONObject.NULL : m.evidence)
+                    .put("rank", ranked.indexOf(l));
+        }
+        return j;
+    }
+
+    private static final String MEASURED_KEY = "measured_";
+
+    /** The probe's measured table for these lenses: entries whose characteristics still match the stored ones. */
+    static java.util.Map<String, CameraChooser.Measured> measuredTable(Context ctx, List<CameraChooser.Lens> lenses) {
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("cameras", Context.MODE_PRIVATE);
+        java.util.Map<String, CameraChooser.Measured> out = new java.util.HashMap<>();
+        for (CameraChooser.Lens l : lenses) {
+            String v = sp.getString(MEASURED_KEY + l.id, null);
+            if (v == null) continue;
+            String[] p = v.split("\\|", 3);  // fingerprint | µm | evidence
+            if (p.length < 3 || !p[0].equals(CameraChooser.fingerprint(l))) continue;
+            try {
+                out.put(l.id, new CameraChooser.Measured(Double.parseDouble(p[1]), p[2]));
+            } catch (NumberFormatException ignored) {
+                // a corrupt entry is no measurement
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Replaces the measured table with um (id -> µm) and its evidence path. Every id must be one of these lenses;
+     * otherwise nothing is stored and IllegalArgumentException names the unknown id.
+     */
+    static void storeMeasured(Context ctx, List<CameraChooser.Lens> lenses, java.util.Map<String, Double> um,
+                              String evidence) {
+        java.util.Map<String, CameraChooser.Lens> byId = new java.util.HashMap<>();
+        for (CameraChooser.Lens l : lenses) byId.put(l.id, l);
+        for (String id : um.keySet())
+            if (!byId.containsKey(id)) throw new IllegalArgumentException("no camera " + id);
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("cameras", Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor e = sp.edit();
+        for (String k : sp.getAll().keySet()) if (k.startsWith(MEASURED_KEY)) e.remove(k);
+        String ev = evidence == null ? "" : evidence.replace('|', '/');
+        for (java.util.Map.Entry<String, Double> m : um.entrySet())
+            e.putString(MEASURED_KEY + m.getKey(), CameraChooser.fingerprint(byId.get(m.getKey())) + "|" + m.getValue()
+                    + "|" + ev);
+        e.commit();
+    }
+
+    static void clearMeasured(Context ctx) {
+        storeMeasured(ctx, new ArrayList<CameraChooser.Lens>(), new java.util.HashMap<String, Double>(), null);
+    }
+
     TotalCaptureResult lastResult() {
         return lastResult;
     }
@@ -262,7 +326,9 @@ final class CameraController {
             previewTexture = texture;
             notes.clear();
             try {
-                ranked = demoteFailed(CameraChooser.rank(DeviceInfo.lenses(cm)));
+                List<CameraChooser.Lens> lenses = DeviceInfo.lenses(cm);
+                measured = measuredTable(ctx, lenses);
+                ranked = demoteFailed(CameraChooser.rank(lenses, measured));
             } catch (CameraAccessException | RuntimeException e) {
                 listener.onError("camera list: " + e.getMessage());
                 return;
@@ -296,7 +362,7 @@ final class CameraController {
     }
 
     private static String fingerprint(CameraChooser.Lens l) {
-        return String.format(java.util.Locale.US, "%.3f/%.4f/%.2f", l.focalMm, l.pitchUm, l.minFocusDiopters);
+        return CameraChooser.fingerprint(l);
     }
 
     private void remember(String id, String why) {

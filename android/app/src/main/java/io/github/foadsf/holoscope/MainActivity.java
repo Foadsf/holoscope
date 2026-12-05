@@ -659,7 +659,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         pendingIntent = null;
         switch (action) {
             case "probe":
-                runProbe(runId);
+                runProbe(runId, it);
                 break;
             case "selftest":
                 runSelftest(runId);
@@ -741,7 +741,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (cam != null && cam.cameraId() != null) {
             j.put("id", cam.cameraId()).put("preview", CameraController.describe(cam.previewSize()))
                     .put("photo", CameraController.describe(cam.photoSize())).put("photo_jpeg", cam.photoIsJpeg())
-                    .put("config_level", cam.configLevel()).put("notes", new JSONArray(cam.notes()));
+                    .put("config_level", cam.configLevel()).put("notes", new JSONArray(cam.notes()))
+                    .put("choice", cam.choice());
         }
         return j;
     }
@@ -772,7 +773,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
     }
 
-    private void runProbe(String runId) {
+    // --es measured "ID=UM[,ID=UM]" --es measured_evidence PATH stores the measured table (G-CAM-4) before ranking;
+    // --es measured clear empties it. The opened camera follows the table from the next camera open.
+    private void runProbe(String runId, Intent it) {
         begin(runId, "probe");
         try {
             CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
@@ -780,11 +783,31 @@ public final class MainActivity extends Activity implements CameraController.Lis
             String name = "device_" + runId + ".json";
             Report.writeAtomic(new File(outDir, name), dev.toString(1).getBytes("UTF-8"));
             report.file("device", name);
+            List<CameraChooser.Lens> lenses = DeviceInfo.lenses(cm);
+            String spec = it == null ? null : it.getStringExtra("measured");
+            if (spec != null) {
+                String evidence = it.getStringExtra("measured_evidence");
+                report.param("measured", spec).param("measured_evidence", evidence == null ? JSONObject.NULL : evidence);
+                if ("clear".equals(spec.trim())) {
+                    CameraController.clearMeasured(this);
+                } else {
+                    if (evidence == null || evidence.trim().isEmpty())
+                        throw new IllegalArgumentException("measured needs measured_evidence");
+                    CameraController.storeMeasured(this, lenses, CameraChooser.parseMeasured(spec), evidence.trim());
+                }
+            }
+            java.util.Map<String, CameraChooser.Measured> table = CameraController.measuredTable(this, lenses);
             JSONArray order = new JSONArray();
-            for (CameraChooser.Lens l : CameraChooser.rank(DeviceInfo.lenses(cm)))
+            for (CameraChooser.Lens l : CameraChooser.rank(lenses, table)) {
+                double v = CameraChooser.objectPixelUm(l, table);
+                CameraChooser.Measured m = CameraChooser.measuredFor(l, table);
                 order.put(new JSONObject().put("id", l.id).put("tier", l.tier())
                         .put("closest_object_pixel_um", Double.isInfinite(l.closestObjectPixelUm()) ? JSONObject.NULL
-                                : l.closestObjectPixelUm()));
+                                : l.closestObjectPixelUm())
+                        .put("object_pixel_um", Double.isInfinite(v) ? JSONObject.NULL : v)
+                        .put("source", CameraChooser.source(l, table))
+                        .put("evidence", m == null ? JSONObject.NULL : m.evidence));
+            }
             report.put("camera_ranking", order);
             report.put("native", Native.LOADED).put("png_compressed", Native.LOADED && Native.pngCompressed() == 1);
             finishRun("ok");
