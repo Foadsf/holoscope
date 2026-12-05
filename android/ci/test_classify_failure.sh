@@ -30,10 +30,10 @@ other_stack() {  # the same tombstone with the diagnosed frames replaced by anot
   sed -e 's/goldfish_dma_write(goldfish_dma_context\*, void\*, unsigned int)/ion_alloc(int, unsigned int)/' \
       -e 's/camera\.ranchu\.so (android::PreviewWindow::onNextFrameAvailable/libstagefright.so (android::OMXCodec::read/' "$1"
 }
-expect() {  # name expected-exit failed-run
+expect() {  # name expected-exit failed-run [pattern the reason must hold]
   sh "$D/classify_failure.sh" "$T/log" "$T/out" "$3" 21 > "$T/msg"
   rc=$?
-  if [ "$rc" -eq "$2" ]; then
+  if [ "$rc" -eq "$2" ] && { [ -z "${4:-}" ] || grep -q "$4" "$T/msg"; }; then
     echo "ok   $1: exit $rc  $(cat "$T/msg")"
   else
     echo "FAIL $1: exit $rc, expected $2  $(cat "$T/msg")"
@@ -86,6 +86,50 @@ for fmt in threadtime brief; do
   reports
   expect "$fmt: the app crashed" 1 ca21
 done
+
+# The stream dies with the restarted service: testdata/api21_stream_death_threadtime.logcat is CI run 47517678965
+# (attempt 1)'s API 21 log, cut to the markers, the app's lines, both tombstones and the died lines. mediaserver died
+# after pr21, ph21 started on the restarted one, which crashed again with the same stack 0.23 s later, and ph21
+# reported "no valid capture results" 3 s after that. Every case keeps the run's real reports and changes one thing.
+S="$D/testdata/api21_stream_death_threadtime.logcat"
+NOVALID='camera unavailable: no camera could stream: [camera 0: no valid capture results (1 results, 1 images in 3000 ms; 0 without timestamp, 1 without exposure)]'
+sd_reports() {
+  rm -rf "$T/out"
+  mkdir -p "$T/out"
+  report pr21 ok
+  report st21 ok
+  report ph21 failed "$NOVALID"
+  for r in fs21 lv21 ca21; do report $r failed "$UNAV"; done
+}
+cp "$S" "$T/log"
+sd_reports
+expect "the restarted service dies while ph21 streams, then the calibrate check fails" 4 ca21
+
+# the same message, the first death before ph21 and none while it ran: the second crash's lines removed
+awk '!($2 >= "12:07:31.700" && $2 <= "12:07:32.000")' "$S" > "$T/log"
+sd_reports
+expect "ph21's message with no death while it ran" 1 ca21 "ph21 failed after the death"
+
+# the second death after ph21's report was written (its window ends at 12:07:31.700)
+sed 's/^12-05 12:07:34.887 \(.*report_ph21.json written\)$/12-05 12:07:31.700 \1/' "$S" > "$T/log"
+sd_reports
+expect "the death came after ph21's report" 1 ca21 "ph21 failed after the death"
+
+# no end to ph21's window: its "report written" line missing
+grep -v "report_ph21.json written" "$S" > "$T/log"
+sd_reports
+expect "ph21's window has no end" 1 ca21 "ph21 failed after the death"
+
+# a death while ph21 ran, but ph21 failed for a reason that is not the camera
+cp "$S" "$T/log"
+sd_reports
+report ph21 failed "photo: encoder error"
+expect "a death while ph21 ran, but it failed for another reason" 1 ca21 "ph21 failed after the death"
+
+# the same log without timestamps (brief format): the window cannot be placed, so it is not explained
+sed -E 's/^[0-9-]+ [0-9:.]+ +([0-9]+) +[0-9]+ ([A-Z]) ([^:]*): /\2\/\3( \1): /' "$S" > "$T/log"
+sd_reports
+expect "brief: no timestamps, no window" 1 ca21 "ph21 failed after the death"
 
 [ "$fails" -eq 0 ] && echo "classify_failure: all cases ok" || echo "classify_failure: $fails case(s) failed"
 [ "$fails" -eq 0 ]
