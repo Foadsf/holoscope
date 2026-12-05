@@ -119,6 +119,35 @@ public final class MainActivity extends Activity implements CameraController.Lis
         buildUi();
         cam = new CameraController(this, this, gyro);
         pendingIntent = getIntent();
+        armCameraWait(pendingIntent);
+    }
+
+    /**
+     * An action that needs the camera ends with a report within ActionTimeouts.CAMERA_WAIT_MS of the camera failing to
+     * open, even if the camera never answers; time spent queued behind another running action does not count.
+     */
+    private void armCameraWait(final Intent it) {
+        final String action = it == null ? null : it.getStringExtra("action");
+        if (!ActionTimeouts.needsCamera(action)) return;
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                switch (ActionTimeouts.waitForCamera(pendingIntent == it, runningAction != null)) {
+                    case DONE:
+                        return;
+                    case WAIT:
+                        ui.postDelayed(this, ActionTimeouts.CAMERA_WAIT_MS);
+                        return;
+                    default:
+                        pendingIntent = null;
+                        String runId = it.getStringExtra("run_id");
+                        if (runId == null) runId = newRunId();
+                        String w = ActionTimeouts.waitWarning(ActionTimeouts.CAMERA_WAIT_MS, lastCameraError);
+                        Log.w(TAG, action + " " + runId + ": " + w);
+                        writeReport(new Report(runId, action).status("failed").warn(w), runId);
+                }
+            }
+        }, ActionTimeouts.CAMERA_WAIT_MS);
     }
 
     @Override
@@ -133,6 +162,14 @@ public final class MainActivity extends Activity implements CameraController.Lis
             cameraReady = false;
             maybeOpen();
         }
+        // A camera marked unavailable gets a fresh attempt, as each intent's resume used to make; the attempt ends in
+        // onOpened or onError, and both run the action or write its failed report.
+        String action = intent.getStringExtra("action");
+        if (ActionTimeouts.retryOnIntent(action, cameraReady, cameraUnavailable)) {
+            cameraUnavailable = null;
+            maybeOpen();
+        }
+        armCameraWait(intent);
         if (cameraReady || "probe".equals(intent.getStringExtra("action"))
                 || "selftest".equals(intent.getStringExtra("action")))
             handleIntent();
@@ -192,14 +229,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
     /**
      * While the activity is paused but not stopped (split screen, a dialog, another app opening over it), another
      * client can take the camera: the device is disconnected and the stream stops without a stop of this activity, so
-     * startLive does nothing on the way back. A stream with no result for STALE_FRAME_MS is opened again here.
+     * startLive does nothing on the way back. A camera with no result for ActionTimeouts.STALE_FRAME_MS since it
+     * opened is opened again here.
      */
     private void reopenIfLost() {
-        // A running action may hold the preview's results back on purpose (a still or burst capture): leave it alone.
-        if (!live || !cameraReady || texture == null || runningAction != null) return;
-        long idle = SystemClock.uptimeMillis() - lastFrameMs;
-        if (idle <= STALE_FRAME_MS) return;
-        Log.i(TAG, "no camera result for " + idle + " ms at resume; opening the camera again");
+        long now = SystemClock.uptimeMillis();
+        if (texture == null || !ActionTimeouts.lost(live, cameraReady, runningAction != null, now, lastFrameMs)) return;
+        Log.i(TAG, "no camera result for " + (now - lastFrameMs) + " ms at resume; opening the camera again");
         cameraReady = false;
         maybeOpen();
     }
@@ -326,6 +362,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     public void onOpened(CameraController c) {
+        lastFrameMs = SystemClock.uptimeMillis();  // the stale clock starts at the open, not at the first result
         ui.post(() -> {
             displayRotation = -1;
             cameraReady = true;
@@ -347,18 +384,20 @@ public final class MainActivity extends Activity implements CameraController.Lis
     }
 
     private long lastInfoMs;
-    /** uptimeMillis of the last capture result, written on the camera thread. */
+    /** uptimeMillis of the camera's open or of its last capture result, whichever is later (camera thread). */
     private volatile long lastFrameMs;
-    /** At resume, a camera that has delivered nothing for this long is taken as lost and opened again. */
-    static final long STALE_FRAME_MS = 1000;
+    /** The camera's last error, for the report of an action that waited for it in vain. */
+    private String lastCameraError;
 
     @Override
     public void onError(String message) {
         Log.e(TAG, message);
         ui.post(() -> {
             screen.setStatus(message, false);
+            lastCameraError = message;
             if (runningAction != null) failRun(message);
             if (message.startsWith("no camera") || message.startsWith("camera list")) {
+                cameraReady = false;  // nothing streams: no action may start on this camera
                 cameraUnavailable = message;
                 handleIntent();  // a waiting camera action must still end with a report
             }
@@ -788,6 +827,19 @@ public final class MainActivity extends Activity implements CameraController.Lis
             report.put("camera", cameraJson());
         } catch (JSONException ignored) {
         }
+        // A photo or focus search waits on camera callbacks that a dead camera may never send: bound it.
+        if (ActionTimeouts.boundedWhileRunning(action)) {
+            ui.postDelayed(() -> {
+                if (ActionTimeouts.running(isRunning(runId)) != ActionTimeouts.Tick.FAIL) return;
+                String w = action + ": no result within " + ActionTimeouts.CAMERA_ACTION_MS / 1000 + " s";
+                failRun(lastCameraError == null ? w : w + "; camera: " + lastCameraError);
+            }, ActionTimeouts.CAMERA_ACTION_MS);
+        }
+    }
+
+    /** The run started with this id is the one still running (a late callback of an ended run finds false). */
+    private boolean isRunning(String runId) {
+        return runningAction != null && runId.equals(reportRun);
     }
 
     private JSONObject cameraJson() throws JSONException {
@@ -932,6 +984,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void startPhotoNow(String runId, Intent it, boolean search, AfterSave after) {
         Runnable shoot = () -> {
+            if (!isRunning(runId)) return;  // this run already ended (timed out, or failed on a camera error)
             final long t0 = SystemClock.elapsedRealtimeNanos();
             setStatus("capturing…");
             cam.takePhoto(new CameraController.PhotoCallback() {
@@ -948,18 +1001,22 @@ public final class MainActivity extends Activity implements CameraController.Lis
                             if (after != null) after.run(p, pl);
                             ui.post(() -> {
                                 setStatus("saved photo_" + runId + ".png");
-                                finishRun("ok");
+                                if (isRunning(runId)) finishRun("ok");
                             });
                         } catch (Exception e) {
                             Log.e(TAG, "photo save", e);
-                            ui.post(() -> failRun("save: " + e));
+                            ui.post(() -> {
+                                if (isRunning(runId)) failRun("save: " + e);
+                            });
                         }
                     }, "photo-save").start();
                 }
 
                 @Override
                 public void onFailed(String reason) {
-                    ui.post(() -> failRun("photo: " + reason));
+                    ui.post(() -> {
+                        if (isRunning(runId)) failRun("photo: " + reason);
+                    });
                 }
             });
         };
@@ -1072,6 +1129,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         setStatus("searching focus…");
         final long t0 = SystemClock.elapsedRealtimeNanos();
         cam.focusSearch(lo, hi, n, (peak, steps, scores) -> ui.post(() -> {
+            if (!isRunning(runId)) return;  // this run already ended (timed out, or failed on a camera error)
             try {
                 JSONArray s = new JSONArray(), v = new JSONArray();
                 for (int i = 0; i < steps.length; i++) {
