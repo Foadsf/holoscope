@@ -6,8 +6,11 @@
 #      tombstone, is not this crash;
 #   2. the failed check is an action's report check (not a timeout), and that action started after the first death
 #      (its "holoscope-ci: start <run>" marker comes later in the log);
-#   3. the failed report, and every report with status failed of an action started after the death, says the camera
-#      service is unavailable;
+#   3. the failed report, and every report with status failed of an action started after the death, is explained by
+#      the crash: it says the camera service is unavailable, or its stream died with the service (a camera failure,
+#      "camera unavailable: ...", with a camera service tombstone timestamped inside that action's own window, from
+#      its start marker to its "report_<run>.json written" line; threadtime logs only, so a log without timestamps
+#      never takes this branch);
 #   4. probe and selftest passed (reports pr<API> and st<API> with status ok);
 #   5. no FATAL EXCEPTION of the app and no ANR.
 # Usage: classify_failure.sh <logcat> <out-dir> <failed-run-id or empty> <api>
@@ -45,17 +48,37 @@ started=$(marker "$RUN")
 [ -n "$started" ] || no "no start marker for $RUN in the log"
 [ "$death" -lt "$started" ] || no "$RUN started before the camera service died (log line $started, death at $death)"
 
-# 3. failed reports after the death name the unavailable service
+# 3. failed reports after the death are explained by the crash: they name the unavailable service, or their stream
+# died with it. died_during <run>: a camera service tombstone header is timestamped strictly after the run's start
+# marker and before the app logs "report_<run>.json written" (the restarted mediaserver crashing again while the
+# action streams: CI run 47517678965, ph21 "no valid capture results" 3 s after it). Timestamps are threadtime's
+# "MM-DD HH:MM:SS.mmm", compared as strings; a missing timestamp or window end means not explained.
+died_during() {
+  awk -v run="$1" '
+    function ts(l) { return l ~ /^[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]\.[0-9][0-9][0-9] / ? substr(l, 1, 18) : "" }
+    s == "" && $0 ~ ("holoscope-ci.*: start " run "[[:space:]]*$") { s = ts($0); if (s == "") exit }
+    s != "" && e == "" && index($0, "report_" run ".json written") { e = ts($0) }
+    />>> \/system\/bin\/(mediaserver|cameraserver) <<</ { t[++n] = ts($0) }
+    END {
+      if (s == "" || e == "") exit 1
+      for (i = 1; i <= n; i++) if (t[i] != "" && t[i] > s && t[i] < e) exit 0
+      exit 1
+    }' "$LOG"
+}
+explained() {  # <run> <report>
+  grep -q "$UNAVAILABLE" "$2" && return 0
+  grep -q '"warnings":\["camera unavailable: ' "$2" && died_during "$1"
+}
 for f in "$OUT"/report_*.json; do
   [ -f "$f" ] || continue
   r=$(basename "$f" .json)
   r=${r#report_}
   s=$(marker "$r")
-  if [ -n "$s" ] && [ "$s" -gt "$death" ] && grep -q '"status":"failed"' "$f" && ! grep -q "$UNAVAILABLE" "$f"; then
+  if [ -n "$s" ] && [ "$s" -gt "$death" ] && grep -q '"status":"failed"' "$f" && ! explained "$r" "$f"; then
     no "$r failed after the death for another reason"
   fi
 done
-grep -q "$UNAVAILABLE" "$OUT/report_$RUN.json" || no "the failed report $RUN does not say the camera service is unavailable"
+explained "$RUN" "$OUT/report_$RUN.json" || no "the failed report $RUN is not explained by the crash (no unavailable camera service, no camera service death while it ran)"
 
 # 4. the camera-independent actions passed
 for r in "pr$API" "st$API"; do
