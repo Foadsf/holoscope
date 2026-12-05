@@ -1,0 +1,17 @@
+{
+  "G-CAM-1": {
+    "camera": "2 (bridged telephoto, persist.instruments.camera.bridge_mode=stereo)",
+    "stream": "one YUV stream 1440x1080 (stream set 3); stream sets 0-2 refused",
+    "pair_header": "absent in every frame of these sessions (one full telephoto image per frame, not wide | tele halves)",
+    "focus_control": "none honoured: focus measure 379.3 (AF), 378.9 (10 D), 380.4 (0 D)",
+    "scale_camera2_px_per_wide_full_px": 0.65,
+    "scale_match_ncc": 0.958,
+    "blur_sigma_camera2_px": 16,
+    "blur_sigma_note": "Gaussian sigma that best matches the wide photo (4 px at the 1/4 grid), about 0.9 mm on the card",
+    "um_per_px": "wide full-resolution um/px at the bench divided by 0.65 (about 55 um/px for a pinhole wide estimate of 36 um/px at 115 mm; the wide figure is not measured here)",
+    "card_in_focus_range": false,
+    "esfr": "not measurable: no edge is resolved",
+    "pass": false,
+    "why": "focus range and e-SFR not measured as in focus: the telephoto does not focus at the bench distance"
+  }
+}

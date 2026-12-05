@@ -1,0 +1,96 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "cwide1",
+ "action": "photo",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_cwide1.mcap",
+  "png": "photo_cwide1.png"
+ },
+ "params": {
+  "focus_d": 7.77,
+  "af_auto": false,
+  "exposure_us": -1,
+  "iso": -1,
+  "torch": false,
+  "zoom": 1,
+  "flicker_hz": 50,
+  "focus_search": false
+ },
+ "timings_ms": {
+  "capture_ms": 1137.2,
+  "png_ms": 422.2,
+  "save_ms": 474.9,
+  "shutter_to_saved_ms": 1566.5
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "image": {
+  "schema": "holoscope.image/1",
+  "run_id": "cwide1",
+  "camera": "0",
+  "width": 4032,
+  "height": 3024,
+  "um_per_px": null,
+  "um_per_px_x": null,
+  "um_per_px_y": null,
+  "scale_source": "approx_thin_lens",
+  "scale_approximate": true,
+  "scale_unknown_reason": "approximate only: no calibration at 7.77 D",
+  "tilt_deg": 16.315717101954156,
+  "plane_from": "image",
+  "pose_moved_deg": 0.8764426693727203,
+  "gravity_down": [
+   0.27577093214188314,
+   0.02659789207276954,
+   0.9608553195579874
+  ],
+  "gravity": {
+   "accel_device": [
+    0.270018070936203,
+    2.799587836265564,
+    9.754468479156493
+   ],
+   "std": [
+    0.007123140077594497,
+    0.010252551735092765,
+    0.010144654947906291
+   ],
+   "samples": 50,
+   "window_ms": 500
+  },
+  "plane_model": {
+   "k1": -0.029312999919056892,
+   "k2": 0.07693800330162048,
+   "cx": 2015.5,
+   "cy": 1511.5,
+   "norm": 2520,
+   "f": 3396.360107421875,
+   "down": [
+    0.2809260323529123,
+    -0.0014907155269839674,
+    0.9597282647258383
+   ],
+   "height_mm": null
+  },
+  "focus_diopters": 7.769999980926514,
+  "exposure_ns": 60012000,
+  "iso": 1250,
+  "focal_length_mm": 4.300000190734863,
+  "aperture": 1.7000000476837158,
+  "flags": 4,
+  "t_sensor_ns": 17768408547520,
+  "model": "SM-N950F",
+  "app_version": "0.1.0"
+ }
+}

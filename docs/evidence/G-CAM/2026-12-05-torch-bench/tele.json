@@ -1,0 +1,13 @@
+{
+ "camera": "2",
+ "um_per_px": 54.39908188441965,
+ "scale_source": "wide um/px divided by the tele-to-wide scale 0.629 (template match)",
+ "edges": [],
+ "focus_sweep": null,
+ "in_focus_range": null,
+ "why": {
+  "edges": "no blade edge in the tele frame: under the torch the blade is about 4 % darker than the card from the tele's viewpoint (77 % in the wide), a 0.7 DN step against 1.4 DN pixel noise on which e-SFR finds no edge (edges.json tele_blade.v); its top lies within the blur of the card's printed line (tele_blade.h)",
+  "focus_sweep": "not swept at this bench; on 2026-12-04 the bridge ignored AF, 10 D and 0 D",
+  "in_focus_range": "not established; the frame is defocused (square-edge f10 about 0.02 cy/px, a Gaussian blur of about 15 px) at the focus the HAL applied"
+ }
+}

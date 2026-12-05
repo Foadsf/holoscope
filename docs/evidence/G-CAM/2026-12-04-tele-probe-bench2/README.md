@@ -1,0 +1,8 @@
+# G-CAM-1 telephoto probe on bench 2 (card about 108-120 mm from camera 0), build of capture/cameras with stream set 3
+
+The bridged telephoto (camera 2) refuses the app's three usual stream sets and streams only as one YUV stream at 1440x1080 with no preview. This commit adds that stream set: `--es stream_size 1440x1080` with `--es camera 2`. Ten-frame records were taken under autofocus, `focus_d 10` and `focus_d 0`, with a camera 0 photo at 8.5 D as the reference. The display APK and the rotation (accelerometer_rotation=0, user_rotation=3) were restored after the hold.
+
+- The frames carry no wide | tele pair header in these sessions. Each frame is one telephoto image, not two halves.
+- Scale: the telephoto image matches the wide photo at 0.65 camera-2 px per full-resolution wide px (normalised cross-correlation 0.958, `scale_match.py`). That is 1.9 times the magnification of the wide 1440-px stream, consistent with the stereo profile's fx ratio 2154 / 1137. The telephoto's µm/px on the card is the wide's full-resolution µm/px at the bench divided by 0.65. The wide figure is not measured here; a pinhole estimate of 36 µm/px at 115 mm gives about 55 µm/px.
+- Focus: none of the requests changes the image (focus measure 379-380 for AF, 10 D and 0 D). The image stays defocused by a Gaussian blur of σ ≈ 16 camera-2 px, about 0.9 mm on the card. The card lies outside the telephoto's focus range at this distance. Its true closest focus cannot be read from the bridged metadata (which claims 10 D) and was not measured.
+- Verdict: G-CAM-1 is not passed. µm/px is measured relative to the wide; focus range and e-SFR cannot be measured as in focus. Wide | tele stereo of this bench is therefore out at 108-120 mm.

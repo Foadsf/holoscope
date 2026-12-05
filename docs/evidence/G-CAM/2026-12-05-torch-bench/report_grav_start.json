@@ -1,0 +1,48 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "grav_start",
+ "action": "record",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_grav_start.mcap",
+  "shake": "shake_grav_start.csv"
+ },
+ "params": {
+  "frames": 5,
+  "period": 0,
+  "imu": true,
+  "tonemap": "default",
+  "tonemap_supported": true,
+  "exposure_us": 19990,
+  "applied_exposure_us": 10000,
+  "iso": 80,
+  "focus_d": 7.77,
+  "anti_flicker": true,
+  "torch": false,
+  "gyro_offset_ns": 0,
+  "focal_px": 3071.320068359375,
+  "sensor_orientation": 90
+ },
+ "timings_ms": {
+  "record_ms": 731.1
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": []
+ },
+ "record": {
+  "file": "capture_grav_start.mcap",
+  "frames_written": 5,
+  "frames_wanted": 5,
+  "sensor_events": 1053,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0
+ }
+}

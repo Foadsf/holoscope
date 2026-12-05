@@ -4,7 +4,9 @@ Same intents, file names and report keys as android/app (MainActivity):
 
     am start -n io.github.foadsf.holoscope/.MainActivity --es action probe|selftest|photo|live_bench|focus_search \
         --es run_id R [--ef focus_d D] [--ei exposure_us E --ei iso I] [--ez torch true] [--ef zoom Z] \
-        [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0]
+        [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0] \
+        [--es stream_size WxH]   (the size of a single-stream camera's one YUV stream; the twin's cameras take every stream set,
+                                  so it has no effect here)
 
 writes ``report_<run>.json`` (schema holoscope.report/1) plus, per action, ``device_<run>.json``,
 ``capture_<run>.mcap`` and ``photo_<run>.png``, or ``live_<run>.csv``. Images come from sim3d's camera physics (thin
