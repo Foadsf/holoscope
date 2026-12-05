@@ -489,6 +489,32 @@ def round4_light(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> d
     return out
 
 
+def geometry_check(stacks: list[Path], max_deg: float = 0.5, max_px: float = 1.0) -> dict:
+    """PLAN4.md addendum: the pair's geometry must hold. Gravity (the photo reports' accelerometer mean) of the first
+    slice of the first stack against the last slice of the last stack, and each stack's middle slice registered to the
+    first stack's."""
+    def grav(stack: Path, which: int) -> np.ndarray:
+        reps = sorted(stack.glob("report_*.json"))
+        return np.asarray(json.loads(reps[which].read_text())["image"]["gravity"]["accel_device"], float)
+
+    g0, g1 = grav(stacks[0], 0), grav(stacks[-1], -1)
+    ang = math.degrees(math.acos(float(np.clip(g0 @ g1 / np.linalg.norm(g0) / np.linalg.norm(g1), -1, 1))))
+    first, *_ = load_stack(stacks[0])
+    ref = len(first) // 2
+    red = max(1, cv2.imread(str(first[ref]), cv2.IMREAD_GRAYSCALE).shape[1] // 1000)
+    a0 = small(first[ref], red)
+    regs = []
+    for s in stacks[1:]:
+        p, *_ = load_stack(s)
+        r = ecc(a0, small(p[ref], red), red)
+        r["stack"] = s.name
+        r["shift_px"] = math.hypot(r["tx"], r["ty"])
+        regs.append(r)
+    ok = ang <= max_deg and all(r["shift_px"] <= max_px for r in regs)
+    return {"stacks": [s.name for s in stacks], "gravity_turn_deg": ang, "registration": regs,
+            "max_deg": max_deg, "max_px": max_px, "geometry_held": bool(ok)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -505,7 +531,15 @@ def main() -> int:
     ap.add_argument("--round4-noise", nargs=4, type=Path, metavar=("N4_PAIR", "N4_SCORE", "N1_PAIR", "N1_SCORE"),
                     help="PLAN4.md pair A from --dff1b outputs (positional arguments ignored)")
     ap.add_argument("--round4-light", action="store_true", help="PLAN4.md pair B contrast prediction")
+    ap.add_argument("--geometry", nargs="+", type=Path, metavar="STACK",
+                    help="PLAN4.md geometry check over a pair's stacks in capture order (positional arguments ignored)")
     a = ap.parse_args()
+    if a.geometry:
+        r = geometry_check(a.geometry)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "geometry.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
     if a.round4_noise:
         r = round4_noise(*a.round4_noise)
         a.out.mkdir(parents=True, exist_ok=True)
