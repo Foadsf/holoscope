@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -19,6 +20,11 @@ struct VkBufferArg {
     size_t bytes = 0;         // rounded up to 4 on the device; the copy uses exactly `bytes`
     bool upload = true;       // copy host -> device before the dispatch
     bool download = false;    // copy device -> host after it
+    // run_sequence only, all optional:
+    int slot = -1;            // >= 0: the device buffer stays in this slot after the call and is reused by the next
+                              // call that names the slot with no more bytes (no allocation, no zero fill)
+    std::function<void(void*)> fill;        // upload: writes the `bytes` into mapped device memory instead of a copy
+    std::function<void(const void*)> read;  // download: reads them from mapped device memory instead of a copy
 };
 
 // One dispatch of a sequence (VkCompute::run_sequence): binding i of the kernel is buffer bufs[bindings[i]].
@@ -46,6 +52,12 @@ public:
     // last, so intermediate results stay on the device. A buffer with host == nullptr and upload == false is
     // device scratch. Returns false with *err on any failure. Never throws.
     bool run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<VkStep>& steps, std::string* err);
+
+    // Allocates slot `slot` (VkBufferArg::slot) with at least `bytes`, host-cached memory if `cached` (a buffer that
+    // is downloaded), and zeroes it through its mapping so the pages exist before a timed run. Never throws.
+    bool reserve_slot(int slot, size_t bytes, bool cached, std::string* err);
+    // Frees the buffers kept in slots (VkBufferArg::slot).
+    void release_slots();
 
     // Device extension names (capability probes, e.g. VK_KHR_shader_float16_int8).
     std::vector<std::string> device_extensions() const;

@@ -132,9 +132,10 @@ def test_merge_core_matches_twin():
             b.add(f.data, f.black, f.exposure_s, f.iso)
         core, cst = b.merge(list(range(len(frames))), 1, nm)
     assert [tuple(o) for o in cst["offsets_raw"]] == [(2 * dx, 2 * dy) for dx, dy in zip(tst.global_dx, tst.global_dy)]
-    d = np.abs(core.astype(np.float64) - tw)
-    assert np.quantile(d, 0.9999) < 1e-2 and d.max() < 5.0
-    assert cst["rejected_fraction"] == pytest.approx(tst.rejected_fraction, abs=1e-3)
+    # the same integer definition: the same bits (core/include/holoscope/raw_merge_plan.hpp)
+    assert np.array_equal(core.astype(np.float64), tw)
+    assert cst["rejected_fraction"] == tst.rejected_fraction and cst["mean_weight"] == tst.mean_weight
+    assert cst["clipped_out"] == tst.clipped_out
 
 
 @needs_native
@@ -149,7 +150,7 @@ def test_hdr_core_matches_twin():
         core, cst = b.merge([0, 1, 2], 1, nm)
     assert (frames[1].data >= WHITE - 2).sum() > 500
     assert cst["clipped_out"] == int(tclip.sum()) == 0
-    assert np.quantile(np.abs(core - tw), 0.9999) < 1e-2
+    assert np.array_equal(core.astype(np.float64), tw)
 
 
 def glare_bracket(rng):
@@ -196,7 +197,7 @@ def test_hdr_glare_keeps_unclipped_short_samples():
             core, _ = b.merge([0, 1, 2], 1, truth_model())
         assert short_only_wrong(frames, core)[1] == 0
         assert unclipped_input_clipped_output(frames, core) == 0
-        assert np.quantile(np.abs(core - tw), 0.9999) < 1e-2
+        assert np.array_equal(core.astype(np.float64), tw)
 
 
 @needs_native

@@ -1,0 +1,119 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// Burst merge stage 2b on the GPU: the per-tile offset search of holoscope::mq::tile_offsets (core/src/raw_merge.cpp,
+// raw_merge_plan.hpp). One workgroup per tile and frame: the reference tile and the frame's search window go to shared
+// memory, invocation c computes the SAD of candidate c (full sums; the CPU's early exit only drops candidates that
+// cannot win, so the choice is the same), invocation 0 picks the first smallest in candidate order and applies the
+// acceptance and margin tests in exact 64-bit integers.
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 128) in;
+#include "merge_u64.glsl"
+
+layout(std430, binding = 0) readonly buffer Gb { int G[]; };      // frames x W0*H0 grey (1/64 DN)
+layout(std430, binding = 1) readonly buffer Cb { uint Cq[]; };    // frames x W0*H0 clipped flags, 4 bytes per uint
+layout(std430, binding = 2) readonly buffer Pb { uint prm[]; };   // per frame, PRM_STRIDE words (merge_vk.cpp)
+layout(std430, binding = 3) readonly buffer Kb { int cand[]; };   // candidate (dx, dy) pairs in search order
+layout(std430, binding = 4) writeonly buffer Tb { int T[]; };     // frames x tiles x (dx, dy)
+layout(push_constant) uniform P {
+    int w; int h; int W0; int H0; int nf; int ref; int tile; int tx_n; int ty_n; int ncand; int clip_at; int uniform_;
+    int co0; int co1; int co2; int co3; int inject; int fpb;
+} pc;
+
+const int PRM_STRIDE = 20;
+const int MAXT = 32;              // largest tile (merge_vk.cpp's envelope)
+const int MAXW = MAXT + 2 * 5;    // its search window at radius 5
+shared int ref_s[MAXT * MAXT];
+shared int win_s[MAXW * MAXW];
+shared uint sad[128];
+shared int lsum_s[128];
+shared uint clip_s[128];
+
+uint clipped(int i, int k) {
+    uint idx = uint(i * pc.W0 * pc.H0 + k);
+    return (Cq[idx >> 2] >> ((idx & 3u) * 8u)) & 0xffu;
+}
+
+void main() {
+    int tx = int(gl_WorkGroupID.x), ty = int(gl_WorkGroupID.y), i = int(gl_WorkGroupID.z);
+    int lid = int(gl_LocalInvocationID.x);
+    int tile_idx = (i * pc.ty_n + ty) * pc.tx_n + tx;
+    if (i == pc.ref) {
+        if (lid == 0) {
+            T[2 * tile_idx] = 0;
+            T[2 * tile_idx + 1] = 0;
+        }
+        return;
+    }
+    int x0 = tx * pc.tile, y0 = ty * pc.tile;
+    int t = min(pc.tile, min(pc.W0 - x0, pc.H0 - y0));
+    int base_p = i * PRM_STRIDE;
+    int gx = int(prm[base_p + 17]), gy = int(prm[base_p + 18]);
+    int plane = pc.W0 * pc.H0, ir = pc.ref * plane, ii = i * plane;
+    int S = 0;
+    while ((2 * S + 1) * (2 * S + 1) < pc.ncand) ++S;
+    int ww = t + 2 * S;
+    // the reference tile, its sum and clipped flag (integer sums: order-free)
+    int ls = 0;
+    uint cl = 0u;
+    for (int k = lid; k < t * t; k += 128) {
+        int x = x0 + k % t, y = y0 + k / t;
+        int v = G[ir + y * pc.W0 + x];
+        ref_s[k] = v;
+        ls += v;
+        cl |= clipped(pc.ref, y * pc.W0 + x);
+    }
+    lsum_s[lid] = ls;
+    clip_s[lid] = cl;
+    // the frame's window around the global offset; samples outside the frame belong to invalid candidates only
+    int wx0 = x0 + gx - S, wy0 = y0 + gy - S;
+    for (int k = lid; k < ww * ww; k += 128) {
+        int x = wx0 + k % ww, y = wy0 + k / ww;
+        win_s[k] = (x >= 0 && y >= 0 && x < pc.W0 && y < pc.H0) ? G[ii + y * pc.W0 + x] : 0;
+    }
+    barrier();
+    uint s = 0xffffffffu;  // invalid: the shift leaves the frame
+    if (lid < pc.ncand) {
+        int cx = cand[2 * lid], cy = cand[2 * lid + 1];
+        int dx = gx + cx, dy = gy + cy;
+        if (x0 + dx >= 0 && y0 + dy >= 0 && x0 + dx + t <= pc.W0 && y0 + dy + t <= pc.H0) {
+            s = 0u;
+            for (int y = 0; y < t; ++y) {
+                int wr = (y + S + cy) * ww + S + cx, rr = y * t;
+                for (int x = 0; x < t; ++x) s += uint(abs(win_s[wr + x] - ref_s[rr + x]));
+            }
+        }
+    }
+    sad[lid] = s;
+    barrier();
+    if (lid != 0) return;
+    int ox = gx, oy = gy;
+    int lsum = 0;
+    uint rc = 0u;
+    for (int k = 0; k < 128; ++k) {
+        lsum += lsum_s[k];
+        rc |= clip_s[k];
+    }
+    uint sg = sad[0];  // candidate 0 is the zero shift: the global offset
+    if (rc == 0u && sg != 0xffffffffu) {
+        uint best = 0xffffffffu;
+        int bc = 0;
+        for (int c = 0; c < pc.ncand; ++c)
+            if (sad[c] != 0xffffffffu && (best == 0xffffffffu || sad[c] < best)) {
+                best = sad[c];
+                bc = c;
+            }
+        // 20 best < 19 sg, then 16 (sg - best)^2 > Ca t^2 + Cb max(0, Lsum)
+        if (lt64(mul32(20u, best), mul32(19u, sg))) {
+            uint d = sg - best;
+            uvec2 lhs = shl64(mul32(d, d), 4u);
+            uvec2 ca = uvec2(prm[base_p + 9], prm[base_p + 10]), cb = uvec2(prm[base_p + 11], prm[base_p + 12]);
+            uvec2 rhs = add64(mul64_32(ca, uint(t * t)), mul64_32(cb, uint(max(0, lsum))));
+            if (lt64(rhs, lhs)) {
+                ox = gx + cand[2 * bc];
+                oy = gy + cand[2 * bc + 1];
+            }
+        }
+    }
+    T[2 * tile_idx] = ox;
+    T[2 * tile_idx + 1] = oy;
+}

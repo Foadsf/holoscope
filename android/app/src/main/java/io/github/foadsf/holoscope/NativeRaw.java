@@ -42,4 +42,10 @@ final class NativeRaw {
 
     static native int burstMergedDng(long b, int slot, String path, double[] num, String[] str, double scale,
                                      double offset);
+
+    /** Readies the GPU merge for bursts of n frames of w x h: "ok: device" or "cpu: why". */
+    static native String mergePrepare(int w, int h, int n);
+
+    /** t8: backend (0 CPU, 1 Vulkan), grey, align, global, weights, merge, gpu, gpu io ms; returns why the CPU ran. */
+    static native String burstMergeInfo(long b, int slot, double[] t8);
 }

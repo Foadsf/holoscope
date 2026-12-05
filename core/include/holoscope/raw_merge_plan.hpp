@@ -13,7 +13,8 @@
 //    z^2 = 16 S^2 / (n V16) and V16 = A16 + B16 max(0, G_ref): S the 3x3 sum of aligned differences, n its count.
 //  - samples Y: (16 r - bq) 65536 / gq rounded: 1/16 DN in the reference exposure. Uniform burst (one gain and ISO):
 //    the Q8-weighted mean, rounded. Otherwise inverse variances: V = Sh yh + Rd at the anchor's level yh (the
-//    longest unclipped exposure), shifted together below 2^16, inv = 2^31 / V, weight w * inv, mean rounded.
+//    longest unclipped exposure), shifted together below 2^16, inv = 2^27 / V, weight w * inv, mean rounded
+//    (64-bit sums for up to 16 frames).
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
@@ -48,6 +49,9 @@ struct Plan {
 bool make_plan(const std::vector<RawFrame>& frames, int w, int h, int white, const NoiseModel& nm,
                const MergeParams& p, Plan* plan);
 
+// The per-tile search's candidate offsets in [-r, r]^2, in the order a tie goes to the first: (|dx| + |dy|, dy, dx).
+std::vector<std::pair<int, int>> search_order(int r);
+
 // Rounds a / d (d > 0) half away from zero.
 inline int64_t rdiv(int64_t a, int64_t d) { return a >= 0 ? (a + d / 2) / d : -((-a + d / 2) / d); }
 
@@ -55,7 +59,10 @@ inline int64_t rdiv(int64_t a, int64_t d) { return a >= 0 ? (a + d / 2) / d : -(
 void grey(const Plan& pl, const RawFrame& f, int i, std::vector<int32_t>& G, std::vector<uint8_t>& C, int threads);
 
 // Stage 2a: global offset of frame i (half-resolution pixels) against the reference, from their grey images.
-std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<int32_t>& Gi, int i);
+// threads 1: on the calling thread only (for one search per frame in parallel); otherwise every core on the large
+// levels. The result does not depend on it (integer sums).
+std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<int32_t>& Gi, int i,
+                                  int threads = 0);
 
 // Stage 2b: per-tile offsets of frame i (tdx, tdy: ty_n x tx_n) around the global offset.
 void tile_offsets(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<uint8_t>& Cr,

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace holoscope {
@@ -74,6 +75,12 @@ struct MergeStats {
     // wall time of each stage (ms): grey images, alignment (ms_global of it in the global search), robustness weights,
     // sample merge
     double ms_grey = 0, ms_align = 0, ms_global = 0, ms_weights = 0, ms_merge = 0;
+    // where the merge ran: "cpu" or "vulkan" (core/vulkan/merge_vk.hpp). On the Vulkan path the grey images and the
+    // global search run on the CPU (ms_grey, ms_global = ms_align); ms_gpu is the rest: upload, the tile, weight and
+    // sample kernels in one submission, download (ms_weights and ms_merge stay 0); ms_gpu_io is the part of it spent
+    // writing the inputs into and reading the output from mapped device memory.
+    std::string backend = "cpu";
+    double ms_gpu = 0, ms_gpu_io = 0;
 };
 
 // Merges the frames (same size, CFA, white level) into out (w * h floats: DN above black in the reference frame's

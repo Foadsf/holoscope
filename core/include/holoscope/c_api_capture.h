@@ -72,6 +72,15 @@ HSP_API int hsp_fit_noise(const double* iso, const double* slope, const double* 
  * milliseconds, 0. offsets (nullable, 2 * n ints): each frame's global offset in raw pixels (dx, dy). */
 HSP_API int hsp_burst_merge(void* b, int slot, const int* idx, int n, int ref_pos, const hsp_noise* nm, int align,
                             double* stats8, int* offsets);
+/* The merge runs on the GPU (Vulkan) when this library is built with it and the device and burst allow, else on the
+ * CPU: the same bits either way (core/vulkan/merge_vk.hpp). hsp_merge_prepare readies the GPU path for bursts of n
+ * frames of w x h (buffers, kernels) so that a merge after the shutter does not pay for it; HSP_ERR_ARG when there
+ * is no GPU path, info (nullable, cap bytes) says why or which device. */
+HSP_API int hsp_merge_prepare(int w, int h, int n, char* info, int cap);
+/* The last merge of slot: t8 = backend (0 CPU, 1 Vulkan) and milliseconds of the grey images, alignment, global
+ * search, weights, sample merge, GPU part (upload, kernels, download) and GPU I/O within it; why (nullable, cap
+ * bytes): why the CPU ran when this build has the GPU path, else empty. */
+HSP_API int hsp_burst_merge_info(void* b, int slot, double* t8, char* why, int cap);
 /* Copies merged slot to out (w * h floats, DN above black in the reference exposure). */
 HSP_API int hsp_burst_merged(void* b, int slot, float* out);
 /* Writes merged slot as a DNG with samples round(v * scale + offset) clamped to [0, 65535]; the metadata's black and

@@ -304,6 +304,12 @@ final class RawBurst {
                 .param("torch", torch).param("dng", writeDng).param("merge", doMerge).param("align", align)
                 .param("flicker_hz", cam.controls.flickerHz);
         host.setStatus("RAW burst…");
+        final Size rs = crop != null ? new Size(crop[2], crop[3]) : cam.rawSize();
+        if (doMerge && rs != null && NativeRaw.LOADED) {
+            int nMax = 0;
+            for (int[] g : groups) nMax = Math.max(nMax, g.length);
+            if (nMax > 1) startMergePrepare(rs.getWidth(), rs.getHeight(), nMax);
+        }
         final long t0 = SystemClock.elapsedRealtimeNanos();
         capture(cam, specs, crop, new Captured() {
             @Override
@@ -338,6 +344,34 @@ final class RawBurst {
 
     private Thread dngThread;
     private volatile double dngMs = Double.NaN;
+    // the GPU merge's buffers and kernels, readied while RAW mode switches on (NativeRaw.mergePrepare)
+    private Thread prepThread;
+    private volatile String prepResult;
+    private volatile double prepMs = Double.NaN;
+    private volatile long prepEndNs;
+
+    private void startMergePrepare(int w, int h, int n) {
+        prepThread = new Thread(() -> {
+            long t = SystemClock.elapsedRealtimeNanos();
+            prepResult = NativeRaw.mergePrepare(w, h, n);
+            prepEndNs = SystemClock.elapsedRealtimeNanos();
+            prepMs = (prepEndNs - t) / 1e6;
+        }, "merge-prepare");
+        prepThread.start();
+    }
+
+    private void joinMergePrepare(Report rep, long shutterNs) throws JSONException {
+        Thread t = prepThread;
+        prepThread = null;
+        if (t == null) return;
+        try {
+            t.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        rep.put("merge_prepare", new JSONObject().put("result", prepResult == null ? JSONObject.NULL : prepResult)
+                .put("ms", prepMs).put("end_after_shutter_ms", shutterNs > 0 ? (prepEndNs - shutterNs) / 1e6 : JSONObject.NULL));
+    }
     private final List<String> dngErrors = java.util.Collections.synchronizedList(new ArrayList<String>());
 
     /** Waits for the DNG writer; false when a DNG failed (reported as warnings). */
@@ -484,6 +518,7 @@ final class RawBurst {
             rep.put("noise_model", model == null ? JSONObject.NULL : nmMeta[0]);
             if (model == null) rep.warn("no calibrated noise model for camera " + cam.cameraId()
                     + " (run action noise_cal): the merge uses a unit model");
+            joinMergePrepare(rep, cam.burstShutterNs);
             if (doMerge && frames.size() > 1) {
                 JSONArray mj = new JSONArray();
                 long tM = SystemClock.elapsedRealtimeNanos();
@@ -514,6 +549,15 @@ final class RawBurst {
                     JSONArray oj = new JSONArray();
                     for (int k = 0; k < idx.length; k++) oj.put(new JSONArray(new int[]{offs[2 * k], offs[2 * k + 1]}));
                     m.put("offsets_raw", oj);
+                    // where the merge ran (the CPU and Vulkan paths give the same bits) and its stages
+                    double[] t8 = new double[8];
+                    String why = rc == 0 ? NativeRaw.burstMergeInfo(b, g, t8) : null;
+                    if (why != null) {
+                        m.put("backend", t8[0] > 0 ? "vulkan" : "cpu").put("cpu_why", why.isEmpty() ? JSONObject.NULL : why)
+                                .put("stage_ms", new JSONObject().put("grey", t8[1]).put("align", t8[2])
+                                        .put("global", t8[3]).put("weights", t8[4]).put("merge", t8[5])
+                                        .put("gpu", t8[6]).put("gpu_io", t8[7]));
+                    }
                     if (rc == 0) {
                         // samples: round(v * scale + offset); the merged range is the shortest exposure's clip level
                         double gmin = 1, ref_e = ref.exposureNs * (double) ref.iso;

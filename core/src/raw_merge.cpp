@@ -238,11 +238,11 @@ bool less(const Cost& a, const Cost& b) {
 
 // Sum of min(|F(x+dx, y+dy) - R(x, y)|, tau) over x in [m, w-m), y in [m, h-m) where F exists: truncated so that a
 // moving object (a ghost) cannot outweigh the scene. Integer sums: the band split does not change the result.
-Cost region_cost(const IImg& R, const IImg& F, int dx, int dy, int m, int64_t tau) {
+Cost region_cost(const IImg& R, const IImg& F, int dx, int dy, int m, int64_t tau, int threads_max) {
     const int rows = std::max(0, R.h - 2 * m);
     const int bands = (rows + 15) / 16;
     std::vector<uint64_t> bs(static_cast<size_t>(bands), 0), bn(static_cast<size_t>(bands), 0);
-    const int threads = static_cast<int64_t>(R.w) * R.h > (1 << 19) ? 0 : 1;
+    const int threads = threads_max == 1 || static_cast<int64_t>(R.w) * R.h <= (1 << 19) ? 1 : 0;
     const int xa = std::max(m, -dx), xb = std::min(R.w - m, F.w - dx);
     parallel_tasks(bands, threads, [&](int b) {
         uint64_t s = 0, n = 0;
@@ -284,19 +284,19 @@ int64_t level_tau(const IImg& Rl, double tau0, int l) {
 using CostCache = std::map<std::tuple<int, int, int, int>, Cost>;
 
 Cost cached_cost(CostCache& cache, const std::vector<IImg>& Rp, const std::vector<IImg>& Fp,
-                 const std::vector<int64_t>& taus, int l, int dx, int dy, int m) {
+                 const std::vector<int64_t>& taus, int l, int dx, int dy, int m, int threads) {
     const auto key = std::make_tuple(l, dx, dy, m);
     const auto it = cache.find(key);
     if (it != cache.end()) return it->second;
     const Cost c = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], dx, dy, m,
-                               taus[static_cast<size_t>(l)]);
+                               taus[static_cast<size_t>(l)], threads);
     cache.emplace(key, c);
     return c;
 }
 
 // Search +-r at level `from` around (sx, sy) (that level's units), then +-1 at each finer level.
 std::pair<int, int> refine(const std::vector<IImg>& Rp, const std::vector<IImg>& Fp, const std::vector<int64_t>& taus,
-                           int from, int sx, int sy, int r_from, CostCache& cache) {
+                           int from, int sx, int sy, int r_from, CostCache& cache, int threads) {
     int gx = sx, gy = sy;
     for (int l = from; l >= 0; --l) {
         if (l != from) {
@@ -308,7 +308,7 @@ std::pair<int, int> refine(const std::vector<IImg>& Rp, const std::vector<IImg>&
         Cost best;  // +inf
         int bx = gx, by = gy;
         for (const auto& c : candidates(r)) {
-            const Cost k = cached_cost(cache, Rp, Fp, taus, l, gx + c.first, gy + c.second, m);
+            const Cost k = cached_cost(cache, Rp, Fp, taus, l, gx + c.first, gy + c.second, m, threads);
             if (less(k, best)) {
                 best = k;
                 bx = gx + c.first;
@@ -413,6 +413,8 @@ bool make_plan(const std::vector<RawFrame>& frames, int w, int h, int white, con
     return true;
 }
 
+std::vector<std::pair<int, int>> search_order(int r) { return candidates(r); }
+
 void grey(const Plan& pl, const RawFrame& f, int i, std::vector<int32_t>& G, std::vector<uint8_t>& C, int threads) {
     G.assign(static_cast<size_t>(pl.W0) * pl.H0, 0);
     C.assign(static_cast<size_t>(pl.W0) * pl.H0, 0);
@@ -433,7 +435,8 @@ void grey(const Plan& pl, const RawFrame& f, int i, std::vector<int32_t>& G, std
     });
 }
 
-std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<int32_t>& Gi, int i) {
+std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<int32_t>& Gi, int i,
+                                  int threads) {
     std::vector<IImg> Rp{wrap(pl, Gr)}, Fp{wrap(pl, Gi)};
     for (int l = 0; l < pl.coarse_levels && Rp.back().w >= 32 && Rp.back().h >= 32; ++l) Rp.push_back(down2(Rp.back()));
     while (Fp.size() < Rp.size()) Fp.push_back(down2(Fp.back()));
@@ -449,13 +452,13 @@ std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr
     // the search may not use more than a quarter of the level's size, so the compared region stays large
     const int r = std::max(1, std::min(pl.coarse_search, std::min(Rt.w, Rt.h) / 4));
     CostCache cache;
-    const auto a = refine(Rp, Fp, taus, top, 0, 0, r, cache);
-    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1, cache);
+    const auto a = refine(Rp, Fp, taus, top, 0, 0, r, cache, threads);
+    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1, cache, threads);
     std::pair<int, int> best = a;
     const int m = std::max(std::max(std::abs(a.first), std::abs(a.second)), std::max(std::abs(b.first), std::abs(b.second)));
     if (a != b) {
-        const Cost ca = cached_cost(cache, Rp, Fp, taus, 0, a.first, a.second, m);
-        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, b.first, b.second, m);
+        const Cost ca = cached_cost(cache, Rp, Fp, taus, 0, a.first, a.second, m, threads);
+        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, b.first, b.second, m, threads);
         best = less(ca, cb) ? a : less(cb, ca) ? b
                : (std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b);
     }
@@ -463,8 +466,8 @@ std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr
     // (49 c0 > 50 c, exactly). Along a direction without texture noise alone picks a random shift.
     if (best.first != 0 || best.second != 0) {
         const int mm = std::max(std::abs(best.first), std::abs(best.second));
-        const Cost c0 = cached_cost(cache, Rp, Fp, taus, 0, 0, 0, mm);
-        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, best.first, best.second, mm);
+        const Cost c0 = cached_cost(cache, Rp, Fp, taus, 0, 0, 0, mm, threads);
+        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, best.first, best.second, mm, threads);
         const bool earns = c0.n && cb.n && prod_less(50 * cb.s, c0.n, 49 * c0.s, cb.n);
         if (!earns) return {0, 0};
     }
@@ -652,7 +655,7 @@ void sample_merge(const Plan& pl, const std::vector<RawFrame>& frames, const std
                     const size_t fi = static_cast<size_t>(i);
                     if (!ok[fi]) continue;
                     const uint64_t v = (static_cast<uint64_t>(pl.Sh[fi]) * yh + static_cast<uint64_t>(pl.Rd[fi])) >> sh;
-                    const uint64_t inv = (uint64_t(1) << 31) / std::max<uint64_t>(1, v);
+                    const uint64_t inv = (uint64_t(1) << 27) / std::max<uint64_t>(1, v);
                     const uint64_t wt = static_cast<uint64_t>(wv[fi]) * inv;
                     num += wt * static_cast<uint64_t>(Y[fi] + kSampleBias);
                     den += wt;

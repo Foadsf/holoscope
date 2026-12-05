@@ -11,12 +11,40 @@
 #include <new>
 #include <vector>
 
+#include <mutex>
+#include <string>
+
 #include "holoscope/dng.hpp"
 #include "holoscope/raw_merge.hpp"
+#if defined(HOLOSCOPE_HAS_VK)
+#include "merge_vk.hpp"
+#endif
 
 using namespace holoscope;
 
 namespace {
+
+void put_str(const std::string& s, char* buf, int cap) {
+    if (!buf || cap <= 0) return;
+    const size_t n = std::min(s.size(), static_cast<size_t>(cap - 1));
+    std::memcpy(buf, s.data(), n);
+    buf[n] = 0;
+}
+
+#if defined(HOLOSCOPE_HAS_VK)
+// One Vulkan device for the process; the merge holds the lock (its buffers are kept between merges).
+std::mutex g_vk_mu;
+std::unique_ptr<VkCompute> g_vk;
+bool g_vk_tried = false;
+std::string g_vk_err;
+VkCompute* vk_locked() {
+    if (!g_vk_tried) {
+        g_vk_tried = true;
+        g_vk = VkCompute::create(&g_vk_err);
+    }
+    return g_vk.get();
+}
+#endif
 
 struct Frame {
     std::vector<uint16_t> px;
@@ -28,6 +56,8 @@ struct Frame {
 struct Merged {
     std::vector<float> v;
     double clip = 0;
+    MergeStats st;
+    std::string why;  // why the CPU ran on a build with the GPU path
 };
 
 struct Burst {
@@ -276,9 +306,21 @@ int hsp_burst_merge(void* bp, int slot, const int* idx, int n, int ref_pos, cons
         MergeParams p;
         p.ref = ref_pos;
         p.align = align != 0;
-        MergeStats st;
         Merged& out = b->merged[slot];
+        out.st = MergeStats();
+        out.why.clear();
+        MergeStats& st = out.st;
+#if defined(HOLOSCOPE_HAS_VK)
+        {
+            std::lock_guard<std::mutex> lk(g_vk_mu);
+            VkCompute* vk = vk_locked();
+            if (!vk) out.why = "no Vulkan device: " + g_vk_err;
+            if (!merge_raw_best(vk, fr, b->w, b->h, b->white, m, p, out.v, nullptr, &st, vk ? &out.why : nullptr))
+                return HSP_ERR_ARG;
+        }
+#else
         if (!merge_raw(fr, b->w, b->h, b->white, m, p, out.v, nullptr, &st)) return HSP_ERR_ARG;
+#endif
         const double ref_e = fr[static_cast<size_t>(ref_pos)].exposure_s * fr[static_cast<size_t>(ref_pos)].iso;
         double gmin = 1.0, bmin = 1e30;
         for (const auto& f : fr) {
@@ -307,6 +349,47 @@ int hsp_burst_merge(void* bp, int slot, const int* idx, int n, int ref_pos, cons
     } catch (...) {
         return HSP_ERR_INTERNAL;
     }
+}
+
+int hsp_merge_prepare(int w, int h, int n, char* info, int cap) {
+#if defined(HOLOSCOPE_HAS_VK)
+    try {
+        std::lock_guard<std::mutex> lk(g_vk_mu);
+        VkCompute* vk = vk_locked();
+        if (!vk) {
+            put_str("no Vulkan device: " + g_vk_err, info, cap);
+            return HSP_ERR_ARG;
+        }
+        std::string err;
+        if (!vk_merge_prepare(*vk, w, h, n, &err)) {
+            put_str(err, info, cap);
+            return HSP_ERR_ARG;
+        }
+        put_str(vk->device_name(), info, cap);
+        return HSP_OK;
+    } catch (...) {
+        put_str("exception", info, cap);
+        return HSP_ERR_INTERNAL;
+    }
+#else
+    (void)w;
+    (void)h;
+    (void)n;
+    put_str("built without Vulkan", info, cap);
+    return HSP_ERR_ARG;
+#endif
+}
+
+int hsp_burst_merge_info(void* bp, int slot, double* t8, char* why, int cap) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || !t8) return HSP_ERR_ARG;
+    const Merged& m = b->merged[slot];
+    const MergeStats& s = m.st;
+    const double v[8] = {s.backend == "vulkan" ? 1.0 : 0.0, s.ms_grey, s.ms_align, s.ms_global,
+                         s.ms_weights, s.ms_merge, s.ms_gpu, s.ms_gpu_io};
+    std::memcpy(t8, v, sizeof(v));
+    put_str(m.why, why, cap);
+    return HSP_OK;
 }
 
 int hsp_burst_merged(void* bp, int slot, float* out) {
