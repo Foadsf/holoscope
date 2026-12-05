@@ -209,6 +209,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     protected void onStop() {
+        if (stitchSession != null && stitchSession.running()) stitchSession.cancel("app left");
         stopLive();
         super.onStop();
     }
@@ -482,6 +483,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setCornerIndicator(level, 96);
         screen.setMeasureEngine(measure);
         screen.setCalibrationHost(calibrationHost);
+        screen.setModeAvailable(Mode.STITCH, true);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -618,10 +620,26 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     // ---------------------------------------------------------------- MicroscopeScreen.Listener
 
+    /** True only while onShutter runs: begin() marks the run a press starts as the user's ("source"). */
+    private boolean shutterRun;
+
     @Override
     public void onShutter(Mode mode) {
+        shutterRun = true;
+        try {
+            shoot(mode);
+        } finally {
+            shutterRun = false;
+        }
+    }
+
+    private void shoot(Mode mode) {
         if (!cameraReady) {
             setStatus(cameraUnavailable != null ? cameraUnavailable : "camera not ready");
+            return;
+        }
+        if (mode == Mode.STITCH && stitchSession != null && stitchSession.running()) {
+            stitchSession.shutter();  // during a run: the next tile now
             return;
         }
         if (runningAction != null) {
@@ -638,6 +656,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         if (mode == Mode.STACK) {
             startStack(newRunId());
+            return;
+        }
+        if (mode == Mode.STITCH) {
+            Intent armed = stitchArmed;  // an intent's "stitch" with arm=true sets this press's parameters
+            stitchArmed = null;
+            if (armed != null) shutterRun = false;  // an intent set this run up: automated
+            stitchSession = StitchSession.start(stitchHost, newRunId(), armed);
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
@@ -713,6 +738,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onModeChanged(Mode mode) {
         Log.i(TAG, "mode " + mode);
+        if (mode != Mode.STITCH && stitchSession != null && stitchSession.running()) stitchSession.cancel("mode changed");
     }
 
     @Override
@@ -909,6 +935,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             case "calibrate":
                 runCalibrate(runId, it);
                 break;
+            case "stitch":
+                runStitchIntent(runId, it);
+                break;
             default:
                 if (capture.run(action, runId, it)) break;  // capture-engine actions (CaptureActions)
                 Report r = new Report(runId, action).status("failed").warn("unknown action");
@@ -957,12 +986,88 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private Report report;
     private String reportRun;
 
+    // Stitch mode: the run in progress, and the parameters an intent armed for the next shutter press
+    private StitchSession stitchSession;
+    private Intent stitchArmed;
+
+    private final StitchSession.Host stitchHost = new StitchSession.Host() {
+        @Override
+        public CameraController cam() {
+            return cam;
+        }
+
+        @Override
+        public File outDir() {
+            return outDir;
+        }
+
+        @Override
+        public void begin(String runId, String action) {
+            MainActivity.this.begin(runId, action);
+        }
+
+        @Override
+        public Report report() {
+            return report;
+        }
+
+        @Override
+        public void finishRun(String status) {
+            MainActivity.this.finishRun(status);
+        }
+
+        @Override
+        public void setStatus(String s) {
+            MainActivity.this.setStatus(s);
+        }
+
+        @Override
+        public void ui(Runnable r) {
+            ui.post(r);
+        }
+
+        @Override
+        public void uiDelayed(Runnable r, long ms) {
+            ui.postDelayed(r, ms);
+        }
+
+        @Override
+        public void show(io.github.foadsf.holoscope.ui.StitchOverlay.State s) {
+            screen.setStitchState(s);
+        }
+
+        @Override
+        public boolean isRunning(String runId) {
+            return MainActivity.this.isRunning(runId);
+        }
+    };
+
+    /**
+     * The "stitch" intent: with arm=true it selects Stitch mode and sets the next shutter press's parameters (cols,
+     * rows, overlap, drive, zoom, timeout_s); otherwise it runs a session now with them.
+     */
+    private void runStitchIntent(String runId, Intent it) {
+        if (CaptureActions.bool(it, "arm", false)) {
+            stitchArmed = it;
+            screen.selectMode(Mode.STITCH);
+            begin(runId, "stitch");
+            report.param("arm", true).param("drive", it.getStringExtra("drive") == null ? StitchSession.DRIVE_HAND
+                    : it.getStringExtra("drive"));
+            setStatus("Stitch armed: press the shutter");
+            finishRun("ok");
+            return;
+        }
+        screen.selectMode(Mode.STITCH);
+        stitchSession = StitchSession.start(stitchHost, runId, it);
+    }
+
     private void begin(String runId, String action) {
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
         screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
                 || "stack".equals(action));
         report = new Report(runId, action);
+        if (shutterRun) report.source(Report.SOURCE_USER);  // a shutter press; intents stay "automated"
         reportRun = runId;
         try {
             report.put("camera", cameraJson());
@@ -998,7 +1103,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
-        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction);
+        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction)
+                || "stitch".equals(runningAction);
         report = null;
         runningAction = null;
         screen.setBusy(false);
@@ -1360,7 +1466,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                     String runId = newRunId();
                     begin(runId, "calibrate");
                     try {
-                        report.param("source", "measure_ui").param("dry_run", !save);
+                        report.source(Report.SOURCE_USER).param("source", "measure_ui").param("dry_run", !save);
                         InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, !save);
                         String id = cam.cameraId();
                         if (id != null) report.put("calibration", calibration.get(id).put("camera", id));
@@ -1428,6 +1534,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         String runId = fromIntent && it.getStringExtra("run_id") != null ? it.getStringExtra("run_id") : newRunId();
         if (runningAction != null) return;
         begin(runId, "focus_search");
+        if (!fromIntent) report.source(Report.SOURCE_USER);
         float hi = fromIntent ? (float) num(it, "hi", cam.minFocusDiopters()) : cam.minFocusDiopters();
         float lo = fromIntent ? (float) num(it, "lo", Math.max(0, hi - 4f)) : Math.max(0, hi - 4f);
         int n = fromIntent ? (int) num(it, "n", 21) : 21;
