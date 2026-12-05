@@ -10,6 +10,10 @@ import android.view.View;
  * A bubble level for the phone over the specimen: the bubble sits where gravity's tilt points in the preview, and turns
  * green within 1 degree. The scale stays right at any tilt (the object-plane model undoes it), but a level phone keeps
  * the whole field in focus and the magnification uniform.
+ * <p>
+ * The level is a guide for the person holding the phone. Its text holds a shown value within ±0.1° so the digit does not
+ * flicker ({@link #shownTilt}). Nothing measures from it: scale and lengths take tilt from the accelerometer through the
+ * plane model, never from this view.
  */
 final class LevelView extends View implements io.github.foadsf.holoscope.ui.MicroscopeScreen.Turnable {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG),
