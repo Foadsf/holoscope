@@ -209,6 +209,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     protected void onStop() {
+        if (stitchSession != null && stitchSession.running()) stitchSession.cancel("app left");
         stopLive();
         super.onStop();
     }
@@ -624,6 +625,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
             setStatus(cameraUnavailable != null ? cameraUnavailable : "camera not ready");
             return;
         }
+        if (mode == Mode.STITCH && stitchSession != null && stitchSession.running()) {
+            stitchSession.shutter();  // during a run: the next tile now
+            return;
+        }
         if (runningAction != null) {
             setStatus(getString(R.string.busy));
             return;
@@ -638,6 +643,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         if (mode == Mode.STACK) {
             startStack(newRunId());
+            return;
+        }
+        if (mode == Mode.STITCH) {
+            Intent armed = stitchArmed;  // an intent's "stitch" with arm=true sets this press's parameters
+            stitchArmed = null;
+            stitchSession = StitchSession.start(stitchHost, newRunId(), armed);
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
@@ -713,6 +724,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onModeChanged(Mode mode) {
         Log.i(TAG, "mode " + mode);
+        if (mode != Mode.STITCH && stitchSession != null && stitchSession.running()) stitchSession.cancel("mode changed");
     }
 
     @Override
@@ -909,6 +921,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             case "calibrate":
                 runCalibrate(runId, it);
                 break;
+            case "stitch":
+                runStitchIntent(runId, it);
+                break;
             default:
                 if (capture.run(action, runId, it)) break;  // capture-engine actions (CaptureActions)
                 Report r = new Report(runId, action).status("failed").warn("unknown action");
@@ -957,6 +972,81 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private Report report;
     private String reportRun;
 
+    // Stitch mode: the run in progress, and the parameters an intent armed for the next shutter press
+    private StitchSession stitchSession;
+    private Intent stitchArmed;
+
+    private final StitchSession.Host stitchHost = new StitchSession.Host() {
+        @Override
+        public CameraController cam() {
+            return cam;
+        }
+
+        @Override
+        public File outDir() {
+            return outDir;
+        }
+
+        @Override
+        public void begin(String runId, String action) {
+            MainActivity.this.begin(runId, action);
+        }
+
+        @Override
+        public Report report() {
+            return report;
+        }
+
+        @Override
+        public void finishRun(String status) {
+            MainActivity.this.finishRun(status);
+        }
+
+        @Override
+        public void setStatus(String s) {
+            MainActivity.this.setStatus(s);
+        }
+
+        @Override
+        public void ui(Runnable r) {
+            ui.post(r);
+        }
+
+        @Override
+        public void uiDelayed(Runnable r, long ms) {
+            ui.postDelayed(r, ms);
+        }
+
+        @Override
+        public void show(io.github.foadsf.holoscope.ui.StitchOverlay.State s) {
+            screen.setStitchState(s);
+        }
+
+        @Override
+        public boolean isRunning(String runId) {
+            return MainActivity.this.isRunning(runId);
+        }
+    };
+
+    /**
+     * The "stitch" intent: with arm=true it selects Stitch mode and sets the next shutter press's parameters (cols,
+     * rows, overlap, drive, zoom, timeout_s); otherwise it runs a session now with them.
+     */
+    private void runStitchIntent(String runId, Intent it) {
+        if (CaptureActions.bool(it, "arm", false)) {
+            stitchArmed = it;
+            screen.selectMode(Mode.STITCH);
+            begin(runId, "stitch");
+            report.param("arm", true).param("drive", it.getStringExtra("drive") == null ? StitchSession.DRIVE_HAND
+                    : it.getStringExtra("drive"));
+            setStatus("Stitch armed: press the shutter");
+            finishRun("ok");
+            return;
+        }
+        screen.selectMode(Mode.STITCH);
+        stitchSession = StitchSession.start(stitchHost, runId, it);
+    }
+
     private void begin(String runId, String action) {
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
@@ -998,7 +1088,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
-        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction);
+        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction)
+                || "stitch".equals(runningAction);
         report = null;
         runningAction = null;
         screen.setBusy(false);

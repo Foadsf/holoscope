@@ -67,6 +67,7 @@ public final class MicroscopeScreen extends FrameLayout {
     private final Listener l;
     private final GestureLayer gestures;
     private final MeasureOverlay measure;
+    private final StitchOverlay stitch;
     private final LinearLayout top;
     private final WrapLayout readouts;
     private final TextView umPerPx, focusDist, expIso, status, notYetTitle, notYetBody;
@@ -140,6 +141,9 @@ public final class MicroscopeScreen extends FrameLayout {
         measure.setPanelDock(this::dockPanel);
         measure.setVisibility(GONE);
         addView(measure, imageAreaParams());
+        stitch = new StitchOverlay(c);
+        stitch.setVisibility(GONE);
+        addView(stitch, imageAreaParams());
 
         // ---- readouts and status (top start): wrap on narrow screens, a column in landscape
         top = new LinearLayout(c);
@@ -541,7 +545,7 @@ public final class MicroscopeScreen extends FrameLayout {
         if (corner != null) corner.setLayoutParams(cornerParams());
         if (rotate != null) rotate.setLayoutParams(rotateParams());
         if (sheetHost != null) sheetHost.setLayoutParams(imageAreaParams());
-        for (View v : new View[]{preview, gestures, measure, scaleBar})
+        for (View v : new View[]{preview, gestures, measure, stitch, scaleBar})
             if (v != null) v.setLayoutParams(imageAreaParams());
     }
 
@@ -638,6 +642,7 @@ public final class MicroscopeScreen extends FrameLayout {
         geo = new ImageGeometry(gestures.getWidth(), gestures.getHeight(), bufW, bufH, rotation);
         gestures.setGeometry(geo);
         measure.setGeometry(geo);
+        stitch.setGeometry(geo);
     }
 
     /** Current image placement, or null before the camera opened. */
@@ -860,13 +865,26 @@ public final class MicroscopeScreen extends FrameLayout {
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
         if (m != Mode.MEASURE) measure.closePanel();
         sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
-        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
+                || m == Mode.STITCH);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
                 : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
-                : m == Mode.STACK ? R.string.shutter_desc_stack : R.string.shutter_desc));
+                : m == Mode.STACK ? R.string.shutter_desc_stack : m == Mode.STITCH ? R.string.shutter_desc_stitch
+                : R.string.shutter_desc));
         if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
+    }
+
+    /** Selects a mode as a tap on its tab would (an intent's mode). */
+    public void selectMode(Mode m) {
+        modes.select(m);
+        updateModeUi();
+    }
+
+    /** Stitch mode's guide: the tiles taken and the next one; null hides it. */
+    public void setStitchState(StitchOverlay.State s) {
+        stitch.setState(s);
     }
 
     /** View used for haptic feedback from outside (the activity). */
