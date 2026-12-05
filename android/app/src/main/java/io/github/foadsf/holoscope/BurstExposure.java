@@ -29,6 +29,18 @@ final class BurstExposure {
     }
 
     /**
+     * The cap as the burst will apply it under anti-flicker: a whole number of mains half-periods (30 ms at 50 Hz),
+     * as CameraController.antiFlicker rounds a frame down. Without this, a capped 33.3 ms frame would be applied as
+     * 30 ms and the trade would lose 0.15 EV.
+     */
+    static long capNs(long rawMinFrameNs, int mainsHz) {
+        long cap = capNs(rawMinFrameNs);
+        if (mainsHz <= 0) return cap;
+        long period = 1_000_000_000L / (2L * mainsHz);
+        return cap >= period ? (cap / period) * period : cap;
+    }
+
+    /**
      * @param exposureNs the held exposure (the bracket's 0 EV frame)
      * @param maxEv      the bracket's highest EV (0 for RAW, which has no bracket)
      */

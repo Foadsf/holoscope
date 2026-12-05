@@ -258,8 +258,9 @@ final class RawBurst {
             for (double v : ev) maxEv = Math.max(maxEv, v);
         }
         Range<Integer> isoR = cam.isoRange();
+        final long capNs = BurstExposure.capNs(cam.rawMinFrameNs(), cam.controls.flickerHz);
         final BurstExposure fit = "auto_exposure_held".equals(expSource)
-                ? BurstExposure.fit(heldNs, heldIso, maxEv, BurstExposure.capNs(cam.rawMinFrameNs()),
+                ? BurstExposure.fit(heldNs, heldIso, maxEv, capNs,
                 isoR == null ? heldIso : isoR.getLower(), isoR == null ? Integer.MAX_VALUE : isoR.getUpper())
                 : null;
         final long expNs = fit != null ? fit.exposureNs : heldNs;
@@ -324,7 +325,7 @@ final class RawBurst {
                 .param("flicker_hz", cam.controls.flickerHz).param("preview", preview);
         rep.param("requested_exposure_us", heldNs / 1000.0).param("requested_iso", heldIso)
                 .param("exposure_capped", capped)
-                .param("exposure_cap_us", fit == null ? null : BurstExposure.capNs(cam.rawMinFrameNs()) / 1000.0)
+                .param("exposure_cap_us", fit == null ? null : capNs / 1000.0)
                 .param("ev_lost_to_iso_clamp", fit == null ? null : fit.evLost);
         if (capped) previewLabel += " (exposure capped, ISO raised)";
         if (preview) host.progress(previewLabel + ": taking " + nFrames + (hdr ? " exposures…" : " frames…"));

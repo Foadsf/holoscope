@@ -59,4 +59,18 @@ public class BurstExposureTest {
         assertEquals(CAP, BurstExposure.capNs(0));
         assertEquals(50_000_000L, BurstExposure.capNs(50_000_000L));
     }
+
+    @Test
+    public void underAntiFlickerTheCapIsWholeHalfPeriods() {
+        assertEquals(30_000_000L, BurstExposure.capNs(0, 50));
+        assertEquals(CAP, BurstExposure.capNs(0, 0));
+        // 60 Hz: four 8.33 ms half-periods
+        assertEquals(4 * (1_000_000_000L / 120), BurstExposure.capNs(0, 60));
+        // and a frame cut at the 50 Hz cap is applied unchanged: 30 ms is already a whole number of half-periods
+        long cap = BurstExposure.capNs(0, 50);
+        BurstExposure f = BurstExposure.fit(40_000_000L, 100, 0, cap, 40, 1600);
+        assertTrue(f.capped);
+        assertEquals(30_000_000L, f.exposureNs);
+        assertEquals(133, f.iso);
+    }
 }
