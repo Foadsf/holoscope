@@ -173,3 +173,40 @@ def test_paired_bursts_share_motion_and_differ_only_in_noise():
     sigma = np.sqrt(0.4 * 500.0 + 4.0)
     assert 0.8 * np.sqrt(2) * sigma < d_pair < 1.3 * np.sqrt(2) * sigma  # noise only
     assert d_indep > 1.5 * d_pair  # independent motion adds texture differences (the run-1 bias)
+
+
+def test_line_coverage_is_anti_aliased_and_keeps_the_width():
+    from holoscope.nn import simraw
+    u = np.arange(-50, 50, dtype=np.float64)
+    for lo, w in ((0.3, 1.29), (-7.6, 2.58), (10.0, 0.4)):  # 0.01 / 0.02 mm lines on a 7.75 um grid, a sub-pixel one
+        cov = simraw._coverage(u, lo, lo + w)
+        assert abs(cov.sum() - w) < 1e-9 and cov.max() <= 1.0 and ((cov > 0) & (cov < 1)).any()
+
+
+def test_training_never_draws_the_hal_grain_seed():
+    from holoscope.nn import simraw
+
+    class Fixed:
+        def integers(self, *a, **k):
+            return simraw.HAL_GRAIN_SEED
+    assert simraw._training_grain_seed(Fixed()) != simraw.HAL_GRAIN_SEED
+
+
+def test_gratings_beyond_the_render_grid_nyquist_are_blank():
+    from holoscope.nn import simraw
+    u = np.arange(2048, dtype=np.float64)
+    g = simraw.band_limited_square(u, 31.0 / 4, 70.0, 0.85, 0.08)  # 70 lp/mm > 64.5 lp/mm Nyquist of a 7.75 um grid
+    assert np.ptp(g) < 1e-6 and abs(g.mean() - (0.85 + 0.08) / 2) < 1e-6
+
+
+def test_card_scenes_carry_grain_and_kinds_are_reported():
+    from holoscope.nn import simraw
+    rng = np.random.default_rng(3)
+    kinds = set()
+    for _ in range(40):
+        sc, k = simraw.random_scene_kind(rng, 128, 31.0 / 4)
+        assert sc.shape == (128, 128, 3) and 0 <= sc.min() and sc.max() <= 1
+        kinds.add(k)
+    assert kinds == set(simraw.SCENE_KINDS)
+    paper = simraw.blank_paper(np.random.default_rng(1), 256, 31.0 / 4)[..., 0]
+    assert paper.std() / paper.mean() > 0.001

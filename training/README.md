@@ -15,8 +15,8 @@ The kernel (`training/kaggle/run.py`) clones the public repository at the given 
 
 ## What `train.py` does
 
-1. Generates training and validation samples from disjoint seed ranges with `simraw` (procedural scenes through the camera-0 optics, Poisson-Gaussian noise with randomised parameters, sub-pixel burst motion), and runs the classical baseline on them.
-2. Trains the residual branch in float32 (Adam, cosine schedule, L1 loss against the noise-free truth).
+1. Generates training and held-out validation samples from disjoint seed ranges with `simraw` (procedural scenes through the camera-0 optics: dead leaves, card patterns with paper grain, blank paper and edges, anti-aliased and band-limited so the truth holds nothing the optics would not pass; Poisson-Gaussian noise with randomised parameters, sub-pixel burst motion), and runs the classical baseline on them. The G-NN-HAL-1 targets (fixed layouts, grain seed `simraw.HAL_GRAIN_SEED`) are never generated for training.
+2. Trains the residual branch in float32 (Adam, cosine schedule) with L1 against the noise-free truth, plus `lambda_grad` × L1 of the image differences (ringing, invented edges) and `lambda_harm` × the per-pixel excess of the model's error over the baseline's (do no harm). `--sweep g:h,...` trains one model per weight pair on the same data, and `selection.json` applies the selection rule (`select()`) to them.
 3. Quantises to int16 activations / int8 weights (`python/holoscope/nn/quant.py`), with activation scales from the maximum over 256 training samples × 1.25.
 4. Evaluates baseline, float and integer outputs on the validation set. The integer outputs come from the core's C ABI when it built, else from the bit-identical numpy twin. All of these numbers are synthetic and are never phone measurements.
 
