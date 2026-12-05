@@ -1161,10 +1161,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
         final double bias = at - back;
         float[] br = FocusCheck.bracket(dCal - bias);
         setStatus("checking focus…");
+        // the search starts from this manual setting, so it takes bias as its start offset and returns the focus
+        // each kept step reported
         cam.focusSearch(br[0], br[br.length - 1], br.length, (peak, steps, scores) -> ui.post(() -> {
-            float[] reported = new float[steps.length];
-            for (int i = 0; i < steps.length; i++) reported[i] = (float) (steps[i] + bias);
-            FocusCheck.Result r = FocusCheck.evaluate(cam.cameraId(), dCal, at, g, reported, scores);
+            FocusCheck.Result r = FocusCheck.evaluate(cam.cameraId(), dCal, at, g, steps, scores);
             cam.focusCheck = r;
             cam.controls.afAuto = false;
             cam.controls.focusDiopters = back;
@@ -1370,20 +1370,58 @@ public final class MainActivity extends Activity implements CameraController.Lis
         ui.postDelayed(() -> awaitLiveFocus(wantD, deadlineMs, next), 100);
     }
 
+    /** The steps and scores of the focus_search report, and of its coarse pass when there was one. */
+    interface ReferenceSearchDone {
+        void run(double peak, float[] steps, double[] scores, float[] coarseSteps, double[] coarseScores,
+                 boolean atRangeEnd);
+    }
+
+    /**
+     * G-SCALE-0 (d): the reference search, over the lens's own range. A coarse pass of COARSE_STEPS over
+     * [0, minFocus], then FINE_STEPS across ±0.5 D around its best step (FocusSearch.fineRange); the peak is the fine
+     * pass's. With no coarse peak, done gets the coarse pass as the result.
+     */
+    private void referenceSearch(ReferenceSearchDone done) {
+        final float hi = cam.minFocusDiopters();
+        cam.focusSearch(0, hi, FocusSearch.COARSE_STEPS, (cp, cs, cv) -> {
+            if (Double.isNaN(cp)) {
+                done.run(cp, cs, cv, cs, cv, FocusSearch.atRangeEnd(cs, cv, 0, hi, hi));
+                return;
+            }
+            float[] r = FocusSearch.fineRange(FocusSearch.bestStep(cs, cv), hi);
+            cam.focusSearch(r[0], r[1], FocusSearch.FINE_STEPS, (fp, fs, fv) -> done.run(fp, fs, fv, cs, cv,
+                    FocusSearch.atRangeEnd(fs, fv, r[0], r[1], hi)));
+        });
+    }
+
+    private static JSONObject searchJson(double peak, float[] steps, double[] scores, float[] cSteps, double[] cScores,
+                                         boolean atRangeEnd, int dropped) throws JSONException {
+        JSONArray s = new JSONArray(), v = new JSONArray(), cs = new JSONArray(), cv = new JSONArray();
+        for (int i = 0; i < steps.length; i++) {
+            s.put(steps[i]);
+            v.put(scores[i]);
+        }
+        JSONObject o = new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL : peak)
+                .put("steps", s).put("scores", v).put("dropped_steps", dropped).put("at_range_end", atRangeEnd);
+        if (cSteps != null) {
+            for (int i = 0; i < cSteps.length; i++) {
+                cs.put(cSteps[i]);
+                cv.put(cScores[i]);
+            }
+            o.put("coarse_steps", cs).put("coarse_scores", cv);
+        }
+        return o;
+    }
+
     private void runFocusSearchThen(Runnable next) {
-        float hi = cam.minFocusDiopters();
-        cam.focusSearch(Math.max(0, hi - 4f), hi, 21, (peak, steps, scores) -> ui.post(() -> {
+        referenceSearch((peak, steps, scores, cSteps, cScores, atEnd) -> ui.post(() -> {
             if (report != null) {
                 try {
-                    JSONArray s = new JSONArray(), v = new JSONArray();
-                    for (int i = 0; i < steps.length; i++) {
-                        s.put(steps[i]);
-                        v.put(scores[i]);
-                    }
-                    report.put("focus_search", new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL
-                            : peak).put("steps", s).put("scores", v));
+                    report.put("focus_search", searchJson(peak, steps, scores, cSteps, cScores, atEnd,
+                            cam.lastSearchDropped()));
                 } catch (JSONException ignored) {
                 }
+                if (atEnd) report.warn("best focus at the end of the lens's range: no focus peak");
                 if (steps.length == 0) report.warn((cam.manualFocus() ? "no analysis stream" : "fixed-focus camera")
                         + ": no focus search; photo at the current focus");
                 else if (Double.isNaN(peak)) report.warn("no focus peak found; photo at the current focus");
@@ -1399,22 +1437,20 @@ public final class MainActivity extends Activity implements CameraController.Lis
         String runId = fromIntent && it.getStringExtra("run_id") != null ? it.getStringExtra("run_id") : newRunId();
         if (runningAction != null) return;
         begin(runId, "focus_search");
-        float hi = fromIntent ? (float) num(it, "hi", cam.minFocusDiopters()) : cam.minFocusDiopters();
-        float lo = fromIntent ? (float) num(it, "lo", Math.max(0, hi - 4f)) : Math.max(0, hi - 4f);
-        int n = fromIntent ? (int) num(it, "n", 21) : 21;
-        report.param("lo", lo).param("hi", hi).param("n", n);
+        // an explicit lo/hi is one pass; without, the two-pass reference search over the lens's own range
+        boolean explicit = fromIntent && (it.hasExtra("lo") || it.hasExtra("hi"));
+        float hi = explicit ? (float) num(it, "hi", cam.minFocusDiopters()) : cam.minFocusDiopters();
+        float lo = explicit ? (float) num(it, "lo", 0) : 0;
+        int n = explicit ? (int) num(it, "n", FocusSearch.COARSE_STEPS) : FocusSearch.COARSE_STEPS;
+        report.param("lo", lo).param("hi", hi).param("n", n).param("fine_steps", explicit ? 0 : FocusSearch.FINE_STEPS);
         setStatus("searching focus…");
         final long t0 = SystemClock.elapsedRealtimeNanos();
-        cam.focusSearch(lo, hi, n, (peak, steps, scores) -> ui.post(() -> {
+        ReferenceSearchDone onDone = (peak, steps, scores, cSteps, cScores, atEnd) -> ui.post(() -> {
             if (!isRunning(runId)) return;  // this run already ended (timed out, or failed on a camera error)
+            if (atEnd) report.warn("best focus at the end of the lens's range: no focus peak");
             try {
-                JSONArray s = new JSONArray(), v = new JSONArray();
-                for (int i = 0; i < steps.length; i++) {
-                    s.put(steps[i]);
-                    v.put(scores[i]);
-                }
-                report.put("focus_search", new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL
-                        : peak).put("steps", s).put("scores", v));
+                report.put("focus_search", searchJson(peak, steps, scores, cSteps, cScores, atEnd,
+                        cam.lastSearchDropped()));
                 report.timing("search_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
             } catch (JSONException ignored) {
             }
@@ -1426,7 +1462,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
             refreshButtons();
             screen.focusLocked(!Double.isNaN(peak));
             finishRun(Double.isNaN(peak) ? "failed" : "ok");
-        }));
+        });
+        final float minD = cam.minFocusDiopters();
+        if (explicit) cam.focusSearch(lo, hi, n, (peak, steps, scores) -> onDone.run(peak, steps, scores, null, null,
+                FocusSearch.atRangeEnd(steps, scores, lo, hi, minD)));
+        else referenceSearch(onDone);
     }
 
     private void runLiveBench(String runId, Intent it) {

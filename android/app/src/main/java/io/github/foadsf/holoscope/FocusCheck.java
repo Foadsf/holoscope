@@ -20,6 +20,8 @@ final class FocusCheck {
     static final int STEPS = 11;
     /** The fitted fall over half the bracket must be at least this many residual RMS: a peak, not noise. */
     static final double NOISE_FACTOR = 3;
+    /** Kept steps the check needs: a step without a settled frame is dropped (FocusSearch.settled). */
+    static final int MIN_STEPS = 9;
 
     private FocusCheck() {
     }
@@ -117,7 +119,7 @@ final class FocusCheck {
     /**
      * Judges a bracket's scores: the least-squares parabola over them must open downwards, fall over half the
      * bracket by at least NOISE_FACTOR times its residual RMS, and have its vertex inside the bracket and within
-     * SHARP_TOL · dCal.
+     * SHARP_TOL · dCal. Fewer than MIN_STEPS kept steps is "no focus peak".
      */
     static Result evaluate(String cameraId, double dCal, double focusD, double[] accel, float[] steps,
                            double[] scores) {
@@ -125,7 +127,7 @@ final class FocusCheck {
         double peak = f[0], a = f[1], rms = f[2];
         int n = Math.min(steps.length, scores.length);
         String why = null;
-        if (n < 3 || !(a < 0) || !(peak > steps[0] && peak < steps[n - 1])
+        if (n < MIN_STEPS || !(a < 0) || !(peak > steps[0] && peak < steps[n - 1])
                 || -a * HALF_RANGE_D * HALF_RANGE_D < NOISE_FACTOR * rms) {
             why = String.format(Locale.US, "no focus peak within ±%.2f D of %.2f D", HALF_RANGE_D, dCal);
             if (!(a < 0)) peak = Double.NaN;

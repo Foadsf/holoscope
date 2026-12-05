@@ -148,9 +148,41 @@ final class CameraController {
 
     private FocusSearchCallback searchCb;
     private float[] searchSteps;
-    private double[] searchScores;
-    private int searchIdx, searchSamples;
-    private long searchStepT0;
+    private int searchIdx, searchSamples, searchDropped;
+    private long searchStepT0, searchRequestSeq;
+    private double searchScoreSum, searchFocusSum, searchOffset;
+    private final java.util.ArrayList<Float> searchX = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Double> searchY = new java.util.ArrayList<>();
+    /** The latest analysed frame's sensor timestamp (camera thread). */
+    private long lastFocusTs = -1;
+
+    // The recent capture results, by sensor timestamp, so that a scored frame is judged by its own result
+    // (G-SCALE-0 (d)). Written and read on the camera thread.
+    private static final int RING = 64;
+    private final long[] ringTs = new long[RING], ringSeq = new long[RING];
+    private final float[] ringFocus = new float[RING];
+    private final int[] ringLensState = new int[RING];
+    private int ringNext;
+    private long resultSeq;
+
+    private void rememberResult(TotalCaptureResult res) {
+        Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
+        if (ts == null) return;
+        Float fd = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        Integer ls = res.get(CaptureResult.LENS_STATE);
+        int i = ringNext;
+        ringTs[i] = ts;
+        ringSeq[i] = ++resultSeq;
+        ringFocus[i] = fd == null ? Float.NaN : fd;
+        ringLensState[i] = ls == null ? -1 : ls;
+        ringNext = (i + 1) % RING;
+    }
+
+    /** The ring index of the result with this sensor timestamp, or -1. */
+    private int resultIndex(long ts) {
+        for (int i = 0; i < RING; i++) if (ringSeq[i] > 0 && ringTs[i] == ts) return i;
+        return -1;
+    }
 
     CameraController(Context ctx, Listener listener, GyroRing gyro) {
         this.ctx = ctx.getApplicationContext();
@@ -1160,6 +1192,7 @@ final class CameraController {
         public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
             lastResult = res;
             resultsSeen++;
+            rememberResult(res);
             if (!verified) {
                 Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                 Long exp = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
@@ -1257,6 +1290,7 @@ final class CameraController {
                 return;
             }
             lastFocusScore = fs0;
+            lastFocusTs = ts;
             lastMeanLuma = mean0;
             lastClipped = clip0;
             analysisFrames++;
@@ -1264,7 +1298,12 @@ final class CameraController {
         });
     }
 
-    /** Steps the lens through [lo, hi] diopters, scores the centre on each, fits the peak and parks the lens there. */
+    /**
+     * Steps the lens through [lo, hi] diopters, scores the centre on each, fits the peak and parks the lens there.
+     * G-SCALE-0 (d): a sample counts only from a frame whose own result shows the lens settled at the step
+     * (FocusSearch.settled), at the focus that result reports; a step with none within STEP_TIMEOUT_MS is dropped.
+     * The callback gets the reported focus of each kept step, its mean score and the peak.
+     */
     void focusSearch(float lo, float hi, int n, FocusSearchCallback cb) {
         handler.post(() -> {
             if (!manualFocus() || analysisReader == null) {
@@ -1272,43 +1311,68 @@ final class CameraController {
                 return;
             }
             searchSteps = FocusSearch.steps(lo, hi, n);
-            searchScores = new double[searchSteps.length];
+            searchX.clear();
+            searchY.clear();
             searchIdx = 0;
-            searchSamples = 0;
+            searchDropped = 0;
             searchCb = cb;
+            // the start offset: reported minus requested focus at a manual setting, 0 from autofocus
+            TotalCaptureResult lr = lastResult;
+            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            searchOffset = !controls.afAuto && fd != null ? fd - controls.focusDiopters : 0;
             controls.afAuto = false;
-            controls.focusDiopters = searchSteps[0];
-            searchStepT0 = SystemClock.elapsedRealtime();
-            applyControlsNow();
+            requestStep();
         });
+    }
+
+    /** Asks for the current step's focus and starts counting results from here. */
+    private void requestStep() {
+        searchSamples = 0;
+        searchScoreSum = searchFocusSum = 0;
+        controls.focusDiopters = searchSteps[searchIdx];
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
+        applyControlsNow();
+    }
+
+    /** Steps dropped in the last search for want of a settled frame. */
+    int lastSearchDropped() {
+        return searchDropped;
     }
 
     private void stepSearch() {
         if (searchCb == null) return;
-        TotalCaptureResult res = lastResult;
-        Float fd = res == null ? null : res.get(CaptureResult.LENS_FOCUS_DISTANCE);
-        Integer ls = res == null ? null : res.get(CaptureResult.LENS_STATE);
-        boolean settled = fd != null && Math.abs(fd - searchSteps[searchIdx]) <= 0.05f
-                && (ls == null || ls != CaptureResult.LENS_STATE_MOVING);
-        long age = SystemClock.elapsedRealtime() - searchStepT0;
-        if (!settled && age < 400) return;
-        if (age < 70) return;  // at least two frames after the request
-        searchScores[searchIdx] += lastFocusScore;
-        if (++searchSamples < 2) return;
-        searchScores[searchIdx] /= searchSamples;
-        searchSamples = 0;
-        if (++searchIdx < searchSteps.length) {
-            controls.focusDiopters = searchSteps[searchIdx];
-            searchStepT0 = SystemClock.elapsedRealtime();
-            applyControlsNow();
+        int i = resultIndex(lastFocusTs);
+        boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
+                ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
+                (float) (searchSteps[searchIdx] + searchOffset));
+        if (ok) {
+            searchScoreSum += lastFocusScore;
+            searchFocusSum += ringFocus[i];
+            if (++searchSamples < 2) return;
+            searchX.add((float) (searchFocusSum / searchSamples));
+            searchY.add(searchScoreSum / searchSamples);
+        } else if (SystemClock.elapsedRealtime() - searchStepT0 > FocusSearch.STEP_TIMEOUT_MS) {
+            searchDropped++;
+        } else {
             return;
         }
-        double peak = FocusSearch.peak(searchSteps, searchScores);
+        if (++searchIdx < searchSteps.length) {
+            requestStep();
+            return;
+        }
+        float[] x = new float[searchX.size()];
+        double[] y = new double[searchY.size()];
+        for (int k = 0; k < x.length; k++) {
+            x[k] = searchX.get(k);
+            y[k] = searchY.get(k);
+        }
+        double peak = FocusSearch.peak(x, y);
         FocusSearchCallback cb = searchCb;
         searchCb = null;
         if (!Double.isNaN(peak)) controls.focusDiopters = (float) peak;
         applyControlsNow();
-        cb.onDone(peak, searchSteps, searchScores);
+        cb.onDone(peak, x, y);
     }
 
     /** One full-resolution frame with the live controls. */
