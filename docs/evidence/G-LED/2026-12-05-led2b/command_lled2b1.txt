@@ -1,0 +1,1 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action led_interleave --es run_id lled2b1 --ei period 4 --ei frames 200 --ei exposure_us 1000 --ei iso 64 --es tonemap linear

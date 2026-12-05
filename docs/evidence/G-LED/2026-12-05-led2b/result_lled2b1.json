@@ -1,0 +1,51 @@
+{
+ "G-LED-1": {
+  "frames": 200,
+  "requested_lit": 50,
+  "reported_lit": 50,
+  "fired": 50,
+  "bright": 50,
+  "threshold_luma": 4.915,
+  "bright_vs_request_disagree": 0,
+  "result_vs_request_disagree": 0,
+  "agree": 200,
+  "agree_fraction": 1.0,
+  "lit_mean_luma": 9.988103059895833,
+  "unlit_mean_luma": 0.0025284288194444447,
+  "lit_gaps": [
+   4
+  ],
+  "first_frames": "uLuuuLuuuLuuuLuuuLuuuLuu",
+  "pass": true,
+  "required_fraction": 0.99
+ },
+ "G-LED-2": {
+  "pairs": 50,
+  "led_only_mean_lit_region": 33.09341855712944,
+  "led_only_p99": 41.88,
+  "unlit_region_fraction": 0.025731404622395832,
+  "quantile": 0.9,
+  "method": "unlit_region",
+  "images": 50,
+  "residual_median": 0.006313413656807158,
+  "residual_max": 0.018749499112853667,
+  "residual": 0.01222113736929484,
+  "limit": 0.02,
+  "pass": true
+ },
+ "G-LED-2b": {
+  "pairs": 50,
+  "led_only_mean_region": 33.09341855712944,
+  "quantile": 0.9,
+  "null_frames": 97,
+  "residual_median": 3.532140509756402e-06,
+  "residual_max": 1.7814338257028347e-05,
+  "residual": 7.24868817415512e-06,
+  "ambient_rel_median": 2.518584771800349e-05,
+  "limit": 0.02,
+  "null_frames_required": 40,
+  "verdict": "UNMEASURED",
+  "why": "ambient to remove is 0.0000 of the LED-only signal, not above the limit 0.02: even no subtraction would pass",
+  "pass": false
+ }
+}

@@ -159,6 +159,48 @@ def ambient_residual(cap: Capture, roi: float = 0.8, led_frac: float = 0.02, q: 
     res["residual"] = float(np.quantile(per, q))
     return res
 
+
+def ambient_removal_null(cap: Capture, roi: float = 0.8, q: float = 0.9) -> dict[str, Any]:
+    """G-LED-2b: the subtraction's error where its correct result is known (docs/gates/CAPTURE.md).
+
+    Each clean unlit frame with clean unlit neighbours takes a lit frame's place in the same subtraction (frame -
+    time-interpolated neighbours), whose correct result is zero. Region: G-LED-2's LED-lit region (top quartile of
+    the mean LED-only image within the central ROI). Per frame, the residual is |its subtracted mean in the region|
+    over the LED-only mean there, and the ambient is its unsubtracted mean there over the same: what the
+    subtraction had to remove. The gate value is the q quantile of the residuals; the median ambient says whether
+    the test could fail."""
+    imgs = images(cap)
+    req = requested_mask(cap)
+    pairs = flash_pairs(req)
+    if not pairs:
+        return {"error": "no lit frame with clean unlit neighbours on both sides"}
+    ys, xs = central_roi(imgs[0].shape, roi)
+    mean_fo = np.mean([flash_only(cap, imgs, *p)[ys, xs] for p in pairs], axis=0)
+    region = mean_fo >= np.quantile(mean_fo, 0.75)
+    led_mean = float(mean_fo[region].mean())
+    res: dict[str, Any] = {"pairs": len(pairs), "led_only_mean_region": led_mean, "quantile": q}
+    if led_mean <= 0:
+        return {**res, "error": "no LED signal"}
+    clean = [k for k in range(1, len(req)) if not req[k] and not req[k - 1]]
+    cs = set(clean)
+    per, amb = [], []
+    for k in clean:
+        a = next((j for j in range(k - 1, 0, -1) if j in cs), None)
+        b = next((j for j in range(k + 1, len(req)) if j in cs), None)
+        if a is None or b is None or b - a > 2 * MAX_PERIOD:
+            continue
+        per.append(abs(float(flash_only(cap, imgs, k, a, b)[ys, xs][region].mean())) / led_mean)
+        amb.append(float(imgs[k][ys, xs][region].mean()) / led_mean)
+    res["null_frames"] = len(per)
+    if not per:
+        return {**res, "error": "no clean unlit frame with clean neighbours"}
+    res["residual_median"] = float(np.median(per))
+    res["residual_max"] = float(np.max(per))
+    res["residual"] = float(np.quantile(per, q))
+    res["ambient_rel_median"] = float(np.median(amb))
+    return res
+
+
 def frame_means(cap: Capture) -> np.ndarray:
     return np.array([f.image().mean() for f in cap.frames])
 
