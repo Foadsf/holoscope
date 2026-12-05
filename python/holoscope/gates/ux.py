@@ -1624,6 +1624,101 @@ def judge_g18b(run: Path) -> dict[str, Any]:
             **res}
 
 
+G19_TOL, G19_MIN_DRAG_RATIO = 0.03, 1.3
+G19_REASONS = ("no scale", "no measurement", "measurement library")
+_PX = re.compile(r"([0-9]+) px")
+G19_HANDLES = ("Measure start point", "Measure end point")
+G19_ENTRY = "Calibrate scale"  # G-UX-18's entry control, which the how-to line names
+
+
+def _g19_handle_gap(nodes: list[Node]) -> float | None:
+    """View distance between the two Measure handles' centres, from their bounds."""
+    c = []
+    for d in G19_HANDLES:
+        h = [n.bounds for n in nodes if n.desc == d]
+        if not h:
+            return None
+        b = h[0]
+        c.append(((b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
+    return float(np.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]))
+
+
+def judge_g19(run: Path, tol: float = G19_TOL, min_drag_ratio: float = G19_MIN_DRAG_RATIO) -> dict[str, Any]:
+    """G-UX-19 from a g19 run (ux_audit.py --g19): Measure shows pixels, the reason and how to calibrate."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+
+    def load(key: str) -> tuple[list[Node], tuple[int, int, int, int]] | None:
+        p = run / f"{key}.xml"
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        return parse_dump(t) if t.startswith("<?xml") else None  # a failed dump is not captured
+
+    def readout(nodes: list[Node]) -> list[str] | None:
+        hit = [n for n in nodes if n.desc.startswith("Length")]
+        return hit[0].text.split("\n") if hit else None
+
+    def px_of(lines: list[str] | None) -> int | None:
+        m = _PX.fullmatch(lines[0].strip()) if lines else None
+        return int(m.group(1)) if m else None
+
+    d1, d2 = load("m1"), load("m2")
+    res: dict[str, Any] = {}
+    if d1 is None:
+        v = {f"G-UX-19-{k}": "FAIL" for k in ("no_card", "pixels", "follows", "reason", "labels")}
+        return {"verdicts": v, "error": "m1.xml not captured"}
+    n1 = d1[0]
+    r1 = readout(n1)
+    r2 = readout(d2[0]) if d2 else None
+    res["readout1"], res["readout2"] = r1, r2
+    if r1 and any(_LENGTH.search(x) for x in r1):
+        v = {f"G-UX-19-{k}": "NOT MEASURED" for k in ("no_card", "pixels", "follows", "reason", "labels")}
+        return {"verdicts": v, **res, "error": "the readout shows a length: the scale is calibrated at this focus"}
+    tab = [n.desc for n in n1 if n.desc.startswith("Measure mode")]
+    built = [n.text for n in n1 if "not built" in n.text.lower() or n.text.lower().startswith("measure · not yet")]
+    res["no_card"] = {"measure_tab": tab, "not_built_texts": built,
+                      "status": "PASS" if tab and not any("not yet available" in t.lower() for t in tab) and not built
+                      else "FAIL"}
+    p1, p2 = px_of(r1), px_of(r2)
+    unit = [x for r in (r1, r2) if r for x in r if _LENGTH.search(x)]
+    res["pixels"] = {"p1": p1, "p2": p2, "lengths": unit,
+                     "status": "PASS" if p1 is not None and p2 is not None and not unit else "FAIL"}
+    g1 = _g19_handle_gap(n1)
+    g2 = _g19_handle_gap(d2[0]) if d2 else None
+    fol: dict[str, Any] = {"d1": g1, "d2": g2, "p1": p1, "p2": p2}
+    if g1 is None or g2 is None or not g1:
+        fol.update(status="FAIL", error="a handle is missing from a dump")
+    elif g2 / g1 < min_drag_ratio:
+        fol.update(status="not measured", drag_ratio=round(g2 / g1, 3))
+    elif not p1 or p2 is None:
+        fol.update(status="FAIL", error="no pixel count in a dump")
+    else:
+        q = (p2 / p1) / (g2 / g1)
+        fol.update(status="PASS" if abs(q - 1) <= tol else "FAIL", drag_ratio=round(g2 / g1, 3),
+                   px_ratio=round(p2 / p1, 3), q=round(q, 4))
+    res["follows"] = fol
+    reason = r1[1].strip() if r1 and len(r1) > 1 else None
+    how = r1[-1].strip() if r1 and len(r1) > 2 else None
+    entry = any(n.interactive and (n.desc or n.text).startswith(G19_ENTRY) for n in n1)
+    res["reason"] = {"reason": reason, "how_to": how, "entry_on_screen": entry,
+                     "status": "PASS" if reason and reason.lower().startswith(G19_REASONS) and how
+                     and how.startswith("How to calibrate") and G19_ENTRY in how and entry else "FAIL"}
+    labs: dict[str, Any] = {}
+    lab_ok = d2 is not None
+    for key, d in (("m1", d1), ("m2", d2)):
+        if d is None:
+            continue
+        png = run / f"{key}.png"
+        js = judge_state(d[0], d[1], density, read_screencap(png) if png.exists() else None)
+        ok = not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+        labs[key] = {"small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"],
+                     "contrast_measured": js["contrast_measured"], "ok": ok}
+        lab_ok = lab_ok and ok
+    res["labels"] = {**labs, "status": "PASS" if lab_ok else "FAIL"}
+    v = {f"G-UX-19-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
+         for k in ("no_card", "pixels", "follows", "reason", "labels")}
+    return {"verdicts": v, **res}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -1641,8 +1736,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
     ap.add_argument("--g18", action="store_true", help="judge G-UX-18 (a g18 run directory)")
     ap.add_argument("--g18b", action="store_true", help="judge G-UX-18b's screen parts (a g18b-screen run)")
+    ap.add_argument("--g19", action="store_true", help="judge G-UX-19 (a g19 run directory)")
     a = ap.parse_args(argv)
-    if a.g18b:
+    if a.g19:
+        res = judge_g19(a.run)
+    elif a.g18b:
         res = judge_g18b(a.run)
     elif a.g18:
         res = judge_g18(a.run)
