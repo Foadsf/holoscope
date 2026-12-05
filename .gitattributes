@@ -4,3 +4,5 @@
 *.jar binary
 *.mcap binary
 *.keystore binary
+# verbatim logcat captures: keep their trailing spaces
+android/ci/testdata/*.logcat -whitespace

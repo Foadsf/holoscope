@@ -27,9 +27,18 @@ on_exit() {
     grep -iE "camera|mediaserver|cameraserver|DEBUG|tombstone|died" "$OUT/logcat.txt" | tail -120 || true
     if [ "$rc" -ne 3 ] && camera_service_died "$OUT/logcat.txt"; then
       echo "== the camera service died during this run (see above): its failures may follow from that"
+      # exit 4 only when the failure is shown to follow the diagnosed crash (classify_failure.sh); else unchanged
+      if [ "$rc" -eq 1 ]; then
+        sh "$(dirname "$0")/classify_failure.sh" "$OUT/logcat.txt" "$OUT" "$FAILED_RUN" "$API"
+        if [ "$?" -eq 4 ]; then
+          echo "G-CRASH-1 failed after the diagnosed camera service crash on API $API: not a pass (not an app crash)"
+          exit 4
+        fi
+      fi
     fi
   fi
 }
+FAILED_RUN=
 trap on_exit EXIT
 [ -n "${KEEP_LOGCAT:-}" ] || adb logcat -c || true  # KEEP_LOGCAT=1 on a real phone: leave its log alone
 adb install -r "$APK"
@@ -45,6 +54,7 @@ app_cat() {
 
 run_action() {
   action=$1; run=$2; shift 2
+  adb shell log -t holoscope-ci "start $run" || true  # orders each action against platform events in the log
   # am start -W waits for the activity to report itself drawn, with no limit of its own: on the API 21 image it
   # never returned (CI jobs cancelled at 45 min). Bound it; the report poll below decides, and dumps the log if not.
   timeout 60 adb shell am start -W -n "$PKG/.MainActivity" --es action "$action" --es run_id "$run" "$@" \
@@ -66,7 +76,7 @@ run_action() {
 
 # check <report> <python expression over d>: the action finished; status ok, or failed with a stated reason
 check() {
-  python3 - "$1" "$2" <<'PY'
+  if python3 - "$1" "$2" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert d.get("schema") == "holoscope.report/1", d
@@ -74,6 +84,12 @@ assert d["status"] == "ok" or (d["status"] == "failed" and d["warnings"]), d
 assert eval(sys.argv[2]), (sys.argv[2], d)
 print("check ok:", d["action"], d["status"], d["warnings"])
 PY
+  then
+    return 0
+  fi
+  FAILED_RUN=$(basename "$1" .json)
+  FAILED_RUN=${FAILED_RUN#report_}  # for on_exit: which action's check failed
+  return 1
 }
 
 run_action probe "pr$API"

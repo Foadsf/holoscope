@@ -1,0 +1,46 @@
+--------- beginning of crash
+12-04 18:11:12.944  1140  2645 F libc    : Fatal signal 11 (SIGSEGV), code 1, fault addr 0x14 in tid 2645 (Binder_3)
+12-04 18:11:13.010  2654  2654 D AndroidRuntime: 
+12-04 18:11:13.010  2654  2654 D AndroidRuntime: >>>>>> AndroidRuntime START com.android.internal.os.RuntimeInit <<<<<<
+12-04 18:11:13.010  2654  2654 D AndroidRuntime: CheckJNI is ON
+12-04 18:11:13.029  2654  2654 E memtrack: Couldn't load memtrack module (No such file or directory)
+12-04 18:11:13.029  2654  2654 E android.os.Debug: failed to load memtrack module: -2
+12-04 18:11:13.035  2654  2654 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-04 18:11:13.040  1485  1761 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 0 on display 0
+12-04 18:11:13.040  2608  2629 I RequestQueue: Repeating capture request cancelled.
+12-04 18:11:13.045  1136  1136 I DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-04 18:11:13.045  1136  1136 I DEBUG   : Build fingerprint: 'generic_x86_64/sdk_phone_x86_64/generic_x86_64:5.0.2/LSY66K/4174711:eng/test-keys'
+12-04 18:11:13.045  1136  1136 I DEBUG   : Revision: '0'
+12-04 18:11:13.045  1136  1136 I DEBUG   : ABI: 'x86'
+12-04 18:11:13.045  1136  1136 I DEBUG   : pid: 1140, tid: 2645, name: Binder_3  >>> /system/bin/mediaserver <<<
+12-04 18:11:13.046  1485  1763 W NativeCrashListener: Couldn't find ProcessRecord for pid 1140
+12-04 18:11:13.046  1136  1136 I DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x14
+12-04 18:11:13.046  1136  1136 E DEBUG   : AM write failure (32 / Broken pipe)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     eax f42a8000  ebx f631fea8  ecx 0012c000  edx 00000014
+12-04 18:11:13.047  1136  1136 I DEBUG   :     esi f54059c0  edi f3200000
+12-04 18:11:13.047  1136  1136 I DEBUG   :     xcs 00000023  xds 0000002b  xes 0000002b  xfs 00000000  xss 0000002b
+12-04 18:11:13.047  1136  1136 I DEBUG   :     eip f763acbe  ebp 0000003c  esp f4a07a88  flags 00010206
+12-04 18:11:13.047  1136  1136 I DEBUG   : 
+12-04 18:11:13.047  1136  1136 I DEBUG   : backtrace:
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #00 pc 00016cbe  /system/lib/libc.so (memcpy+430)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #01 pc 00002a3c  /system/lib/libOpenglSystemCommon.so (goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)+44)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #02 pc 00003823  /system/lib/libOpenglSystemCommon.so (ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)+67)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #03 pc 00005d2d  /system/lib/lib_renderControl_enc.so
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #04 pc 000031d4  /system/lib/hw/gralloc.ranchu.so
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #05 pc 00009ca1  /system/lib/libui.so (android::GraphicBufferMapper::unlock(native_handle const*)+49)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #06 pc 0001ff26  /system/lib/hw/camera.ranchu.so (android::PreviewWindow::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+806)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #07 pc 00019780  /system/lib/hw/camera.ranchu.so (android::EmulatedCamera::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+64)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #08 pc 0001e6db  /system/lib/hw/camera.ranchu.so (android::EmulatedFakeCameraDevice::inWorkerThread()+155)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #09 pc 0001b492  /system/lib/hw/camera.ranchu.so (android::EmulatedCameraDevice::WorkerThread::threadLoop()+18)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #10 pc 000169de  /system/lib/libutils.so (android::Thread::_threadLoop(void*)+398)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #11 pc 000160fa  /system/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+122)
+12-04 18:11:13.047  1136  1136 I DEBUG   :     #12 pc 00020b48  /system/lib/libc.so (__pthread_start(void*)+56)
+12-04 18:11:13.048  1136  1136 I DEBUG   :     #13 pc 0001bfa9  /system/lib/libc.so (__start_thread+25)
+12-04 18:11:13.048  1136  1136 I DEBUG   :     #14 pc 00012b96  /system/lib/libc.so (__bionic_clone+70)
+12-04 18:11:13.069  1136  1136 I DEBUG   : 
+12-04 18:11:13.069  1136  1136 I DEBUG   : Tombstone written to: /data/tombstones/tombstone_00
+12-04 18:11:13.075  2608  2644 D EGL_emulation: eglMakeCurrent: 0x7f25e19f6020: ver 3 0
+12-04 18:11:13.078  2139  2156 W AudioSystem: AudioFlinger server died!
+12-04 18:11:13.078  1128  1128 I ServiceManager: service 'media.audio_flinger' died
+12-04 18:11:13.078  1128  1128 I ServiceManager: service 'media.player' died
+12-04 18:11:13.078  1128  1128 I ServiceManager: service 'media.camera' died

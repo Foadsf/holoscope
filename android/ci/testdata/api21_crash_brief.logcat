@@ -1,0 +1,49 @@
+--------- beginning of crash
+F/libc    ( 1140): Fatal signal 11 (SIGSEGV), code 2, fault addr 0xf5f4e000 in tid 2649 (Binder_2)
+I/CameraDeviceState( 2614): Legacy camera service transitioning to state CAPTURING
+I/DEBUG   ( 1136): *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+I/DEBUG   ( 1136): Build fingerprint: 'generic_x86_64/sdk_phone_x86_64/generic_x86_64:5.0.2/LSY66K/4174711:eng/test-keys'
+I/DEBUG   ( 1136): Revision: '0'
+I/DEBUG   ( 1136): ABI: 'x86'
+I/DEBUG   ( 1136): pid: 1140, tid: 2649, name: Binder_2  >>> /system/bin/mediaserver <<<
+I/DEBUG   ( 1136): signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0xf5f4e000
+W/NativeCrashListener( 1486): Couldn't find ProcessRecord for pid 1140
+I/DEBUG   ( 1136):     eax fe48e000  ebx f5f4e000  ecx f6072000  edx f5f46000
+E/DEBUG   ( 1136): AM write failure (32 / Broken pipe)
+I/DEBUG   ( 1136):     esi f53053c0  edi f3800000
+I/DEBUG   ( 1136):     xcs 00000023  xds 0000002b  xes 0000002b  xfs 00000000  xss 0000002b
+I/DEBUG   ( 1136):     eip f7671d8f  ebp 0000003c  esp f4909a88  flags 00010206
+I/DEBUG   ( 1136): 
+I/DEBUG   ( 1136): backtrace:
+I/DEBUG   ( 1136):     #00 pc 00016d8f  /system/lib/libc.so (memcpy+639)
+I/DEBUG   ( 1136):     #01 pc 00002a3c  /system/lib/libOpenglSystemCommon.so (goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)+44)
+I/DEBUG   ( 1136):     #02 pc 00003823  /system/lib/libOpenglSystemCommon.so (ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)+67)
+I/DEBUG   ( 1136):     #03 pc 00005d2d  /system/lib/lib_renderControl_enc.so
+I/DEBUG   ( 1136):     #04 pc 000031d4  /system/lib/hw/gralloc.ranchu.so
+I/DEBUG   ( 1136):     #05 pc 00009ca1  /system/lib/libui.so (android::GraphicBufferMapper::unlock(native_handle const*)+49)
+I/DEBUG   ( 1136):     #06 pc 0001ff26  /system/lib/hw/camera.ranchu.so (android::PreviewWindow::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+806)
+I/DEBUG   ( 1136):     #07 pc 00019780  /system/lib/hw/camera.ranchu.so (android::EmulatedCamera::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+64)
+I/DEBUG   ( 1136):     #08 pc 0001e6db  /system/lib/hw/camera.ranchu.so (android::EmulatedFakeCameraDevice::inWorkerThread()+155)
+I/DEBUG   ( 1136):     #09 pc 0001b492  /system/lib/hw/camera.ranchu.so (android::EmulatedCameraDevice::WorkerThread::threadLoop()+18)
+I/DEBUG   ( 1136):     #10 pc 000169de  /system/lib/libutils.so (android::Thread::_threadLoop(void*)+398)
+I/DEBUG   ( 1136):     #11 pc 000160fa  /system/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+122)
+I/DEBUG   ( 1136):     #12 pc 00020b48  /system/lib/libc.so (__pthread_start(void*)+56)
+I/DEBUG   ( 1136):     #13 pc 0001bfa9  /system/lib/libc.so (__start_thread+25)
+I/DEBUG   ( 1136):     #14 pc 00012b96  /system/lib/libc.so (__bionic_clone+70)
+E/StrictMode( 2382): A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+E/StrictMode( 2382): java.lang.Throwable: Explicit termination method 'release' not called
+E/StrictMode( 2382): 	at dalvik.system.CloseGuard.open(CloseGuard.java:184)
+E/StrictMode( 2382): 	at android.drm.DrmManagerClient.<init>(DrmManagerClient.java:258)
+E/StrictMode( 2382): 	at com.google.android.mms.pdu.PduPersister.<init>(PduPersister.java:288)
+E/StrictMode( 2382): 	at com.google.android.mms.pdu.PduPersister.getPduPersister(PduPersister.java:299)
+E/StrictMode( 2382): 	at com.android.mms.transaction.TransactionService.onNewIntent(TransactionService.java:224)
+E/StrictMode( 2382): 	at com.android.mms.transaction.TransactionService$ServiceHandler.handleMessage(TransactionService.java:626)
+E/StrictMode( 2382): 	at android.os.Handler.dispatchMessage(Handler.java:102)
+E/StrictMode( 2382): 	at android.os.Looper.loop(Looper.java:135)
+E/StrictMode( 2382): 	at android.os.HandlerThread.run(HandlerThread.java:61)
+I/DEBUG   ( 1136): 
+I/DEBUG   ( 1136): Tombstone written to: /data/tombstones/tombstone_00
+I/ServiceManager( 1128): service 'media.audio_flinger' died
+I/ServiceManager( 1128): service 'media.player' died
+W/AudioSystem( 2146): AudioFlinger server died!
+I/ServiceManager( 1128): service 'media.camera' died
