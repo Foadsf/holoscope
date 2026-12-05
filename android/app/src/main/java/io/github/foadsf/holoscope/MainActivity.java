@@ -247,7 +247,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
      * that took it has the higher priority until then, and taking it straight back would fail or take turns with it.
      */
     private void reopenAfterLoss(String when) {
-        if (!cameraLost || !live || texture == null) return;
+        // an open already on its way (onStart's, just before this resume) ends in onOpened or onError
+        if (!cameraLost || cameraOpening || !live || texture == null) return;
         Log.i(TAG, "camera lost (" + cameraLostWhy + "); opening it again at " + when);
         cameraReady = false;
         maybeOpen();
@@ -265,6 +266,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         cameraReady = false;
         watchDisplay(false);
         cam.close();
+        cameraOpening = false;
         glView.onPause();
         gyro.stop();
         orientation.stop();
@@ -299,7 +301,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         // stream_size WxH: the single-stream set's size (a bridged camera accepts only its own size)
         String ss = pendingIntent != null ? pendingIntent.getStringExtra("stream_size") : null;
         cam.setStreamSize(ss == null ? null : CameraController.parseSize(ss));
-        cameraLost = false;
+        cameraOpening = true;
         cam.open(texture, prefer);
     }
 
@@ -391,6 +393,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
             cameraReady = true;
             applyRotation();
             cameraUnavailable = null;
+            cameraOpening = false;
+            cameraLost = false;  // only a reopen that worked: a failed one is tried again at the next resume
             if (lostStatusShown) {
                 lostStatusShown = false;
                 screen.setStatus(null, false);
@@ -420,6 +424,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     public void onError(String message) {
         Log.e(TAG, message);
         ui.post(() -> {
+            cameraOpening = false;
             screen.setStatus(message, false);
             lastCameraError = message;
             if (runningAction != null) failRun(message);
@@ -436,6 +441,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         Log.w(TAG, "camera lost: " + why);
         ui.post(() -> {
             cameraReady = false;
+            cameraOpening = false;
             cameraLost = true;
             cameraLostWhy = why;
             lastCameraError = "camera lost: " + why;  // for the report of an action that then waits in vain
@@ -445,9 +451,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         });
     }
 
-    /** Set by onLost, cleared when the camera is opened again (UI thread). */
+    /** Set by onLost, cleared when the camera has opened again (onOpened; UI thread). */
     private boolean cameraLost;
     private String cameraLostWhy;
+    /** cam.open was called and neither onOpened, onError nor onLost has answered yet (UI thread). */
+    private boolean cameraOpening;
     /** onLost's status is on screen; the next onOpened takes it down. */
     private boolean lostStatusShown;
 
