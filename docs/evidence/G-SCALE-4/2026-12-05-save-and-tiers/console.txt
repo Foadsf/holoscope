@@ -1,0 +1,62 @@
+acquired 09:02:10; battery 392 (0.1 C)
+rot before=1/0
+original: host copy CC40538069E8B858, device CC40538069E8B858
+calibration.xml
+cameras.xml
+onboarding.xml
+ui.xml
+Success
+restore (trial on unchanged bytes): device sha CC40538069E8B858
+gs4s1 status=ok warn=
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p1 status=ok warn=
+  plane_from=gravity pose_moved_deg=0.0431556565319362 pose_stale_reason=
+  scale_source=ruler_calibration approx=False um=33.7462696119868 reason= focus=8.61999988555908 height=108.118535198093
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p1b status=ok warn=
+  plane_from=gravity pose_moved_deg=0.741989816307829 pose_stale_reason=pose stale: moved 0.74°
+  scale_source=approx_thin_lens approx=True um= reason=approximate only: pose stale: moved 0.74° focus=8.5 height=
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4reset status=ok warn=
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4s2 status=ok warn=
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p2a status=ok warn=
+  plane_from=gravity pose_moved_deg=0.0123542993936131 pose_stale_reason=
+  scale_source=ruler_calibration approx=False um=33.7402439878704 reason= focus=8.61999988555908 height=108.091177198003
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p2b status=ok warn=
+  plane_from=gravity pose_moved_deg= pose_stale_reason=
+  scale_source=approx_thin_lens approx=True um= reason=approximate only: no calibration at 8.20 D focus=8.19999980926514 height=
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p2c status=ok warn=
+  plane_from=gravity pose_moved_deg= pose_stale_reason=
+  scale_source=none approx=False um= reason=focus 7.40 D is outside the calibrated 8.62–8.62 D focus=7.40000009536743 height=
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4p2d status=ok warn=
+  plane_from=gravity pose_moved_deg= pose_stale_reason=
+  scale_source=approx_thin_lens approx=True um= reason=approximate only: no calibration at 8.40 D focus=8.40465450286865 height=
+  has_key_pose_stale_reason=True
+restore (before the fixture): device sha CC40538069E8B858
+gs4fixphoto status=ok warn=
+  plane_from=gravity pose_moved_deg=0.747112300195679 pose_stale_reason=pose stale: moved 0.75°
+  scale_source=approx_thin_lens approx=True um= reason=approximate only: no calibration at 8.48 D focus=8.47936344146729 height=
+  has_key_pose_stale_reason=True
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+gs4cal status=ok warn=
+  plane_from=gravity pose_moved_deg=0.73314867459711 pose_stale_reason=pose stale: moved 0.73°
+  scale_source=approx_thin_lens approx=True um= reason=approximate only: no calibration at 8.62 D focus=8.61999988555908 height=
+  has_key_pose_stale_reason=True
+held 0.9 min; battery 392
+restore (final): device sha CC40538069E8B858
+after a fresh start: device sha CC40538069E8B858
+Success
+after the display APK: device sha CC40538069E8B858
+rot after=1/0
+released
+released 09:03:11, held 1 min
