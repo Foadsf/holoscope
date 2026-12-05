@@ -414,6 +414,7 @@ public final class MicroscopeScreen extends FrameLayout {
         // The gallery button keeps the photo as the live view shows it (a window, G-UX-12), so it does not turn.
         for (View v : new View[]{settings, shutter, notYet, scaleCard}) spin(v, t);
         modes.setTurn(t);
+        measure.setTurn(t);  // the Measure readout reads upright at the viewer's top, clear of the readouts
         for (View v : new View[]{scaleBar, corner}) if (v instanceof Turnable) ((Turnable) v).setTurn(t);
         anchorBlocks();
         placeSheet();

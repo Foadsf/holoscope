@@ -1,0 +1,36 @@
+{
+ "live-auto": {
+  "overlaps": [],
+  "off_screen": [],
+  "pass": true
+ },
+ "live-pin90": {
+  "overlaps": [],
+  "off_screen": [],
+  "pass": true
+ },
+ "live-pin270": {
+  "overlaps": [],
+  "off_screen": [],
+  "pass": true
+ },
+ "measure-auto": {
+  "overlaps": [],
+  "off_screen": [],
+  "readout_along_viewer": true,
+  "pass": true
+ },
+ "measure-pin90": {
+  "overlaps": [],
+  "off_screen": [],
+  "readout_along_viewer": true,
+  "pass": true
+ },
+ "measure-pin270": {
+  "overlaps": [],
+  "off_screen": [],
+  "readout_along_viewer": true,
+  "pass": true
+ },
+ "pass": true
+}
