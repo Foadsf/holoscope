@@ -89,6 +89,29 @@ HSP_API int hsp_burst_merged(void* b, int slot, float* out);
 HSP_API int hsp_burst_merged_dng(void* b, int slot, const char* path, const hsp_dng_meta* m, double scale,
                                  double offset);
 
+/* Classical multi-frame super-resolution (raw_sr.hpp) of frames idx[0..n) with idx[ref_pos] as reference onto a 2x
+ * grid; the result stays in the burst (one at a time). cfa: Camera2 layout 0..3. nm: nullable (no model: the
+ * robustness noise is estimated from the frames). stats16: verdict (1 gain, 0 no_gain), gain fraction, points, hole
+ * fraction, output width, output height, ms grey, register, weights, gather, total, kernel sigma green, kernel sigma red/blue (raw px), 0, 0, 0. frames10
+ * (nullable, 10 * n): per frame A[6] (reference raw -> frame raw), model (0 identity, 1 affine, 2 translation,
+ * 3 global), tiles used, residual RMS (raw px), mean robustness weight. */
+HSP_API int hsp_burst_sr(void* b, const int* idx, int n, int ref_pos, int cfa, const hsp_noise* nm, double* stats16,
+                         double* frames10);
+/* Parameters of the following hsp_burst_sr calls (raw_sr.hpp SrParams), in order: sigma_g, sigma_g_min, sigma_rb,
+ * sigma_rb_min, base_weight, alias_tol, min_gain_fraction, tile; the first n are set, the rest take their defaults
+ * (n = 0: all defaults). For experiments on the twin; the app uses the defaults. */
+HSP_API int hsp_burst_sr_params(void* b, const double* v, int n);
+/* Progress of the running (or last) hsp_burst_sr, 0..100; safe to call from another thread. */
+HSP_API int hsp_burst_sr_progress(void* b);
+/* Copies the last result (interleaved linear RGB, 3 * out_w * out_h floats) and the reference's own 2x upscale;
+ * either pointer may be NULL. */
+HSP_API int hsp_burst_sr_get(void* b, float* sr, float* base);
+/* Renders the last result and the reference's 2x upscale to 8-bit sRGB PNGs (either path nullable) with one gain for
+ * both: white balance wb3, colour matrix ccm9 (row-major, white-balanced camera RGB -> linear sRGB), the gain that
+ * puts the 99.5 % luminance of the result at 0.92 (1x .. 8x the sensor range). ppm: pHYs (0: none); text: iTXt
+ * "holoscope" (nullable). gain_out (nullable): the gain used. */
+HSP_API int hsp_burst_sr_png(void* b, const char* sr_path, const char* base_path, const double* wb3, const double* ccm9,
+                             double ppm, const char* text, double* gain_out);
 /* Half-resolution sRGB rendering of a linear CFA image (raw_render.hpp): in is w x h floats (w, h even), rgb gets
  * (w/2) x (h/2) x 3 bytes. cfa as Camera2 (0 RGGB .. 3 BGGR); gains4 as COLOR_CORRECTION_GAINS (R, G even rows,
  * G odd rows, B); ccm9 as COLOR_CORRECTION_TRANSFORM, row-major; white: the input value that is display white;

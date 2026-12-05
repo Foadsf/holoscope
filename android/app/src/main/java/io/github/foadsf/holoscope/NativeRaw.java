@@ -56,4 +56,21 @@ final class NativeRaw {
 
     /** t8: backend (0 CPU, 1 Vulkan), grey, align, global, weights, merge, gpu, gpu io ms; returns why the CPU ran. */
     static native String burstMergeInfo(long b, int slot, double[] t8);
+
+    /**
+     * Classical multi-frame super-resolution onto a 2x grid (core raw_sr.hpp); the result stays in the burst. cfa:
+     * Camera2 layout; noise3 nullable. stats16: verdict (1 gain, 0 no_gain), gain fraction, points, hole fraction,
+     * output width, height, ms grey, register, weights, gather, total, kernel sigma green, red/blue, 0, 0, 0.
+     * frames10: per frame A[6] (reference raw to frame raw), model (0 identity, 1 affine, 2 translation, 3 global),
+     * tiles used, residual RMS (raw px), mean robustness weight.
+     */
+    static native int burstSr(long b, int[] idx, int refPos, int cfa, double[] noise3, double[] stats16,
+                              double[] frames10);
+
+    /** Progress of the running super-resolution, 0..100 (any thread). */
+    static native int burstSrProgress(long b);
+
+    /** Writes the result and the reference's own 2x upscale as sRGB PNGs (either path nullable), one gain for both. */
+    static native int burstSrPng(long b, String srPath, String singlePath, double[] wb3, double[] ccm9, double ppm,
+                                 String text, double[] gainOut);
 }

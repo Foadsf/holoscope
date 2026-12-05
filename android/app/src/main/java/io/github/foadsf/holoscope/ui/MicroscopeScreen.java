@@ -895,7 +895,7 @@ public final class MicroscopeScreen extends FrameLayout {
         int fmt = photoFormat();
         sheet.showFormat(ok && m == Mode.PHOTO, fmt, rawAvailable);
         boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
-                || m == Mode.STITCH);
+                || m == Mode.STITCH || m == Mode.SUPER_RES);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO && fmt == PhotoFormat.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
@@ -903,7 +903,7 @@ public final class MicroscopeScreen extends FrameLayout {
                 : fmt == PhotoFormat.HDR ? R.string.shutter_desc_hdr : R.string.shutter_desc_focus)
                 : m == Mode.SURFACE ? R.string.shutter_desc_surface
                 : m == Mode.STACK ? R.string.shutter_desc_stack : m == Mode.STITCH ? R.string.shutter_desc_stitch
-                : R.string.shutter_desc));
+                : m == Mode.SUPER_RES ? R.string.shutter_desc_superres : R.string.shutter_desc));
         // not over a running capture's progress (RAW mode reconfigures the camera, which lands here)
         if (canShoot && cameraReady && !busy) setStatus(c.getString(m == Mode.PHOTO && fmt == PhotoFormat.RAW
                 ? R.string.photo_raw_hint : m == Mode.PHOTO && fmt == PhotoFormat.HDR ? R.string.photo_hdr_hint : m.hint), true);

@@ -40,8 +40,10 @@ import java.util.concurrent.Executors;
 import io.github.foadsf.holoscope.R;
 
 /**
- * The captures of this app (photo_*.png / .jpg in its files folder), newest first, as a grid of thumbnails; a tap
- * opens one full screen with pinch zoom. Read-only: nothing is deleted or shared from here.
+ * The captures of this app (photo_*.png / .jpg and super-res results sr_*.png in its files folder), newest first, as a
+ * grid of thumbnails; a tap opens one full screen with pinch zoom. A super-res result opens with a switch to its
+ * comparison, the same view from one frame upscaled 2x (sr_*_single.png), at the same zoom and position. Read-only:
+ * nothing is deleted or shared from here.
  */
 public final class GalleryActivity extends Activity {
     /** Grid thumbnails. The viewer has its own thread, so a tapped photo never waits behind the grid's queue. */
@@ -70,9 +72,22 @@ public final class GalleryActivity extends Activity {
             String n = f.getName();
             // photos, and Stitch mosaics (stitch_RUN.png)
             if ((n.startsWith("photo_") || n.startsWith("stitch_")) && (n.endsWith(".png") || n.endsWith(".jpg"))) out.add(f);
+            else if (isSuperRes(n)) out.add(f);
         }
         Collections.sort(out, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return out;
+    }
+
+    /** A super-res result (not its single-frame comparison, nor a file still being written). */
+    static boolean isSuperRes(String name) {
+        return name.startsWith("sr_") && name.endsWith(".png") && !name.endsWith("_single.png");
+    }
+
+    /** The single-frame comparison of a super-res result, or null if it has none. */
+    static File comparison(File f) {
+        if (!isSuperRes(f.getName())) return null;
+        File c = new File(f.getParentFile(), f.getName().replace(".png", "_single.png"));
+        return c.isFile() ? c : null;
     }
 
     /**
@@ -257,6 +272,8 @@ public final class GalleryActivity extends Activity {
         box.addView(name, nlp);
         viewer = box;
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
+        File other = comparison(f);
+        if (other != null) addCompare(box, iv, name, f, other, token, p);
         Bitmap grid = thumbs.get(f.getPath());
         if (grid != null) {  // already upright
             iv.show(grid, 0, false);
@@ -307,6 +324,54 @@ public final class GalleryActivity extends Activity {
                 if (token != viewerToken) return;
                 iv.show(fl, turn, true);
                 shown(f, "full", t0);
+            });
+        });
+    }
+
+    /**
+     * A super-res result's switch to its single-frame comparison (and back) at the same zoom and position; each picture
+     * is decoded at full size once, on the viewer's thread.
+     */
+    private void addCompare(FrameLayout box, ZoomImageView iv, TextView name, File f, File other, int token, int p) {
+        name.setText(getString(R.string.gallery_superres) + "  ·  " + name.getText());
+        TextView swap = new TextView(this);
+        Style.text(swap, Style.TEXT_LABEL_SP, Style.TEXT);
+        swap.setBackground(Style.pressable(this, Style.SURFACE, Style.CORNER_DP));
+        swap.setPadding(2 * p, p, 2 * p, p);
+        swap.setMinHeight(Style.dp(this, Style.TOUCH_DP));
+        swap.setGravity(Gravity.CENTER);
+        swap.setText(R.string.gallery_show_single);
+        swap.setContentDescription(getString(R.string.gallery_show_single_desc));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        slp.topMargin = Style.dp(this, 16);
+        slp.rightMargin = Style.dp(this, 16);
+        box.addView(swap, slp);
+        final Bitmap[] pics = new Bitmap[2];
+        final boolean[] single = {false};
+        swap.setOnClickListener(v -> {
+            final boolean toSingle = !single[0];
+            final int k = toSingle ? 1 : 0;
+            viewIo.execute(() -> {
+                if (token != viewerToken) return;
+                if (pics[k] == null) {
+                    try {
+                        pics[k] = decodeSampled(toSingle ? other : f, 1);
+                    } catch (Throwable e) {  // OutOfMemoryError included: the switch then does nothing
+                        Log.w("holoscope.ui", "gallery comparison failed: " + e);
+                    }
+                }
+                final Bitmap bm = pics[k];
+                final int turn = PhotoOrientation.naturalTurn(this, f);
+                ui.post(() -> {
+                    if (token != viewerToken || bm == null) return;
+                    single[0] = toSingle;
+                    iv.show(bm, turn, true);
+                    swap.setText(toSingle ? R.string.gallery_show_superres : R.string.gallery_show_single);
+                    swap.setContentDescription(getString(toSingle ? R.string.gallery_show_superres_desc
+                            : R.string.gallery_show_single_desc));
+                    name.setText(getString(toSingle ? R.string.gallery_single : R.string.gallery_superres) + "  ·  "
+                            + f.getName());
+                });
             });
         });
     }

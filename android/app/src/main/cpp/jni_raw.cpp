@@ -207,6 +207,48 @@ JNIEXPORT jint JNICALL JFN(burstMergedDng)(JNIEnv* env, jclass, jlong b, jint sl
     return hsp_burst_merged_dng(reinterpret_cast<void*>(b), slot, jstr(env, path).c_str(), &h.m, scale, offset);
 }
 
+// Super-resolution (raw_sr.hpp). noise3 nullable; stats16 and frames10 (10 per frame) as in c_api_capture.h.
+JNIEXPORT jint JNICALL JFN(burstSr)(JNIEnv* env, jclass, jlong b, jintArray idx, jint ref_pos, jint cfa,
+                                    jdoubleArray noise3, jdoubleArray stats16, jdoubleArray frames10) {
+    if (!idx) return HSP_ERR_ARG;
+    const int n = env->GetArrayLength(idx);
+    std::vector<int> ix(static_cast<size_t>(n));
+    env->GetIntArrayRegion(idx, 0, n, ix.data());
+    hsp_noise nm{0, 0, 0};
+    const bool have_nm = noise3 && env->GetArrayLength(noise3) >= 3;
+    if (have_nm) {
+        double nz[3];
+        env->GetDoubleArrayRegion(noise3, 0, 3, nz);
+        nm = hsp_noise{nz[0], nz[1], nz[2]};
+    }
+    double st[16] = {0};
+    std::vector<double> fr(static_cast<size_t>(10 * n), 0.0);
+    const int rc = hsp_burst_sr(reinterpret_cast<void*>(b), ix.data(), n, ref_pos, cfa, have_nm ? &nm : nullptr, st,
+                                fr.data());
+    if (stats16 && env->GetArrayLength(stats16) >= 16) env->SetDoubleArrayRegion(stats16, 0, 16, st);
+    if (frames10 && env->GetArrayLength(frames10) >= 10 * n) env->SetDoubleArrayRegion(frames10, 0, 10 * n, fr.data());
+    return rc;
+}
+
+JNIEXPORT jint JNICALL JFN(burstSrProgress)(JNIEnv*, jclass, jlong b) {
+    return hsp_burst_sr_progress(reinterpret_cast<void*>(b));
+}
+
+// wb3, ccm9 (row-major); either path may be null; gainOut (nullable, 1): the render gain used.
+JNIEXPORT jint JNICALL JFN(burstSrPng)(JNIEnv* env, jclass, jlong b, jstring srPath, jstring basePath,
+                                       jdoubleArray wb3, jdoubleArray ccm9, jdouble ppm, jstring text,
+                                       jdoubleArray gainOut) {
+    if (!wb3 || !ccm9 || env->GetArrayLength(wb3) < 3 || env->GetArrayLength(ccm9) < 9) return HSP_ERR_ARG;
+    double wb[3], ccm[9], g = 0;
+    env->GetDoubleArrayRegion(wb3, 0, 3, wb);
+    env->GetDoubleArrayRegion(ccm9, 0, 9, ccm);
+    const std::string sp = jstr(env, srPath), bp = jstr(env, basePath), tx = jstr(env, text);
+    const int rc = hsp_burst_sr_png(reinterpret_cast<void*>(b), srPath ? sp.c_str() : nullptr,
+                                    basePath ? bp.c_str() : nullptr, wb, ccm, ppm, text ? tx.c_str() : nullptr, &g);
+    if (gainOut && env->GetArrayLength(gainOut) >= 1) env->SetDoubleArrayRegion(gainOut, 0, 1, &g);
+    return rc;
+}
+
 // The merged slot rendered at half resolution (hsp_burst_merged_render) and written as an 8-bit RGB PNG with the
 // iTXt pairs kv (key, value, ...). out4: compression used, render ms, PNG ms, 0.
 JNIEXPORT jint JNICALL JFN(burstMergedPreview)(JNIEnv* env, jclass, jlong b, jint slot, jint cfa, jdoubleArray gains4,

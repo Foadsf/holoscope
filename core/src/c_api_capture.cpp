@@ -14,8 +14,12 @@
 #include <mutex>
 #include <string>
 
+#include <atomic>
+
 #include "holoscope/dng.hpp"
+#include "holoscope/image_io.hpp"
 #include "holoscope/raw_merge.hpp"
+#include "holoscope/raw_sr.hpp"
 #include "holoscope/raw_render.hpp"
 #if defined(HOLOSCOPE_HAS_VK)
 #include "merge_vk.hpp"
@@ -61,10 +65,19 @@ struct Merged {
     std::string why;  // why the CPU ran on a build with the GPU path
 };
 
+struct SrResult {
+    std::vector<float> rgb, base;
+    SrStats st;
+    double min_black = 0;
+    std::atomic<int> progress{0};
+    SrParams params;  // hsp_burst_sr_params; defaults otherwise
+};
+
 struct Burst {
     int w = 0, h = 0, white = 0;
     std::vector<Frame> frames;
     Merged merged[8];
+    SrResult sr;
 };
 
 Burst* B(void* b) { return static_cast<Burst*>(b); }
@@ -420,6 +433,58 @@ int hsp_burst_merged_dng(void* bp, int slot, const char* path, const hsp_dng_met
     }
 }
 
+int hsp_burst_sr(void* bp, const int* idx, int n, int ref_pos, int cfa, const hsp_noise* nm, double* stats16,
+                 double* frames10) {
+    Burst* b = B(bp);
+    if (!b || !idx || n < 1 || ref_pos < 0 || ref_pos >= n || cfa_colour(cfa, 0) < 0) return HSP_ERR_ARG;
+    for (int k = 0; k < n; ++k)
+        if (!valid_frame(b, idx[k])) return HSP_ERR_ARG;
+    try {
+        const auto t0 = std::chrono::steady_clock::now();
+        std::vector<RawFrame> fr;
+        double bmin = 1e30;
+        for (int k = 0; k < n; ++k) {
+            fr.push_back(view(*b, idx[k]));
+            for (int c = 0; c < 4; ++c) bmin = std::min(bmin, static_cast<double>(fr.back().black[c]));
+        }
+        NoiseModel m;
+        if (nm) {
+            m.shot_per_iso = nm->shot_per_iso;
+            m.read_per_iso2 = nm->read_per_iso2;
+            m.read_floor = nm->read_floor;
+        }
+        SrResult& out = b->sr;
+        out.rgb.clear();
+        out.base.clear();
+        out.min_black = bmin;
+        SrParams p = out.params;
+        p.ref = ref_pos;
+        p.progress = &out.progress;
+        if (!super_res(fr, b->w, b->h, b->white, cfa, m, p, out.rgb, &out.base, &out.st)) return HSP_ERR_ARG;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const SrStats& s = out.st;
+        if (stats16) {
+            const double v[16] = {s.gain ? 1.0 : 0.0, s.gain_fraction, static_cast<double>(s.points), s.hole_fraction,
+                                  static_cast<double>(s.out_w), static_cast<double>(s.out_h), s.ms_grey, s.ms_register,
+                                  s.ms_weights, s.ms_gather, ms, s.sigma_g, s.sigma_rb, 0, 0, 0};
+            std::memcpy(stats16, v, sizeof(v));
+        }
+        if (frames10)
+            for (int k = 0; k < n; ++k) {
+                const SrFrame& f = s.frames[static_cast<size_t>(k)];
+                double* o = frames10 + 10 * k;
+                for (int a = 0; a < 6; ++a) o[a] = f.A[a];
+                o[6] = f.model == "identity" ? 0 : f.model == "affine" ? 1 : f.model == "translation" ? 2 : 3;
+                o[7] = f.tiles_used;
+                o[8] = f.resid_rms;
+                o[9] = f.mean_weight;
+            }
+        return HSP_OK;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
 int hsp_render_cfa(const float* in, int w, int h, int cfa, const double* gains4, const double* ccm9, double white,
                    double compress, uint8_t* rgb) {
     if (!in || !rgb || !gains4 || !ccm9) return HSP_ERR_ARG;
@@ -431,6 +496,59 @@ int hsp_render_cfa(const float* in, int w, int h, int cfa, const double* gains4,
         p.white = white;
         p.compress = compress;
         return render_cfa_rgb8(in, w, h, p, rgb) ? HSP_OK : HSP_ERR_ARG;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_sr_params(void* bp, const double* v, int n) {
+    Burst* b = B(bp);
+    if (!b || n < 0 || (n > 0 && !v)) return HSP_ERR_ARG;
+    SrParams p;
+    double* dst[7] = {&p.sigma_g, &p.sigma_g_min, &p.sigma_rb, &p.sigma_rb_min, &p.base_weight, &p.alias_tol,
+                      &p.min_gain_fraction};
+    for (int k = 0; k < n && k < 7; ++k) *dst[k] = v[k];
+    if (n > 7) p.tile = static_cast<int>(v[7]);
+    b->sr.params = p;
+    return HSP_OK;
+}
+
+int hsp_burst_sr_progress(void* bp) {
+    Burst* b = B(bp);
+    return b ? b->sr.progress.load() : HSP_ERR_ARG;
+}
+
+int hsp_burst_sr_get(void* bp, float* sr, float* base) {
+    Burst* b = B(bp);
+    if (!b || b->sr.rgb.empty()) return HSP_ERR_ARG;
+    if (sr) std::memcpy(sr, b->sr.rgb.data(), b->sr.rgb.size() * sizeof(float));
+    if (base) std::memcpy(base, b->sr.base.data(), b->sr.base.size() * sizeof(float));
+    return HSP_OK;
+}
+
+int hsp_burst_sr_png(void* bp, const char* sr_path, const char* base_path, const double* wb3, const double* ccm9,
+                     double ppm, const char* text, double* gain_out) {
+    Burst* b = B(bp);
+    if (!b || b->sr.rgb.empty() || !wb3 || !ccm9) return HSP_ERR_ARG;
+    try {
+        const SrResult& r = b->sr;
+        const size_t npx = static_cast<size_t>(r.st.out_w) * static_cast<size_t>(r.st.out_h);
+        const double gain = render_gain(r.rgb.data(), npx, wb3, ccm9, 0.995, 0.92, b->white - r.min_black, 1, 8);
+        if (gain_out) *gain_out = gain;
+        PngOptions opt;
+        opt.pixels_per_metre = ppm > 0 ? ppm : 0;
+        if (text) opt.text.emplace_back("holoscope", text);
+        opt.text.emplace_back("Software", "holoscope super-resolution");
+        std::vector<uint8_t> px(npx * 3);
+        if (sr_path) {
+            render_srgb(r.rgb.data(), npx, wb3, ccm9, gain, px.data());
+            if (!write_png(sr_path, px.data(), r.st.out_w, r.st.out_h, 3, 8, opt)) return HSP_ERR_IO;
+        }
+        if (base_path) {
+            render_srgb(r.base.data(), npx, wb3, ccm9, gain, px.data());
+            if (!write_png(base_path, px.data(), r.st.out_w, r.st.out_h, 3, 8, opt)) return HSP_ERR_IO;
+        }
+        return HSP_OK;
     } catch (...) {
         return HSP_ERR_INTERNAL;
     }

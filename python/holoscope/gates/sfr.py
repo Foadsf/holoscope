@@ -52,7 +52,10 @@ def edge_locations(a: np.ndarray) -> np.ndarray:
     return loc
 
 
-def esfr(img: np.ndarray, roi: tuple[int, int, int, int] | None = None, oversample: int = 4) -> dict[str, Any]:
+def esfr(img: np.ndarray, roi: tuple[int, int, int, int] | None = None, oversample: int = 4,
+         line: tuple[float, float, bool] | None = None) -> dict[str, Any]:
+    """line: (slope, intercept, transposed) of another esfr() result ("line" key) on the same region, used instead of
+    fitting this image's own edge: images of one scene that differ in noise are then projected identically."""
     a = np.asarray(img, dtype=np.float64)
     if a.ndim != 2:
         raise ValueError("esfr needs a single-channel image")
@@ -61,20 +64,23 @@ def esfr(img: np.ndarray, roi: tuple[int, int, int, int] | None = None, oversamp
         a = a[y0:y1, x0:x1]
     gx = np.abs(np.diff(a, axis=1)).mean()
     gy = np.abs(np.diff(a, axis=0)).mean()
-    transposed = bool(gy > gx)
+    transposed = bool(gy > gx) if line is None else bool(line[2])
     if transposed:
         a = a.T
     rows, cols = a.shape
     if rows < 8 or cols < 8:
         raise ValueError("region too small")
-    loc = edge_locations(a)
     y = np.arange(rows, dtype=np.float64)
-    slope, intercept = np.polyfit(y, loc, 1)
-    # refit once with the rows' locations relative to the line (drops gross outliers, e.g. a dust speck)
-    resid = loc - (slope * y + intercept)
-    keep = np.abs(resid - np.median(resid)) <= max(1.0, 4 * np.median(np.abs(resid - np.median(resid))))
-    if keep.sum() >= max(4, rows // 2):
-        slope, intercept = np.polyfit(y[keep], loc[keep], 1)
+    if line is None:
+        loc = edge_locations(a)
+        slope, intercept = np.polyfit(y, loc, 1)
+        # refit once with the rows' locations relative to the line (drops gross outliers, e.g. a dust speck)
+        resid = loc - (slope * y + intercept)
+        keep = np.abs(resid - np.median(resid)) <= max(1.0, 4 * np.median(np.abs(resid - np.median(resid))))
+        if keep.sum() >= max(4, rows // 2):
+            slope, intercept = np.polyfit(y[keep], loc[keep], 1)
+    else:
+        slope, intercept = float(line[0]), float(line[1])
     angle = math.degrees(math.atan(slope))
     # project every pixel on the edge normal (distance along x from the edge line, scaled by cos)
     xx = np.arange(cols, dtype=np.float64)[None, :]
@@ -108,7 +114,7 @@ def esfr(img: np.ndarray, roi: tuple[int, int, int, int] | None = None, oversamp
     contrast = float(esf[-max(1, nb // 8):].mean() - esf[: max(1, nb // 8)].mean())
     return {"freq_cy_px": freq, "mtf": mtf, "mtf50": _crossing(freq, mtf, 0.5), "f10": _crossing(freq, mtf, 0.1),
             "angle_deg": angle, "transposed": transposed, "rows": rows, "contrast": abs(contrast),
-            "esf": esf, "oversample": oversample}
+            "esf": esf, "oversample": oversample, "line": (float(slope), float(intercept), transposed)}
 
 
 def width_10_90(res: dict[str, Any]) -> float:
