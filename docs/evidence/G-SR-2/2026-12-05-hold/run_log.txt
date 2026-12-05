@@ -1,0 +1,15 @@
+21:49:20 rotation before: accel=1 user=0
+21:49:20 battery temperature: 29.2 C
+21:49:20 cpu freq kHz: 1248000,1248000,1248000,1248000,741000,741000,741000,741000
+21:49:22 install app-debug.apk sha256 16A935F7F48A825EF29D5BB2B7A048518F1F8900A10DC04914E2EB18399A9E0F (built at 918e4d6)
+21:49:59 sra0 iso=800 status=ok verdict=gain clip_max=0.000109895833333333 mean_above_black=67.7 frames=16
+21:49:59 vibrator on
+21:50:30 sra1 iso=800 status=ok verdict=gain clip_max=0.000108854166666667 mean_above_black=67.5 frames=16
+21:50:30 vibrator cancelled
+21:50:59 sra2 iso=800 status=ok verdict=no_gain clip_max=0.000107291666666667 mean_above_black=67.3 frames=16
+21:51:06 tap Super-res mode[^"]* at 746,2396
+21:51:11 tap Shutter, capture a burst for super-resolution at 720,2648
+21:51:30 srs1 report report_20261205-215111.json after 19 s; on screen: Super-res
+21:51:30 new sr_ files: 
+21:51:35 display apk reinstalled
+21:51:36 rotation after: accel=1 user=0
