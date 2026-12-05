@@ -50,6 +50,15 @@ final class Calibration {
     }
 
     void addHeight(String cameraId, double focusDiopters, double heightMm, String runId) throws JSONException {
+        addHeight(cameraId, focusDiopters, heightMm, runId, null);
+    }
+
+    /**
+     * As above; extra (may be null) adds fields to the stored entry, such as the gravity_ref of an in-app calibration
+     * (G-SCALE-4), which G-SCALE-3 then checks at every capture.
+     */
+    void addHeight(String cameraId, double focusDiopters, double heightMm, String runId, JSONObject extra)
+            throws JSONException {
         JSONObject j = get(cameraId);
         JSONArray hs = j.optJSONArray("heights");
         JSONArray out = new JSONArray();
@@ -58,7 +67,13 @@ final class Calibration {
                 JSONObject h = hs.getJSONObject(i);
                 if (!focusMatches(h.getDouble("focus_d"), focusDiopters)) out.put(h);
             }
-        out.put(new JSONObject().put("focus_d", focusDiopters).put("height_mm", heightMm).put("run_id", runId));
+        JSONObject e = new JSONObject().put("focus_d", focusDiopters).put("height_mm", heightMm).put("run_id", runId);
+        if (extra != null)
+            for (java.util.Iterator<String> k = extra.keys(); k.hasNext(); ) {
+                String key = k.next();
+                e.put(key, extra.get(key));
+            }
+        out.put(e);
         j.put("heights", out);
         put(cameraId, j);
     }
@@ -104,6 +119,8 @@ final class Calibration {
                 if (focusMatches(h.getDouble("focus_d"), focusDiopters)) {
                     p.heightMm = h.getDouble("height_mm");
                     p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
+                    JSONArray gr = h.optJSONArray("gravity_ref");
+                    if (gr != null) heightStale(p, vec(gr));
                 }
             }
     }
@@ -134,6 +151,18 @@ final class Calibration {
         if (p.poseStale != null) return;
         p.down = rotateLike(g0, g1, unit(n));
         p.fromImage = true;
+    }
+
+    /**
+     * G-SCALE-3 for a plane distance measured with gravity g0 (an in-app calibration, G-SCALE-4): it belongs to the
+     * phone's pose then, so beyond POSE_STALE_DEG it is stale like a pose (the first reason found is kept). Without
+     * gravity at capture nothing is checked.
+     */
+    static void heightStale(Plane p, double[] g0) {
+        if (p.gravityDown == null) return;
+        double moved = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot(unit(g0), unit(p.gravityDown))))));
+        if (Double.isNaN(p.poseMovedDeg)) p.poseMovedDeg = moved;
+        if (p.poseStale == null) p.poseStale = poseStale(moved);
     }
 
     /** n turned by the smallest rotation that takes unit vector a to unit vector b (Rodrigues). */

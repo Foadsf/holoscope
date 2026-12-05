@@ -74,6 +74,7 @@ final class PhotoSaver {
                             gravity[1], gravity[2]});
             if (d != null) pl.down = pl.gravityDown = d;
         }
+        pl.focusD = fd == null ? Double.NaN : fd;
         if (cal != null) cal.apply(cam.cameraId(), pl, w, focusD);
         if ("focus_model".equals(pl.source)) pl.heightMm = focusD > 0 ? 1000.0 / focusD * pl.down[2] : Double.NaN;
         Integer afMode = res.get(CaptureResult.CONTROL_AF_MODE), afState = res.get(CaptureResult.CONTROL_AF_STATE);

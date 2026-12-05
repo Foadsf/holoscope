@@ -182,6 +182,96 @@ public class LogicTest {
         assertEquals(ScaleGate.Tier.UNKNOWN, ScaleGate.decide(0, true, null, cal, 10, false, stale.poseStale).tier);
     }
 
+    private static List<InAppCalibration.Drag> drags(double h, double... lengths) {
+        // each drag measures its length exactly at plane distance h: unit length L / h, 400 px, at 8.50 D
+        List<InAppCalibration.Drag> l = new ArrayList<>();
+        for (double len : lengths) l.add(new InAppCalibration.Drag(len, len / h, 400, 8.5));
+        return l;
+    }
+
+    @Test
+    public void inAppCalibrationAcceptsOnlyConsistentPlausibleDrags() {
+        double thin = 113.0;  // 1000 / 8.5 * cos(16 deg)
+        InAppCalibration.Result ok = InAppCalibration.evaluate(drags(107.5, 30, 40, 45), true, thin);
+        assertEquals(true, ok.accepted);
+        assertEquals(107.5, ok.heightMm, 1e-9);
+        assertEquals(0, ok.spread, 1e-12);
+        // (a) count, autofocus, one focus setting
+        assertEquals(false, InAppCalibration.evaluate(drags(107.5, 30, 40), true, thin).accepted);
+        assertEquals("needs a manual focus (autofocus is on)",
+                InAppCalibration.evaluate(drags(107.5, 30, 40, 45), false, thin).reason);
+        List<InAppCalibration.Drag> two = drags(107.5, 30, 40);
+        two.add(new InAppCalibration.Drag(45, 45 / 107.5, 400, 8.53));
+        assertEquals(false, InAppCalibration.evaluate(two, true, thin).accepted);
+        two.set(2, new InAppCalibration.Drag(45, 45 / 107.5, 400, 8.52));
+        assertEquals(true, InAppCalibration.evaluate(two, true, thin).accepted);
+        // (b) 300 px passes, 299 px refuses
+        List<InAppCalibration.Drag> s = drags(107.5, 30, 40);
+        s.add(new InAppCalibration.Drag(45, 45 / 107.5, 300, 8.5));
+        assertEquals(true, InAppCalibration.evaluate(s, true, thin).accepted);
+        s.set(2, new InAppCalibration.Drag(45, 45 / 107.5, 299, 8.5));
+        assertEquals("drag 3 is 299 px; each needs at least 300 px", InAppCalibration.evaluate(s, true, thin).reason);
+        // (c) one length three times refuses: a length entered wrong the same way in every drag would pass otherwise
+        assertEquals("needs at least two different lengths",
+                InAppCalibration.evaluate(drags(107.5, 40, 40, 40), true, thin).reason);
+        // (d) agreement: a range of exactly 1.0 % of the median passes, 1.01 % refuses
+        List<InAppCalibration.Drag> d = drags(100.0, 30, 40);
+        d.add(new InAppCalibration.Drag(45, 45 / 101.0, 400, 8.5));
+        InAppCalibration.Result edge = InAppCalibration.evaluate(d, true, thin);
+        assertEquals(0.010, edge.spread, 1e-12);
+        assertEquals(true, edge.accepted);
+        d.set(2, new InAppCalibration.Drag(45, 45 / 101.01, 400, 8.5));
+        assertEquals(false, InAppCalibration.evaluate(d, true, thin).accepted);
+        // the negative control of the gate: 42 mm entered for a 40 mm interval is refused under (d)
+        List<InAppCalibration.Drag> wrong = drags(107.5, 30, 45);
+        wrong.add(new InAppCalibration.Drag(42, 40 / 107.5, 400, 8.5));
+        InAppCalibration.Result w = InAppCalibration.evaluate(wrong, true, thin);
+        assertEquals(false, w.accepted);
+        assertEquals(true, w.reason.startsWith("the drags disagree by 5.00 %"));
+        // (e) plausibility: 20 % from the thin lens passes, more refuses (an inch entered as mm, 25.4x, is far out)
+        assertEquals(true, InAppCalibration.evaluate(drags(thin * 1.2, 30, 40, 45), true, thin).accepted);
+        assertEquals(false, InAppCalibration.evaluate(drags(thin * 1.2001, 30, 40, 45), true, thin).accepted);
+        assertEquals(true, InAppCalibration.evaluate(drags(thin * 0.8, 30, 40, 45), true, thin).accepted);
+        assertEquals(false, InAppCalibration.evaluate(drags(thin * 25.4, 30, 40, 45), true, thin).accepted);
+    }
+
+    @Test
+    public void inAppHeightGoesStaleWithTiltAndGivesTheTiers() {
+        double[] cal = {8.5};
+        // a height stored with gravity g0; at capture gravity has turned 0.49 or 0.51 degrees
+        double[] g0 = {0, 0, 1};
+        Plane fresh = new Plane();
+        double a = Math.toRadians(0.49);
+        fresh.down = fresh.gravityDown = new double[]{Math.sin(a), 0, Math.cos(a)};
+        Calibration.heightStale(fresh, g0);
+        assertEquals(null, fresh.poseStale);
+        assertEquals(0.49, fresh.poseMovedDeg, 1e-9);
+        assertEquals(ScaleGate.Tier.CALIBRATED, ScaleGate.decide(8.5, true, null, cal, 10, false, fresh.poseStale).tier);
+        Plane stale = new Plane();
+        double b = Math.toRadians(0.51);
+        stale.down = stale.gravityDown = new double[]{Math.sin(b), 0, Math.cos(b)};
+        Calibration.heightStale(stale, g0);
+        assertEquals("pose stale: moved 0.51°", stale.poseStale);
+        ScaleGate.Verdict v = ScaleGate.decide(8.5, true, null, cal, 10, false, stale.poseStale);
+        assertEquals(ScaleGate.Tier.APPROX, v.tier);
+        assertEquals("approximate only: pose stale: moved 0.51°", v.reason);
+        // a stale pose found first keeps its reason
+        Plane both = new Plane();
+        both.down = both.gravityDown = new double[]{Math.sin(b), 0, Math.cos(b)};
+        both.poseStale = "pose stale: moved 0.90°";
+        both.poseMovedDeg = 0.9;
+        Calibration.heightStale(both, g0);
+        assertEquals("pose stale: moved 0.90°", both.poseStale);
+        // no gravity at capture: nothing checked
+        Plane none = new Plane();
+        Calibration.heightStale(none, g0);
+        assertEquals(null, none.poseStale);
+        // the rest of G-SCALE-0 after an in-app calibration at 8.50 D
+        assertEquals(ScaleGate.Tier.APPROX, ScaleGate.decide(8.53, true, null, cal, 10, false, null).tier);
+        assertEquals(ScaleGate.Tier.UNKNOWN, ScaleGate.decide(9.51, true, null, cal, 10, false, null).tier);
+        assertEquals(ScaleGate.Tier.UNKNOWN, ScaleGate.decide(8.5, false, null, cal, 10, false, null).tier);
+    }
+
     @Test
     public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
         List<CameraChooser.Lens> l = new ArrayList<>();

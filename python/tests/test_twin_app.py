@@ -309,6 +309,60 @@ def test_image_pose_calibration_sets_the_plane(tmp_path):
     assert angle_deg(stale["plane_model"]["down"], stale["gravity_down"]) < 1e-9
 
 
+def test_in_app_calibration_from_drags(tmp_path):
+    """G-SCALE-4 on the twin: drags made consistent with the twin's own plane model are accepted at the thin-lens
+    distance; one length 5 % wrong is refused; a dry run writes nothing; a saved one gives CALIBRATED at its focus and
+    goes stale when gravity turns 0.51 degrees."""
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import HoloscopeApp
+
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+
+    def run(run_id: str, **extras):
+        app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                    extras={"run_id": run_id, **extras}))
+        return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
+
+    ends = [(0.2, 0.5, 0.6, 0.5), (0.3, 0.3, 0.3, 0.8), (0.25, 0.25, 0.7, 0.7)]
+
+    def segs(lengths):
+        return ";".join(",".join(f"{x}" for x in (*e, L)) for e, L in zip(ends, lengths))
+    probe = run("c0", action="calibrate", focus_d=9.0, segments=segs([30, 40, 45]), dry_run="true")["in_app"]
+    unit_mm = [L / h for L, h in zip([30, 40, 45], probe["heights_mm"])]
+    thin = probe["thin_height_mm"]
+    good = [u * thin for u in unit_mm]
+    ok = run("c1", action="calibrate", focus_d=9.0, segments=segs(good), dry_run="true")
+    assert ok["status"] == "ok" and ok["in_app"]["accepted"] and not ok["in_app"]["saved"]
+    assert ok["in_app"]["height_mm"] == pytest.approx(thin, rel=1e-9) and "heights" not in ok["calibration"]
+    assert min(ok["in_app"]["segment_px"]) >= 300
+    wrong = run("c2", action="calibrate", focus_d=9.0, segments=segs([good[0], good[1] * 1.05, good[2]]),
+                dry_run="true")
+    assert wrong["status"] == "failed" and not wrong["in_app"]["accepted"]
+    assert wrong["in_app"]["reason"].startswith("the drags disagree by")
+    auto = run("c3", action="calibrate", segments=segs(good), dry_run="true")
+    assert auto["in_app"]["reason"] == "needs a manual focus (autofocus is on)"
+    saved = run("c4", action="calibrate", focus_d=9.0, segments=segs(good))
+    assert saved["status"] == "ok" and saved["in_app"]["saved"]
+    h = saved["calibration"]["heights"][-1]
+    assert h["source"] == "in_app" and h["gravity_ref"] == pytest.approx(saved["in_app"]["gravity_ref"])
+    img = run("c5", action="photo", focus_d=9.0)["image"]
+    assert img["scale_source"] == "ruler_calibration" and img["um_per_px"] is not None
+    assert img["pose_stale_reason"] is None and img["plane_model"]["height_mm"] == pytest.approx(thin)
+    near = run("c6", action="photo", focus_d=8.5)["image"]
+    assert near["scale_approximate"] and near["um_per_px"] is None
+    b = math.radians(0.51)  # the phone tilts 0.51 degrees after the calibration
+    level = app.gravity
+
+    def tilted():
+        g = level()
+        return {**g, "accel_device": [9.80665 * math.sin(b), 0.0, 9.80665 * math.cos(b)]}
+    app.gravity = tilted  # type: ignore[method-assign]
+    stale = run("c7", action="photo", focus_d=9.0)["image"]
+    assert stale["pose_stale_reason"] == "pose stale: moved 0.51°" and stale["um_per_px"] is None
+    assert stale["scale_unknown_reason"] == "approximate only: pose stale: moved 0.51°"
+
+
 def test_photo_files_are_readable(reports):
     from holoscope.capture import read_capture
 
