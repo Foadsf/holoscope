@@ -110,6 +110,15 @@ The decision gives one of three tiers, and nothing measured gets an unmeasured n
     - the curve is not just noise: the parabola's fall over half the bracket, |a| · 0.30², is at least 3 times the fit's residual RMS;
     - |D_peak − D_cal| ≤ **SHARP_TOL · D_cal**, with **SHARP_TOL = 0.005**. At 8.62 D that is ±0.043 D.
   - **The estimator was changed on the twin, before any phone data** (amended 2026-12-05; the threshold did not change). The first wording used `FocusSearch.peak`, a parabola through the best score and its two neighbours, with a 1.05 max/min flatness test. On the twin's flat, noisy curve near the peak, that vertex scattered by about ±0.04 D between neighbouring settings, so the check would have passed or failed at random near ±0.045 D. The least-squares fit over all 11 points scattered by 0.0035 D (SD, nine settings). The 1.05 ratio would also have called the phone's curve flat: 13.3 to 13.6 over ±0.3 D in `report_gs4p.json`.
+  - **Settled samples and the lens's own range** (amended 2026-12-05, after the phone check FAILED on the second bench; that bench is now seen for (d), so this change is validated only on the next one). In all 13 sweeps of that run, the first sample scored the same as the lens's starting setting, within 3 %, while the next sample jumped 7–9 %. So the frames being scored predated the move (`docs/evidence/G-SCALE-0/2026-12-05-focus-check/DIAGNOSIS.md`). From now on, every sweep (this check and the focus search) works like this:
+    - **A sample counts** only from a frame whose own capture result, matched by sensor timestamp, meets all three conditions:
+      - it arrived at least two results after the step was requested;
+      - it reports LENS_STATE STATIONARY (when the lens reports a state);
+      - its LENS_FOCUS_DISTANCE is within **SAMPLE_TOL = 0.03 D** (half the check's step) of the step.
+    - **Its position** is that reported focus, not the requested one.
+    - **A step with no such frame within 1.0 s is dropped.** The check needs at least 9 of its 11 steps, or it fails with "no focus peak".
+    - **The focus search used as a reference** (the photo's `focus_search`, the `focus_search` intent without `lo`/`hi`) spans the lens's own range, 0 D to LENS_INFO_MINIMUM_FOCUS_DISTANCE, in 21 steps. A fine pass of 11 steps, ±0.5 D around the best coarse step, follows, and the peak is the fine pass's. A peak at either end of the lens's range is reported as such.
+    - SHARP_TOL, the bracket and the fit are unchanged.
   - **Without a passing check**, CALIBRATED becomes APPROX with the reason:
     - none at this setting: "focus not checked at 8.62 D";
     - a failed check: "not sharp at 8.62 D: best focus 8.41 D (−0.210 D, at most ±0.043 D)", or "no focus peak within ±0.30 D of 8.62 D".
@@ -135,7 +144,8 @@ Checks of (d):
   - a vertex outside the bracket, an upward parabola, or a curve whose fall is under 3 times its residual RMS, fails;
   - no check at a manual calibrated setting gives APPROX "focus not checked";
   - a passing check stops counting once the focus setting moves past FOCUS_MATCH_D, or gravity past POSE_STALE_DEG;
-  - autofocus locked at a calibrated setting needs no check.
+  - autofocus locked at a calibrated setting needs no check;
+  - a sample counts only from a settled frame matched to its own result, at the result's reported focus; a frame whose result is too early, still MOVING or 0.031 D off is not counted; a bracket with only 8 of its 11 steps fails.
 - **Twin:** a specimen at the calibrated plane passes and gives CALIBRATED. The negative control is the same specimen moved so that its peak lies 0.2 D from the calibrated setting: a defocused frame at the calibrated setting, which must give APPROX "not sharp".
 - **On the phone, dry runs only** (`focus_check` intent; nothing is written to the calibration):
   - **Positive:** at least 10 checks at the card's focus-search peak. Report the scatter of D_peak and the share that pass; a false refusal gives "≈", the safe side.
