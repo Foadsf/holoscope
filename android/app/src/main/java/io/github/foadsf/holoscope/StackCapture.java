@@ -26,8 +26,14 @@ final class StackCapture {
     private StackCapture() {
     }
 
-    /** Returns the number of slices delivered (fewer than n if a frame did not arrive within 3 s). */
-    static int run(CameraController cam, float lo, float hi, int n, Slice cb) throws InterruptedException {
+    static final int PHOTO_TIMEOUT_S = 8;
+
+    /**
+     * photo: slices are stills from the photo stream (full resolution, NV21) instead of analysis frames. Returns the
+     * number of slices delivered (fewer than n if a frame or still did not arrive in time).
+     */
+    static int run(CameraController cam, float lo, float hi, int n, boolean photo, Slice cb)
+            throws InterruptedException {
         CameraController.Controls c = cam.controls;
         boolean afAuto = c.afAuto, aeAuto = c.aeAuto, ois = c.ois;
         float focus = c.focusDiopters;
@@ -66,15 +72,37 @@ final class StackCapture {
                 }
                 final Object[] got = new Object[4];
                 CountDownLatch l = new CountDownLatch(1);
-                cam.deliver((y, w, h, res) -> {
-                    got[0] = y;
-                    got[1] = w;
-                    got[2] = h;
-                    got[3] = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
-                }, 1, l::countDown);
-                if (!l.await(3, TimeUnit.SECONDS)) {
-                    cam.deliver(null, 0, null);
-                    break;
+                if (photo) {
+                    // a still at the photo size (NV21, tight rows: its first w x h bytes are the luma)
+                    cam.takePhoto(new CameraController.PhotoCallback() {
+                        @Override
+                        public void onPhoto(CameraController.Photo p) {
+                            if (p.nv21 != null) {
+                                got[0] = p.nv21;
+                                got[1] = p.width;
+                                got[2] = p.height;
+                                got[3] = p.result == null ? null : p.result.get(CaptureResult.LENS_FOCUS_DISTANCE);
+                            }
+                            l.countDown();
+                        }
+
+                        @Override
+                        public void onFailed(String reason) {
+                            l.countDown();
+                        }
+                    });
+                    if (!l.await(PHOTO_TIMEOUT_S, TimeUnit.SECONDS) || got[0] == null) break;
+                } else {
+                    cam.deliver((y, w, h, res) -> {
+                        got[0] = y;
+                        got[1] = w;
+                        got[2] = h;
+                        got[3] = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+                    }, 1, l::countDown);
+                    if (!l.await(3, TimeUnit.SECONDS)) {
+                        cam.deliver(null, 0, null);
+                        break;
+                    }
                 }
                 // on this thread, so the camera thread is not held up by the caller's processing
                 cb.onSlice(i, (byte[]) got[0], (Integer) got[1], (Integer) got[2], d, (Float) got[3], good >= 3);

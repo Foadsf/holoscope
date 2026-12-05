@@ -109,7 +109,7 @@ public final class SurfaceActivity extends Activity {
         if (map == null) return;
         Rect c = r == null ? new Rect(0, 0, map.gw, map.gh) : r;
         SurfaceMap.Roughness q = map.roughness(c.left, c.top, c.right, c.bottom);
-        Bitmap bm = SurfaceMode.render(map, stride, map.gw * stride, map.gh * stride, q, r);
+        Bitmap bm = SurfaceMode.render(map, stride, q, r);
         if (shown != null && shown != bm && !aifShown) shown.recycle();
         shown = bm;
         readout.setText(String.format(Locale.US, "%s: Ra %s, Rq %s over %d of %d cells (%s)",
@@ -151,8 +151,9 @@ public final class SurfaceActivity extends Activity {
         image.getImageMatrix().invert(inv);
         float[] pt = {downX, downY, e.getX(), e.getY()};
         inv.mapPoints(pt);
-        int x0 = (int) Math.floor(Math.min(pt[0], pt[2]) / stride), x1 = (int) Math.ceil(Math.max(pt[0], pt[2]) / stride);
-        int y0 = (int) Math.floor(Math.min(pt[1], pt[3]) / stride), y1 = (int) Math.ceil(Math.max(pt[1], pt[3]) / stride);
+        int k = SurfaceMode.cellPx(map, stride);
+        int x0 = (int) Math.floor(Math.min(pt[0], pt[2]) / k), x1 = (int) Math.ceil(Math.max(pt[0], pt[2]) / k);
+        int y0 = (int) Math.floor(Math.min(pt[1], pt[3]) / k), y1 = (int) Math.ceil(Math.max(pt[1], pt[3]) / k);
         x0 = Math.max(0, x0);
         y0 = Math.max(0, y0);
         x1 = Math.min(map.gw, x1);

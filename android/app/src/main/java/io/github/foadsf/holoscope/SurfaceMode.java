@@ -60,13 +60,24 @@ public final class SurfaceMode {
             cb.done("failed", runId, null, "Surface needs manual focus and the analysis stream");
             return;
         }
-        TotalCaptureResult last = cam.lastResult();
-        Float now = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
-        float max = cam.minFocusDiopters();
-        float[] r = range(now != null ? now : cam.controls.focusDiopters, max);
-        host.setStatus(String.format(Locale.US, "surface: %d slices %.2f–%.2f D…", SLICES, r[0], r[1]));
-        new Thread(() -> run(host, runId, r[0], r[1], cb), "surface").start();
+        // Centre the stack on the scene: a focus search over the lens's whole range first (as Photo mode's shutter
+        // does), else the focus in use.
+        final float max = cam.minFocusDiopters();
+        host.setStatus("surface: finding focus…");
+        cam.focusSearch(0f, max, SEARCH_STEPS, (peak, steps, scores) -> {
+            TotalCaptureResult last = cam.lastResult();
+            Float now = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            float centre = !Double.isNaN(peak) ? (float) peak : now != null ? now : cam.controls.focusDiopters;
+            rep.param("focus_search_peak", Double.isNaN(peak) ? "none" : peak).param("centre", centre);
+            if (Double.isNaN(peak)) rep.warn("no focus peak found: the stack is centred on the focus in use");
+            float[] r = range(centre, max);
+            String m = String.format(Locale.US, "surface: %d slices %.2f–%.2f D, hold still…", SLICES, r[0], r[1]);
+            host.ui(() -> host.setStatus(m));
+            new Thread(() -> run(host, runId, r[0], r[1], cb), "surface").start();
+        });
     }
+
+    static final int SEARCH_STEPS = 21;
 
     /** SPAN_D around d0, kept inside [0, max] at full width where the lens allows. */
     static float[] range(float d0, float max) {
@@ -94,7 +105,11 @@ public final class SurfaceMode {
         final boolean calibrated = cal != null && cal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_CALIBRATED;
         final double f = fls != null && fls.length > 0 ? fls[0] * 1e-3 : 4.3e-3;
         final double fNum = aps != null && aps.length > 0 ? aps[0] : 1.7;
-        final int aw = cam.analysisSize().getWidth();
+        // Full-resolution stills where the photo stream is NV21: at the analysis size (640 px) one depth of field
+        // spans about 3 D, the whole stack, and almost no cell finds a peak (phone run 2026-12-05 12:09, 1.3 %).
+        final boolean photo = cam.photoSize() != null && !cam.photoIsJpeg();
+        final android.util.Size src = photo ? cam.photoSize() : cam.analysisSize();
+        final int aw = src.getWidth();
         final double pixelM = phys != null ? phys.getWidth() * 1e-3 / aw : 1.4e-6 * 4032.0 / aw;
         final double ref = 0.5 * (lo + hi);
         double[] planned = new double[SLICES];
@@ -107,7 +122,7 @@ public final class SurfaceMode {
         String status = "failed", msg;
         File heightPng = null;
         try {
-            int got = StackCapture.run(cam, lo, hi, SLICES, (i, y, w, h, req, reported, settled) -> {
+            int got = StackCapture.run(cam, lo, hi, SLICES, photo, (i, y, w, h, req, reported, settled) -> {
                 double d = reported != null ? reported : req;
                 if (!settled) unsettled[0]++;
                 if (d <= prev[0]) {  // repeated or backwards: the lens did not move (end stop), as load_stack drops
@@ -121,7 +136,7 @@ public final class SurfaceMode {
             });
             rep.param("lo", lo).param("hi", hi).param("n", SLICES).param("fit_half", fitHalf).param("dof_d", dof)
                     .param("focus_calibration", cal == null ? "unknown" : cal == 2 ? "calibrated" : cal == 1
-                            ? "approximate" : "uncalibrated").param("analysis", aw + "x" + cam.analysisSize().getHeight());
+                            ? "approximate" : "uncalibrated").param("slices_from", (photo ? "photo " : "analysis ") + aw + "x" + src.getHeight());
             rep.put("slices", new JSONObject().put("delivered", got).put("used", used[0]).put("skipped", skipped[0])
                     .put("unsettled", unsettled[0]));
             rep.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
@@ -143,10 +158,17 @@ public final class SurfaceMode {
                 File aif = new File(dir, "photo_" + runId + "_aif.png");
                 heightPng = new File(dir, "photo_" + runId + "_height.png");
                 File bin = new File(dir, "surface_" + runId + ".bin");
-                savePng(grey(res.aif, res.width, res.height), aif);
-                boolean swap = turn == 90 || turn == 270;
-                Bitmap up = render(map, res.stride, swap ? res.height : res.width, swap ? res.width : res.height, all,
-                        null);
+                // natively, as photos are: a 12 MP ARGB bitmap would take 48 MB; neutral chroma (luma slices)
+                byte[] nv21 = java.util.Arrays.copyOf(res.aif, res.width * res.height
+                        + 2 * ((res.width + 1) / 2) * ((res.height + 1) / 2));
+                java.util.Arrays.fill(nv21, res.width * res.height, nv21.length, (byte) 128);
+                String meta = new JSONObject().put("camera", cam.cameraId()).put("run", runId)
+                        .put("kind", "all-in-focus").toString();
+                int prc = Native.writePngNv21(aif.getPath(), nv21, res.width, res.height, 0,
+                        new String[]{"holoscope", meta}, 1);
+                if (prc != 0) throw new IOException("all-in-focus png: " + prc);
+                Bitmap up = render(map, res.stride, all, null);
+
                 android.graphics.Matrix back = new android.graphics.Matrix();
                 back.postRotate(-turn);
                 savePng(Bitmap.createBitmap(up, 0, 0, up.getWidth(), up.getHeight(), back, false), heightPng);
@@ -185,15 +207,6 @@ public final class SurfaceMode {
                 : ((s % 360) + 360) % 360;
     }
 
-    static Bitmap grey(byte[] y, int w, int h) {
-        int[] px = new int[w * h];
-        for (int i = 0; i < px.length; i++) {
-            int v = y[i] & 0xFF;
-            px[i] = 0xFF000000 | v << 16 | v << 8 | v;
-        }
-        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
-    }
-
     static void savePng(Bitmap b, File f) throws IOException {
         try (OutputStream o = new FileOutputStream(f)) {
             if (!b.compress(Bitmap.CompressFormat.PNG, 100, o)) throw new IOException("png " + f.getName());
@@ -205,25 +218,46 @@ public final class SurfaceMode {
                 : String.format(Locale.US, "%.3f (relative)", v);
     }
 
+    /** Pixels per cell in render(): the map at least 1080 px wide so the text reads (memory stays ~12 MB). */
+    public static int cellPx(SurfaceMap m, int stride) {
+        return Math.max(1, (int) Math.ceil(1080.0 / Math.max(1, m.gw)));
+    }
+
     /**
-     * The height map at image size (cells drawn as blocks), a scale bar with its limits and unit underneath, and the
-     * Ra/Rq of the region (cells; null: the whole map, given as r) and the gate note. Region drawn as a white box.
+     * The height map (cells drawn as blocks of cellPx), the scale bar under it with its limits and unit, the Ra/Rq of
+     * the region (cells; null: the whole map, given as r) and the gate note, each on its own line(s). The region is
+     * drawn as a white box.
      */
-    public static Bitmap render(SurfaceMap m, int stride, int w, int h, SurfaceMap.Roughness r, Rect region) {
+    public static Bitmap render(SurfaceMap m, int stride, SurfaceMap.Roughness r, Rect region) {
+        int k = cellPx(m, stride), w = m.gw * k, h = m.gh * k;
         Bitmap cells = Bitmap.createBitmap(m.argb(), m.gw, m.gh, Bitmap.Config.ARGB_8888);
-        float s = Math.max(1f, w / 1000f);  // text and bar scale with the image
-        int bar = Math.round(28 * s), pad = Math.round(10 * s), text = Math.round(20 * s);
-        int legend = pad + bar + pad + 4 * (text + pad);
+        float text = w / 36f;
+        int pad = Math.round(text / 2), bar = Math.round(text * 1.2f);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextSize(text);
+        String scale = "height above the fitted plane, " + m.unit() + (m.calibrated ? ""
+                : " (focus distance not calibrated)");
+        String rr = r == null ? "" : String.format(Locale.US, "%s: Ra %s, Rq %s (%d of %d cells with a depth)",
+                region == null ? "whole map" : "region", fmt(r.ra, m.calibrated), fmt(r.rq, m.calibrated), r.cells,
+                r.total);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add(scale);
+        lines.addAll(wrap(rr, p, w - 2 * pad));
+        Paint g = new Paint(p);
+        g.setTextSize(text * 0.85f);
+        g.setColor(0xFFFFB300);
+        java.util.List<String> gate = wrap(GATE_NOTE, g, w - 2 * pad);
+        float lh = text * 1.3f, gh = text * 0.85f * 1.3f;
+        int legend = Math.round(pad + bar + pad + lh * (1 + lines.size()) + gh * gate.size() + pad);
         Bitmap out = Bitmap.createBitmap(w, h + legend, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.drawColor(Color.BLACK);
-        c.drawBitmap(cells, new Rect(0, 0, m.gw, m.gh), new Rect(0, 0, m.gw * stride, m.gh * stride), null);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        c.drawBitmap(cells, new Rect(0, 0, m.gw, m.gh), new Rect(0, 0, w, h), null);
         if (region != null) {
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(3 * s);
+            p.setStrokeWidth(Math.max(2f, k / 2f));
             p.setColor(Color.WHITE);
-            c.drawRect(region.left * stride, region.top * stride, region.right * stride, region.bottom * stride, p);
+            c.drawRect(region.left * k, region.top * k, region.right * k, region.bottom * k, p);
             p.setStyle(Paint.Style.FILL);
         }
         int y0 = h + pad;
@@ -232,28 +266,38 @@ public final class SurfaceMode {
             c.drawRect(x, y0, x + 1, y0 + bar, p);
         }
         p.setColor(Color.WHITE);
-        p.setTextSize(text);
-        int ty = y0 + bar + pad + text;
-        String unit = m.unit();
-        c.drawText(fmt(m.lo, m.calibrated), pad, ty, p);
-        String hiS = fmt(m.hi, m.calibrated);
+        float ty = y0 + bar + pad + text;
+        String loS = fmt(m.lo, m.calibrated), hiS = fmt(m.hi, m.calibrated);
+        c.drawText(loS, pad, ty, p);
         c.drawText(hiS, w - pad - p.measureText(hiS), ty, p);
-        String mid = "height above the fitted plane, " + unit + (m.calibrated ? "" : " (focus distance not calibrated)");
-        c.drawText(mid, (w - p.measureText(mid)) / 2f, ty, p);
-        ty += text + pad;
-        String rr = r == null ? "" : String.format(Locale.US, "%s: Ra %s   Rq %s   (%d of %d cells with a depth)",
-                region == null ? "whole map" : "region", fmt(r.ra, m.calibrated), fmt(r.rq, m.calibrated), r.cells,
-                r.total);
-        c.drawText(rr, pad, ty, p);
-        p.setColor(0xFFFFB300);
-        p.setTextSize(text * 0.8f);
-        ty += text + pad;
-        int cut = GATE_NOTE.indexOf(". ") + 1;
-        c.drawText(GATE_NOTE.substring(0, cut), pad, ty, p);
-        c.drawText(GATE_NOTE.substring(cut + 1), pad, ty + text, p);
+        for (String l : lines) {
+            ty += lh;
+            c.drawText(l, pad, ty, p);
+        }
+        ty += pad / 2f;
+        for (String l : gate) {
+            ty += gh;
+            c.drawText(l, pad, ty, g);
+        }
         return out;
     }
 
+    /** Words of s in lines no wider than width with paint p. */
+    static java.util.List<String> wrap(String s, Paint p, float width) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : s.split(" ")) {
+            String t = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && p.measureText(t) > width) {
+                out.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(t);
+            }
+        }
+        if (line.length() > 0) out.add(line.toString());
+        return out;
+    }
     static void save(SurfaceMap m, int stride, File f) throws IOException {
         try (DataOutputStream o = new DataOutputStream(new FileOutputStream(f))) {
             o.writeInt(0x53524631);  // "SRF1"
