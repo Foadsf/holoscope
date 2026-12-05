@@ -481,16 +481,15 @@ final class CameraController {
     }
 
     /**
-     * onError: {@code opened} when the device had reached onOpened, {@code retries} in-use retries so far. After it
-     * opened, an in-use or disabled error is the camera being taken (lost); a device or service error still tries the
-     * next lens. While it opens, in use is retried and then the next lens is tried, as before.
+     * onError, {@code retries} in-use retries so far: in use is retried, then the next lens is tried; any other error
+     * tries the next lens. The same whether or not the device had opened: an error is not a taken camera (another
+     * client takes it through onDisconnected), and the API 21 legacy shim reports the camera service dying under an
+     * open device as error 1 (in use), which a retry answers at once where a wait for the next resume would not.
      */
     static DeviceEvent errorEvent(boolean currentGen, boolean opened, int error, int retries) {
         if (!currentGen) return DeviceEvent.IGNORE;
         boolean busy = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE
                 || error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE;
-        if (opened) return busy || error == CameraDevice.StateCallback.ERROR_CAMERA_DISABLED
-                ? DeviceEvent.LOST : DeviceEvent.FALLBACK;
         return busy && retries < IN_USE_RETRIES ? DeviceEvent.RETRY : DeviceEvent.FALLBACK;
     }
 

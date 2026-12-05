@@ -395,18 +395,20 @@ public class LogicTest {
         // onOpened is skipped when the device is disconnected while it opens.
         assertEquals(CameraController.DeviceEvent.LOST, CameraController.disconnectEvent(true, false));
         assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.disconnectEvent(false, true));
-        // After the device opened, an in-use or policy error is the camera being taken, not a failed lens.
-        for (int e : new int[]{inUse, maxInUse, disabled})
-            assertEquals("error " + e, CameraController.DeviceEvent.LOST, CameraController.errorEvent(true, true, e, 0));
-        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, true, device, 0));
-        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, true, service, 0));
-        // While opening, unchanged: in use is retried, then the next lens is tried.
-        assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, false, inUse, 0));
-        assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, false, maxInUse, 2));
-        assertEquals(CameraController.DeviceEvent.FALLBACK,
-                CameraController.errorEvent(true, false, inUse, CameraController.IN_USE_RETRIES));
-        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, false, disabled, 0));
-        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, false, device, 0));
-        assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.errorEvent(false, true, inUse, 0));
+        assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.disconnectEvent(false, false));
+        // An error is not a taken camera, before or after the device opened: the API 21 legacy shim reports the camera
+        // service dying under an open device as error 1 (in use), and the emulator's camera service dies on every open.
+        // Waiting for the next resume there left every camera action waiting 30 s (CI run 47493707706, attempt 1);
+        // retrying at once, as before, ends in the service's own failure. In use is retried, then the next lens is tried.
+        for (boolean opened : new boolean[]{false, true}) {
+            assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, opened, inUse, 0));
+            assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, opened, maxInUse, 2));
+            assertEquals(CameraController.DeviceEvent.FALLBACK,
+                    CameraController.errorEvent(true, opened, inUse, CameraController.IN_USE_RETRIES));
+            for (int e : new int[]{disabled, device, service})
+                assertEquals("error " + e, CameraController.DeviceEvent.FALLBACK,
+                        CameraController.errorEvent(true, opened, e, 0));
+            assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.errorEvent(false, opened, inUse, 0));
+        }
     }
 }
