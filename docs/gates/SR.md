@@ -59,6 +59,18 @@ A phone on its stand gives the burst no sub-pixel motion, and nobody is asked to
 - **(b) If it does not**, the same two runs are made with the optical image stabiliser toggled between frames instead of the vibrator. That needs an app change, committed with its own procedure before it runs.
 - **(c) Whichever source works**, its acquisition procedure and the G-SR-2 predictions are committed before the counted runs, which use fresh captures. If neither works, the phone evidence for G-SR-2 is (a) and (c) on the `no_gain` path.
 
+### Predictions for the 2026-12-05 hold (committed before it)
+
+There is one hold of at most 10 minutes, with the app built from the commit that carries this section.
+- **Check (a):** `sra0`, `sra1`, `sra2` as above. My expectation for `sra1`'s spread is about 0.2 px: half the G-SHAKE extent of roughly 0.65 px, scattered randomly. Whether it reaches 0.25 px is open. This check is exploratory, so no pass or fail is predicted.
+- **Shutter run `srs1`:** a uiautomator tap on the Super-res tab, then one on the shutter. The phone is still on its stand, with no vibrator, at the held auto exposure. Predicted:
+  - The report has action `super_res`, status `ok` and verdict `no_gain`.
+  - No `sr_` PNG is saved.
+  - The screen says the frames did not move enough.
+  - `shutter_to_saved_ms` is at most 30 000.
+  - A `gain` verdict here would be a FAIL of G-SR-2 (c).
+- **Not measured this round:** G-SR-2 (b) MTF, and the counted gain path on the phone.
+
 The mode is turned on (`SuperRes.ENABLED`, which makes `setModeAvailable(SUPER_RES)` true on a RAW camera) once two things hold, whether or not a stand-side motion source exists:
 
 - G-SR-1 passes.

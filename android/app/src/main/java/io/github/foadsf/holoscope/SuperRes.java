@@ -40,8 +40,11 @@ import java.util.Locale;
  */
 final class SuperRes {
     private static final String TAG = "holoscope.sr";
-    /** On once G-SR-2 passes on the phone (docs/gates/SR.md); the mode strip's tab stays "not yet" until then. */
-    static final boolean ENABLED = false;
+    /**
+     * On (docs/gates/SR.md: G-SR-1 passed; the tab says it needs slight hand motion and that a phone on a stand
+     * reports no gain). Available only on a camera with RAW and manual sensor control.
+     */
+    static final boolean ENABLED = true;
     static final int DEFAULT_FRAMES = 8;
     /** Largest RAW crop (raw px, centred on the view): its 2x result is 3200 x 2400. */
     static final int MAX_CROP_W = 1600, MAX_CROP_H = 1200;
