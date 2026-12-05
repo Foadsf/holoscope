@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Outline;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -200,11 +201,15 @@ public final class MicroscopeScreen extends FrameLayout {
         scaleCard.setOrientation(LinearLayout.VERTICAL);
         scaleCard.setBackground(Style.rounded(c, Style.SURFACE_HI, 20));
         scaleCard.setPadding(p, p, p, p);
-        scaleCard.setClickable(true);  // taps on the card do not reach the preview (tap to focus)
+        // taps on the card do not reach the preview (tap to focus), and the card is no clickable node of its own
+        scaleCard.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) v.performClick();
+            return true;
+        });
         TextView st = new TextView(c);
         Style.text(st, Style.TEXT_TITLE_SP, Style.ACCENT);
         st.setText(R.string.scale_help_title);
-        scaleCard.addView(st);
+        scaleCard.addView(st, new LinearLayout.LayoutParams(-2, -2));  // the title's box is its text
         scaleLine = new TextView(c);
         Style.text(scaleLine, Style.TEXT_LABEL_SP, Style.TEXT);
         scaleLine.setLineSpacing(0, 1.2f);
