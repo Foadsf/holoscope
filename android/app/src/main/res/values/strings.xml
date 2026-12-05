@@ -15,7 +15,7 @@
     <string name="mode_photo_hint">Sharpest photo: the shutter first searches focus, then saves a full-resolution photo.</string>
     <string name="mode_stack_hint">All in focus: the shutter takes photos over a range of focus around the current one and merges their sharpest parts. Hold the phone still. Slices and range are in the settings.</string>
     <string name="mode_superres_hint">Super-resolution is not built yet. Nothing is captured in this mode.</string>
-    <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_stitch_hint">Press the shutter, then slide the specimen (or move the phone) to bring the yellow frame onto the picture. Each tile is taken when the view holds still.</string>
     <string name="mode_measure_hint">This build has no measurement engine, so nothing is measured in this mode.</string>
     <string name="mode_surface_hint">Surface: the shutter takes a focus stack around the current focus and maps the height. Hold the phone still.</string>
     <string name="shutter_desc_surface">Shutter, take a focus stack and map the surface height</string>
@@ -45,6 +45,7 @@
     <string name="format_hdr">HDR</string>
     <string name="format_desc">Save as %1$s</string>
     <string name="raw_unavailable">RAW and HDR need a camera with RAW capture</string>
+    <string name="shutter_desc_stitch">Shutter, start stitching or take the next tile now</string>
     <string name="shutter_desc_disabled">Shutter, not available in this mode</string>
     <string name="settings_desc">Camera settings, show focus, exposure, ISO, zoom and light</string>
     <string name="settings_hide_desc">Hide camera settings</string>
