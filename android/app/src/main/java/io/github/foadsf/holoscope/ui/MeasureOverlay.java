@@ -114,11 +114,24 @@ final class MeasureOverlay extends FrameLayout {
         outcomeText = new TextView(c);
         Style.text(outcomeText, Style.TEXT_LABEL_SP, Style.TEXT);
         panel.addView(outcomeText, wrap());
-        panel.setVisibility(GONE);
-        int m = Style.dp(c, 8);
-        LayoutParams plp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        plp.setMargins(m, m, m, m);
-        addView(panel, plp);
+        // The panel is not part of the image area: the screen docks it in place of the mode strip and the shutter row,
+        // so it covers neither the ruler nor the readouts (G-UX-18 run 1 put it under the top readouts).
+    }
+
+    /** Where the screen puts the calibration panel while it is open (the bottom dock). */
+    interface PanelDock {
+        void dock(View panel, boolean open);
+    }
+
+    private PanelDock panelDock;
+
+    void setPanelDock(PanelDock d) {
+        panelDock = d;
+    }
+
+    /** Closes the panel (and gives the dock back) when the Measure mode is left. */
+    void closePanel() {
+        if (panel.getParent() != null) showPanel(false);
     }
 
     // ---------------------------------------------------------------- calibration panel (G-UX-18)
@@ -148,16 +161,16 @@ final class MeasureOverlay extends FrameLayout {
     void setCalibrationHost(CalibrationHost h) {
         host = h;
         if (h == null) showPanel(false);
-        openCal.setVisibility(h != null && panel.getVisibility() != VISIBLE ? VISIBLE : GONE);
+        openCal.setVisibility(h != null && panel.getParent() == null ? VISIBLE : GONE);
     }
 
     private void showPanel(boolean on) {
-        if (on && host == null) return;
+        if (on && (host == null || panelDock == null)) return;
         if (!on) {
             drags.clear();
             outcomeText.setText("");
         }
-        panel.setVisibility(on ? VISIBLE : GONE);
+        if (panelDock != null) panelDock.dock(panel, on);
         openCal.setVisibility(!on && host != null ? VISIBLE : GONE);
         refreshPanel();
         place();
@@ -188,7 +201,7 @@ final class MeasureOverlay extends FrameLayout {
 
     /** The drag's live px, the length being set and the drags so far; "Add drag" is greyed under the size rule. */
     private void refreshPanel() {
-        if (panel.getVisibility() != VISIBLE) return;
+        if (panel.getParent() == null) return;
         Context c = getContext();
         livePx = host == null ? Double.NaN : host.segmentPx(pa[0], pa[1], pb[0], pb[1]);
         String len = c.getString(R.string.cal_length, drags.lengthMm);
@@ -211,21 +224,6 @@ final class MeasureOverlay extends FrameLayout {
         if (add.isEnabled() != ok) add.setEnabled(ok);
     }
 
-    /**
-     * The panel goes to the side of the image area with more room beside the end points (G-UX-18: it must not cover
-     * them); it changes side only when the end points move to the other half.
-     */
-    private void placePanel() {
-        if (panel.getVisibility() != VISIBLE || getHeight() == 0) return;
-        float top = Math.min(a.getY(), b.getY()), bottom = Math.max(a.getY() + a.getHeight(), b.getY() + b.getHeight());
-        boolean onTop = top > getHeight() - bottom;
-        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
-        int g = onTop ? Gravity.TOP : Gravity.BOTTOM;
-        if (lp.gravity != g) {
-            lp.gravity = g;
-            panel.setLayoutParams(lp);
-        }
-    }
 
     void setEngine(MeasureEngine e) {
         engine = e;
@@ -249,7 +247,6 @@ final class MeasureOverlay extends FrameLayout {
             h.setX(v[0] - h.getWidth() / 2f);
             h.setY(v[1] - h.getHeight() / 2f);
         }
-        placePanel();
         invalidate();
     }
 
