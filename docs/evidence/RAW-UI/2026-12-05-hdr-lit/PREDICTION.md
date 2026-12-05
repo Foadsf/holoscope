@@ -24,3 +24,5 @@
 The 16-bit diagnostic (`libraw_diag16.py`) is run as well and is expected to agree within 5 %.
 
 **If the check fails in a lit scene,** that is reported as a renderer FAIL with its numbers. Neither the check nor the renderer is changed to pass it.
+
+**Probe rule, fixed before the probe:** a screencap of the live view in Photo mode, 4 s after the app comes to the front. Its mean grey level over rows 300–2200 and columns 100–1340 of the 1440×2960 screen decides the light source. On the earlier screens, the lit runs (run2, Stack run 2) measured 21.8 and the dark run3 measured 2.9. Ambient light is used if the probe reaches 11 or more (half of lit); below that the run uses the light chip.
