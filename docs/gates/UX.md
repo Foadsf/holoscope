@@ -134,6 +134,11 @@ Negative control, which must fail: the same lattice check applied to `gallery.xm
   - If Z2 / Z1 < 1.5, the zoom did not change enough to test, and this part is reported as not measured, not as a pass.
   - (Amended before the first run: a double tap through `adb input` cannot be timed reliably, so the capture uses the slider.)
   - (Amended after run 2; the thresholds are unchanged. On API ≥ 30 the slider keeps its value in the state description, which uiautomator does not dump, so Z is read from the value text shown in the slider's row. A failed dump counts as not captured. Run 1 and run 2 are reported as measured.)
+- (Amended after run 3, before run 4, instrument only; the parts and thresholds are unchanged.)
+  - **Why.** Since G-SCALE-0's tiers, the engine gives a length only when the scale tier is CALIBRATED. Autofocus moves the focus away from the calibrated setting, so after a focus search the readout shows a refusal and the zoom part cannot be measured.
+  - **New setup.** In place of the focus search, the capture sets the focus by hand to a calibrated setting with the sheet's Focus slider, which turns autofocus off. It taps the slider and reads the focus back from the screen's focus readout, given to 0.01 D, until it is within the calibration's match (±0.02 D). If that is not reached, the run is reported as not measured.
+  - **What is tested.** Only that the readout follows the engine and the zoom. No accuracy is claimed: the scene need not be in focus at that setting.
+  - A run queued with the old setup was stopped before it took the phone, so nothing was captured with it.
 
 Negative control, which must fail at least one part: the same capture on the measure engine's own build, without this change.
 
