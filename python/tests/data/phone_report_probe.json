@@ -1,1 +1,57 @@
-{"schema":"holoscope.report\/1","run_id":"gprobe1","action":"probe","status":"ok","app_version":"0.1.0","files":{"device":"device_gprobe1.json"},"params":{},"timings_ms":{},"warnings":[],"camera":{"id":"0","preview":"1440x1080","photo":"4032x3024","photo_jpeg":false,"config_level":0,"notes":["camera 2 tried last: failed before (camera 2: no stream configuration accepted)"]},"camera_ranking":[{"id":"2","tier":0,"closest_object_pixel_um":18.102797802123543},{"id":"0","tier":0,"closest_object_pixel_um":31.159241944396747},{"id":"1","tier":3,"closest_object_pixel_um":40.33670649125092}],"native":true,"png_compressed":true}
+{
+ "schema": "holoscope.report/1",
+ "run_id": "pchoice0",
+ "action": "probe",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "device": "device_pchoice0.json"
+ },
+ "params": {},
+ "timings_ms": {},
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ],
+  "choice": {
+   "source": "characteristics",
+   "object_pixel_um": 31.159241944396747,
+   "evidence": null,
+   "rank": 0
+  }
+ },
+ "camera_ranking": [
+  {
+   "id": "2",
+   "tier": 0,
+   "closest_object_pixel_um": 18.102797802123543,
+   "object_pixel_um": 18.102797802123543,
+   "source": "characteristics",
+   "evidence": null
+  },
+  {
+   "id": "0",
+   "tier": 0,
+   "closest_object_pixel_um": 31.159241944396747,
+   "object_pixel_um": 31.159241944396747,
+   "source": "characteristics",
+   "evidence": null
+  },
+  {
+   "id": "1",
+   "tier": 3,
+   "closest_object_pixel_um": 40.33670649125092,
+   "object_pixel_um": 40.33670649125092,
+   "source": "characteristics",
+   "evidence": null
+  }
+ ],
+ "native": true,
+ "png_compressed": true
+}

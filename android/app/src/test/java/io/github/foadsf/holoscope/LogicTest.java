@@ -153,6 +153,72 @@ public class LogicTest {
         assertEquals("1", r.get(3).id);   // front last
     }
 
+    /** The test phone's shape: camera 0 the real wide, camera 2 a bridge whose characteristics claim a better sensor. */
+    private static List<CameraChooser.Lens> fakeBridge() {
+        List<CameraChooser.Lens> l = new ArrayList<>();
+        l.add(new CameraChooser.Lens("0", true, true, true, true, 10, 4.3, 1.4, 2));
+        l.add(new CameraChooser.Lens("1", false, true, true, false, 10, 2.95, 1.23, 1));
+        l.add(new CameraChooser.Lens("2", true, true, true, false, 10, 6.0, 0.8, 2));
+        return l;
+    }
+
+    @Test
+    public void measuredObjectPixelBeatsAClaimedOne() {
+        List<CameraChooser.Lens> l = fakeBridge();
+        CameraChooser.Lens wide = l.get(0), bridge = l.get(2);
+        assertTrue(bridge.closestObjectPixelUm() < wide.closestObjectPixelUm());  // the claim wins on paper
+        java.util.Map<String, CameraChooser.Measured> m = new java.util.HashMap<>();
+        m.put("2", new CameraChooser.Measured(42.2, "docs/evidence/G-CAM/x"));
+        assertTrue(42.2 > wide.closestObjectPixelUm());
+        List<CameraChooser.Lens> r = CameraChooser.rank(l, m);
+        assertEquals("0", r.get(0).id);  // the measured 42.2 µm loses to the wide's 31 µm
+        assertEquals("2", r.get(1).id);
+        assertEquals("1", r.get(2).id);  // tier still first: front last
+        assertEquals(CameraChooser.MEASURED, CameraChooser.source(bridge, m));
+        assertEquals(CameraChooser.CHARACTERISTICS, CameraChooser.source(wide, m));
+        assertEquals(42.2, CameraChooser.objectPixelUm(bridge, m), 0);
+        assertEquals(wide.closestObjectPixelUm(), CameraChooser.objectPixelUm(wide, m), 0);
+        // both measured: the measured values decide
+        m.put("0", new CameraChooser.Measured(50.0, "docs/evidence/G-CAM/y"));
+        assertEquals("2", CameraChooser.rank(l, m).get(0).id);
+        // a measured camera keeps its tier: a measured front camera does not jump the back ones
+        m.put("1", new CameraChooser.Measured(1.0, "docs/evidence/G-CAM/z"));
+        assertEquals("1", CameraChooser.rank(l, m).get(2).id);
+    }
+
+    @Test
+    public void noMeasurementKeepsTheCharacteristicsOrder() {
+        List<CameraChooser.Lens> l = fakeBridge();
+        List<String> plain = new ArrayList<>(), empty = new ArrayList<>(), unusable = new ArrayList<>();
+        for (CameraChooser.Lens x : CameraChooser.rank(l)) plain.add(x.id);
+        for (CameraChooser.Lens x : CameraChooser.rank(l, new java.util.HashMap<String, CameraChooser.Measured>()))
+            empty.add(x.id);
+        java.util.Map<String, CameraChooser.Measured> bad = new java.util.HashMap<>();
+        bad.put("2", new CameraChooser.Measured(0, "e"));  // not a size: ignored
+        bad.put("9", new CameraChooser.Measured(5, "e"));  // no such camera
+        for (CameraChooser.Lens x : CameraChooser.rank(l, bad)) unusable.add(x.id);
+        assertEquals(Arrays.asList("2", "0", "1"), plain);
+        assertEquals(plain, empty);
+        assertEquals(plain, unusable);
+        assertEquals(CameraChooser.CHARACTERISTICS, CameraChooser.source(l.get(2), bad));
+    }
+
+    @Test
+    public void measuredTableSpec() {
+        java.util.Map<String, Double> m = CameraChooser.parseMeasured(" 2=42.2, 0 = 26.5 ");
+        assertEquals(Arrays.asList("2", "0"), new ArrayList<>(m.keySet()));
+        assertEquals(42.2, m.get("2"), 0);
+        assertEquals(26.5, m.get("0"), 0);
+        for (String bad : new String[]{"", "2", "2=", "=3", "2=x", "2=-1", "2=0", "2=Infinity", "2=3=4"}) {
+            try {
+                CameraChooser.parseMeasured(bad);
+                throw new AssertionError("accepted " + bad);
+            } catch (IllegalArgumentException expected) {
+                // refused
+            }
+        }
+    }
+
     @Test
     public void focusPeakIsSubSample() {
         float[] d = FocusSearch.steps(6, 10, 9);

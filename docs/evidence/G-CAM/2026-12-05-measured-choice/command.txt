@@ -1,0 +1,7 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id pchoice0
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id pchoice1 --es measured 0=34.2,2=54.4 --es measured_evidence docs/evidence/G-CAM/2026-12-05-torch-bench
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id pchoice2
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id pchoice3 --es measured clear
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id pchoice4
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
