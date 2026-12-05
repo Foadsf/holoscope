@@ -7,6 +7,7 @@ import android.hardware.camera2.TotalCaptureResult;
 import android.media.Image;
 import android.os.SystemClock;
 import android.util.Log;
+import android.util.Range;
 import android.util.Size;
 
 import org.json.JSONArray;
@@ -229,16 +230,16 @@ final class RawBurst {
         Integer aeIso = last == null ? null : last.get(CaptureResult.SENSOR_SENSITIVITY);
         Float lastFd = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
         double eUs = CaptureActions.num(it, "exposure_us", -1), isoX = CaptureActions.num(it, "iso", -1);
-        final long expNs;
-        final int iso;
+        final long heldNs;
+        final int heldIso;
         final String expSource;
         if (eUs > 0 && isoX > 0) {
-            expNs = (long) (eUs * 1000);
-            iso = (int) isoX;
+            heldNs = (long) (eUs * 1000);
+            heldIso = (int) isoX;
             expSource = "requested";
         } else if (aeE != null && aeIso != null) {
-            expNs = aeE;
-            iso = aeIso;
+            heldNs = aeE;
+            heldIso = aeIso;
             expSource = "auto_exposure_held";
         } else {
             rep.warn("no exposure given and none reported by auto exposure");
@@ -250,6 +251,20 @@ final class RawBurst {
         final double[] ev = CaptureActions.list(it, "ev", null);
         final int copies = Math.max(1, (int) CaptureActions.num(it, "copies", 1));
         final int nFrames = ev != null ? ev.length * copies : Math.max(1, (int) CaptureActions.num(it, "frames", 8));
+        // a held auto exposure longer than the burst can apply: trade exposure for ISO at equal EV (BurstExposure)
+        double maxEv = 0;
+        if (ev != null) {
+            maxEv = Double.NEGATIVE_INFINITY;
+            for (double v : ev) maxEv = Math.max(maxEv, v);
+        }
+        Range<Integer> isoR = cam.isoRange();
+        final BurstExposure fit = "auto_exposure_held".equals(expSource)
+                ? BurstExposure.fit(heldNs, heldIso, maxEv, BurstExposure.capNs(cam.rawMinFrameNs()),
+                isoR == null ? heldIso : isoR.getLower(), isoR == null ? Integer.MAX_VALUE : isoR.getUpper())
+                : null;
+        final long expNs = fit != null ? fit.exposureNs : heldNs;
+        final int iso = fit != null ? fit.iso : heldIso;
+        final boolean capped = fit != null && fit.capped;
         final boolean torch = CaptureActions.bool(it, "torch", false);
         final boolean writeDng = CaptureActions.bool(it, "dng", true);
         final boolean doMerge = CaptureActions.bool(it, "merge", true);
@@ -307,6 +322,11 @@ final class RawBurst {
                 .param("ev", ev == null ? null : new JSONArray(toList(ev))).param("copies", copies)
                 .param("torch", torch).param("dng", writeDng).param("merge", doMerge).param("align", align)
                 .param("flicker_hz", cam.controls.flickerHz).param("preview", preview);
+        rep.param("requested_exposure_us", heldNs / 1000.0).param("requested_iso", heldIso)
+                .param("exposure_capped", capped)
+                .param("exposure_cap_us", fit == null ? null : BurstExposure.capNs(cam.rawMinFrameNs()) / 1000.0)
+                .param("ev_lost_to_iso_clamp", fit == null ? null : fit.evLost);
+        if (capped) previewLabel += " (exposure capped, ISO raised)";
         if (preview) host.progress(previewLabel + ": taking " + nFrames + (hdr ? " exposures…" : " frames…"));
         else host.setStatus("RAW burst…");
         final Size rs = crop != null ? new Size(crop[2], crop[3]) : cam.rawSize();
