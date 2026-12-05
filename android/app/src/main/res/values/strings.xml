@@ -11,6 +11,9 @@
     <string name="gallery_back_desc">Back to the microscope</string>
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
     <string name="gallery_grid_desc">Captures, %1$d photos</string>
+    <string name="gallery_show_tests">Show test captures (%1$d)</string>
+    <string name="gallery_hide_tests">Hide test captures (%1$d)</string>
+    <string name="gallery_empty_mine">No photos of yours yet. Test captures are hidden: tap Show test captures to see them.</string>
     <string name="scale_help_title">Scale</string>
     <string name="scale_help_how">How to calibrate: set the focus by hand and lay a ruler in view. In Measure mode, tap Calibrate scale, drag the two points onto ruler marks and enter the length between them, three times or more with at least two different lengths, then Check and Save. A calibration holds at its own focus setting.</string>
     <string name="scale_help_ok">Got it</string>
