@@ -1,0 +1,6 @@
+{
+ "phone_moved": "the orchestrator reported that Foad moved the phone at about 01:28 on 2026-12-05; this run started at 01:29:24 and captured its states between 01:31:32 and 01:34:16",
+ "scene_check": "NCC of the preview's centre (no overlays) against pin 0: pin 90 0.999, pin 180 0.997, pin 270 0.996; against run 2's pin 0, from before the move: 0.052. All four states are the same scene, after the move.",
+ "level_text_at_shot": "16.3 at pins 0 and 90, 16.2 at 180 and 270 (read between capture markers; matches each screenshot)",
+ "battery_and_cpu": "the battery gate (abort at >= 40 C or < 20 %) let the run go ahead, since the capture ran; its printed values fell outside the kept console tail. systemui/surfaceflinger load was not sampled: another session held the lock afterwards"
+}

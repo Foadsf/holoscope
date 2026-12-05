@@ -8,6 +8,7 @@ The gate in `docs/gates/UX.md` was committed before run 1; it was 87448f6 after 
 | run1-fix-b59a060 (before the rebase) | PASS in all 4 states, NCC 1.00 | PASS; upright 1.00 and 0.96 at 0 and 90, not measured at 180 and 270 (text 16.0° vs 16.1°) | PASS in all 4 states; "Find focus" 0.99–1.00, Peaking flips on and back | all three FAIL |
 | run2-fix-8bef9d6 (rebased on main cf04e75) | PASS in all 4 states | **FAIL**: upright NCC 0.67 at 180 (best at 0, but < 0.70); 0.71 at 270, not measured at 90 | PASS in all 4 states | all three FAIL |
 | run3 (172a59f, the level text on a pill) | aborted | aborted | aborted | — |
+| run3-fix-9d58788 (head: shown tilt held, text read at the shot) | **PASS** in all 4 states, NCC 1.00 | **PASS**: upright 1.00 and 0.961 at 0 and 90; not measured at 180 and 270, where the shown text had changed from 16.3° to 16.2° | **PASS** in all 4 states; "Find focus" 0.99–1.00, Peaking flips on and back | all three FAIL |
 
 What the parts showed, in run 1 and run 2:
 - **Scale bar.** The pill is at the viewer's bottom-left of the image area, with its long side along the viewer's horizontal.
@@ -46,7 +47,9 @@ Changes since run 2:
   - It is upright at NCC ≥ 0.95 at all four pins, and it fails at every pin when judged 90° further.
   - On the pill, other digits still score about 0.75, so the markers matter.
 
-The level part is **not passed on the current head**: run 3 has to show it on the phone.
+Run 3 (`run3-fix-9d58788/`) passes the level part on the head. Pin 0 and pin 90 showed the same text, and their upright check scored 1.00 and 0.961. At 180 and 270 the text read at the shot is 16.2°, and the screenshots show 16.2°, against pin 0's 16.3°, so those two states are not measured.
+
+The orchestrator reported that the phone was moved at about 01:28. Run 3 started at 01:29:24. The preview's centre is the same scene in all four states (NCC 0.996–0.999 against pin 0) and a different scene from run 2 (0.052), so the whole run lies after the move: see `run_notes.json`.
 ## Run 3 and the phone
 
 - Run 3 stopped at its first screenshot: `adb exec-out screencap` timed out at 60 s, before the run touched the light or the pin.
