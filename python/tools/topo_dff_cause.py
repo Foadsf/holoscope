@@ -515,6 +515,35 @@ def geometry_check(stacks: list[Path], max_deg: float = 0.5, max_px: float = 1.0
             "max_deg": max_deg, "max_px": max_px, "geometry_held": bool(ok)}
 
 
+def drift(sa: Path, sb: Path) -> dict:
+    """round4_drift.md: stack b's slice i registered to stack a's slice i, against stack a's sensor time."""
+    pa, _, ma = load_stack(sa)
+    pb, _, mb = load_stack(sb)
+    red = max(1, cv2.imread(str(pa[0]), cv2.IMREAD_GRAYSCALE).shape[1] // 1000)
+    ta = np.array([float(e["t_sensor_ns"]) for e in ma["slices"]]) * 1e-9
+    tb = np.array([float(e["t_sensor_ns"]) for e in mb["slices"]]) * 1e-9
+    rows = [ecc(small(a, red), small(b, red), red) for a, b in zip(pa, pb)]
+    t = ta - ta[0]
+    out = {"t_s": t.tolist(), "lag_s": (tb - ta).tolist(), "tx": [r["tx"] for r in rows],
+           "ty": [r["ty"] for r in rows], "scale": [r["scale"] for r in rows]}
+
+    def rank(x):
+        return np.argsort(np.argsort(x)).astype(float)
+
+    for name, v in (("shift", np.hypot(out["tx"], out["ty"])), ("scale", np.abs(np.array(out["scale"]) - 1))):
+        rho = float(np.corrcoef(rank(v), rank(t))[0, 1])
+        y = np.log(np.maximum(v, 1e-12))
+        k, c = np.polyfit(t, y, 1)
+        res = y - (k * t + c)
+        r2 = float(1 - np.sum(res ** 2) / np.sum((y - y.mean()) ** 2))
+        ac1 = float(np.corrcoef(res[:-1], res[1:])[0, 1])
+        settling = rho <= -0.7 and r2 >= 0.6 and ac1 <= 0.5
+        out[name] = {"spearman_rho": rho, "log_fit_r2": r2, "residual_lag1_ac": ac1,
+                     "tau_s": float(-1 / k) if k < 0 else None, "first": float(v[0]), "last": float(v[-1]),
+                     "verdict": "settling" if settling else "random walk" if abs(rho) < 0.3 else "mixed"}
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -533,7 +562,15 @@ def main() -> int:
     ap.add_argument("--round4-light", action="store_true", help="PLAN4.md pair B contrast prediction")
     ap.add_argument("--geometry", nargs="+", type=Path, metavar="STACK",
                     help="PLAN4.md geometry check over a pair's stacks in capture order (positional arguments ignored)")
+    ap.add_argument("--drift", action="store_true", help="round4_drift.md: settling against random walk")
     a = ap.parse_args()
+    if a.drift:
+        r = drift(a.stack_a, a.stack_b)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "drift.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps({k: r[k] for k in ("shift", "scale")}, indent=1))
+        print("lag s", min(r["lag_s"]), max(r["lag_s"]))
+        return 0
     if a.geometry:
         r = geometry_check(a.geometry)
         a.out.mkdir(parents=True, exist_ok=True)
