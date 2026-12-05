@@ -1,0 +1,37 @@
+--- 2026-12-05T09:47:32 rotation before: accel=1 user=0
+Filesystem      Size Used Avail Use% Mounted on
+/dev/fuse        52G  41G   11G  80% /storage/emulated
+2026-12-05T09:47:33 start battery 25 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 2.8 s
+2026-12-05T09:47:49 before bench battery 25 C
+2026-12-05T09:48:29 before wraw1 battery 25.6 C
+wraw1: ok warnings=[] in 15.1 s
+2026-12-05T09:48:45 before wraw2 battery 26.1 C
+wraw2: ok warnings=[] in 7.1 s
+2026-12-05T09:48:53 before wraw3 battery 26.1 C
+wraw3: ok warnings=[] in 7.2 s
+2026-12-05T09:49:01 before wraw4 battery 26.3 C
+wraw4: ok warnings=[] in 7.2 s
+2026-12-05T09:49:09 before wraw5 battery 26.6 C
+wraw5: ok warnings=[] in 6.0 s
+2026-12-05T09:49:16 before whdr1 battery 26.8 C
+whdr1: ok warnings=[] in 15.4 s
+2026-12-05T09:49:32 before wraw3 battery 27 C
+wraw3: ok warnings=[] in 26.8 s
+grav_end: ok warnings=[] in 1.6 s
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
+2026-12-05T09:50:08 end battery 27.5 C
+--- 2026-12-05T09:50:48 extra timing burst wraw6 (wraw3's 8-frame report was overwritten by the 16-frame G-RAW-3 run of the same id) temperature: 283
+Performing Streamed Install
+Success
+grav_start2: ok warnings=[] in 2.9 s
+wraw6: ok warnings=[] in 7.3 s
+grav_end2: ok warnings=[] in 1.6 s
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
+2026-12-05T09:51:04 end2 temperature: 283

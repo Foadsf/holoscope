@@ -1,0 +1,13 @@
+device: Mali-G71 (integrated, Vulkan 1.0.97), max buffer 268435456 bytes
+  uniform-8 512x384 x8: 1 mismatching samples of 196608, 0 tile offsets differ, global same, stats same (mean weight 0.9686, rejected 0.0294, clipped 2958, tiles off the global offset 44; gpu 350 ms)
+  uniform-no-align 512x384 x4: 1 mismatching samples of 196608, 0 tile offsets differ, global same, stats same (mean weight 0.2633, rejected 0.6858, clipped 2236, tiles off the global offset 0; gpu 10 ms)
+  uniform-iso800-ref2 640x480 x6: 1 mismatching samples of 307200, 0 tile offsets differ, global same, stats same (mean weight 0.9904, rejected 0.0081, clipped 4033, tiles off the global offset 29; gpu 48 ms)
+  bracket-3 512x384 x3: 1 mismatching samples of 196608, 0 tile offsets differ, global same, stats same (mean weight 0.9765, rejected 0.0223, clipped 0, tiles off the global offset 9; gpu 17 ms)
+  bracket-wide-5 512x384 x5: 1 mismatching samples of 196608, 0 tile offsets differ, global same, stats same (mean weight 0.9801, rejected 0.0185, clipped 0, tiles off the global offset 22; gpu 27 ms)
+  bracket-default-noise 384x256 x3: 1 mismatching samples of 98304, 0 tile offsets differ, global same, stats same (mean weight 0.9516, rejected 0.0443, clipped 0, tiles off the global offset 13; gpu 11 ms)
+  odd-geometry-black 334x250 x4: 1 mismatching samples of 83500, 0 tile offsets differ, global same, stats same (mean weight 0.9656, rejected 0.0311, clipped 1258, tiles off the global offset 52; gpu 13 ms)
+  split-raw-3 512x384 x8: 1 mismatching samples of 196608, 0 tile offsets differ, global same, stats same (mean weight 0.9658, rejected 0.0324, clipped 2958, tiles off the global offset 42; gpu 49 ms)
+  frames-16-split-4 256x192 x16: 1 mismatching samples of 49152, 0 tile offsets differ, global same, stats same (mean weight 0.8314, rejected 0.1645, clipped 725, tiles off the global offset 109; gpu 16 ms)
+  outside-envelope: unsupported, CPU fallback (gain outside 1/8 .. 8)
+MERGE-PARITY FAIL: 9 mismatching values of 1530646, 0 failed cases
+exit=1

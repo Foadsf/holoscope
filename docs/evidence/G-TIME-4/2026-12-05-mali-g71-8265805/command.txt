@@ -1,0 +1,16 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id xraw1 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id xraw2 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id xraw3 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id xraw4 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id xraw5 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+# native, NDK arm64-v8a android-24 Release from the same commit (core/vulkan), in /data/local/tmp/hs_merge:
+adb shell 'cd /data/local/tmp/hs_merge && ./test_vk_merge'                  # vk_parity.txt
+adb shell 'cd /data/local/tmp/hs_merge && ./test_vk_merge --inject-error'   # vk_negative.txt (must fail)
+adb shell 'cd /data/local/tmp/hs_merge && ./merge_bench --vulkan --reps 3'  # bench.txt
+# laptop, after the run (frame and merged DNGs pulled, not committed; HOLOSCOPE_LIB = the core's C API, CPU only):
+python check_merge_bits.py <run dir> <run id> [--negative]   # bitcheck_*.json
+python grav_cmp.py <run dir> grav_start grav_end              # gravity at the start and end (captures not committed)
+python -m holoscope.gates.raw --dir <run dir> ...             # result.json (arguments below)
+python -m holoscope.gates.raw --dir . --raw1 xraw1 --raw2 xraw1 --time4 xraw1 xraw2 xraw3 xraw4 xraw5 --out result.json

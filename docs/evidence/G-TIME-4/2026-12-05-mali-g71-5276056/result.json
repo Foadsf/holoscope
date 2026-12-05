@@ -1,0 +1,1494 @@
+{
+ "G-RAW-1": {
+  "frames": 16,
+  "size": [
+   4032,
+   3024
+  ],
+  "min_frame_duration_ns": 33331760,
+  "step_limit_ns": 39998112.0,
+  "max_step_ns": 33320462,
+  "steps_ns": [
+   33310923,
+   33320462,
+   33295808,
+   33305653,
+   33302577,
+   33308693,
+   33309730,
+   33301193,
+   33318692,
+   33296231,
+   33302230,
+   33315539,
+   33301308,
+   33311846,
+   33299077
+  ],
+  "exposure_matches": 16,
+  "iso_matches": 16,
+  "pass": true
+ },
+ "G-RAW-2": {
+  "wraw1": {
+   "files": [
+    {
+     "index": 0,
+     "dng": "raw_wraw1_00.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 1,
+     "dng": "raw_wraw1_01.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 2,
+     "dng": "raw_wraw1_02.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 3,
+     "dng": "raw_wraw1_03.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 4,
+     "dng": "raw_wraw1_04.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 5,
+     "dng": "raw_wraw1_05.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 6,
+     "dng": "raw_wraw1_06.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 7,
+     "dng": "raw_wraw1_07.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.656957983970642
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    }
+   ],
+   "want": {
+    "cfa": "GRBG",
+    "white": 1023,
+    "flip": 6
+   },
+   "pass": true
+  },
+  "whdr1": {
+   "files": [
+    {
+     "index": 0,
+     "dng": "raw_whdr1_00.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.7355931997299194
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 1,
+     "dng": "raw_whdr1_01.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.7355931997299194
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 2,
+     "dng": "raw_whdr1_02.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.7355931997299194
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 3,
+     "dng": "raw_whdr1_03.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.7297297716140747
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 4,
+     "dng": "raw_whdr1_04.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.7239056825637817
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 5,
+     "dng": "raw_whdr1_05.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7870855331420898,
+      1.0,
+      1.718120813369751
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    }
+   ],
+   "want": {
+    "cfa": "GRBG",
+    "white": 1023,
+    "flip": 6
+   },
+   "pass": true
+  },
+  "wraw3": {
+   "files": [
+    {
+     "index": 0,
+     "dng": "raw_wraw3_00.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 1,
+     "dng": "raw_wraw3_01.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 2,
+     "dng": "raw_wraw3_02.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 3,
+     "dng": "raw_wraw3_03.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 4,
+     "dng": "raw_wraw3_04.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 5,
+     "dng": "raw_wraw3_05.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 6,
+     "dng": "raw_wraw3_06.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 7,
+     "dng": "raw_wraw3_07.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 8,
+     "dng": "raw_wraw3_08.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 9,
+     "dng": "raw_wraw3_09.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 10,
+     "dng": "raw_wraw3_10.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 11,
+     "dng": "raw_wraw3_11.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 12,
+     "dng": "raw_wraw3_12.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 13,
+     "dng": "raw_wraw3_13.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 14,
+     "dng": "raw_wraw3_14.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    },
+    {
+     "index": 15,
+     "dng": "raw_wraw3_15.dng",
+     "cfa": "GRBG",
+     "black_libraw": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "white_libraw": 1023,
+     "flip_libraw": 6,
+     "wb_libraw": [
+      1.7594501972198486,
+      1.0,
+      1.6436597108840942
+     ],
+     "colour_matrix_libraw": [
+      [
+       1.8014999628067017,
+       -0.8500999808311462,
+       0.048700001090765
+      ],
+      [
+       -0.20489999651908875,
+       1.3812999725341797,
+       -0.17640000581741333
+      ],
+      [
+       0.05490000173449516,
+       -0.965499997138977,
+       1.910599946975708
+      ]
+     ],
+     "colour_matrix_tag": 50721,
+     "checks": {
+      "cfa": true,
+      "black": true,
+      "white": true,
+      "as_shot_neutral": true,
+      "colour_matrix": true,
+      "orientation": true
+     },
+     "pass": true
+    }
+   ],
+   "want": {
+    "cfa": "GRBG",
+    "white": 1023,
+    "flip": 6
+   },
+   "pass": true
+  },
+  "pass": true
+ },
+ "G-RAW-3": {
+  "n": 8,
+  "signal_dn": 426.62116827418987,
+  "white_fraction": 0.41702949000409567,
+  "single_temporal_rms_dn": 17.604717330713203,
+  "merged_temporal_rms_dn": 6.226257586265085,
+  "snr_gain": 2.827495825027962,
+  "required": 2.4041630560342617,
+  "spatial_std_single_dn": 234.4992654742286,
+  "spatial_std_merged_dn": 233.9857813873389,
+  "spatial_gain_not_gated": 1.0021945097853604,
+  "pixels": 3041221,
+  "focus_d": 0,
+  "pass": true
+ },
+ "G-HDR-1": {
+  "exposures_ns": [
+   1250000,
+   5000000,
+   20000000
+  ],
+  "spread_stops": 4.0,
+  "clip_middle_dn": 1023,
+  "clip_merged_dn": 4092.0,
+  "noise_floor_middle_dn": 4.428629336748407,
+  "noise_floor_merged_dn": 1.8184747601480198,
+  "dr_middle_stops": 7.851730176801386,
+  "dr_merged_stops": 11.135861527961689,
+  "dr_gain_stops": 3.284131351160303,
+  "required_stops": 3.0,
+  "middle_clipped_fraction": 0.051106278738347194,
+  "clipped_where_an_input_was_not": 0,
+  "pass": true
+ },
+ "G-TIME-4": {
+  "runs": [
+   {
+    "run": "wraw1",
+    "capture_ms": 458,
+    "result_ms": 4583.9,
+    "configure_ms": 913.6,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "wraw2",
+    "capture_ms": 460.4,
+    "result_ms": 5000.4,
+    "configure_ms": 881.4,
+    "eight_full_dng": true,
+    "pass": false
+   },
+   {
+    "run": "wraw4",
+    "capture_ms": 488.1,
+    "result_ms": 4702.2,
+    "configure_ms": 813.6,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "wraw5",
+    "capture_ms": 471.8,
+    "result_ms": 4452,
+    "configure_ms": 794.5,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "wraw6",
+    "capture_ms": 521.5,
+    "result_ms": 4762.6,
+    "configure_ms": 812.8,
+    "eight_full_dng": true,
+    "pass": false
+   }
+  ],
+  "pass": false
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "run": "xraw1",
+ "merges": [
+  {
+   "group": 0,
+   "backend_phone": "vulkan",
+   "samples": 12192768,
+   "mismatching_samples": 0,
+   "scale": 16,
+   "offset": 256,
+   "offsets_phone": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "offsets_laptop_cpu": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "rejected_phone": 5.347432182749643e-05,
+   "rejected_laptop_cpu": 5.347432182749643e-05,
+   "mean_weight_phone": 0.9986560214057687,
+   "mean_weight_laptop_cpu": 0.9986560214057687
+  }
+ ]
+}
