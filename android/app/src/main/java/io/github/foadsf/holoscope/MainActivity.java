@@ -1100,6 +1100,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 applyIntentControls(it);
                 double want = num(it, "focus_d", -1);
                 awaitLiveFocus(want, SystemClock.elapsedRealtime() + 5000, () -> {
+                    if (!isRunning(runId)) return;  // this run already ended (failed on a camera error meanwhile)
                     try {
                         String[] parts = segs.split(";");
                         float[][] s = new float[parts.length][];
