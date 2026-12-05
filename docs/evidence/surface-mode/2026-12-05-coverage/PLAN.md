@@ -25,6 +25,13 @@ Measured coverage (`surface.valid_fraction` in the report) of at least **15 %** 
 - **P4:** capture (search excluded) takes at most 90 s (before: 39 s for 25 slices).
 - **P5 (look):** the map reads as patches rather than scattered points. Measured as the share of measured cells with at least 4 measured cells among their 8 neighbours, from the saved `.bin`; predicted higher than in the before runs.
 
+## Addendum: the coverage line (committed before its phone run)
+
+The result screen's sparse line now gives the measured and filled shares apart, as "Sparse: X % measured, Y % filled (...)". Predictions for one run on the same scene:
+
+- **P6:** X equals the report's `valid_fraction` × 100 and Y its `filled_cells` / cells × 100, both to one decimal.
+- **P7:** X ≥ 15 (the target above) and Y ≥ 2.
+
 ## Run
 
 Two after runs back to back in one phone hold, nothing touched between them, with the same screenshots as before (mode, running, result, region, gallery, gallery open). Both runs are judged against the target. The before and after maps and numbers go side by side in `README.md`.
