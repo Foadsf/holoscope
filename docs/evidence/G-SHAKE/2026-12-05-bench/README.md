@@ -46,6 +46,8 @@ Phone runs on the SM-N950F (rear camera 0) on its stand, app built from `capture
   - At the phone's 500 Hz gyro rate (about 3 samples per cycle), the trapezoid path loses part of the extent: 0.51 against 0.84 px in the test window. That is a real limit of the model at this rate, by a factor of about 1.7, not 50.
 - G-SHAKE-4's result therefore stands as computed. The excitation moves the image by under 1 px, against static edge widths of 3.75–5 grid px, so the fit cannot find the kernel's scale. The FAIL is on record as judged.
 
+**Scope.** The bench excitation is the vibrator's buzz at about 157 Hz, which reverses within one exposure. Hand tremor (about 4–12 Hz) is close to a steady turn within one exposure, where blur follows ω·t·f. Handheld use is UNMEASURED on the phone, because nobody is asked to hold it, so these results do not cover the low-frequency regime.
+
 **Exposure.** Auto exposure chose 19.99 ms, but every judged burst ran at 10 ms. `CameraController.antiFlicker` on main rounds a manual exposure down to whole 10 ms periods (documented as intended), so 19.99 ms becomes 10 ms. The runs used the app's applied exposure, which is what G-SHAKE-2 asks for ("the app's default exposure").
 
 **Geometry stability** (`geom_check.py`; the phone was moved at about 01:28, before every run here, which ran from 01:45 to 02:09)
