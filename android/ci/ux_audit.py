@@ -447,19 +447,79 @@ def g13_run(adb: Adb, out: Path) -> None:
         time.sleep(1)
     adb.sh("input keyevent 4")
     time.sleep(1)
-def g14_run(adb: Adb, out: Path, light: bool = False) -> None:
-    """G-UX-14: focus search, Measure, then a zoom change by the sheet's slider; no measure handle is touched."""
+_FOCUS_D = re.compile(r"(\d+\.\d\d) D")
+
+
+def focus_readout_d(xml: str) -> float | None:
+    """The reported focus in diopters from the screen's focus readout ("118 mm · 8.50 D")."""
+    if not xml.startswith("<?xml"):
+        return None
+    for n in parse_dump(xml)[0]:
+        m = _FOCUS_D.search(n.text)
+        if m and "/px" not in n.text:
+            return float(m.group(1))
+    return None
+
+
+def set_focus_d(adb: Adb, out: Path, target: float, tol: float = 0.02, steps: int = 8) -> dict[str, object]:
+    """G-UX-14 (amended before run 4): manual focus at 	arget diopters with the sheet's Focus slider (which turns
+    AF off), read back from the focus readout until within 	ol. The sheet is left closed."""
+    log: list[list[float]] = []
+    xml = dump(adb, out, "focus-set", tries=10)
+    if not tap_desc(adb, xml, SHEET_HANDLE_DESC):
+        return {"ok": False, "error": "no sheet", "steps": log}
+    xml = dump(adb, out, "focus-set", tries=10)
+    bar = [n for n in parse_dump(xml)[0] if n.cls == "android.widget.SeekBar" and n.desc.startswith("Focus")] \
+        if xml.startswith("<?xml") else []
+    if not bar:
+        return {"ok": False, "error": "no Focus slider", "steps": log}
+    b = bar[0].bounds
+    y = (b[1] + b[3]) // 2
+    x = (b[0] + b[2]) // 2
+    ok = False
+    for _ in range(steps):
+        adb.sh(f"input tap {x} {y}")
+        time.sleep(1.5)
+        xml = dump(adb, out, "focus-set", tries=10)
+        d = focus_readout_d(xml)
+        log.append([x, d if d is not None else float("nan")])
+        if d is None:
+            break
+        if abs(d - target) <= tol:
+            ok = True
+            break
+        pts = [p for p in log if p[1] == p[1]]
+        if len(pts) >= 2 and pts[-1][1] != pts[-2][1]:
+            (x0, d0), (x1, d1) = pts[-2], pts[-1]
+            x = round(x1 + (target - d1) * (x1 - x0) / (d1 - d0))
+        else:  # one point: focus is roughly proportional to the slider position from its left end
+            x = round(b[0] + (x - b[0]) * target / d) if d > 0 else x
+        x = max(b[0] + 1, min(b[2] - 1, x))
+    tap_desc(adb, xml, "Hide camera settings")
+    return {"ok": ok, "target_d": target, "tol_d": tol, "steps": log}
+
+
+def g14_run(adb: Adb, out: Path, light: bool = False, focus_d: float | None = None) -> None:
+    """G-UX-14: focus search (or, from run 4, the calibrated focus set by hand), Measure, then a zoom change by the
+    sheet's slider; no measure handle is touched."""
     adb.sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(6)
     if light:
         light_on(adb, out)
-    xml = dump(adb, out, "focus-sheet", tries=10)
-    if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+    if focus_d is not None:
+        res = set_focus_d(adb, out, focus_d)
+        (out / "focus_set.json").write_text(json.dumps(res, indent=1) + "\n")
+        if not res["ok"]:
+            print(f"  focus not set: {res}")
+            return
+    else:
         xml = dump(adb, out, "focus-sheet", tries=10)
-        tap_any(adb, xml, "Find focus")
-        time.sleep(20)  # a focus search takes up to about 15 s
-        xml = dump(adb, out, "focus-sheet", tries=10)
-        tap_desc(adb, xml, "Hide camera settings")
+        if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+            xml = dump(adb, out, "focus-sheet", tries=10)
+            tap_any(adb, xml, "Find focus")
+            time.sleep(20)  # a focus search takes up to about 15 s
+            xml = dump(adb, out, "focus-sheet", tries=10)
+            tap_desc(adb, xml, "Hide camera settings")
     xml = dump(adb, out, "live", tries=10)
     if not tap_desc(adb, xml, "Measure"):
         return
@@ -560,6 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--light", action="store_true", help="G-UX-12/14: light the bench with the app's torch")
     ap.add_argument("--g13", action="store_true", help="G-UX-13: gallery cells in the accessibility tree")
     ap.add_argument("--g14", action="store_true", help="G-UX-14: Measure readout follows the engine untouched")
+    ap.add_argument("--focus-d", type=float, help="G-UX-14 from run 4: set this focus (diopters) by hand")
     ap.add_argument("--g15", action="store_true", help="G-UX-15: sheet, scale bar and level turn with the labels")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -582,7 +643,7 @@ def main(argv: list[str] | None = None) -> int:
         g13_run(adb, a.out)
         return 0
     if a.g14:
-        g14_run(adb, a.out, a.light)
+        g14_run(adb, a.out, a.light, a.focus_d)
         return 0
     if a.g15:
         g15_run(adb, a.out)
