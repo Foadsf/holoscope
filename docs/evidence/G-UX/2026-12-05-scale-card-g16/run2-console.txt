@@ -1,0 +1,38 @@
+acquired
+battery: 31.6 C, 100 %
+before: accel=1 user_rotation=0
+== g16-fix2 (g16-fix-9fc82ac.apk)
+Performing Streamed Install
+Success
+installed sha256: ce5e25877f64fba416898792666d265d7ba1d8701b05f7a6313a7331bd674e70
+  first: 16323 B xml
+  dismissed: 13964 B xml
+  restarted: 13964 B xml
+  focus-set: 13964 B xml
+  focus-set: 27271 B xml
+  focus-set: 27260 B xml
+  pre-inf: 13958 B xml
+  card-inf: 16325 B xml
+  focus-set: 13958 B xml
+  focus-set: 27260 B xml
+  focus-set: 27271 B xml
+  focus-set: 27271 B xml
+  focus-set: 27303 B xml
+  pre-approx: 13996 B xml
+  card-approx: 16403 B xml
+  focus-set: 13996 B xml
+  focus-set: 27303 B xml
+  focus-set: 27271 B xml
+  focus-set: 27303 B xml
+  focus-set: 27297 B xml
+  pre-cal: 13990 B xml
+  card-cal: 16347 B xml
+  restore-af: 13990 B xml
+  restore-af: 27297 B xml
+  restore-af: 27270 B xml
+battery after: 32.5 C
+Performing Streamed Install
+Success
+display sha256: 9472c049297966665e175debd24371ba91af07b6ae6928fbb807c007c519aec2
+after: accel=1 user_rotation=0 (display APK main-55ae10c reinstalled)
+released

@@ -605,6 +605,79 @@ def g15_run(adb: Adb, out: Path) -> None:
         tap_desc(adb, xml, "Hide camera settings")
 
 
+def set_focus_inf(adb: Adb, out: Path) -> dict[str, object]:
+    """G-UX-16: manual focus at infinity (the Focus slider's left end), read back as "Focus ∞" on the readout."""
+    xml = dump(adb, out, "focus-set", tries=10)
+    if not tap_desc(adb, xml, SHEET_HANDLE_DESC):
+        return {"ok": False, "error": "no sheet"}
+    xml = dump(adb, out, "focus-set", tries=10)
+    bar = [n for n in parse_dump(xml)[0] if n.cls == "android.widget.SeekBar" and n.desc.startswith("Focus")] \
+        if xml.startswith("<?xml") else []
+    if not bar:
+        return {"ok": False, "error": "no Focus slider"}
+    b = bar[0].bounds
+    y = (b[1] + b[3]) // 2
+    adb.sh(f"input swipe {(b[0] + b[2]) // 2} {y} {b[0] + 1} {y} 600")
+    time.sleep(1.5)
+    xml = dump(adb, out, "focus-set", tries=10)
+    texts = [n.text for n in parse_dump(xml)[0]] if xml.startswith("<?xml") else []
+    ok = any(t.startswith("Focus ∞") for t in texts)
+    tap_desc(adb, xml, "Hide camera settings")
+    return {"ok": ok, "target": "infinity", "readouts": [t for t in texts if "Focus" in t][:3]}
+
+
+G16_HINT = "Tap for what the scale means"
+
+
+def g16_run(adb: Adb, out: Path) -> None:
+    """G-UX-16: first-run card, its dismissal and a restart; then the card from the readout at infinity, 9.0 D and the
+    calibrated 8.5 D. Only the app's own onboarding preference is removed; the calibration is never touched."""
+    adb.sh(f"am force-stop {PKG}")
+    adb.sh(f"run-as {PKG} rm -f shared_prefs/onboarding.xml", check=False)
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(5)
+    xml = dump(adb, out, "first", tries=10)
+    if tap_any(adb, xml, "Got it"):
+        dump(adb, out, "dismissed", tries=10)
+    adb.sh(f"am force-stop {PKG}")
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(6)
+    dump(adb, out, "restarted", tries=10)
+    try:
+        for key, setter in (("inf", lambda: set_focus_inf(adb, out)),
+                            ("approx", lambda: set_focus_d(adb, out, 9.0, 0.1)),
+                            ("cal", lambda: set_focus_d(adb, out, 8.5))):
+            res = setter()
+            (out / f"focus_{key}.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n",
+                                                   encoding="utf-8")
+            time.sleep(2)
+            xml = dump(adb, out, f"pre-{key}", tries=10)
+            if tap_hint(adb, xml):
+                xml = dump(adb, out, f"card-{key}", tries=10)
+                tap_hint(adb, xml)  # close it again
+    finally:
+        # the manual focus turned autofocus off: switch it back on
+        xml = dump(adb, out, "restore-af", tries=10)
+        if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+            xml = dump(adb, out, "restore-af", tries=10)
+            tap_desc(adb, xml, "Focus mode: manual")
+            xml = dump(adb, out, "restore-af", tries=10)
+            tap_desc(adb, xml, "Hide camera settings")
+
+
+def tap_hint(adb: Adb, xml: str) -> bool:
+    """Taps the scale readout, found by the end of its content description."""
+    if not xml.startswith("<?xml"):
+        return False
+    hit = [n for n in parse_dump(xml)[0] if n.desc.endswith(G16_HINT)]
+    if not hit:
+        return False
+    b = hit[0].bounds
+    adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+    time.sleep(1.5)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -622,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g14", action="store_true", help="G-UX-14: Measure readout follows the engine untouched")
     ap.add_argument("--focus-d", type=float, help="G-UX-14 from run 4: set this focus (diopters) by hand")
     ap.add_argument("--g15", action="store_true", help="G-UX-15: sheet, scale bar and level turn with the labels")
+    ap.add_argument("--g16", action="store_true", help="G-UX-16: first-run scale card and the card at each tier")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -656,6 +730,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.g15:
         g15_run(adb, a.out)
+        return 0
+    if a.g16:
+        g16_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

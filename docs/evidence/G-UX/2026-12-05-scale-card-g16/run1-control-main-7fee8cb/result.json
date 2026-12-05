@@ -1,0 +1,44 @@
+{
+ "verdicts": {
+  "G-UX-16-first-run": "FAIL",
+  "G-UX-16-each-tier": "FAIL",
+  "G-UX-16-labels": "FAIL"
+ },
+ "first_run": {
+  "first": {
+   "readout": null,
+   "readout_h_dp": null,
+   "card_line": null,
+   "card": false,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": []
+  },
+  "dismissed": null,
+  "restarted": {
+   "readout": null,
+   "readout_h_dp": null,
+   "card_line": null,
+   "card": false,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": []
+  },
+  "status": "FAIL",
+  "error": "a first-run dump was not captured"
+ },
+ "tiers": {
+  "inf": {
+   "status": "FAIL",
+   "error": "not captured"
+  },
+  "approx": {
+   "status": "FAIL",
+   "error": "not captured"
+  },
+  "cal": {
+   "status": "FAIL",
+   "error": "not captured"
+  }
+ }
+}

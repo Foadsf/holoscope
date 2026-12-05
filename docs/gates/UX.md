@@ -176,6 +176,35 @@ Negative controls, each of which must fail:
 - the sheet's SeekBar check, on main 33f55c5's build at pin 90;
 - every position and upright check, judged with the turn taken 90° further than the logged one.
 
+**G-UX-16, a new user is told what the scale means and how to calibrate.**
+
+Background: G-SCALE-0 gives every live frame a tier. CALIBRATED means lengths are measurements. APPROX means a "≈" guide from the lens. UNKNOWN means no scale at all, and it comes with a reason. On its own, the readout shows only "Scale unknown", "≈ … µm/px" or a plain value.
+
+Setup:
+- The capture never resets the phone's calibration.
+- It reaches the three tiers with the sheet's Focus slider, set and read back as in G-UX-14 (amended before run 4): 8.5 D (calibrated: CALIBRATED), 9.0 D (APPROX) and 0 D (∞: UNKNOWN). If a tier is not reached, that part is reported as not measured.
+- "First run" means that the app's onboarding preference has been removed with `run-as`, the app's own data, before the app starts.
+- Judged by `python -m holoscope.gates.ux <run> --g16`.
+
+Parts:
+
+- **First run.** The app starts on a first run with autofocus, as every start does. Until autofocus locks, and wherever it locks outside a calibrated focus, the tier is not CALIBRATED. The dump 5 s after Live shows a card. If the readout in that dump shows a calibrated scale, this part is reported as not measured.
+  - The card has a line for the current tier, in the words of the table below and matching the readout in the same dump, followed by the tier's reason.
+  - It has a "How to calibrate" text, and a "Got it" control.
+  - Tapping "Got it" removes the card. After the app is stopped and started again, the card does not show by itself.
+- **Each tier.** At each of the three focus settings, tapping the scale readout shows the card. Its tier line must match what the readout shows in the same dump:
+
+  | Readout | Card line starts with |
+  |---|---|
+  | "Scale unknown" | "No scale" |
+  | starts with "≈" | "Approximate scale" |
+  | anything else | "Calibrated scale" |
+
+  - At ∞, the line also carries the reason "focus at infinity".
+- **Labels and reach.** In every dump with the card, G-UX-1, G-UX-3 and G-UX-7 pass, and the scale readout's node is at least 48 dp high.
+
+Negative control, which must fail: the each-tier part on main 7fee8cb's build, where tapping the readout shows no card.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
