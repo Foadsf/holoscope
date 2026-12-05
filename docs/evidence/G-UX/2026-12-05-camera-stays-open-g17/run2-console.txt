@@ -1,0 +1,14 @@
+acquired
+battery: 27.6 C, 100 %
+before: accel=1 user_rotation=0
+== g17-fix2 (g17-fix-1d05d65.apk)
+Performing Streamed Install
+Success
+installed sha256: d19b66ebb0325aa756bbee065c672ea6add9e1d7ec8265300e99f98b0fc413d8
+  live: 13964 B xml
+battery after: 28 C
+Performing Streamed Install
+Success
+display sha256: 9472c049297966665e175debd24371ba91af07b6ae6928fbb807c007c519aec2
+after: accel=1 user_rotation=0 (display APK main-55ae10c reinstalled)
+released

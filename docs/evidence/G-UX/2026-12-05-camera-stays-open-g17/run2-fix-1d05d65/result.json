@@ -1,0 +1,76 @@
+{
+ "verdicts": {
+  "G-UX-17-intents": "PASS",
+  "G-UX-17-background": "PASS",
+  "G-UX-17-screen_off": "PASS",
+  "G-UX-17-labels": "PASS",
+  "G-UX-17-taken_while_paused": "PASS"
+ },
+ "intents": {
+  "first_open": [
+   "12-05 02:53:19.725  5612  5612 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2: stream set 0 refused, camera 2: stream set 1 refused, camera 2: stream set 2 refused, camera 2: no stream configuration accepted]"
+  ],
+  "new_intents": [
+   "12-05 02:53:24.298  4703 23172 I wm_new_intent: [0,150535557,268,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:53:28.785  4703  5158 I wm_new_intent: [0,150535557,268,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:53:33.255  4703 23349 I wm_new_intent: [0,150535557,268,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:53:37.749  4703 23172 I wm_new_intent: [0,150535557,268,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:53:42.222  4703 13327 I wm_new_intent: [0,150535557,268,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]"
+  ],
+  "creates": [],
+  "reopens": [],
+  "reports_written": {
+   "g17-20261205-025319-0": true,
+   "g17-20261205-025323-1": true,
+   "g17-20261205-025328-2": true,
+   "g17-20261205-025332-3": true,
+   "g17-20261205-025337-4": true
+  },
+  "report_status": {
+   "g17-20261205-025319-0": "ok",
+   "g17-20261205-025323-1": "ok",
+   "g17-20261205-025328-2": "ok",
+   "g17-20261205-025332-3": "ok",
+   "g17-20261205-025337-4": "ok"
+  },
+  "status": "PASS"
+ },
+ "taken_while_paused": {
+  "camera_activity": "org.lineageos.aperture/.CameraActivity",
+  "evict": [
+   "12-05 02:54:04 : EVICT device 0 client held by package io.github.foadsf.holoscope (PID 5612, score 200, state 2)"
+  ],
+  "camera_events": [
+   "12-05 02:54:05 : CONNECT device 0 client for package org.lineageos.aperture (PID 5986)",
+   "12-05 02:54:05 : DISCONNECT device 0 client for package io.github.foadsf.holoscope (PID 5612)",
+   "12-05 02:54:04 : EVICT device 0 client held by package io.github.foadsf.holoscope (PID 5612, score 200, state 2)"
+  ],
+  "crashes": [],
+  "opened_after_return": [
+   "12-05 02:54:15.199  5612  5612 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "bench_status": "ok",
+  "bench_frames": 85,
+  "status": "PASS"
+ },
+ "background": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 02:54:33.501  5612  5612 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "screen_off": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 02:54:43.892  5612  5612 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "labels": {
+  "small": [],
+  "unlabeled": [],
+  "low_contrast": [],
+  "status": "PASS"
+ }
+}
