@@ -26,3 +26,13 @@ One run of the debug build of this branch's head (473b263) on the test phone, ca
 - **What this run demonstrates:** the mode works end to end from the shutter, it is honest about its gates, and its results reach the gallery.
 - **What it does not demonstrate:** height accuracy. G-TOPO-DFF-1 and G-TOPO-DFF-1b still FAIL, as the app states on screen and in every saved map.
 - **Bench state:** the lock was held 12:29:39–12:31:59, and the battery was at 34.2 °C. Settings were the same before and after: user rotation 0, accelerometer rotation 1. The display APK was reinstalled afterwards, and its sha256 was checked against the file.
+
+## Label check on bdbaa24 (12:49–12:52)
+
+The orchestrator asked for heights to read as approximate, because the CALIBRATED flag is the camera's own claim. The same run through the UI on bdbaa24 is in `label-check-bdbaa24/` (`legend.png` is the bottom of the result screen).
+
+- **Scale bar:** reads "≈ −145.52 mm … ≈ 95.92 mm, height above the fitted plane, ≈ µm (from the lens's reported focus, not verified)".
+- **Ra/Rq:** carry "≈".
+- **Sparse line:** "Sparse: only 9.7 % of cells have a depth. Read this map as scattered points, not a surface." This is the whole map's coverage, `valid_fraction` 0.0966 in the report; it is shown below 20 %.
+- **FAIL note:** stays.
+- **Bench state:** lock held 12:49:25–12:51:45, battery 35.9 °C, settings 0/1 before and after. The display APK (86b817…) was reinstalled after the run.
