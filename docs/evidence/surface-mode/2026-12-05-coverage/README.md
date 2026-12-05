@@ -32,6 +32,10 @@ The after reports count cells per flag. In run 1, of 762,048 cells, 529,219 (69 
 
 The remaining gap is the scene's texture: white paper and plain desk give no focus peak. The range and fit, which these changes addressed, are no longer the main loss.
 
+## The coverage line (run 20261205-212609)
+
+The map's coverage line now gives the measured and filled shares apart. One run at 21:26 (`line-run/`) shows "Coverage: 63.8 % measured, 6.5 % filled", which matches the report's 486,557 valid cells and 49,156 filled cells out of 762,048 (P6 PASS, P7 PASS). Coverage is far higher than at 13:14 because LOW_CONTRAST fell from 529,219 cells to 61,671. The room's light at 21:26 was not recorded, so the cause of the rise is not measured. It is not counted toward the coverage result above.
+
 ## Not verified, and not claimed
 
 - **The heights are not validated.** The repeatability gates still FAIL, and the app still says so on every map. The colour limits widened to about ±250–300 mm because the wider stack reaches the scene's far background (tile peaks down to 1.8 D, about 0.55 m). Those far cells and some isolated points at the top of the map set the 2–98 % limits.
