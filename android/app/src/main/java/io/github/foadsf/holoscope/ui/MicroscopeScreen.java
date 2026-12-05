@@ -754,6 +754,11 @@ public final class MicroscopeScreen extends FrameLayout {
         setModeAvailable(Mode.MEASURE, e != null);
     }
 
+    /** The in-app calibration behind Measure mode's "Calibrate scale" panel (G-UX-18); null hides the control. */
+    public void setCalibrationHost(CalibrationHost h) {
+        measure.setCalibrationHost(h);
+    }
+
     /** Focus search running (white box) or focus locked (amber box, haptic). */
     public void focusSearching() {
         gestures.showReticle(false, 6000);

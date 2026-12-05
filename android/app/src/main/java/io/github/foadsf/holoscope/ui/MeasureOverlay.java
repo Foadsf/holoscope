@@ -4,10 +4,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -51,6 +53,170 @@ final class MeasureOverlay extends FrameLayout {
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = Style.dp(c, 64);
         addView(readout, lp);
+
+        // G-UX-18: the calibration panel, opened from a chip; every decision is the host's (G-SCALE-4)
+        openCal = new Chip(c, c.getString(R.string.cal_open), false);
+        openCal.setOnClickListener(v -> showPanel(true));
+        openCal.setVisibility(GONE);
+        LayoutParams olp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        olp.bottomMargin = Style.dp(c, 16);
+        addView(openCal, olp);
+        panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(Style.rounded(c, Style.SURFACE_HI, 20));
+        int pp = Style.dp(c, 12);
+        panel.setPadding(pp, pp, pp, pp);
+        panel.setOnTouchListener((v, e) -> {  // taps on the panel do not reach the preview
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) v.performClick();
+            return true;
+        });
+        TextView title = new TextView(c);
+        Style.text(title, Style.TEXT_TITLE_SP, Style.ACCENT);
+        title.setText(R.string.cal_title);
+        panel.addView(title, wrap());
+        help = new TextView(c);
+        Style.text(help, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        help.setText(R.string.cal_help);
+        panel.addView(help, wrap());
+        LinearLayout lengthRow = new LinearLayout(c);
+        lengthRow.setOrientation(LinearLayout.HORIZONTAL);
+        lengthRow.setGravity(Gravity.CENTER_VERTICAL);
+        lengthRow.addView(stepper(c, R.string.cal_down5, R.string.cal_down5_desc, -5));
+        lengthRow.addView(stepper(c, R.string.cal_down1, R.string.cal_down1_desc, -1));
+        lengthText = new TextView(c);
+        Style.text(lengthText, Style.TEXT_TITLE_SP, Style.TEXT);
+        int lp2 = Style.dp(c, 8);
+        lengthText.setPadding(lp2, 0, lp2, 0);
+        lengthRow.addView(lengthText, wrap());
+        lengthRow.addView(stepper(c, R.string.cal_up1, R.string.cal_up1_desc, 1));
+        lengthRow.addView(stepper(c, R.string.cal_up5, R.string.cal_up5_desc, 5));
+        panel.addView(lengthRow, wrap());
+        status = new TextView(c);
+        Style.text(status, Style.TEXT_LABEL_SP, Style.TEXT);
+        panel.addView(status, wrap());
+        WrapLayout actions = new WrapLayout(c, Style.dp(c, 8));
+        add = new Chip(c, c.getString(R.string.cal_add), false);
+        add.setOnClickListener(v -> editDrags(true));
+        Chip undo = new Chip(c, c.getString(R.string.cal_undo), false);
+        undo.setOnClickListener(v -> editDrags(false));
+        Chip check = new Chip(c, c.getString(R.string.cal_check), false);
+        check.setOnClickListener(v -> runCalibration(false));
+        Chip save = new Chip(c, c.getString(R.string.cal_save), false);
+        save.setOnClickListener(v -> runCalibration(true));
+        Chip cancel = new Chip(c, c.getString(R.string.cal_cancel), false);
+        cancel.setOnClickListener(v -> showPanel(false));
+        for (Chip ch : new Chip[]{add, undo, check, save, cancel}) actions.addView(ch);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT);
+        alp.topMargin = Style.dp(c, 4);
+        panel.addView(actions, alp);
+        outcomeText = new TextView(c);
+        Style.text(outcomeText, Style.TEXT_LABEL_SP, Style.TEXT);
+        panel.addView(outcomeText, wrap());
+        panel.setVisibility(GONE);
+        int m = Style.dp(c, 8);
+        LayoutParams plp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        plp.setMargins(m, m, m, m);
+        addView(panel, plp);
+    }
+
+    // ---------------------------------------------------------------- calibration panel (G-UX-18)
+
+    private final Chip openCal, add;
+    private final LinearLayout panel;
+    private final TextView help, lengthText, status, outcomeText;
+    private final CalDrags drags = new CalDrags();
+    private CalibrationHost host;
+    private double livePx = Double.NaN;
+
+    /** Text boxes as wide as their text, so the G-UX-7 contrast measure sees the glyphs, not the panel. */
+    private static LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+    }
+
+    private Chip stepper(Context c, int label, int desc, int deltaMm) {
+        Chip s = new Chip(c, c.getString(label), false);
+        s.setDescName(c.getString(desc));
+        s.setOnClickListener(v -> {
+            drags.step(deltaMm);
+            refreshPanel();
+        });
+        return s;
+    }
+
+    void setCalibrationHost(CalibrationHost h) {
+        host = h;
+        if (h == null) showPanel(false);
+        openCal.setVisibility(h != null && panel.getVisibility() != VISIBLE ? VISIBLE : GONE);
+    }
+
+    private void showPanel(boolean on) {
+        if (on && host == null) return;
+        if (!on) {
+            drags.clear();
+            outcomeText.setText("");
+        }
+        panel.setVisibility(on ? VISIBLE : GONE);
+        openCal.setVisibility(!on && host != null ? VISIBLE : GONE);
+        refreshPanel();
+        place();
+    }
+
+    /** Adds the current segment with the length set, or drops the last drag; an earlier outcome no longer applies. */
+    private void editDrags(boolean addOne) {
+        if (addOne) drags.add(pa, pb, livePx);
+        else drags.undo();
+        outcomeText.setText("");
+        refreshPanel();
+    }
+
+    private void runCalibration(boolean save) {
+        if (host == null) return;
+        CalibrationHost.Outcome o = host.calibrate(drags.segments(), drags.lengthsMm(), save);
+        outcomeText.setText(o.text);
+        outcomeText.announceForAccessibility(o.text);
+    }
+
+    /** The drag's live px, the length being set and the drags so far; "Add drag" is greyed under the size rule. */
+    private void refreshPanel() {
+        if (panel.getVisibility() != VISIBLE) return;
+        Context c = getContext();
+        livePx = host == null ? Double.NaN : host.segmentPx(pa[0], pa[1], pb[0], pb[1]);
+        String len = c.getString(R.string.cal_length, drags.lengthMm);
+        if (!len.contentEquals(lengthText.getText())) {
+            lengthText.setText(len);
+            lengthText.setContentDescription(c.getString(R.string.cal_length_desc, drags.lengthMm));
+        }
+        StringBuilder s = new StringBuilder(Double.isNaN(livePx) ? c.getString(R.string.cal_px_none)
+                : c.getString(R.string.cal_px, Math.round(livePx)));
+        if (drags.count() == 0) {
+            s.append('\n').append(c.getString(R.string.cal_none));
+        } else {
+            for (int i = 0; i < drags.count(); i++)
+                s.append('\n').append(c.getString(R.string.cal_drag_line, i + 1, drags.lengthAt(i),
+                        Math.round(drags.pxAt(i))));
+        }
+        if (!s.toString().contentEquals(status.getText())) status.setText(s);
+        help.setVisibility(drags.count() == 0 ? VISIBLE : GONE);
+        boolean ok = host != null && !Double.isNaN(livePx) && host.longEnough(livePx);
+        if (add.isEnabled() != ok) add.setEnabled(ok);
+    }
+
+    /**
+     * The panel goes to the side of the image area with more room beside the end points (G-UX-18: it must not cover
+     * them); it changes side only when the end points move to the other half.
+     */
+    private void placePanel() {
+        if (panel.getVisibility() != VISIBLE || getHeight() == 0) return;
+        float top = Math.min(a.getY(), b.getY()), bottom = Math.max(a.getY() + a.getHeight(), b.getY() + b.getHeight());
+        boolean onTop = top > getHeight() - bottom;
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        int g = onTop ? Gravity.TOP : Gravity.BOTTOM;
+        if (lp.gravity != g) {
+            lp.gravity = g;
+            panel.setLayoutParams(lp);
+        }
     }
 
     void setEngine(MeasureEngine e) {
@@ -75,6 +241,7 @@ final class MeasureOverlay extends FrameLayout {
             h.setX(v[0] - h.getWidth() / 2f);
             h.setY(v[1] - h.getHeight() / 2f);
         }
+        placePanel();
         invalidate();
     }
 
@@ -123,6 +290,7 @@ final class MeasureOverlay extends FrameLayout {
         if (engine != null && !force && now - lastMeasure < 100) return;
         lastMeasure = now;
         if (model.next(engine, pa, pb, force)) show(model.text);
+        refreshPanel();
     }
 
     /**
@@ -253,6 +421,9 @@ final class MeasureOverlay extends FrameLayout {
                     return true;
                 case MotionEvent.ACTION_UP:
                     update(true);
+                    // G-UX-18's capture reads the end points the app holds after each drag
+                    Log.i("holoscope.ui", String.format(Locale.US, "measure a=%.6f,%.6f b=%.6f,%.6f", pa[0], pa[1],
+                            pb[0], pb[1]));
                     performClick();
                     return true;
                 default:
