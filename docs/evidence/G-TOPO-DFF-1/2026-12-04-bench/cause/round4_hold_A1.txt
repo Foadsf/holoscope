@@ -1,0 +1,14 @@
+lock acquired 2026-12-05T01:35:53
+settings before: user_rotation=0 accel=1
+versionName=0.1.0
+lastUpdateTime=2026-12-05 01:35:45
+sha256=762c3c7cef99351e07ad471f138846666631ab4090b6967c384bb9fdb1ae54a2
+battery 32.1 C before tdffe1
+51 slices in 234 s -> <dir>/tdffe1
+tdffe1 lighting: mean 101.757906982237 p99 203 sat 0.000276803429705215
+battery 34.1 C before tdfff1
+51 slices in 233 s -> <dir>/tdfff1
+tdfff1 lighting: mean 101.862397857484 p99 203 sat 0.000275327144746788
+sha after: 762c3c7cef99351e07ad471f138846666631ab4090b6967c384bb9fdb1ae54a2
+settings after: user_rotation=0 accel=1
+released 2026-12-05T01:45:47

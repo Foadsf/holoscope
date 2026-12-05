@@ -298,6 +298,7 @@ def score_dff1b(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> di
            "norm_rsd_k": norm, "norm_rsd_fit_sigma": rsd(dd / np.sqrt(s1[rep] ** 2 + s2[rep] ** 2)),
            "pass_a": cov >= 0.30, "pass_b": rms <= 0.49, "pass_c": 0.5 <= norm <= 2.0}
     out["pass"] = bool(out["pass_a"] and out["pass_b"] and out["pass_c"])
+    out["_reported_both"] = rep
     return out
 
 
@@ -428,6 +429,92 @@ def combine3(first: Path, fresh: Path) -> dict:
                         "contrast does not explain the drop" if med > 10 else "not met: contrast not lower")}
 
 
+R3_EDGES = [0.2674, 0.3748, 0.4302, 0.4879, 0.5506, 0.6256, 0.7298, 0.8970, 1.1316, 1.3423]  # PLAN4.md, pair B
+R3_SHARE = [0.0048, 0.0071, 0.0094, 0.0113, 0.0183, 0.0278, 0.0925, 0.3735, 0.6694, 0.5187]
+
+
+def category4(ratio: float) -> str:
+    return "floor-range" if ratio <= 0.6 else "contributes" if ratio <= 0.85 else (
+        "ruled out" if ratio >= 0.9 else "inconclusive")
+
+
+def round4_noise(p4: Path, s4: Path, p1: Path, s1: Path) -> dict:
+    """PLAN4.md pair A: N = 4 against the N = 1 control, on each configuration's own reported cells and on the
+    common cells."""
+    r4, r1 = (json.loads((s / "dff1b.json").read_text()) for s in (s4, s1))
+    m4, m1 = np.load(s4 / "reported_both.npy"), np.load(s1 / "reported_both.npy")
+    common = m4 & m1
+
+    def rms(p: Path, m: np.ndarray) -> float:
+        d1, d2 = np.load(p / "depth_d_s1.npy"), np.load(p / "depth_d_s2.npy")
+        dz = 1000.0 / d2[m] - 1000.0 / d1[m]
+        return float(np.sqrt(np.mean(dz ** 2)))
+
+    ratio = r4["rms_dz_mm"] / r1["rms_dz_mm"]
+    ratio_c = rms(p4, common) / rms(p1, common)
+    floor = ratio <= 0.6 and r4["coverage"] >= r1["coverage"] + 0.05
+    verdict = ("noise is the floor" if floor else "noise contributes" if ratio <= 0.85 else
+               "noise ruled out" if ratio >= 0.9 else "inconclusive")
+    cat, cat_c = category4(ratio), category4(ratio_c)
+    if cat != cat_c:
+        verdict = f"inconclusive (own cells: {cat}, common cells: {cat_c})"
+    return {"rms4_mm": r4["rms_dz_mm"], "rms1_mm": r1["rms_dz_mm"], "ratio": ratio, "coverage4": r4["coverage"],
+            "coverage1": r1["coverage"], "common_cells": int(common.sum()), "rms4_common_mm": rms(p4, common),
+            "rms1_common_mm": rms(p1, common), "ratio_common": ratio_c, "verdict": verdict}
+
+
+def round4_light(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> dict:
+    """PLAN4.md pair B: single-peak share predicted from the pair's contrast with round 3's within-bin shares."""
+    f1, f2 = np.load(pair_out / "flags_s1.npy"), np.load(pair_out / "flags_s2.npy")
+    out, shares, preds, meds = {}, [], [], []
+    for tag, paths, f in (("s1", pa, f1), ("s2", pb, f2)):
+        c = focus_curves(paths, res, tag).astype(np.float64)
+        dom, _ = dominant(c)
+        con = np.log(np.maximum(c.max(0), 1e-9) / np.maximum(c.min(0), 1e-9))[f == 1]
+        b = np.clip(np.searchsorted(np.array(R3_EDGES), con, side="right") - 1, 0, 9)
+        pred = float(np.mean(np.array(R3_SHARE)[b]))
+        share = float(dom[f == 1].mean())
+        out[tag] = {"median_contrast": float(np.median(con)), "share": share, "predicted_share": pred,
+                    "occupancy": np.bincount(b, minlength=10).tolist()}
+        shares.append(share), preds.append(pred), meds.append(float(np.median(con)))
+    share, pred = float(np.mean(shares)), float(np.mean(preds))
+    up = all(m > 0.58 for m in meds)
+    if up and abs(share - pred) <= 0.05:
+        verdict = "link holds"
+    elif (up and share <= 0.133 + 0.02) or abs(share - pred) > 0.10:
+        verdict = "link fails"
+    else:
+        verdict = "inconclusive"
+    out.update({"share": share, "predicted_share": pred, "median_contrast_above_fresh_both": up, "verdict": verdict})
+    return out
+
+
+def geometry_check(stacks: list[Path], max_deg: float = 0.5, max_px: float = 1.0) -> dict:
+    """PLAN4.md addendum: the pair's geometry must hold. Gravity (the photo reports' accelerometer mean) of the first
+    slice of the first stack against the last slice of the last stack, and each stack's middle slice registered to the
+    first stack's."""
+    def grav(stack: Path, which: int) -> np.ndarray:
+        reps = sorted(stack.glob("report_*.json"))
+        return np.asarray(json.loads(reps[which].read_text())["image"]["gravity"]["accel_device"], float)
+
+    g0, g1 = grav(stacks[0], 0), grav(stacks[-1], -1)
+    ang = math.degrees(math.acos(float(np.clip(g0 @ g1 / np.linalg.norm(g0) / np.linalg.norm(g1), -1, 1))))
+    first, *_ = load_stack(stacks[0])
+    ref = len(first) // 2
+    red = max(1, cv2.imread(str(first[ref]), cv2.IMREAD_GRAYSCALE).shape[1] // 1000)
+    a0 = small(first[ref], red)
+    regs = []
+    for s in stacks[1:]:
+        p, *_ = load_stack(s)
+        r = ecc(a0, small(p[ref], red), red)
+        r["stack"] = s.name
+        r["shift_px"] = math.hypot(r["tx"], r["ty"])
+        regs.append(r)
+    ok = ang <= max_deg and all(r["shift_px"] <= max_px for r in regs)
+    return {"stacks": [s.name for s in stacks], "gravity_turn_deg": ang, "registration": regs,
+            "max_deg": max_deg, "max_px": max_px, "geometry_held": bool(ok)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -441,7 +528,24 @@ def main() -> int:
     ap.add_argument("--round3", action="store_true", help="PLAN3.md: measured focus, lighting and contrast")
     ap.add_argument("--combine3", nargs=2, type=Path, metavar=("FIRST", "FRESH"),
                     help="PLAN3.md check 2 across two --round3 outputs (positional arguments ignored)")
+    ap.add_argument("--round4-noise", nargs=4, type=Path, metavar=("N4_PAIR", "N4_SCORE", "N1_PAIR", "N1_SCORE"),
+                    help="PLAN4.md pair A from --dff1b outputs (positional arguments ignored)")
+    ap.add_argument("--round4-light", action="store_true", help="PLAN4.md pair B contrast prediction")
+    ap.add_argument("--geometry", nargs="+", type=Path, metavar="STACK",
+                    help="PLAN4.md geometry check over a pair's stacks in capture order (positional arguments ignored)")
     a = ap.parse_args()
+    if a.geometry:
+        r = geometry_check(a.geometry)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "geometry.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
+    if a.round4_noise:
+        r = round4_noise(*a.round4_noise)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "noise.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
     if a.combine3:
         r = combine3(*a.combine3)
         a.out.mkdir(parents=True, exist_ok=True)
@@ -456,7 +560,14 @@ def main() -> int:
     if a.dff1b:
         a.out.mkdir(parents=True, exist_ok=True)
         r = score_dff1b(pa, pb, res, a.pair_out)
+        np.save(a.out / "reported_both.npy", r.pop("_reported_both"))
         (a.out / "dff1b.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
+    if a.round4_light:
+        a.out.mkdir(parents=True, exist_ok=True)
+        r = round4_light(pa, pb, res, a.pair_out)
+        (a.out / "light.json").write_text(json.dumps(r, indent=1) + "\n")
         print(json.dumps(r, indent=1))
         return 0
     if a.round3:

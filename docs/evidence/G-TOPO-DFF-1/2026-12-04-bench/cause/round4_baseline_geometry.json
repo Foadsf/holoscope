@@ -1,0 +1,20 @@
+{
+ "stacks": [
+  "tdffe1",
+  "tdfff1"
+ ],
+ "gravity_turn_deg": 0.07432909838440684,
+ "registration": [
+  {
+   "scale": 1.000503599195554,
+   "tx": -1.4465749617520487,
+   "ty": -0.07900292505291873,
+   "cc": 0.9998092361211531,
+   "stack": "tdfff1",
+   "shift_px": 1.448730679641616
+  }
+ ],
+ "max_deg": 0.5,
+ "max_px": 1.0,
+ "geometry_held": false
+}
