@@ -436,23 +436,19 @@ final class CameraController {
 
                 @Override
                 public void onDisconnected(CameraDevice d) {
+                    boolean opened = device == d;
                     d.close();
-                    if (device == d) device = null;
+                    if (opened) device = null;
+                    onDeviceEvent(disconnectEvent(g == gen, opened), "camera " + cameraId + " disconnected", g);
                 }
 
                 @Override
                 public void onError(CameraDevice d, int error) {
+                    boolean opened = device == d;
                     d.close();
-                    if (device == d) device = null;
-                    if (g != gen) return;
-                    boolean busy = error == ERROR_CAMERA_IN_USE || error == ERROR_MAX_CAMERAS_IN_USE;
-                    if (busy && inUseRetries < IN_USE_RETRIES) {
-                        long wait = 250L << inUseRetries++;
-                        Log.w(TAG, "camera " + cameraId + " in use (error " + error + "); retry in " + wait + " ms");
-                        handler.postDelayed(() -> openLens(g), wait);
-                        return;
-                    }
-                    fallback("camera " + cameraId + " error " + error, g, false);
+                    if (opened) device = null;
+                    onDeviceEvent(errorEvent(g == gen, opened, error, inUseRetries),
+                            "camera " + cameraId + " error " + error, g);
                 }
 
                 @Override
@@ -463,6 +459,37 @@ final class CameraController {
         } catch (CameraAccessException | RuntimeException e) {
             deviceClosed();
             fallback("camera " + cameraId + ": " + e.getMessage(), g, false);
+        }
+    }
+
+    /** What a camera device's state callback leads to. */
+    enum DeviceEvent { IGNORE, RETRY, FALLBACK, LOST }
+
+    /** onDisconnected: the device of an open that is still current ({@code currentGen}), opened or not. */
+    static DeviceEvent disconnectEvent(boolean currentGen, boolean opened) {
+        return DeviceEvent.IGNORE;
+    }
+
+    /** onError: {@code opened} when the device had reached onOpened, {@code retries} in-use retries so far. */
+    static DeviceEvent errorEvent(boolean currentGen, boolean opened, int error, int retries) {
+        if (!currentGen) return DeviceEvent.IGNORE;
+        boolean busy = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE
+                || error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE;
+        return busy && retries < IN_USE_RETRIES ? DeviceEvent.RETRY : DeviceEvent.FALLBACK;
+    }
+
+    private void onDeviceEvent(DeviceEvent e, String why, int g) {
+        switch (e) {
+            case RETRY:
+                long wait = 250L << inUseRetries++;
+                Log.w(TAG, why + " (in use); retry in " + wait + " ms");
+                handler.postDelayed(() -> openLens(g), wait);
+                break;
+            case FALLBACK:
+                fallback(why, g, false);
+                break;
+            default:
+                break;
         }
     }
 
