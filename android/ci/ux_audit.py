@@ -666,6 +666,34 @@ def g16_run(adb: Adb, out: Path) -> None:
             tap_desc(adb, xml, "Hide camera settings")
 
 
+G19_DRAG = (150, 250)  # view px added to the end point handle
+
+
+def g19_run(adb: Adb, out: Path) -> None:
+    """G-UX-19: Measure after a plain start (autofocus): the readout (m1), then after a drag of the end point (m2).
+    The calibration is never touched."""
+    adb.sh(f"am force-stop {PKG}")
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(8)
+    xml = dump(adb, out, "live", tries=10)
+    if not tap_desc(adb, xml, "Measure mode"):
+        return
+    time.sleep(3)
+    xml = dump(adb, out, "m1", tries=10)
+    nodes = parse_dump(xml)[0] if xml.startswith("<?xml") else []
+    end = [n.bounds for n in nodes if n.desc == "Measure end point"]
+    drag = {"from": None, "to": None}
+    if end:
+        b = end[0]
+        x0, y0 = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        x1, y1 = x0 + G19_DRAG[0], y0 + G19_DRAG[1]
+        drag = {"from": [x0, y0], "to": [x1, y1]}
+        adb.sh(f"input swipe {x0} {y0} {x1} {y1} 800")
+        time.sleep(2)
+    (out / "drag.json").write_text(json.dumps(drag) + "\n")
+    dump(adb, out, "m2", tries=10)
+
+
 def tap_hint(adb: Adb, xml: str) -> bool:
     """Taps the scale readout, found by the end of its content description."""
     if not xml.startswith("<?xml"):
@@ -1151,6 +1179,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="G-UX-18b: the calibration panel's screen parts, no ruler (dry runs)")
     ap.add_argument("--g18-marks",
                     help="x0,y0,x1,y1: photo px along a ruler's ticks, when the automatic locate found none")
+    ap.add_argument("--g19", action="store_true", help="G-UX-19: Measure shows pixels, the reason and how to calibrate")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -1198,6 +1227,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.g18:
         m =[float(v) for v in a.g18_marks.split(",")] if a.g18_marks else None
         g18_run(adb, a.out, ((m[0], m[1]), (m[2], m[3])) if m else None)
+        return 0
+    if a.g19:
+        g19_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)
