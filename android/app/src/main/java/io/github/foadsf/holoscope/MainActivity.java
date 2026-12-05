@@ -42,6 +42,7 @@ import io.github.foadsf.holoscope.ui.MicroscopeScreen;
 import io.github.foadsf.holoscope.ui.ScaleHelp;
 import io.github.foadsf.holoscope.ui.Mode;
 import io.github.foadsf.holoscope.ui.OrientationFollower;
+import io.github.foadsf.holoscope.ui.SurfaceActivity;
 
 /**
  * The microscope activity: owns the camera, the preview renderer and the scripted actions; the screen itself
@@ -488,6 +489,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void configureControls() {
         screen.setCameraCaps(cam.manualFocus(), cam.manualSensor(), cam.hasFlash(), cam.maxZoom() > 1.01f);
+        // Surface mode: a focus stack needs manual focus and the core; without an analysis stream the run says so
+        screen.setModeAvailable(Mode.SURFACE, cam.manualFocus() && Native.LOADED);
         refreshButtons();
     }
 
@@ -618,6 +621,14 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         if (runningAction != null) {
             setStatus(getString(R.string.busy));
+            return;
+        }
+        if (mode == Mode.SURFACE) {
+            SurfaceMode.start(capture.host(), newRunId(), (status, runId, heightPng, message) -> {
+                setStatus(message);
+                refreshGallery();
+                if (heightPng != null) startActivity(new Intent(this, SurfaceActivity.class).putExtra("run", runId));
+            });
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
@@ -875,7 +886,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private void begin(String runId, String action) {
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
-        screen.setBusy("photo".equals(action) || "focus_search".equals(action));
+        screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
         try {

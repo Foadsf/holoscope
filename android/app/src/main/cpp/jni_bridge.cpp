@@ -154,6 +154,64 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_planeMap(J
     return r;
 }
 
+// ---- depth from focus (DepthFromFocus.java): the core's streaming hsp_dff_* API, any image size.
+JNIEXPORT jlong JNICALL Java_io_github_foadsf_holoscope_Native_dffCreate(JNIEnv*, jclass, jint w, jint h, jint stride,
+                                                                       jint window_r, jint aif_r, jint fit_half,
+                                                                       jdouble threshold, jdouble rel_noise,
+                                                                       jdouble min_ratio, jdouble min_z) {
+    return reinterpret_cast<jlong>(
+        hsp_dff_create(w, h, stride, window_r, aif_r, fit_half, threshold, rel_noise, min_ratio, min_z));
+}
+
+JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffAddSlice(JNIEnv* env, jclass, jlong h, jbyteArray y,
+                                                                        jint y_stride, jdouble focus_d, jdouble scale,
+                                                                        jdouble tx, jdouble ty) {
+    if (!h || !y) return -1;
+    void* p = env->GetPrimitiveArrayCritical(y, nullptr);
+    if (!p) return -1;
+    int rc = hsp_dff_add_slice(reinterpret_cast<void*>(h), static_cast<const uint8_t*>(p), y_stride, focus_d, scale,
+                               tx, ty);
+    env->ReleasePrimitiveArrayCritical(y, p, JNI_ABORT);
+    return rc;
+}
+
+JNIEXPORT jintArray JNICALL Java_io_github_foadsf_holoscope_Native_dffGridSize(JNIEnv* env, jclass, jlong h) {
+    int gw = 0, gh = 0;
+    if (!h || hsp_dff_grid_size(reinterpret_cast<void*>(h), &gw, &gh) != HSP_OK) return nullptr;
+    jint v[2] = {gw, gh};
+    jintArray r = env->NewIntArray(2);
+    if (r) env->SetIntArrayRegion(r, 0, 2, v);
+    return r;
+}
+
+// Any output array may be null; noise (length >= 1) receives the noise floor.
+JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffFinish(JNIEnv* env, jclass, jlong h,
+                                                                       jfloatArray depth_d, jfloatArray sigma_d,
+                                                                       jfloatArray peak, jbyteArray flags,
+                                                                       jbyteArray aif, jbyteArray index,
+                                                                       jdoubleArray noise) {
+    if (!h) return -1;
+    auto f = [&](jfloatArray a) { return a ? env->GetFloatArrayElements(a, nullptr) : nullptr; };
+    auto b = [&](jbyteArray a) { return a ? env->GetByteArrayElements(a, nullptr) : nullptr; };
+    jfloat *d = f(depth_d), *s = f(sigma_d), *pk = f(peak);
+    jbyte *fl = b(flags), *ai = b(aif), *ix = b(index);
+    double nf = 0;
+    int rc = hsp_dff_finish(reinterpret_cast<void*>(h), d, s, pk, reinterpret_cast<uint8_t*>(fl),
+                            reinterpret_cast<uint8_t*>(ai), reinterpret_cast<uint8_t*>(ix), &nf);
+    if (d) env->ReleaseFloatArrayElements(depth_d, d, 0);
+    if (s) env->ReleaseFloatArrayElements(sigma_d, s, 0);
+    if (pk) env->ReleaseFloatArrayElements(peak, pk, 0);
+    if (fl) env->ReleaseByteArrayElements(flags, fl, 0);
+    if (ai) env->ReleaseByteArrayElements(aif, ai, 0);
+    if (ix) env->ReleaseByteArrayElements(index, ix, 0);
+    if (noise && env->GetArrayLength(noise) >= 1) env->SetDoubleArrayRegion(noise, 0, 1, &nf);
+    return rc;
+}
+
+JNIEXPORT void JNICALL Java_io_github_foadsf_holoscope_Native_dffFree(JNIEnv*, jclass, jlong h) {
+    if (h) hsp_dff_free(reinterpret_cast<void*>(h));
+}
+
 // Gravity direction in the camera frame from an accelerometer reading; null for a zero reading.
 JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_cameraDown(JNIEnv* env, jclass, jint orientation,
                                                                                 jboolean back, jdoubleArray accel) {

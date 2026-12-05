@@ -173,6 +173,15 @@ public final class GalleryActivity extends Activity {
     }
 
     private void open(File f) {
+        // a Surface height map opens in its viewer, where a region gives Ra/Rq
+        String n = f.getName();
+        if (n.endsWith("_height.png")) {
+            String run = n.substring("photo_".length(), n.length() - "_height.png".length());
+            if (new File(f.getParentFile(), "surface_" + run + ".bin").isFile()) {
+                startActivity(new android.content.Intent(this, SurfaceActivity.class).putExtra("run", run));
+                return;
+            }
+        }
         ZoomImageView iv = new ZoomImageView(this);
         iv.setContentDescription(f.getName());
         iv.setBackgroundColor(0xFF000000);

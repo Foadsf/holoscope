@@ -1013,6 +1013,7 @@ final class CameraController {
     // ---------------------------------------------------------------- recording of the analysis stream
 
     private volatile Recorder recorder;
+    private volatile YSink ySink;
     private volatile int recordLeft;
     private volatile Runnable recordDone;
     private final java.util.Map<Long, byte[]> pendingY = new java.util.HashMap<>();
@@ -1041,13 +1042,31 @@ final class CameraController {
         });
     }
 
+    /** Receives analysis frames in memory (luma, tight rows) with their capture results, on the camera thread. */
+    interface YSink {
+        void onFrame(byte[] y, int w, int h, TotalCaptureResult res);
+    }
+
+    /** As record(), but hands the next `frames` analysis frames to sink instead of a Recorder. */
+    void deliver(YSink sink, int frames, Runnable done) {
+        handler.post(() -> {
+            pendingY.clear();
+            pendingRes.clear();
+            recordDropped = 0;
+            recordLeft = frames;
+            recordDone = done;
+            ySink = sink;
+        });
+    }
+
     int recordDropped() {
         return recordDropped;
     }
 
     private void recordMatch(long ts) {
         Recorder rec = recorder;
-        if (rec == null) return;
+        YSink sk = ySink;
+        if (rec == null && sk == null) return;
         byte[] y = pendingY.get(ts);
         TotalCaptureResult res = pendingRes.get(ts);
         if (y == null || res == null) {
@@ -1063,14 +1082,17 @@ final class CameraController {
         pendingRes.remove(ts);
         Size s = analysisSize();
         if (s == null) return;
-        FrameHeader h = header(res, s.getWidth(), s.getHeight(), FrameHeader.PIX_Y8);
-        if (rec.backlog() > 60) {
+        if (rec == null) {
+            sk.onFrame(y, s.getWidth(), s.getHeight(), res);
+        } else if (rec.backlog() > 60) {
             recordDropped++;
         } else {
+            FrameHeader h = header(res, s.getWidth(), s.getHeight(), FrameHeader.PIX_Y8);
             rec.frame(cameraId, h.encode(), y, SystemClock.elapsedRealtimeNanos());
         }
         if (--recordLeft <= 0) {
             recorder = null;
+            ySink = null;
             Runnable d = recordDone;
             recordDone = null;
             if (d != null) d.run();
@@ -1188,7 +1210,7 @@ final class CameraController {
             if (controls.ledPeriod > 0)
                 ledTally.add(r.get(CaptureRequest.FLASH_MODE), res.get(CaptureResult.FLASH_MODE),
                         res.get(CaptureResult.FLASH_STATE));
-            if (recorder != null) {
+            if (recorder != null || ySink != null) {
                 Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                 if (ts != null) {
                     pendingRes.put(ts, res);
@@ -1205,7 +1227,7 @@ final class CameraController {
      * images is read; the focus search steps on the camera thread with the results.
      */
     private void onAnalysis(ImageReader r) {
-        final boolean recording = recorder != null;
+        final boolean recording = recorder != null || ySink != null;
         final byte[] copy;
         final long ts;
         double fs = Double.NaN, mean = Double.NaN, clip = Double.NaN;

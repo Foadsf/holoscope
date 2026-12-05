@@ -775,12 +775,13 @@ public final class MicroscopeScreen extends FrameLayout {
             notYetBody.setText(m.hint);
         }
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
-        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
-                : m == Mode.PHOTO ? R.string.shutter_desc_focus : R.string.shutter_desc));
-        if (ok && (m == Mode.LIVE || m == Mode.PHOTO) && cameraReady) setStatus(c.getString(m.hint), true);
+                : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
+                : R.string.shutter_desc));
+        if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
     }
 
     /** View used for haptic feedback from outside (the activity). */
