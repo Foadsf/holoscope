@@ -31,3 +31,18 @@ Probe (s): before, idle 2.68 / 2.60 / 2.61 and busy 30.85 / 31.44 / timed out*. 
 ## Not covered
 
 Photos too large to decode at full size on this phone (the viewer then keeps the preview, which is logged), and other phones.
+
+## Run 2, after the rebase onto main 1076c86 (predictions in `PREDICTIONS-run2.md`)
+
+This was a busy grid on `photo_20261205-114814.png`, with every capture in the folder. Before: main 1076c86 with the log lines (APK 686d439e…). After: #67 c00883e (APK 4674a2dd…).
+
+| Trial | Before: black until (ms) | After: first picture (ms) | After: full (ms) | After: probe (s) |
+|---|---|---|---|---|
+| 0 | 41039 | 11 (thumbnail) | 726 | 1.32 |
+| 1 | 40872 | 441 (preview) | 780 | 2.46 |
+| 2 | 40994 | 445 (preview) | 773 | 2.50 |
+
+- The predictions for before (≥ 5000 ms), for the first picture (≤ 1000 ms) and for the full image (≤ 2000 ms) held.
+- **Miss:** the probe was predicted to fire on its first poll, at 2.0 s or less. In trials 1 and 2 the first capture came back at 1.29 s and 1.30 s still dark (luma 8.6), and the probe fired on its second poll, at 2.46 s and 2.50 s.
+  - That first capture was grabbed before the preview showed at 441 / 445 ms in the app's log; a capture takes about 1.2 s to come back.
+- Phone: battery 28.8 °C after the run; rotation 1/0 restored; the display APK was reinstalled.
