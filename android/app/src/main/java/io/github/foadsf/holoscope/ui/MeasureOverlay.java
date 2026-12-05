@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -118,6 +121,7 @@ final class MeasureOverlay extends FrameLayout {
         panel.addView(message, wrap());
         // The panel is not part of the image area: the screen docks it in place of the mode strip and the shutter row,
         // so it covers neither the ruler nor the readouts (G-UX-18 run 1 put it under the top readouts).
+        model.howTo = c.getString(R.string.measure_how_to);
     }
 
     /** Where the screen puts the calibration panel while it is open (the bottom dock). */
@@ -251,8 +255,11 @@ final class MeasureOverlay extends FrameLayout {
 
     void setGeometry(ImageGeometry g) {
         geo = g;
+        model.bufW = g == null ? 0 : g.bufW;
+        model.bufH = g == null ? 0 : g.bufH;
         place();
         if (panel.getParent() != null) post(this::logGeo);  // after the layout, so the screen offset is current
+        update(true);
     }
 
     private void place() {
@@ -314,14 +321,19 @@ final class MeasureOverlay extends FrameLayout {
     }
 
     /**
-     * What the readout says, decided apart from the view so it can be tested: the engine's refusal reason whenever it
-     * gives one (G-SCALE-0: no number unless the scale is calibrated), else the formatted length. A refresh keeps a
-     * length that moved by less than {@link #STEADY}; a change between a reason and a length always shows.
+     * What the readout says, decided apart from the view so it can be tested: the formatted length when the engine
+     * gives one, else (G-SCALE-0: no physical length unless the scale is calibrated) the segment in preview pixels,
+     * the engine's reason and how to calibrate (G-UX-19). A refresh keeps a length that moved by less than
+     * {@link #STEADY}; a change between a reason and a length always shows.
      */
     static final class Readout {
         String text = "";
         /** The result on screen, or null when the readout shows a reason or nothing. */
         MeasureEngine.Result shown;
+        /** Preview buffer size in px, for the pixel length; 0 until the overlay knows it. */
+        int bufW, bufH;
+        /** One line on how to calibrate, shown with a refusal; null for none. */
+        String howTo;
 
         /** Queries e for the segment a-b; true when the text changed. */
         boolean next(MeasureEngine e, float[] a, float[] b, boolean force) {
@@ -333,7 +345,7 @@ final class MeasureOverlay extends FrameLayout {
                 String why = e.unavailableReason();
                 if (why != null) {
                     shown = null;
-                    t = why;
+                    t = refusal(why, a, b);
                 } else {
                     MeasureEngine.Result r = e.measureSegment(a[0], a[1], b[0], b[1]);
                     if (!force && steady(shown, r)) return false;
@@ -345,6 +357,25 @@ final class MeasureOverlay extends FrameLayout {
             text = t;
             return true;
         }
+
+        /** "312 px", the engine's reason as it gives it, and the how-to line: the first and last only when known. */
+        String refusal(String why, float[] a, float[] b) {
+            StringBuilder s = new StringBuilder();
+            double px = pixelLength(a, b, bufW, bufH);
+            if (!Double.isNaN(px)) s.append(String.format(Locale.US, "%.0f px", px)).append('\n');
+            s.append(why);
+            if (howTo != null) s.append('\n').append(howTo);
+            return s.toString();
+        }
+    }
+
+    /**
+     * Length of a-b (normalised over the preview buffer) in preview buffer px: a pixel count, which needs no scale.
+     * NaN while the buffer size is unknown.
+     */
+    static double pixelLength(float[] a, float[] b, int bufW, int bufH) {
+        if (bufW <= 0 || bufH <= 0) return Double.NaN;
+        return Math.hypot((b[0] - a[0]) * (double) bufW, (b[1] - a[1]) * (double) bufH);
     }
     /** A refresh changes the readout only past this relative change, so frame-to-frame jitter does not churn it. */
     static final double STEADY = 0.005;
@@ -360,7 +391,14 @@ final class MeasureOverlay extends FrameLayout {
     /** Sets the readout only when it changes, so the 4 Hz refresh does not relayout or re-announce it. */
     private void show(String s) {
         if (s.contentEquals(readout.getText())) return;
-        readout.setText(s);
+        int nl = s.indexOf('\n');
+        if (nl < 0) {
+            readout.setText(s);
+        } else {  // the value at full size, the lines under it (reason, how-to, note) smaller
+            SpannableString sp = new SpannableString(s);
+            sp.setSpan(new RelativeSizeSpan(0.7f), nl, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            readout.setText(sp);
+        }
         readout.setContentDescription(s.isEmpty() ? null : getContext().getString(R.string.measure_readout_desc, s));
     }
 
@@ -383,6 +421,41 @@ final class MeasureOverlay extends FrameLayout {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         place();
+        clearReadout();
+    }
+
+    /** Views of the screen the readout must not cover: the top readouts, the pin and the level. */
+    private final java.util.List<View> avoid = new java.util.ArrayList<>();
+
+    void avoid(View v) {
+        avoid.add(v);
+        v.addOnLayoutChangeListener((w, l, t, r, b, ol, ot, or, ob) -> post(this::clearReadout));
+    }
+
+    /**
+     * Moves the readout down, below every avoided view it would overlap on screen (G-UX-19 run 1: the exposure readout
+     * covered its first line, and the level its end). Window rectangles, so the readouts' turns and moves count.
+     */
+    private void clearReadout() {
+        if (readout.getWidth() == 0) return;
+        int[] at = new int[2];
+        getLocationInWindow(at);  // the same frame as getGlobalVisibleRect
+        android.graphics.Rect r = new android.graphics.Rect();
+        int gap = Style.dp(getContext(), 8);
+        float shift = 0;
+        for (int pass = 0; pass < 4; pass++) {  // a move can bring it under the next view down
+            int top = at[1] + readout.getTop() + Math.round(shift), bottom = top + readout.getHeight();
+            int left = at[0] + readout.getLeft(), right = left + readout.getWidth();
+            float need = shift;
+            for (View v : avoid) {
+                if (!v.isShown() || !v.getGlobalVisibleRect(r)) continue;
+                if (r.left < right && left < r.right && r.top < bottom && top < r.bottom)
+                    need = Math.max(need, shift + r.bottom + gap - top);
+            }
+            if (need == shift) break;
+            shift = need;
+        }
+        if (readout.getTranslationY() != shift) readout.setTranslationY(shift);
     }
 
     @Override
