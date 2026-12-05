@@ -1,0 +1,8 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action probe --es run_id cprobe1
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id cwraw1 --es camera 0 --ei frames 4 --ef focus_d 7.77 --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id cwide1 --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id ctele1 --es camera 2 --es stream_size 1440x1080 --ei frames 10
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id cwraw2 --es camera 0 --ei frames 4 --ef focus_d 7.77 --ei exposure_us 2000 --ei iso 100 --ez torch true --ez merge false
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id ctele2 --es camera 2 --es stream_size 1440x1080 --ei frames 10 --ez torch true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77

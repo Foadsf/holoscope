@@ -1,0 +1,16 @@
+--- cam hold 2026-12-05T02:48:18 rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+ref start 2026-12-05T02:48:24 temperature: 283
+ref end 2026-12-05T02:48:49 temperature: 281
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
+--- cam hold 2026-12-05T02:50:16 rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+ref start 2026-12-05T02:50:22 temperature: 281
+ref end 2026-12-05T02:50:42 temperature: 280
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0

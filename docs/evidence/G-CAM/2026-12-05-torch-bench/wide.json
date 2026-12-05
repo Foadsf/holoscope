@@ -1,0 +1,18 @@
+{
+ "camera": "0",
+ "um_per_px": 34.23229879886292,
+ "scale_source": "card millimetre scale (0.5 mm ticks), local pitch at the blade's centre column; 36.2-32.2 um/px across the blade",
+ "edges": [
+  {
+   "orientation": "v",
+   "f10_cy_px": 0.25789828928414565,
+   "mtf50_cy_px": 0.10030853832941136
+  },
+  {
+   "orientation": "h",
+   "f10_cy_px": 0.20286781718672645,
+   "mtf50_cy_px": 0.1164515902634948
+  }
+ ],
+ "grid": "full-resolution RAW, CFA phases balanced on the plain card"
+}
