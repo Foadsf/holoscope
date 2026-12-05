@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 import io.github.foadsf.holoscope.R;
+import io.github.foadsf.holoscope.Report;
 
 /**
  * The captures of this app (photo_*.png / .jpg and super-res results sr_*.png in its files folder), newest first, as a
@@ -114,13 +115,10 @@ public final class GalleryActivity extends Activity {
      * its name is the UI shutter's pattern. Nothing is deleted either way.
      */
     static boolean isUser(String name, String reportSource) {
-        if (SOURCE_USER.equals(reportSource)) return true;
-        if (SOURCE_AUTOMATED.equals(reportSource)) return false;
+        if (Report.SOURCE_USER.equals(reportSource)) return true;
+        if (Report.SOURCE_AUTOMATED.equals(reportSource)) return false;
         return SHUTTER_NAME.matcher(name).matches();
     }
-
-    /** The report's values for "source" (Report.java, holoscope.report/1). */
-    static final String SOURCE_USER = "user", SOURCE_AUTOMATED = "automated";
 
     /** The run id in a capture's name: photo_&lt;run&gt;.png gives &lt;run&gt;; null without one. */
     static String runId(String name) {
@@ -128,11 +126,26 @@ public final class GalleryActivity extends Activity {
         return u < 0 || d <= u + 1 ? null : name.substring(u + 1, d);
     }
 
-    /** The top-level "source" of the capture's report (report_&lt;run&gt;.json beside it), or null when there is none. */
-    static String reportSource(File f) {
+    /**
+     * The capture's report: report_&lt;run&gt;.json beside it, trying the run id and then the id with its trailing
+     * _parts removed, longest first, so a derived image (photo_&lt;run&gt;_hdr.png, _height.png, ...) follows the
+     * run that made it. Null when there is none.
+     */
+    static File reportOf(File f) {
         String run = runId(f.getName());
-        File r = run == null ? null : new File(f.getParentFile(), "report_" + run + ".json");
-        if (r == null || !r.isFile() || r.length() > (1 << 20)) return null;
+        while (run != null && !run.isEmpty()) {
+            File r = new File(f.getParentFile(), "report_" + run + ".json");
+            if (r.isFile()) return r;
+            int u = run.lastIndexOf('_');
+            run = u > 0 ? run.substring(0, u) : null;
+        }
+        return null;
+    }
+
+    /** The top-level "source" of the capture's report (reportOf), or null when there is none. */
+    static String reportSource(File f) {
+        File r = reportOf(f);
+        if (r == null || r.length() > (1 << 20)) return null;
         try (InputStream in = new FileInputStream(r)) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];

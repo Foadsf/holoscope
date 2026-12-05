@@ -72,6 +72,29 @@ public class GalleryFilterTest {
         assertEquals(5, GalleryActivity.captures(d).size());  // nothing is dropped from the full list
     }
 
+    @Test
+    public void aDerivedImageFollowsTheRunThatMadeIt() throws IOException {
+        File d = tmp.getRoot();
+        write(d, "report_20261205-140000.json", "{\"source\":\"user\"}");  // a shutter HDR shot
+        File hdr = touch(d, "photo_20261205-140000_hdr.png");
+        write(d, "report_hdrcheck.json", "{\"source\":\"automated\"}");  // an intent's RAW burst
+        File raw = touch(d, "photo_hdrcheck_raw.png");
+        write(d, "report_20261205-140001_height.json", "{\"source\":\"user\"}");  // the longest id wins
+        write(d, "report_20261205-140001.json", "{\"source\":\"automated\"}");
+        File h = touch(d, "photo_20261205-140001_height.png");
+
+        assertEquals("user", GalleryActivity.reportSource(hdr));
+        assertEquals("automated", GalleryActivity.reportSource(raw));
+        assertEquals("user", GalleryActivity.reportSource(h));
+        assertNull(GalleryActivity.reportOf(new File(d, "photo_nosuchrun_hdr.png")));
+        assertEquals(java.util.Arrays.asList(hdr, h), sorted(GalleryActivity.userCaptures(d)));
+    }
+
+    private static List<File> sorted(List<File> l) {
+        java.util.Collections.sort(l);
+        return l;
+    }
+
     private static File touch(File d, String name) throws IOException {
         File f = new File(d, name);
         assertTrue(f.createNewFile());
