@@ -1,0 +1,5 @@
+libraw16 max 50314, p99 4530
+app R/G 1.2736 B/G 0.8940
+libraw16 R/G 1.2039 B/G 0.9420
+pearson luma (app toned vs libraw linear) 0.9849
+spearman luma 1.0000
