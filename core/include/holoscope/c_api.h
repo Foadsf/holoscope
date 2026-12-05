@@ -61,6 +61,12 @@ HSP_API int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h);
 HSP_API int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
                            uint8_t* index, double* noise_floor);
 HSP_API void hsp_dff_free(void* dff);
+/* The same with chroma (NV21 VU, half resolution) on every slice: the all-in-focus image in colour. aif_vu has
+ * 2*ceil(w/2)*ceil(h/2) bytes; the other outputs are bit-identical to the luma-only calls. */
+HSP_API int hsp_dff_add_slice_vu(void* dff, const uint8_t* luma, int stride, const uint8_t* vu, int vu_stride,
+                                 double focus_d, double scale, double tx, double ty);
+HSP_API int hsp_dff_finish_vu(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
+                              uint8_t* aif_vu, uint8_t* index, double* noise_floor);
 
 /* NV21 to 8-bit RGB (JFIF matrix); rgb has 3*w*h bytes. */
 HSP_API int hsp_nv21_to_rgb(const uint8_t* y, int y_stride, const uint8_t* vu, int vu_stride, int w, int h,
