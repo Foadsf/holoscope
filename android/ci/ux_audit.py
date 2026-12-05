@@ -1192,11 +1192,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.g17:
         g17_run(adb, a.out)
         return 0
+    if a.g18b_screen:
+        g18b_screen_run(adb, a.out)
+        return 0
     if a.g18:
-        if a.g18b_screen:
-            g18b_screen_run(adb, a.out)
-            return 0
-        m = [float(v) for v in a.g18_marks.split(",")] if a.g18_marks else None
+        m =[float(v) for v in a.g18_marks.split(",")] if a.g18_marks else None
         g18_run(adb, a.out, ((m[0], m[1]), (m[2], m[3])) if m else None)
         return 0
     if a.orientation:
