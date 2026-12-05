@@ -66,10 +66,15 @@ final class Native {
 
     static native int dffAddSlice(long h, byte[] y, int yStride, double focusD, double scale, double tx, double ty);
 
+    /** A slice with colour: an NV21 frame of width w (luma rows of w bytes, then interleaved VU rows of w bytes). */
+    static native int dffAddSliceNv21(long h, byte[] nv21, int w, int height, double focusD, double scale, double tx,
+                                      double ty);
+
     static native int[] dffGridSize(long h);
 
+    /** aifVu (NV21 VU of the all-in-focus image) is written only when the slices had colour. */
     static native int dffFinish(long h, float[] depthD, float[] sigmaD, float[] peak, byte[] flags, byte[] aif,
-                                byte[] index, double[] noise);
+                                byte[] aifVu, byte[] index, double[] noise);
 
     static native void dffFree(long h);
 

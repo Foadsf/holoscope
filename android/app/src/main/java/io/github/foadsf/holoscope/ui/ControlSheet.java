@@ -14,8 +14,16 @@ import io.github.foadsf.holoscope.R;
 final class ControlSheet extends ScrollView {
     final Chip af, ae, light, peaking, zebra, findFocus;
     final ValueSlider focus, exposure, iso, zoom;
+    /** Stack mode only: how many photos and over what span of focus (StackPlan); shown while Stack is selected. */
+    final ValueSlider stackSlices, stackRange;
 
-    ControlSheet(Context c, MicroscopeScreen.Listener l) {
+    interface StackListener {
+        void onStackSlices(float fraction);
+
+        void onStackRange(float fraction);
+    }
+
+    ControlSheet(Context c, MicroscopeScreen.Listener l, StackListener sl) {
         super(c);
         setFillViewport(false);
         setBackground(Style.rounded(c, Style.SURFACE, 20));
@@ -45,12 +53,23 @@ final class ControlSheet extends ScrollView {
         exposure = new ValueSlider(c, c.getString(R.string.exposure), l::onExposureFraction);
         iso = new ValueSlider(c, c.getString(R.string.iso), l::onIsoFraction);
         zoom = new ValueSlider(c, c.getString(R.string.zoom), l::onZoomFraction);
-        for (ValueSlider s : new ValueSlider[]{focus, exposure, iso, zoom}) {
+        stackSlices = new ValueSlider(c, c.getString(R.string.stack_slices), sl::onStackSlices);
+        stackRange = new ValueSlider(c, c.getString(R.string.stack_range), sl::onStackRange);
+        stackSlices.setVisibility(GONE);
+        stackRange.setVisibility(GONE);
+        for (ValueSlider s : new ValueSlider[]{stackSlices, stackRange, focus, exposure, iso, zoom}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Style.dp(c, 4);
             col.addView(s, lp);
         }
         addView(col, new LayoutParams(-1, -2));
+    }
+
+    void showStack(boolean on, int slices, float spanD) {
+        stackSlices.setVisibility(on ? VISIBLE : GONE);
+        stackRange.setVisibility(on ? VISIBLE : GONE);
+        stackSlices.show(StackPlan.slicesFraction(slices), String.valueOf(slices));
+        stackRange.show(StackPlan.spanFraction(spanD), String.format(java.util.Locale.US, "±%.1f D", spanD / 2f));
     }
 
     void setAf(boolean auto) {

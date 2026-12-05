@@ -17,6 +17,7 @@ public final class DepthFromFocus implements AutoCloseable {
     public final int width, height;
     private long h;
     private int slices;
+    private boolean colour;
 
     /** With the default centroid window (DffParams.fit_half = 4). */
     public DepthFromFocus(int width, int height) {
@@ -42,6 +43,18 @@ public final class DepthFromFocus implements AutoCloseable {
         slices++;
     }
 
+    /**
+     * One slice in colour: an NV21 frame of this size (Stack mode's photos). Every slice of a run in colour or none;
+     * the all-in-focus chroma (Result.aifVu) comes from the slice each 2x2 block chose, nothing else changes.
+     */
+    public void addSliceNv21(byte[] nv21, double focusD, double scale) {
+        if (h == 0) throw new IllegalStateException("finished");
+        int rc = Native.dffAddSliceNv21(h, nv21, width, height, focusD, scale, 0, 0);
+        if (rc != 0) throw new IllegalStateException("hsp_dff_add_slice_vu: " + rc);
+        colour = true;
+        slices++;
+    }
+
     public int slices() {
         return slices;
     }
@@ -51,9 +64,9 @@ public final class DepthFromFocus implements AutoCloseable {
         if (h == 0) throw new IllegalStateException("finished");
         int[] g = Native.dffGridSize(h);
         if (g == null) throw new IllegalStateException("hsp_dff_grid_size failed");
-        Result r = new Result(width, height, g[0], g[1]);
+        Result r = new Result(width, height, g[0], g[1], colour);
         double[] noise = new double[1];
-        int rc = Native.dffFinish(h, r.depthD, r.sigmaD, null, r.flags, r.aif, null, noise);
+        int rc = Native.dffFinish(h, r.depthD, r.sigmaD, null, r.flags, r.aif, r.aifVu, r.index, noise);
         close();
         if (rc != 0) throw new IllegalStateException("hsp_dff_finish: " + rc);
         r.noiseFloor = noise[0];
@@ -76,9 +89,13 @@ public final class DepthFromFocus implements AutoCloseable {
         public final byte[] flags;
         /** All-in-focus luma, width x height. */
         public final byte[] aif;
+        /** All-in-focus chroma (NV21 VU, aif followed by aifVu is an NV21 image); null unless the slices had colour. */
+        public final byte[] aifVu;
+        /** Slice each pixel of the all-in-focus image came from, width x height. */
+        public final byte[] index;
         public double noiseFloor;
 
-        Result(int width, int height, int gridW, int gridH) {
+        Result(int width, int height, int gridW, int gridH, boolean colour) {
             this.width = width;
             this.height = height;
             this.gridW = gridW;
@@ -87,6 +104,8 @@ public final class DepthFromFocus implements AutoCloseable {
             sigmaD = new float[gridW * gridH];
             flags = new byte[gridW * gridH];
             aif = new byte[width * height];
+            aifVu = colour ? new byte[2 * ((width + 1) / 2) * ((height + 1) / 2)] : null;
+            index = new byte[width * height];
         }
 
         public boolean valid(int i) {

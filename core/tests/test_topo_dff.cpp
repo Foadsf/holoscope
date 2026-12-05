@@ -100,7 +100,20 @@ Stack make_stack() {
     return st;
 }
 
-DffResult run(const Stack& st, int threads, bool swap) {
+// Chroma of slice s (NV21 VU, ceil(W/2) x ceil(H/2)): V codes the slice, U the chroma column, so the fused chroma
+// shows both which slice a block came from and where in it.
+std::vector<uint8_t> slice_vu(int s) {
+    const int cw = (W + 1) / 2, ch = (H + 1) / 2;
+    std::vector<uint8_t> vu(static_cast<size_t>(cw) * ch * 2);
+    for (int by = 0; by < ch; ++by)
+        for (int bx = 0; bx < cw; ++bx) {
+            vu[(static_cast<size_t>(by) * cw + bx) * 2] = static_cast<uint8_t>(10 * s + 3);
+            vu[(static_cast<size_t>(by) * cw + bx) * 2 + 1] = static_cast<uint8_t>(bx);
+        }
+    return vu;
+}
+
+DffResult run(const Stack& st, int threads, bool swap, bool chroma = false) {
     DffParams p;
     p.stride = 4;
     p.window_r = 5;
@@ -110,7 +123,9 @@ DffResult run(const Stack& st, int threads, bool swap) {
         DffSliceXform xf;
         xf.scale = st.scale[i];  // reference -> slice coordinates
         const double fd = swap ? st.focus[n - 1 - i] : st.focus[i];
-        CHECK(dff.add_slice(st.slices[i].data(), W, fd, xf, threads));
+        const std::vector<uint8_t> vu = chroma ? slice_vu(i) : std::vector<uint8_t>();
+        CHECK(dff.add_slice(st.slices[i].data(), W, fd, xf, threads, chroma ? vu.data() : nullptr,
+                            chroma ? 2 * ((W + 1) / 2) : 0));
     }
     return dff.finish(threads);
 }
@@ -233,6 +248,46 @@ int main(int argc, char** argv) {
         CHECK(rt.flags == r1.flags);
         CHECK(rt.aif == r1.aif);
         CHECK(rt.index == r1.index);
+    }
+
+    // Colour: chroma changes no other output, and each 2x2 block carries the chroma of the slice chosen for its
+    // top-left pixel at that pixel's nearest-neighbour position; bit-identical for any thread count.
+    {
+        CHECK(r1.aif_vu.empty());
+        const DffResult rc = run(st, 1, swap, true);
+        CHECK(std::memcmp(rc.depth_d.data(), r1.depth_d.data(), r1.depth_d.size() * sizeof(float)) == 0);
+        CHECK(std::memcmp(rc.sigma_d.data(), r1.sigma_d.data(), r1.sigma_d.size() * sizeof(float)) == 0);
+        CHECK(rc.flags == r1.flags);
+        CHECK(rc.aif == r1.aif);
+        CHECK(rc.index == r1.index);
+        const int cw = (W + 1) / 2, ch = (H + 1) / 2;
+        CHECK(rc.aif_vu.size() == static_cast<size_t>(cw) * ch * 2);
+        int wrong = 0, slices_seen = 0;
+        std::vector<int> seen(st.slices.size(), 0);
+        const double cx = 0.5 * (W - 1);
+        for (int by = 0; by < ch; ++by)
+            for (int bx = 0; bx < cw; ++bx) {
+                const int s = r1.index[static_cast<size_t>(2 * by) * W + 2 * bx];
+                const int ix = std::min(W - 1, std::max(0, static_cast<int>(std::floor(
+                                                             cx + st.scale[s] * (2 * bx - cx) + 0.5))));
+                const uint8_t* got = &rc.aif_vu[(static_cast<size_t>(by) * cw + bx) * 2];
+                if (got[0] != 10 * s + 3 || got[1] != ix / 2) ++wrong;
+                seen[s] = 1;
+            }
+        for (int v : seen) slices_seen += v;
+        std::printf("  colour: %d of %d blocks wrong, %d slices contribute\n", wrong, cw * ch, slices_seen);
+        CHECK(wrong == 0);
+        CHECK(slices_seen >= 3);  // the selection really varies, or the check above proves little
+        const DffResult rc4 = run(st, 4, swap, true);
+        CHECK(rc4.aif_vu == rc.aif_vu);
+        // Chroma on every slice or on none.
+        DepthFromFocus d(8, 8);
+        std::vector<uint8_t> img(64, 100), vu(32, 128);
+        DffSliceXform xf;
+        CHECK(d.add_slice(img.data(), 8, 9.0, xf, 1, vu.data(), 8));
+        CHECK(!d.add_slice(img.data(), 8, 9.1, xf, 1));
+        CHECK(!d.add_slice(img.data(), 8, 9.1, xf, 1, vu.data(), 6));  // stride below 2*ceil(w/2)
+        CHECK(d.add_slice(img.data(), 8, 9.1, xf, 1, vu.data(), 8));
     }
     return check::finish("test_topo_dff");
 }

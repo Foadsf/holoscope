@@ -63,6 +63,7 @@ struct DffResult {
     std::vector<float> peak;      // peak focus value (window sum of the modified Laplacian)
     std::vector<uint8_t> flags;   // DffFlags
     std::vector<uint8_t> aif;     // all-in-focus luma, w*h
+    std::vector<uint8_t> aif_vu;  // all-in-focus chroma, NV21 VU, 2*ceil(w/2)*ceil(h/2); empty without chroma
     std::vector<uint8_t> index;   // slice chosen per pixel for the all-in-focus image, w*h
     double noise_floor = 0.0;     // absolute floor of the focus measure used in the noise model
 };
@@ -73,7 +74,12 @@ public:
 
     // Adds the next slice (8-bit luma, row stride in bytes) with its focus distance in diopters. Slices must come in
     // monotonic focus order. Returns false on a bad argument or more than 255 slices.
-    bool add_slice(const uint8_t* luma, int stride, double focus_d, const DffSliceXform& xf, int threads = 0);
+    //
+    // Optional chroma (NV21 interleaved VU at half resolution, row stride in bytes): every slice or none. Each 2x2
+    // block of the all-in-focus image takes the chroma of the slice chosen for its top-left pixel, at that pixel's
+    // nearest-neighbour position in the slice. Chroma changes no other output (aif, index, depth stay bit-identical).
+    bool add_slice(const uint8_t* luma, int stride, double focus_d, const DffSliceXform& xf, int threads = 0,
+                   const uint8_t* vu = nullptr, int vu_stride = 0);
 
     // Estimates every cell and returns the result. May be called once.
     DffResult finish(int threads = 0);
@@ -102,6 +108,8 @@ private:
     // Per-pixel all-in-focus state.
     std::vector<int32_t> aif_best_;
     std::vector<uint8_t> aif_, aif_idx_;
+    std::vector<uint8_t> aif_vu_;  // chroma of the all-in-focus image, allocated by the first slice that has chroma
+    bool has_vu_ = false;
     // Scratch, reused per slice.
     std::vector<uint8_t> warped_;
     std::vector<int32_t> ml_, hs_;

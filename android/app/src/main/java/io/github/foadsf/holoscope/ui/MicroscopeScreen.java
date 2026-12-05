@@ -97,6 +97,9 @@ public final class MicroscopeScreen extends FrameLayout {
     private int bufW, bufH, rotation;
     private int turn;
     private final Runnable hideStatus;
+    /** Stack mode settings (StackPlan), kept across launches. */
+    private int stackSlices;
+    private float stackSpanD;
 
     public MicroscopeScreen(Context c, Listener listener) {
         super(c);
@@ -233,7 +236,24 @@ public final class MicroscopeScreen extends FrameLayout {
         addView(scaleCard, new LayoutParams(Style.dp(c, 320), -2, Gravity.CENTER));
 
         // ---- dock: sheet + mode strip + shutter row
-        sheet = new ControlSheet(c, l);
+        android.content.SharedPreferences sp = stackPrefs();
+        stackSlices = StackPlan.clampSlices(sp.getInt("slices", StackPlan.DEFAULT_SLICES));
+        stackSpanD = StackPlan.clampSpan(sp.getFloat("span_d", StackPlan.DEFAULT_SPAN_D));
+        sheet = new ControlSheet(c, l, new ControlSheet.StackListener() {
+            @Override
+            public void onStackSlices(float f) {
+                stackSlices = StackPlan.slices(f);
+                stackPrefs().edit().putInt("slices", stackSlices).apply();
+                sheet.showStack(true, stackSlices, stackSpanD);
+            }
+
+            @Override
+            public void onStackRange(float f) {
+                stackSpanD = StackPlan.spanD(f);
+                stackPrefs().edit().putFloat("span_d", stackSpanD).apply();
+                sheet.showStack(true, stackSlices, stackSpanD);
+            }
+        });
         sheet.setVisibility(GONE);
         modes = new ModeStrip(c, m -> {
             updateModeUi();
@@ -765,6 +785,20 @@ public final class MicroscopeScreen extends FrameLayout {
         return modes.selected();
     }
 
+    /** Stack mode: photos per stack. */
+    public int stackSlices() {
+        return stackSlices;
+    }
+
+    /** Stack mode: span of focus, diopters, centred on the current focus. */
+    public float stackSpanD() {
+        return stackSpanD;
+    }
+
+    private android.content.SharedPreferences stackPrefs() {
+        return getContext().getSharedPreferences("stack", Context.MODE_PRIVATE);
+    }
+
     /** Measure logic from the scale/measurement work; makes the Measure mode available. */
     public void setMeasureEngine(MeasureEngine e) {
         measure.setEngine(e);
@@ -825,12 +859,13 @@ public final class MicroscopeScreen extends FrameLayout {
         }
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
         if (m != Mode.MEASURE) measure.closePanel();
-        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE);
+        sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
                 : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
-                : R.string.shutter_desc));
+                : m == Mode.STACK ? R.string.shutter_desc_stack : R.string.shutter_desc));
         if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
     }
 

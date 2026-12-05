@@ -124,7 +124,7 @@ public final class SurfaceMode {
         String status = "failed", msg;
         File heightPng = null;
         try {
-            int got = StackCapture.run(cam, lo, hi, SLICES, photo, (i, y, w, h, req, reported, settled) -> {
+            int got = StackCapture.run(cam, lo, hi, SLICES, photo, (i, y, w, h, req, reported, settled, still) -> {
                 double d = reported != null ? reported : req;
                 if (!settled) unsettled[0]++;
                 if (d <= prev[0]) {  // repeated or backwards: the lens did not move (end stop), as load_stack drops
@@ -133,7 +133,8 @@ public final class SurfaceMode {
                 }
                 prev[0] = d;
                 if (dff[0] == null) dff[0] = new DepthFromFocus(w, h, fitHalf);
-                dff[0].addSlice(y, w, d, DepthFromFocus.breathingScale(d, ref, f));
+                if (still != null) dff[0].addSliceNv21(y, d, DepthFromFocus.breathingScale(d, ref, f));  // colour
+                else dff[0].addSlice(y, w, d, DepthFromFocus.breathingScale(d, ref, f));
                 used[0]++;
             });
             rep.param("lo", lo).param("hi", hi).param("n", SLICES).param("fit_half", fitHalf).param("dof_d", dof)
@@ -163,7 +164,8 @@ public final class SurfaceMode {
                 // natively, as photos are: a 12 MP ARGB bitmap would take 48 MB; neutral chroma (luma slices)
                 byte[] nv21 = java.util.Arrays.copyOf(res.aif, res.width * res.height
                         + 2 * ((res.width + 1) / 2) * ((res.height + 1) / 2));
-                java.util.Arrays.fill(nv21, res.width * res.height, nv21.length, (byte) 128);
+                if (res.aifVu != null) System.arraycopy(res.aifVu, 0, nv21, res.width * res.height, res.aifVu.length);
+                else java.util.Arrays.fill(nv21, res.width * res.height, nv21.length, (byte) 128);  // analysis: grey
                 String meta = new JSONObject().put("camera", cam.cameraId()).put("run", runId)
                         .put("kind", "all-in-focus").toString();
                 int prc = Native.writePngNv21(aif.getPath(), nv21, res.width, res.height, 0,

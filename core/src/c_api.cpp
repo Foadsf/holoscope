@@ -172,6 +172,20 @@ int hsp_dff_add_slice(void* dff, const uint8_t* luma, int stride, double focus_d
     });
 }
 
+int hsp_dff_add_slice_vu(void* dff, const uint8_t* luma, int stride, const uint8_t* vu, int vu_stride, double focus_d,
+                         double scale, double tx, double ty) {
+    if (!dff || !luma || !vu) return HSP_ERR_ARG;
+    return guarded([&] {
+        auto* hd = static_cast<DffHandle*>(dff);
+        if (hd->finished) return HSP_ERR_ARG;
+        DffSliceXform xf;
+        xf.scale = scale;
+        xf.tx = tx;
+        xf.ty = ty;
+        return hd->dff.add_slice(luma, stride, focus_d, xf, 0, vu, vu_stride) ? HSP_OK : HSP_ERR_ARG;
+    });
+}
+
 int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h) {
     if (!dff || !grid_w || !grid_h) return HSP_ERR_ARG;
     auto* hd = static_cast<DffHandle*>(dff);
@@ -182,6 +196,11 @@ int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h) {
 
 int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
                    uint8_t* index, double* noise_floor) {
+    return hsp_dff_finish_vu(dff, depth_d, sigma_d, peak, flags, aif, nullptr, index, noise_floor);
+}
+
+int hsp_dff_finish_vu(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
+                      uint8_t* aif_vu, uint8_t* index, double* noise_floor) {
     if (!dff) return HSP_ERR_ARG;
     return guarded([&] {
         auto* hd = static_cast<DffHandle*>(dff);
@@ -196,6 +215,7 @@ int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8
         put(r.peak, peak);
         put(r.flags, flags);
         put(r.aif, aif);
+        put(r.aif_vu, aif_vu);  // empty (nothing written) when the slices had no chroma
         put(r.index, index);
         if (noise_floor) *noise_floor = r.noise_floor;
         return HSP_OK;

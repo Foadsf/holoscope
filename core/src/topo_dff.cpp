@@ -127,10 +127,13 @@ DepthFromFocus::DepthFromFocus(int w, int h, const DffParams& p) : w_(w), h_(h),
 }
 
 bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, const DffSliceXform& xf,
-                               int threads) {
+                               int threads, const uint8_t* vu, int vu_stride) {
     if (!luma || w_ <= 0 || h_ <= 0 || stride < w_ || !std::isfinite(focus_d) || !std::isfinite(xf.scale) ||
         xf.scale <= 0.0 || focus_d_.size() >= 255)
         return false;
+    const int cw = (w_ + 1) / 2, ch = (h_ + 1) / 2;
+    if (vu && vu_stride < 2 * cw) return false;
+    if (!focus_d_.empty() && (vu != nullptr) != has_vu_) return false;  // chroma on every slice or on none
     if (focus_d_.size() >= 2) {  // monotonic focus order
         const double d0 = focus_d_[focus_d_.size() - 1] - focus_d_[focus_d_.size() - 2];
         const double d1 = focus_d - focus_d_.back();
@@ -140,6 +143,10 @@ bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, 
     }
     const int slice = static_cast<int>(focus_d_.size());
     focus_d_.push_back(focus_d);
+    if (slice == 0 && vu) {
+        has_vu_ = true;
+        aif_vu_.assign(static_cast<size_t>(cw) * ch * 2, 128);
+    }
 
     warp_nearest(luma, w_, h_, stride, xf, warped_.data(), threads);
     modified_laplacian(luma, w_, h_, stride, hs_.data(), threads);  // focus measure of the slice as captured
@@ -172,6 +179,28 @@ bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, 
                 }
             }
     });
+    if (vu) {
+        // Chroma of the blocks whose top-left pixel took this slice (an index equal to this slice was set just now:
+        // indices only grow), from that pixel's nearest-neighbour position, as warp_nearest computes it.
+        const double cxc = 0.5 * (w_ - 1), cyc = 0.5 * (h_ - 1);
+        parallel_rows(ch, kBand, threads, [&](int y0, int y1) {
+            for (int by = y0; by < y1; ++by) {
+                const int y = 2 * by;
+                const int iy = std::min(h_ - 1, std::max(0, static_cast<int>(std::floor(
+                                                              cyc + xf.scale * (y - cyc) + xf.ty + 0.5))));
+                const uint8_t* src = vu + static_cast<size_t>(iy / 2) * vu_stride;
+                uint8_t* dst = aif_vu_.data() + static_cast<size_t>(by) * cw * 2;
+                for (int bx = 0; bx < cw; ++bx) {
+                    const int x = 2 * bx;
+                    if (aif_idx_[static_cast<size_t>(y) * w_ + x] != slice) continue;
+                    const int ix = std::min(w_ - 1, std::max(0, static_cast<int>(std::floor(
+                                                                  cxc + xf.scale * (x - cxc) + xf.tx + 0.5))));
+                    dst[2 * bx] = src[(ix / 2) * 2];
+                    dst[2 * bx + 1] = src[(ix / 2) * 2 + 1];
+                }
+            }
+        });
+    }
 
     // Depth cells: clamped (2R+1)^2 box sums at the cell centres from per-row prefix sums.
     const int R = p_.window_r, H = p_.fit_half, K = 2 * H + 1;
@@ -224,6 +253,7 @@ DffResult DepthFromFocus::finish(int threads) {
     r.peak.assign(cells, kNaN);
     r.flags.assign(cells, 0);
     r.aif = aif_;
+    r.aif_vu = aif_vu_;
     r.index = aif_idx_;
     const int n = static_cast<int>(focus_d_.size());
     if (cells == 0 || n < 3) return r;
