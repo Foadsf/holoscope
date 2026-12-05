@@ -95,6 +95,37 @@ def position_repeatability(positions_mm: list[tuple[float, float, float]], later
             "pass": bool(max(sx, sy) <= lateral_max and sz <= axial_max)}
 
 
+def direction_repeatability(directions: list, sigmas_deg: list[float], prior_direction=None,
+                            sigma_max: float = 0.5, std_max: float = 0.5, prior_max: float = 10.0,
+                            n_required: int = 5) -> dict[str, Any]:
+    """G-LIGHT-3b: (a) every capture's propagated 1 sigma <= sigma_max deg, (b) the angular standard deviation of the
+    unit directions about their normalised mean <= std_max deg over n_required captures, (c) the mean within
+    prior_max deg of the prior direction (published dimensions; a sanity check, never the answer)."""
+    d = np.asarray(directions, np.float64)
+    if d.ndim != 2 or d.shape[0] < n_required:
+        got = 0 if d.ndim != 2 else d.shape[0]
+        return {"pass": False, "verdict": "UNMEASURED", "why": f"{got} of {n_required} captures"}
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    m = d.sum(axis=0)
+    m /= np.linalg.norm(m)
+    ang = np.degrees(np.arccos(np.clip(d @ m, -1, 1)))
+    std = float(math.sqrt((ang ** 2).sum() / (len(ang) - 1)))
+    out: dict[str, Any] = {"mean_direction": m.tolist(), "angles_from_mean_deg": ang.tolist(), "std_deg": std,
+                           "sigmas_deg": [float(s) for s in sigmas_deg], "sigma_max": sigma_max, "std_max": std_max}
+    a = all(float(s) <= sigma_max for s in sigmas_deg) and len(sigmas_deg) == len(d)
+    b = std <= std_max
+    if prior_direction is None:
+        c, out["prior_why"] = False, "no prior direction given"
+    else:
+        p = np.asarray(prior_direction, np.float64)
+        out["prior_angle_deg"] = float(np.degrees(np.arccos(np.clip(m @ (p / np.linalg.norm(p)), -1, 1))))
+        c = out["prior_angle_deg"] <= prior_max
+    out.update(a_sigma=a, b_repeat=b, c_prior=c)
+    out["pass"] = bool(a and b and c)
+    out["verdict"] = "PASS" if out["pass"] else "FAIL"
+    return out
+
+
 def tagging_agreement(tags: list[bool], measured: list[bool], skip_after_switch: bool = True) -> dict[str, Any]:
     """G-LIGHT-4: fraction of frames whose app tag matches the measured class (the frame after a switch excluded)."""
     ok = n = 0
