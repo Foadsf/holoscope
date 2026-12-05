@@ -6,10 +6,10 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from holoscope.calib import locate_rulers, plan_drags
 from holoscope.gates.ux import g18_ruler_problems
+from holoscope.pngio import read_png
 
 DATA = Path(__file__).parent / "data"
 
@@ -19,7 +19,7 @@ def test_card_ruler_in_a_phone_photo_matches_the_hand_fit():
     scale in 0.5 mm ticks, with an inch scale under it. The scale lead fitted this ruler by hand (99 ticks, pitch about
     15.2 px, 1-D projective rms 0.37 px; docs/evidence/G-SCALE-4/2026-12-05-dry-runs); the locator gets there alone,
     from the photo's prior scale (8.62 D, f 3396 px)."""
-    gray = np.asarray(Image.open(DATA / "ruler_card_gs4p_crop.png"), dtype=float)
+    gray = np.asarray(read_png(DATA / "ruler_card_gs4p_crop.png")[0], dtype=float).squeeze()  # numpy-only reader
     found = locate_rulers(gray, 1000.0 / 8.622 / 3396.36)
     assert found, "no ruler"
     r = found[0]
