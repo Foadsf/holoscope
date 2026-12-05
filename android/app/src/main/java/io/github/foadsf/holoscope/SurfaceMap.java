@@ -6,13 +6,14 @@ import java.util.Arrays;
  * Surface mode's height map from a depth-from-focus grid (pure Java, no Android types).
  *
  * <p>Height is the distance toward the camera above the plane fitted to the valid cells (the form, a tilt of the
- * sample, removed). Units are honest: with a calibrated focus distance (LENS_INFO_FOCUS_DISTANCE_CALIBRATION
- * CALIBRATED) the depth is 1000 / D mm and the height is shown in µm; otherwise the diopter scale is not trusted and
- * the height is "relative", in fractions of the 2nd-98th percentile span of the map.
+ * sample, removed). Units are honest: where the camera reports its focus distance CALIBRATED the depth is 1000 / D mm
+ * and the height is in approximate µm ("≈ µm"): that flag is the camera's own claim, not a measurement (on the test
+ * phone the thin-lens distance was 4.9 % off a measured 107.5 mm at 8.50 D). Otherwise the diopter scale is not
+ * trusted at all and the height is "relative", in fractions of the 2nd-98th percentile span of the map.
  */
 public final class SurfaceMap {
     public final int gw, gh;
-    /** Height per cell (µm or relative), NaN where the cell has no depth. */
+    /** Height per cell (approximate µm, or relative), NaN where the cell has no depth. */
     public final float[] h;
     public final boolean calibrated;
     /** Colour limits: 2nd and 98th percentile of the valid heights. */
@@ -60,7 +61,7 @@ public final class SurfaceMap {
     }
 
     public String unit() {
-        return calibrated ? "µm" : "relative";
+        return calibrated ? "≈ µm" : "relative";
     }
 
     /** depthD: diopters per cell (NaN or !valid[i] where none), gw x gh, row-major. */

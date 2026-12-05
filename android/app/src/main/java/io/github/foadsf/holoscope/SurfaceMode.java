@@ -35,6 +35,8 @@ public final class SurfaceMode {
     static final float SPAN_D = 3.0f;
     static final double COC_PX = 2.0;
     static final int MIN_SLICES = 5;
+    /** Below this share of cells with a depth the map says it is sparse. */
+    static final double SPARSE = 0.20;
 
     /** On screen and in every saved map: depth from focus has not passed its repeatability gates. */
     public static final String GATE_NOTE = "Not validated: depth-from-focus repeatability gates G-TOPO-DFF-1 and "
@@ -213,11 +215,12 @@ public final class SurfaceMode {
         }
     }
 
-    /** A height (µm when calibrated, shown in mm from 1000 µm on) or a relative value. */
+    /** A height (approximate: ≈ µm, ≈ mm from 1000 µm on, from the lens's reported focus) or a relative value. */
     public static String fmt(double v, boolean calibrated) {
         if (Double.isNaN(v)) return "—";
         if (!calibrated) return String.format(Locale.US, "%.3f (relative)", v);
-        return Math.abs(v) >= 1000 ? String.format(Locale.US, "%.2f mm", v / 1000) : String.format(Locale.US, "%.1f µm", v);
+        return Math.abs(v) >= 1000 ? String.format(Locale.US, "≈ %.2f mm", v / 1000)
+                : String.format(Locale.US, "≈ %.1f µm", v);
     }
 
     /** Pixels per cell in render(): the map at least 1080 px wide so the text reads (memory stays ~12 MB). */
@@ -237,7 +240,8 @@ public final class SurfaceMode {
         int pad = Math.round(text / 2), bar = Math.round(text * 1.2f);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTextSize(text);
-        String scale = m.calibrated ? "height above the fitted plane (calibrated focus distance)"
+        String scale = m.calibrated
+                ? "height above the fitted plane, ≈ µm (from the lens's reported focus, not verified)"
                 : "relative height above the fitted plane (focus distance not calibrated)";
         String rr = r == null ? "" : String.format(Locale.US, "%s: Ra %s, Rq %s (%d of %d cells with a depth)",
                 region == null ? "whole map" : "region", fmt(r.ra, m.calibrated), fmt(r.rq, m.calibrated), r.cells,
@@ -248,7 +252,13 @@ public final class SurfaceMode {
         Paint g = new Paint(p);
         g.setTextSize(text * 0.85f);
         g.setColor(0xFFFFB300);
-        java.util.List<String> gate = wrap(GATE_NOTE, g, w - 2 * pad);
+        java.util.List<String> gate = new java.util.ArrayList<>();
+        double cover = m.validCells / (double) Math.max(1, m.gw * m.gh);
+        if (cover < SPARSE) {  // a speckled map is read as such
+            gate.addAll(wrap(String.format(Locale.US, "Sparse: only %.1f %% of cells have a depth. Read this map as "
+                    + "scattered points, not a surface.", 100 * cover), g, w - 2 * pad));
+        }
+        gate.addAll(wrap(GATE_NOTE, g, w - 2 * pad));
         float lh = text * 1.3f, gh = text * 0.85f * 1.3f;
         int legend = Math.round(pad + bar + pad + lh * (1 + lines.size()) + gh * gate.size() + pad);
         Bitmap out = Bitmap.createBitmap(w, h + legend, Bitmap.Config.ARGB_8888);

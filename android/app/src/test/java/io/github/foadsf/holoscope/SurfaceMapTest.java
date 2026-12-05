@@ -25,7 +25,7 @@ public class SurfaceMapTest {
     public void calibratedHeightIsMicrometresAboveThePlane() {
         boolean[] v = new boolean[GW * GH];
         SurfaceMap m = SurfaceMap.from(tiltedStep(v), v, GW, GH, true);
-        assertEquals("µm", m.unit());
+        assertEquals("≈ µm", m.unit());
         // the step is 50 µm across neighbouring cells; the plane fitted over the whole map tilts by a few µm a cell
         double left = m.h[15 * GW + GW / 2 - 1], right = m.h[15 * GW + GW / 2];
         assertEquals(50.0, right - left, 3.0);
