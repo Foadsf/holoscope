@@ -1376,6 +1376,8 @@ def judge_g17(run: Path) -> dict[str, Any]:
 
 
 G18_PANEL = ("Add drag", "Check", "Save", "Cancel")
+G18_OWN_TEXT = ("Calibrate scale", "Add drag", "Undo", "Check", "Save", "Cancel", "−5", "−1", "+1", "+5")
+G18_OWN_PREFIX = ("This drag", "Set the focus by hand", "Check passed", "Not calibrated", "Saved")
 
 
 def judge_g18(run: Path) -> dict[str, Any]:
@@ -1494,9 +1496,35 @@ def judge_g18(run: Path) -> dict[str, Any]:
         lab[k] = None if st is None else {"small": st[2]["small_targets"], "unlabeled": st[2]["unlabeled"],
                                           "low_contrast": st[2]["low_contrast"], "ok": labels_ok(st[2])}
     res["labels"] = {"dumps": lab, "status": "PASS" if all(v and v["ok"] for v in lab.values()) else "FAIL"}
+
+    # Clear of the screen (amended after run 1): the panel's box overlaps no other visible node of the app
+    def own(n: Node) -> bool:
+        return (n.desc in G18_PANEL or n.desc == "Undo" or n.desc.startswith("Length ") or n.text in G18_OWN_TEXT
+                or n.text.startswith(G18_OWN_PREFIX) or n.desc.startswith("Measure ")
+                or bool(re.match(r"\d+ mm$", n.text)))
+
+    clear: dict[str, Any] = {}
+    for k in panel_dumps:
+        st = load(k)
+        if st is None:
+            clear[k] = None
+            continue
+        nodes = st[0]
+        mine = [n for n in nodes if own(n) and not n.desc.startswith("Measure ")]
+        if not mine:
+            clear[k] = {"error": "no panel nodes"}
+            continue
+        box = (min(n.bounds[0] for n in mine), min(n.bounds[1] for n in mine),
+               max(n.bounds[2] for n in mine), max(n.bounds[3] for n in mine))
+        hits = [n.label() for n in nodes if not own(n) and (n.text.strip() or n.desc.strip() or n.interactive)
+                and not _inside(box, n.bounds) and _overlap(n.bounds, box)]
+        clear[k] = {"panel_box": box, "overlaps": hits}
+    res["clear_of_screen"] = {"dumps": clear, "status": "PASS" if all(
+        v and "overlaps" in v and not v["overlaps"] for v in clear.values()) else "FAIL"}
     res["reference"] = (info.get("reference") or {}).get("in_app")
     v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
-         for k in ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels")}
+         for k in ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels",
+                   "clear_of_screen")}
     return {"verdicts": v, **res}
 
 
