@@ -42,7 +42,7 @@ Every run started and ended at `accelerometer_rotation` 1 and `user_rotation` 0,
 
 ## Run 4 (2026-12-05): the zoom part measured
 
-The gate was amended before this run, on the instrument only (0595213). Since #28's tiers, the engine gives a length only at a calibrated focus, so the capture now sets the calibrated 8.5 D by hand with the Focus slider, which turns autofocus off, in place of a focus search. Capture: `ux_audit.py <run> --g14 --light --focus-d 8.5`.
+The gate was amended before this run, on the instrument only (08334b7). Since #28's tiers, the engine gives a length only at a calibrated focus, so the capture now sets the calibrated 8.5 D by hand with the Focus slider, which turns autofocus off, in place of a focus search. Capture: `ux_audit.py <run> --g14 --light --focus-d 8.5`.
 
 - **Build:** main cf04e75, the installed display build. Its SHA-256 was checked on the device before the run, and nothing was installed.
 - **Phone:** in a temporary position, Foad having moved it at about 01:28. Battery 36 °C, 100 %. The bench rule held, 1/0 before and after. CPU was 774 % idle out of 800 % at the start, before the app was in front. Afterwards, with the app in Live, a sample showed holoscope 117 %, surfaceflinger 41 %, the camera provider 34 % and sensors 24 %; systemui was not in the top 11, so it used under 7 %.
