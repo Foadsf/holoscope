@@ -1239,7 +1239,8 @@ def judge_g17(run: Path) -> dict[str, Any]:
     density = float(meta.get("density", 480))
     marks_p = run / "marks.json"
     if not marks_p.exists():
-        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels", "taken_while_paused")}
+        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels", "taken_while_paused",
+                                                                 "camera_refused")}
         return {"verdicts": v, "error": "no marks.json"}
     marks = {m["step"]: m for m in json.loads(marks_p.read_text())}
 
@@ -1318,6 +1319,44 @@ def judge_g17(run: Path) -> dict[str, Any]:
                                      "status": ("not measured" if not evict else "PASS" if ok else "FAIL")}
     else:
         res["taken_while_paused"] = {"status": "FAIL", "error": "the step was not captured"}
+    # Camera refused (amended before its first run): each action sent while refused reports within 75 s, then a bench
+    # streams again; measured only if the refusal took (an action not "ok", or a camera error in the app's log).
+    rf_p = run / "refused.json"
+    if rf_p.exists() and "refused-start" in marks:
+        rf = json.loads(rf_p.read_text(encoding="utf-8"))
+        sends = {s["tag"]: s for s in rf.get("sends", [])}
+
+        def rep(tag: str) -> dict[str, Any]:
+            s = sends.get(tag) or {}
+            try:
+                return json.loads(s["report"]) if s.get("report") else {}
+            except ValueError:
+                return {}
+
+        refused = [sends.get(t) for t in ("ph", "fs", "lv")]
+        statuses = {t: rep(t).get("status") for t in ("ph", "fs", "lv", "after")}
+        cam_errors = [ln.strip() for ln in cut(app, "app", "refused-start", "refused-reset")
+                      if " E holoscope" in ln or "holoscope.cam" in ln]
+        took = rf.get("set_uid_state", {}).get("rc") == 0 and "nknown" not in rf.get("set_uid_state", {}).get("out", "")
+        took = took and (any(statuses[t] != "ok" for t in ("ph", "fs", "lv")) or bool(cam_errors))
+        crashes = [ln.strip() for ln in cut(ev, "events", "refused-start", "refused-end" if "refused-end" in marks
+                                            else None) if ("am_crash" in ln or "am_anr" in ln) and PKG in ln]
+        in_time = all(s is not None and s.get("report_after_s") is not None and s["report_after_s"] <= 75
+                      for s in refused)
+        after = rep("after")
+        frames = (after.get("live") or {}).get("frames")
+        back = (statuses["after"] == "ok" and (frames or 0) >= 50 and (sends.get("after") or {}).get("report_after_s")
+                is not None)
+        res["camera_refused"] = {"set_uid_state": rf.get("set_uid_state"), "reset_uid_state": rf.get("reset_uid_state"),
+                                 "report_after_s": {t: (sends.get(t) or {}).get("report_after_s")
+                                                    for t in ("ph", "fs", "lv", "after")},
+                                 "status": ("not measured" if not took else
+                                            "PASS" if in_time and back and not crashes else "FAIL"),
+                                 "report_status": statuses,
+                                 "warnings": {t: rep(t).get("warnings") for t in ("ph", "fs", "lv", "after")},
+                                 "after_frames": frames, "camera_errors": cam_errors[:8], "crashes": crashes}
+    else:
+        res["camera_refused"] = {"status": "FAIL", "error": "the step was not captured"}
     res["background"] = leave_and_back("home", "return", "return-end")
     res["screen_off"] = leave_and_back("sleep", "wake", "wake-end")
     lp = run / "live.xml"
@@ -1332,7 +1371,8 @@ def judge_g17(run: Path) -> dict[str, Any]:
     else:
         res["labels"] = {"status": "FAIL", "error": "no live dump"}
     v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
-         for k in ("intents", "background", "screen_off", "labels", "taken_while_paused")}
+         for k in ("intents", "background", "screen_off", "labels", "taken_while_paused",
+                                                                 "camera_refused")}
     return {"verdicts": v, **res}
 
 

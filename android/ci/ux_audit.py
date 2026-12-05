@@ -681,6 +681,48 @@ def tap_hint(adb: Adb, xml: str) -> bool:
 G17_SENDS = (("probe", ""), ("probe", ""), ("probe", ""), ("live_bench", " --ei seconds 10"), ("probe", ""))
 
 
+def g17_refused(adb: Adb, out: Path, mark, files: str) -> None:
+    """G-UX-17 'camera refused' (amended before its first run): the camera service refuses the app (uid state idle);
+    photo, focus_search and a bench are sent one after another, each waiting for its report up to 75 s; the uid state
+    is reset in finally, then a bench must stream again. Writes refused.json."""
+    log: dict[str, object] = {"sends": []}
+
+    def send_wait(tag: str, action: str, extra: str) -> None:
+        rid = f"g17-{datetime.datetime.now():%Y%m%d-%H%M%S}-{tag}"
+        mark(f"refused-{tag}")
+        t0 = time.monotonic()
+        adb.sh(f"am start -n {PKG}/.MainActivity --es action {action} --es run_id {rid}{extra}", check=False)
+        rep, after = "", None
+        while time.monotonic() - t0 < 75:
+            time.sleep(1)
+            rep = adb.sh(f"cat {files}/report_{rid}.json", check=False)
+            if rep.startswith("{"):
+                after = round(time.monotonic() - t0, 1)
+                break
+        log["sends"].append({"tag": tag, "action": action, "run_id": rid, "report_after_s": after,  # type: ignore
+                             "report": rep if rep.startswith("{") else None})
+        (out / "refused.json").write_text(json.dumps(log, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    try:
+        mark("refused-start")
+        r = subprocess.run(adb.base + ["shell", f"cmd media.camera set-uid-state {PKG} idle"], capture_output=True,
+                           text=True, timeout=30)
+        log["set_uid_state"] = {"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[:300]}
+        time.sleep(2)
+        for tag, action, extra in (("ph", "photo", ""), ("fs", "focus_search", ""),
+                                   ("lv", "live_bench", " --ei seconds 5")):
+            send_wait(tag, action, extra)
+    finally:
+        r = subprocess.run(adb.base + ["shell", f"cmd media.camera reset-uid-state {PKG}"], capture_output=True,
+                           text=True, timeout=30)
+        log["reset_uid_state"] = {"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[:300]}
+        mark("refused-reset")
+        (out / "refused.json").write_text(json.dumps(log, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    time.sleep(5)
+    send_wait("after", "live_bench", " --ei seconds 5")
+    mark("refused-end")
+
+
 def g17_run(adb: Adb, out: Path) -> None:
     """G-UX-17: five intents to the running app, then Home and back, then screen off and on. The app log and the event
     log are streamed; `marks.json` records each stream's line count at every step, so the judge splits the logs there."""
@@ -749,6 +791,7 @@ def g17_run(adb: Adb, out: Path) -> None:
                 break
         (out / "report_cam.json").write_text(json.dumps({rid: rep}, indent=1) + "\n")
         mark("cam-end")
+        g17_refused(adb, out, mark, files)
         adb.sh("input keyevent KEYCODE_HOME")
         mark("home")
         time.sleep(5)
