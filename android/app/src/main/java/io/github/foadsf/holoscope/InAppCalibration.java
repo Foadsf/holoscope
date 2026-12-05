@@ -15,7 +15,7 @@ final class InAppCalibration {
     static final double CAL_AGREE = 0.010;
     /** |median / thin-lens plane distance - 1|. */
     static final double CAL_PRIOR = 0.20;
-    private static final double EPS = 1e-12;
+    static final double EPS = 1e-12;
 
     private InAppCalibration() {
     }

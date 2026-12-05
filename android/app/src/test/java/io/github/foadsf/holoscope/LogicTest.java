@@ -272,6 +272,92 @@ public class LogicTest {
         assertEquals(ScaleGate.Tier.UNKNOWN, ScaleGate.decide(8.5, false, null, cal, 10, false, null).tier);
     }
 
+    /** A plane at capture with gravity turned deg degrees (about y) from {0, 0, 1}. */
+    private static Plane capturedAt(double deg) {
+        Plane p = new Plane();
+        double a = Math.toRadians(deg);
+        p.down = p.gravityDown = new double[]{Math.sin(a), 0, Math.cos(a)};
+        return p;
+    }
+
+    private static org.json.JSONObject height(String planeFrom, double spread) throws Exception {
+        org.json.JSONObject h = new org.json.JSONObject().put("focus_d", 8.62).put("height_mm", 108.1)
+                .put("run_id", "s").put("gravity_ref", new org.json.JSONArray().put(0).put(0).put(1));
+        if (planeFrom != null) h.put("plane_from", planeFrom).put("spread", spread);
+        return h;
+    }
+
+    private static ScaleGate.Verdict tier(Plane p) {
+        return ScaleGate.decide(8.62, true, null, new double[]{8.62}, 10, false, p.demoteReason());
+    }
+
+    @Test
+    public void inAppHeightAppliesOnlyOnThePlaneModelItWasMeasuredOn() throws Exception {
+        // an image pose fitted on an earlier bench: gravity was then 16° away from now, so it is stale
+        double[] oldN = {0.278, 0.0135, 0.960}, oldG = {0.273, 0.0416, 0.961};
+        // a stale image pose with a fresh "gravity" height: CALIBRATED on the gravity-normal plane
+        Plane p = capturedAt(0.49);
+        Calibration.applyPose(p, oldN, oldG);
+        assertTrue(p.poseStale != null && !p.fromImage);
+        Calibration.applyHeight(p, height("gravity", 0.003));
+        assertEquals(ScaleGate.Tier.CALIBRATED, tier(p).tier);
+        assertEquals(null, p.poseStale);
+        assertEquals(0.49, p.poseMovedDeg, 1e-9);  // from the height's own gravity_ref, not the pose's
+        assertArrayEquals(p.gravityDown, p.down, 0);
+        assertEquals("ruler_calibration", p.source);
+        assertEquals("gravity", p.heightUsed.getString("plane_from"));
+        assertEquals(0.003, p.heightUsed.getDouble("spread"), 0);
+        // past POSE_STALE_DEG from the height's gravity_ref: APPROX
+        Plane q = capturedAt(0.51);
+        Calibration.applyPose(q, oldN, oldG);
+        Calibration.applyHeight(q, height("gravity", 0.003));
+        assertEquals("approximate only: pose stale: moved 0.51°", tier(q).reason);
+        assertEquals(ScaleGate.Tier.APPROX, tier(q).tier);
+        // a fresh image pose does not take a "gravity" height off the gravity plane
+        Plane f = capturedAt(0);
+        Calibration.applyPose(f, new double[]{0.1, 0, 0.995}, new double[]{0, 0, 1});
+        assertTrue(f.fromImage);
+        Calibration.applyHeight(f, height("gravity", 0.003));
+        assertTrue(!f.fromImage);
+        assertArrayEquals(f.gravityDown, f.down, 0);
+        assertEquals(ScaleGate.Tier.CALIBRATED, tier(f).tier);
+        // the spread bound on the gravity plane: 0.5 % passes, 0.51 % does not
+        Plane s0 = capturedAt(0);
+        Calibration.applyHeight(s0, height("gravity", 0.005));
+        assertEquals(ScaleGate.Tier.CALIBRATED, tier(s0).tier);
+        Plane s1 = capturedAt(0);
+        Calibration.applyHeight(s1, height("gravity", 0.0051));
+        assertEquals(ScaleGate.Tier.APPROX, tier(s1).tier);
+        assertEquals("approximate only: calibration spread 0.51 % over 0.5 % on the gravity plane", tier(s1).reason);
+        // no gravity at capture: nothing to check the height's pose against
+        Plane ng = new Plane();
+        Calibration.applyHeight(ng, height("gravity", 0.003));
+        assertEquals(ScaleGate.Tier.APPROX, tier(ng).tier);
+        // an "image" height with a stale pose: APPROX, the pose's reason
+        Plane i = capturedAt(0);
+        Calibration.applyPose(i, oldN, oldG);
+        Calibration.applyHeight(i, height("image", 0.003));
+        assertEquals(ScaleGate.Tier.APPROX, tier(i).tier);
+        assertTrue(tier(i).reason.startsWith("approximate only: pose stale: moved 16."));
+        // an "image" height with no image pose applied: APPROX
+        Plane i0 = capturedAt(0);
+        Calibration.applyHeight(i0, height("image", 0.003));
+        assertEquals("approximate only: calibrated on the image plane, and no image pose applies", tier(i0).reason);
+        // an "image" height on a fresh image pose: CALIBRATED on the image plane
+        Plane i1 = capturedAt(0);
+        Calibration.applyPose(i1, new double[]{0.1, 0, 0.995}, new double[]{0, 0, 1});
+        Calibration.applyHeight(i1, height("image", 0.003));
+        assertTrue(i1.fromImage);
+        assertEquals(ScaleGate.Tier.CALIBRATED, tier(i1).tier);
+        // a height without plane_from (a computer calibration) behaves as before: a stale pose takes it to APPROX
+        Plane l = capturedAt(0);
+        Calibration.applyPose(l, oldN, oldG);
+        Calibration.applyHeight(l, height(null, Double.NaN));
+        assertEquals(ScaleGate.Tier.APPROX, tier(l).tier);
+        assertTrue(l.heightUsed.isNull("plane_from"));
+        assertNull(Calibration.gravitySpreadLimit(Double.NaN));
+    }
+
     @Test
     public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
         List<CameraChooser.Lens> l = new ArrayList<>();

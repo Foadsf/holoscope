@@ -158,7 +158,7 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # Keys the app and the twin added together after some fixtures were recorded on the phone. A fixture that predates the
 # key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
 # prove the app writes it.
-ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason"}}
+ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height"}}
 FRESH = {"choice": ("probe",), "pose_stale_reason": ("photo",)}
 # pose_stale_reason (G-SCALE-3): phone_report_calibrate is not recaptured, because it comes from a length calibration,
 # which overwrites the phone's stored calibration; that waits for the owner's go-ahead.
@@ -351,6 +351,27 @@ def test_in_app_calibration_from_drags(tmp_path):
     assert img["pose_stale_reason"] is None and img["plane_model"]["height_mm"] == pytest.approx(thin)
     near = run("c6", action="photo", focus_d=8.5)["image"]
     assert near["scale_approximate"] and near["um_per_px"] is None
+    # G-SCALE-4's plane-model clause: the height records the plane it was measured on, and photos the height used
+    assert saved["in_app"]["plane_from"] == "gravity" and h["plane_from"] == "gravity"
+    assert img["calibration_height"] == {"run_id": "c4", "focus_d": h["focus_d"], "plane_from": "gravity",
+                                         "spread": h["spread"]}
+    # an image pose stored since, fitted 16 degrees of gravity away (stale), does not demote the "gravity" height
+    run("c8", action="calibrate", nx=0.278, ny=0.0135, nz=0.960, gx=0.273, gy=0.0416, gz=0.961)
+    kept = run("c9", action="photo", focus_d=9.0)["image"]
+    assert kept["plane_from"] == "gravity" and kept["pose_stale_reason"] is None and kept["um_per_px"] is not None
+    # an "image" height with that stale pose: APPROX with the pose's reason
+    hs = app.calibration[saved["calibration"]["camera"]]["heights"]
+    hs[-1]["plane_from"] = "image"
+    as_image = run("c10", action="photo", focus_d=9.0)["image"]
+    assert as_image["scale_unknown_reason"].startswith("approximate only: pose stale: moved 16.")
+    # the spread bound on the gravity plane: 0.5 % passes, 0.51 % does not
+    hs[-1]["plane_from"] = "gravity"
+    hs[-1]["spread"] = 0.005
+    assert run("c11", action="photo", focus_d=9.0)["image"]["um_per_px"] is not None
+    hs[-1]["spread"] = 0.0051
+    over = run("c12", action="photo", focus_d=9.0)["image"]
+    assert over["scale_unknown_reason"] == "approximate only: calibration spread 0.51 % over 0.5 % on the gravity plane"
+    hs[-1]["spread"] = h["spread"]
     b = math.radians(0.51)  # the phone tilts 0.51 degrees after the calibration
     level = app.gravity
 
