@@ -24,6 +24,7 @@ public class ActionTimeoutsTest {
         assertEquals(ActionTimeouts.Tick.DONE, ActionTimeouts.running(false));
         assertTrue(ActionTimeouts.boundedWhileRunning("photo"));
         assertTrue(ActionTimeouts.boundedWhileRunning("focus_search"));
+        assertTrue(ActionTimeouts.boundedWhileRunning("focus_check"));
         assertFalse("a live bench ends on its own timer", ActionTimeouts.boundedWhileRunning("live_bench"));
     }
 

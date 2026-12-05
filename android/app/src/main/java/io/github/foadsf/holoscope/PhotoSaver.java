@@ -78,10 +78,19 @@ final class PhotoSaver {
         if (cal != null) cal.apply(cam.cameraId(), pl, w, focusD);
         if ("focus_model".equals(pl.source)) pl.heightMm = focusD > 0 ? 1000.0 / focusD * pl.down[2] : Double.NaN;
         Integer afMode = res.get(CaptureResult.CONTROL_AF_MODE), afState = res.get(CaptureResult.CONTROL_AF_STATE);
+        boolean afManual = afMode != null && afMode == CaptureResult.CONTROL_AF_MODE_OFF;
+        if (pl.heightUsed != null) {  // G-SCALE-0 (d): a calibrated height at a manual focus needs a passing check
+            FocusCheck.Result fc = cam.focusCheck;
+            double dCal = pl.heightUsed.getDouble("focus_d");
+            pl.sharpLimit = FocusCheck.limit(fc, cam.cameraId(), dCal, fd == null ? Double.NaN : fd, afManual,
+                    gravity);
+            if (afManual && fc != null && fc.cameraId.equals(cam.cameraId()) && Calibration.focusMatches(fc.dCal, dCal))
+                pl.focusCheck = fc.toJson();
+        }
         Integer fdCal = cc.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION);
         Float minFocus = cc.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
         pl.scale = ScaleGate.decide(fd == null ? Double.NaN : fd,
-                afMode != null && afMode == CaptureResult.CONTROL_AF_MODE_OFF, afState,
+                afManual, afState,
                 cal == null ? new double[0] : cal.heightsD(cam.cameraId()), minFocus == null ? 0 : minFocus,
                 fdCal != null && fdCal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED,
                 pl.demoteReason());
@@ -114,6 +123,7 @@ final class PhotoSaver {
                 .put("pose_moved_deg", Plane.json(pl.poseMovedDeg))
                 .put("pose_stale_reason", pl.poseStale == null ? JSONObject.NULL : pl.poseStale)
                 .put("calibration_height", pl.heightUsed == null ? JSONObject.NULL : pl.heightUsed)
+                .put("focus_check", pl.focusCheck == null ? JSONObject.NULL : pl.focusCheck)
                 .put("gravity_down", pl.gravityDown == null ? JSONObject.NULL : new org.json.JSONArray()
                         .put(pl.gravityDown[0]).put(pl.gravityDown[1]).put(pl.gravityDown[2]))
                 .put("gravity", g == null ? JSONObject.NULL : new JSONObject()

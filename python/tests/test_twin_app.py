@@ -158,7 +158,7 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # Keys the app and the twin added together after some fixtures were recorded on the phone. A fixture that predates the
 # key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
 # prove the app writes it.
-ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height"}}
+ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height", "focus_check"}}
 FRESH = {"choice": ("probe", "calibrate"), "pose_stale_reason": ("photo", "calibrate"),
          "calibration_height": ("photo", "calibrate")}
 # phone_report_photo and phone_report_calibrate were recaptured on 2026-12-05 with the owner's go-ahead (G-SCALE-4,
@@ -273,18 +273,22 @@ def test_image_pose_calibration_sets_the_plane(tmp_path):
                                     extras={"run_id": run_id, **extras}))
         return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
 
+    # G-SCALE-0 (d): a manual photo at a calibrated setting must find the specimen sharp there, so the tests work at
+    # the twin's in-focus setting (its focus-search peak), as the phone bench does
+    sharp = round(run("fs", action="focus_search")["focus_search"]["peak_diopters"], 2)
+
     bad = run("p0", action="calibrate", nx=n[0], ny=n[1], nz=n[2])
     assert bad["status"] == "failed" and "gravity" in bad["warnings"][-1]
-    fd = run("p1a", action="photo", focus_d=9.0)["image"]["focus_diopters"]  # the focus the camera reports
+    fd = run("p1a", action="photo", focus_d=sharp)["image"]["focus_diopters"]  # the focus the camera reports
     cal = run("p1", action="calibrate", nx=n[0], ny=n[1], nz=n[2], gx=0.0, gy=0.0, gz=1.0, height_mm=107.4,
               focus_d=fd)
     assert cal["status"] == "ok" and cal["calibration"]["pose"]["normal"] == pytest.approx(n, abs=1e-3)
-    img = run("p2", action="photo", focus_d=9.0)["image"]
+    img = run("p2", action="photo", focus_d=sharp)["image"]
     assert img["plane_from"] == "image" and img["scale_source"] == "image_calibration"
     assert not img["scale_approximate"] and img["pose_moved_deg"] == pytest.approx(0.0, abs=1e-6)
     assert angle_deg(img["plane_model"]["down"], n) < 1e-6 and img["plane_model"]["height_mm"] == 107.4
     # no height here but within the margin: APPROX, which a photo records as a tier with no number (G-SCALE-0)
-    near = run("p3", action="photo", focus_d=8.5)["image"]
+    near = run("p3", action="photo", focus_d=sharp - 0.5)["image"]
     assert near["plane_from"] == "image" and near["scale_source"] == "approx_thin_lens" and near["scale_approximate"]
     assert near["um_per_px"] is None and near["plane_model"]["height_mm"] is None and near["scale_unknown_reason"]
     # G-SCALE-0: farther than the thin-lens margin from the calibrated setting, no scale is recorded at all
@@ -296,14 +300,14 @@ def test_image_pose_calibration_sets_the_plane(tmp_path):
     a = math.radians(0.49)
     run("p5", action="calibrate", nx=n[0], ny=n[1], nz=n[2], gx=math.sin(a), gy=0.0, gz=math.cos(a), height_mm=107.4,
         focus_d=fd)
-    fresh = run("p6", action="photo", focus_d=9.0)["image"]
+    fresh = run("p6", action="photo", focus_d=sharp)["image"]
     assert fresh["plane_from"] == "image" and fresh["scale_source"] == "image_calibration"
     assert fresh["pose_moved_deg"] == pytest.approx(0.49, abs=1e-6) and fresh["pose_stale_reason"] is None
     # ... and at 0.51 degrees it is stale: gravity-normal plane, the reason, APPROX with no number
     b = math.radians(0.51)
     run("p7", action="calibrate", nx=n[0], ny=n[1], nz=n[2], gx=math.sin(b), gy=0.0, gz=math.cos(b), height_mm=107.4,
         focus_d=fd)
-    stale = run("p8", action="photo", focus_d=9.0)["image"]
+    stale = run("p8", action="photo", focus_d=sharp)["image"]
     assert stale["plane_from"] == "gravity" and stale["pose_stale_reason"] == "pose stale: moved 0.51°"
     assert stale["scale_source"] == "approx_thin_lens" and stale["scale_approximate"] and stale["um_per_px"] is None
     assert stale["scale_unknown_reason"] == "approximate only: pose stale: moved 0.51°"
@@ -325,32 +329,36 @@ def test_in_app_calibration_from_drags(tmp_path):
                                     extras={"run_id": run_id, **extras}))
         return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
 
+    # G-SCALE-0 (d): a manual photo at a calibrated setting must find the specimen sharp there, so the tests work at
+    # the twin's in-focus setting (its focus-search peak), as the phone bench does
+    sharp = round(run("fs", action="focus_search")["focus_search"]["peak_diopters"], 2)
+
     ends = [(0.2, 0.5, 0.6, 0.5), (0.3, 0.3, 0.3, 0.8), (0.25, 0.25, 0.7, 0.7)]
 
     def segs(lengths):
         return ";".join(",".join(f"{x}" for x in (*e, L)) for e, L in zip(ends, lengths))
-    probe = run("c0", action="calibrate", focus_d=9.0, segments=segs([30, 40, 45]), dry_run="true")["in_app"]
+    probe = run("c0", action="calibrate", focus_d=sharp, segments=segs([30, 40, 45]), dry_run="true")["in_app"]
     unit_mm = [L / h for L, h in zip([30, 40, 45], probe["heights_mm"])]
     thin = probe["thin_height_mm"]
     good = [u * thin for u in unit_mm]
-    ok = run("c1", action="calibrate", focus_d=9.0, segments=segs(good), dry_run="true")
+    ok = run("c1", action="calibrate", focus_d=sharp, segments=segs(good), dry_run="true")
     assert ok["status"] == "ok" and ok["in_app"]["accepted"] and not ok["in_app"]["saved"]
     assert ok["in_app"]["height_mm"] == pytest.approx(thin, rel=1e-9) and "heights" not in ok["calibration"]
     assert min(ok["in_app"]["segment_px"]) >= 300
-    wrong = run("c2", action="calibrate", focus_d=9.0, segments=segs([good[0], good[1] * 1.05, good[2]]),
+    wrong = run("c2", action="calibrate", focus_d=sharp, segments=segs([good[0], good[1] * 1.05, good[2]]),
                 dry_run="true")
     assert wrong["status"] == "failed" and not wrong["in_app"]["accepted"]
     assert wrong["in_app"]["reason"].startswith("the drags disagree by")
     auto = run("c3", action="calibrate", segments=segs(good), dry_run="true")
     assert auto["in_app"]["reason"] == "needs a manual focus (autofocus is on)"
-    saved = run("c4", action="calibrate", focus_d=9.0, segments=segs(good))
+    saved = run("c4", action="calibrate", focus_d=sharp, segments=segs(good))
     assert saved["status"] == "ok" and saved["in_app"]["saved"]
     h = saved["calibration"]["heights"][-1]
     assert h["source"] == "in_app" and h["gravity_ref"] == pytest.approx(saved["in_app"]["gravity_ref"])
-    img = run("c5", action="photo", focus_d=9.0)["image"]
+    img = run("c5", action="photo", focus_d=sharp)["image"]
     assert img["scale_source"] == "ruler_calibration" and img["um_per_px"] is not None
     assert img["pose_stale_reason"] is None and img["plane_model"]["height_mm"] == pytest.approx(thin)
-    near = run("c6", action="photo", focus_d=8.5)["image"]
+    near = run("c6", action="photo", focus_d=sharp - 0.5)["image"]
     assert near["scale_approximate"] and near["um_per_px"] is None
     # G-SCALE-4's plane-model clause: the height records the plane it was measured on, and photos the height used
     assert saved["in_app"]["plane_from"] == "gravity" and h["plane_from"] == "gravity"
@@ -358,19 +366,19 @@ def test_in_app_calibration_from_drags(tmp_path):
                                          "spread": h["spread"]}
     # an image pose stored since, fitted 16 degrees of gravity away (stale), does not demote the "gravity" height
     run("c8", action="calibrate", nx=0.278, ny=0.0135, nz=0.960, gx=0.273, gy=0.0416, gz=0.961)
-    kept = run("c9", action="photo", focus_d=9.0)["image"]
+    kept = run("c9", action="photo", focus_d=sharp)["image"]
     assert kept["plane_from"] == "gravity" and kept["pose_stale_reason"] is None and kept["um_per_px"] is not None
     # an "image" height with that stale pose: APPROX with the pose's reason
     hs = app.calibration[saved["calibration"]["camera"]]["heights"]
     hs[-1]["plane_from"] = "image"
-    as_image = run("c10", action="photo", focus_d=9.0)["image"]
+    as_image = run("c10", action="photo", focus_d=sharp)["image"]
     assert as_image["scale_unknown_reason"].startswith("approximate only: pose stale: moved 16.")
     # the spread bound on the gravity plane: 0.5 % passes, 0.51 % does not
     hs[-1]["plane_from"] = "gravity"
     hs[-1]["spread"] = 0.005
-    assert run("c11", action="photo", focus_d=9.0)["image"]["um_per_px"] is not None
+    assert run("c11", action="photo", focus_d=sharp)["image"]["um_per_px"] is not None
     hs[-1]["spread"] = 0.0051
-    over = run("c12", action="photo", focus_d=9.0)["image"]
+    over = run("c12", action="photo", focus_d=sharp)["image"]
     assert over["scale_unknown_reason"] == "approximate only: calibration spread 0.51 % over 0.5 % on the gravity plane"
     hs[-1]["spread"] = h["spread"]
     b = math.radians(0.51)  # the phone tilts 0.51 degrees after the calibration
@@ -380,9 +388,57 @@ def test_in_app_calibration_from_drags(tmp_path):
         g = level()
         return {**g, "accel_device": [9.80665 * math.sin(b), 0.0, 9.80665 * math.cos(b)]}
     app.gravity = tilted  # type: ignore[method-assign]
-    stale = run("c7", action="photo", focus_d=9.0)["image"]
+    stale = run("c7", action="photo", focus_d=sharp)["image"]
     assert stale["pose_stale_reason"] == "pose stale: moved 0.51°" and stale["um_per_px"] is None
     assert stale["scale_unknown_reason"] == "approximate only: pose stale: moved 0.51°"
+
+
+def test_focus_check_needs_the_specimen_sharp_at_the_calibrated_setting(tmp_path):
+    """G-SCALE-0 (d) on the twin: with the specimen at the calibrated plane a manual photo at the calibrated setting
+    checks sharp and is CALIBRATED; the negative control moves the specimen so that its best focus lies 0.2 D away,
+    a defocused frame at the calibrated setting, which must give APPROX "not sharp"."""
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import SHARP_TOL, HoloscopeApp
+
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+
+    def run(run_id: str, **extras):
+        app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                    extras={"run_id": run_id, **extras}))
+        return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
+    sharp = round(run("fs", action="focus_search")["focus_search"]["peak_diopters"], 2)
+    fd = run("f0", action="photo", focus_d=sharp)["image"]["focus_diopters"]
+    assert run("f1", action="calibrate", height_mm=110.0, focus_d=fd)["status"] == "ok"
+    ok = run("f2", action="photo", focus_d=sharp)["image"]
+    fc = ok["focus_check"]
+    assert fc["pass"] and fc["d_cal"] == pytest.approx(fd) and abs(fc["offset_d"]) <= SHARP_TOL * fd
+    assert len(fc["steps"]) == 11 and fc["steps"][0] == pytest.approx(fd - 0.30)
+    assert -fc["fit_a"] * 0.09 >= 3 * fc["fit_rms"]
+    assert ok["scale_source"] == "ruler_calibration" and ok["um_per_px"] is not None
+    # the check alone (the phone's dry run): same verdict, nothing written
+    alone = run("f3", action="focus_check", focus_d=sharp)
+    assert alone["status"] == "ok" and alone["focus_check"]["pass"] and alone["params"]["d_cal"] == pytest.approx(fd)
+    # no check asked for: APPROX, "focus not checked"
+    skipped = run("f4", action="photo", focus_d=sharp, focus_check="false")["image"]
+    assert skipped["focus_check"] is not None  # the latest check is still recorded ...
+    app.focus_check_state = None
+    skipped = run("f5", action="photo", focus_d=sharp, focus_check="false")["image"]
+    assert skipped["scale_unknown_reason"] == f"approximate only: focus not checked at {fd:.2f} D"
+    assert skipped["um_per_px"] is None and skipped["focus_check"] is None
+    # negative control: the specimen moves so that its best focus lies 0.2 D nearer than the calibrated setting. The
+    # least-squares vertex of that lopsided bracket may land past its end, so either refusal counts; both are APPROX
+    base = float(app.world["distance_m"])
+    app.world.set("distance_m", 1.0 / (1.0 / base + 0.2))
+    bad = run("f6", action="photo", focus_d=sharp)["image"]
+    assert not bad["focus_check"]["pass"] and bad["um_per_px"] is None and bad["scale_approximate"]
+    assert bad["scale_unknown_reason"].startswith((f"approximate only: not sharp at {fd:.2f} D: best focus",
+                                                   f"approximate only: no focus peak within ±0.30 D of {fd:.2f} D"))
+    # 0.1 D: the vertex is inside the bracket, and the reason says how far
+    app.world.set("distance_m", 1.0 / (1.0 / base + 0.1))
+    off = run("f7", action="photo", focus_d=sharp)["image"]
+    assert off["focus_check"]["offset_d"] == pytest.approx(0.1, abs=0.03) and not off["focus_check"]["pass"]
+    assert off["scale_unknown_reason"].startswith(f"approximate only: not sharp at {fd:.2f} D: best focus")
 
 
 def test_photo_files_are_readable(reports):

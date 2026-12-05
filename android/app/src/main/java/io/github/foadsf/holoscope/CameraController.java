@@ -132,6 +132,8 @@ final class CameraController {
     private boolean verified;
     private volatile TotalCaptureResult lastResult;
     private volatile double lastFocusScore = -1, lastMeanLuma = -1, lastClipped = -1;
+    /** The latest focus check (G-SCALE-0 (d)), read by PhotoSaver.planeFor for the live view and photos. */
+    volatile FocusCheck.Result focusCheck;
     private volatile int analysisFrames;
 
     private PhotoCallback pendingPhoto;

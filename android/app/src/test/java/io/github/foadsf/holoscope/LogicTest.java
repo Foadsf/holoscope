@@ -358,6 +358,88 @@ public class LogicTest {
         assertNull(Calibration.gravitySpreadLimit(Double.NaN));
     }
 
+    /** A bracket around dCal scored by a parabola peaking at p (exact for FocusSearch.peak's three-point fit). */
+    private static FocusCheck.Result checkPeakingAt(double dCal, double p, double[] accel) {
+        float[] s = FocusCheck.bracket(dCal);
+        double[] v = new double[s.length];
+        for (int i = 0; i < s.length; i++) v[i] = 20 - 30 * (s[i] - p) * (s[i] - p);
+        return FocusCheck.evaluate("0", dCal, dCal, accel, s, v);
+    }
+
+    @Test
+    public void focusCheckNeedsTheSpecimenSharpAtTheCalibratedSetting() {
+        double d = 8.62, tol = FocusCheck.SHARP_TOL * d;
+        float[] b = FocusCheck.bracket(d);
+        assertEquals(11, b.length);
+        assertEquals(d - 0.30, b[0], 1e-5);
+        assertEquals(d + 0.30, b[10], 1e-5);
+        assertEquals(0.06, b[1] - b[0], 1e-5);
+        // the tolerance's boundary: exactly SHARP_TOL · D_cal passes, just over fails (either side)
+        assertTrue(checkPeakingAt(d, d + tol, null).pass);
+        assertTrue(checkPeakingAt(d, d - tol, null).pass);
+        FocusCheck.Result over = checkPeakingAt(d, d + tol + 1e-6, null);
+        assertTrue(!over.pass);
+        assertEquals("not sharp at 8.62 D: best focus 8.66 D (+0.043 D, at most ±0.043 D)", over.reason);
+        FocusCheck.Result under = checkPeakingAt(d, d - 0.21, null);
+        assertEquals("not sharp at 8.62 D: best focus 8.41 D (−0.210 D, at most ±0.043 D)", under.reason);
+        assertEquals(-0.21, under.offsetD(), 1e-6);
+        // a peak at either end of the bracket, or a flat curve: no peak inside it
+        assertEquals("no focus peak within ±0.30 D of 8.62 D", checkPeakingAt(d, d + 1.0, null).reason);
+        assertEquals("no focus peak within ±0.30 D of 8.62 D", checkPeakingAt(d, d - 1.0, null).reason);
+        double[] flat = new double[b.length];
+        java.util.Arrays.fill(flat, 7);
+        assertTrue(!FocusCheck.evaluate("0", d, d, null, b, flat).pass);
+        assertTrue(!FocusCheck.evaluate("0", d, d, null, new float[0], new double[0]).pass);
+        // noise over a faint curve: the fall over half the bracket is under 3 residual RMS, so no peak
+        double[] noisy = new double[b.length], clear = new double[b.length];
+        for (int i = 0; i < b.length; i++) {
+            double x = b[i] - d;
+            noisy[i] = 7 + 0.05 * (i % 2 == 0 ? 1 : -1) - 0.1 * x * x;  // fall 0.009, RMS about 0.05
+            clear[i] = 7 + 0.05 * (i % 2 == 0 ? 1 : -1) - 5 * x * x;    // fall 0.45: well above 3 RMS
+        }
+        FocusCheck.Result nr = FocusCheck.evaluate("0", d, d, null, b, noisy);
+        assertEquals("no focus peak within ±0.30 D of 8.62 D", nr.reason);
+        FocusCheck.Result cr = FocusCheck.evaluate("0", d, d, null, b, clear);
+        assertTrue(cr.reason, cr.pass);
+        assertTrue(-cr.fitA * 0.09 >= 3 * cr.fitRms);
+    }
+
+    @Test
+    public void focusCheckCountsOnlyWhereAndWhileItWasMade() throws Exception {
+        double d = 8.62;
+        double[] g0 = {0, 0, 9.81};
+        FocusCheck.Result ok = checkPeakingAt(d, d, g0);
+        assertTrue(ok.pass);
+        // autofocus locked needs no check
+        assertNull(FocusCheck.limit(null, "0", d, d, false, g0));
+        // a manual calibrated setting with no check, another camera's, or another setting's
+        assertEquals("focus not checked at 8.62 D", FocusCheck.limit(null, "0", d, d, true, g0));
+        assertEquals("focus not checked at 8.62 D", FocusCheck.limit(ok, "1", d, d, true, g0));
+        assertNull(FocusCheck.limit(ok, "0", d, d, true, g0));
+        assertNull(FocusCheck.limit(ok, "0", d, d + 0.02, true, g0));
+        assertEquals("focus not checked at 8.62 D", FocusCheck.limit(ok, "0", d, d + 0.03, true, g0));
+        // gravity turned since the check: 0.49° still counts, 0.51° does not
+        double a = Math.toRadians(0.49), c = Math.toRadians(0.51);
+        assertNull(FocusCheck.limit(ok, "0", d, d, true, new double[]{9.81 * Math.sin(a), 0, 9.81 * Math.cos(a)}));
+        assertEquals("focus check stale: moved 0.51° since",
+                FocusCheck.limit(ok, "0", d, d, true, new double[]{9.81 * Math.sin(c), 0, 9.81 * Math.cos(c)}));
+        // a failed check gives its reason; through the plane it takes CALIBRATED to APPROX (a stale pose first)
+        FocusCheck.Result bad = checkPeakingAt(d, d - 0.21, g0);
+        Plane p = new Plane();
+        p.sharpLimit = FocusCheck.limit(bad, "0", d, d, true, g0);
+        ScaleGate.Verdict v = ScaleGate.decide(d, true, null, new double[]{d}, 10, false, p.demoteReason());
+        assertEquals(ScaleGate.Tier.APPROX, v.tier);
+        assertEquals("approximate only: not sharp at 8.62 D: best focus 8.41 D (−0.210 D, at most ±0.043 D)", v.reason);
+        p.poseStale = "pose stale: moved 0.74°";
+        assertEquals("pose stale: moved 0.74°", p.demoteReason());
+        Plane q = new Plane();
+        q.sharpLimit = FocusCheck.limit(ok, "0", d, d, true, g0);
+        assertEquals(ScaleGate.Tier.CALIBRATED,
+                ScaleGate.decide(d, true, null, new double[]{d}, 10, false, q.demoteReason()).tier);
+        assertEquals(0.0, ok.toJson().getDouble("offset_d"), 1e-6);
+        assertEquals(11, ok.toJson().getJSONArray("scores").length());
+    }
+
     @Test
     public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
         List<CameraChooser.Lens> l = new ArrayList<>();

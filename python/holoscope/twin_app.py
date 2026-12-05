@@ -49,7 +49,8 @@ except ImportError:  # pragma: no cover
 PACKAGE = "io.github.foadsf.holoscope"
 TAG = "holoscope"
 REPORT_SCHEMA = "holoscope.report/1"
-ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate", "record", "led_interleave")
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "focus_check", "calibrate", "record",
+           "led_interleave")
 ANALYSIS_WIDTH = 640  # CameraController's analysis stream on the SM-N950F (640x480)
 FLASH_PERIOD_MIN, FLASH_PERIOD_MAX, FLASH_PERIOD_DEFAULT = 3, 8, 4  # FlashPlan
 RECORD_SETTLE_S = 0.5  # CaptureRecord: held controls settle before the first recorded frame
@@ -264,6 +265,65 @@ def parabola_peak(steps: list[float], scores: list[float]) -> float:
     return float(min(max(-b / (2 * a), x0), x2))
 
 
+SHARP_TOL, CHECK_HALF_RANGE_D, CHECK_STEPS, CHECK_NOISE_FACTOR = 0.005, 0.30, 11, 3.0  # FocusCheck (G-SCALE-0 (d))
+
+
+def focus_check_fit(steps: list[float], scores: list[float]) -> tuple[float, float, float]:
+    """FocusCheck.fit: least-squares parabola over all samples, x centred on the mean step; (vertex, a, residual
+    RMS), NaNs with fewer than three samples."""
+    if len(steps) < 3:
+        return math.nan, math.nan, math.nan
+    d, y = np.asarray(steps, dtype=float), np.asarray(scores, dtype=float)
+    m = float(d.mean())
+    a, b, c = np.polyfit(d - m, y, 2)
+    rms = float(np.sqrt(np.mean((y - np.polyval([a, b, c], d - m)) ** 2)))
+    return (m - b / (2 * a) if a != 0 else math.nan), float(a), rms
+
+
+def focus_check_bracket(d_cal: float) -> list[float]:
+    """FocusCheck.bracket: CHECK_STEPS focus steps across d_cal ± CHECK_HALF_RANGE_D."""
+    lo, hi = d_cal - CHECK_HALF_RANGE_D, d_cal + CHECK_HALF_RANGE_D
+    return [lo + (hi - lo) * i / (CHECK_STEPS - 1) for i in range(CHECK_STEPS)]
+
+
+def focus_check(d_cal: float, focus_d: float, steps: list[float], scores: list[float]) -> dict[str, Any]:
+    """FocusCheck.evaluate: the least-squares peak must be a peak, inside the bracket and within SHARP_TOL · d_cal (the report's
+    "focus_check" block)."""
+    peak, a, rms = focus_check_fit(steps, scores)
+    tol, why = SHARP_TOL * d_cal, None
+    if (len(steps) < 3 or not a < 0 or not steps[0] < peak < steps[-1]
+            or -a * CHECK_HALF_RANGE_D ** 2 < CHECK_NOISE_FACTOR * rms):
+        why = f"no focus peak within ±{CHECK_HALF_RANGE_D:.2f} D of {d_cal:.2f} D"
+        if not a < 0:
+            peak = math.nan
+    elif abs(peak - d_cal) > tol + 1e-12:
+        off = peak - d_cal
+        why = (f"not sharp at {d_cal:.2f} D: best focus {peak:.2f} D ({'−' if off < 0 else '+'}{abs(off):.3f} D, "
+               f"at most ±{tol:.3f} D)")
+    nan = math.isnan(peak)
+    return {"d_cal": d_cal, "focus_d": focus_d, "peak_d": None if nan else peak,
+            "offset_d": None if nan else peak - d_cal, "tol_d": tol, "fit_a": None if math.isnan(a) else a,
+            "fit_rms": None if math.isnan(rms) else rms, "steps": list(steps), "scores": list(scores),
+            "pass": why is None, "reason": why}
+
+
+def focus_check_limit(check: dict[str, Any] | None, camera_id: str, d_cal: float, focus_d: float, af_manual: bool,
+                      accel) -> str | None:
+    """FocusCheck.limit: why a calibrated height at d_cal is not CALIBRATED for want of a check, or None. ``check``
+    is {"camera", "accel", "json"} as the twin stores it."""
+    if not af_manual:
+        return None
+    none = f"focus not checked at {d_cal:.2f} D"
+    if (check is None or check["camera"] != camera_id or not focus_matches(check["json"]["d_cal"], d_cal)
+            or not focus_matches(check["json"]["focus_d"], focus_d)):
+        return none
+    if check["accel"] is not None and accel is not None:
+        moved = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(unit(check["accel"]), unit(accel)))))))
+        if moved > POSE_STALE_DEG:
+            return f"focus check stale: moved {moved:.2f}° since"
+    return None if check["json"]["pass"] else check["json"]["reason"]
+
+
 def png_gray(y: np.ndarray, pixels_per_metre: float, text: dict[str, str]) -> bytes:
     """8-bit greyscale PNG with pHYs (scale) and iTXt (metadata), the chunks the app writes."""
     def chunk(tag: bytes, data: bytes) -> bytes:
@@ -313,6 +373,7 @@ class HoloscopeApp(VirtualApp):
         super().__init__(device)
         self.world = device.world
         self.calibration: dict[str, dict] = {}  # SharedPreferences "calibration", per camera id
+        self.focus_check_state: dict[str, Any] | None = None  # CameraController.focusCheck
         # SharedPreferences "cameras" measured_<id>: the probe's measured table (G-CAM-4). The twin's characteristics
         # never change, so the app's characteristics fingerprint is not modelled.
         self.measured: dict[str, dict[str, Any]] = {}
@@ -619,6 +680,10 @@ class HoloscopeApp(VirtualApp):
         search = str(ex.get("focus_search", "false")).lower() == "true"
         rep["params"]["focus_search"] = search
         rep["camera"] = self.camera_json(spec)
+        if not search and not c["af_auto"] and str(ex.get("focus_check", "true")).lower() == "true":
+            d_cal = self.calibrated_setting_at(spec.id, self.reported_focus(cam, c))
+            if not math.isnan(d_cal):  # G-SCALE-0 (d): checked sharp just before the shot
+                self.run_focus_check(spec, cam, c, d_cal)
         self.take_photo(spec, cam, c, search, rep)
 
     def do_calibrate(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
@@ -725,10 +790,17 @@ class HoloscopeApp(VirtualApp):
         grav = self.gravity()
         model = self.plane(spec, spec.width, spec.height, reported_d, grav["accel_device"])
         # G-SCALE-0 as ScaleGate decides it; the twin's autofocus always settles, so an AF photo is FOCUSED_LOCKED
+        sharp, fc_json = None, None
+        if model.height_used is not None:  # type: ignore[attr-defined]  # G-SCALE-0 (d), PhotoSaver.planeFor
+            st, d_cal = self.focus_check_state, model.height_used["focus_d"]  # type: ignore[attr-defined]
+            sharp = focus_check_limit(st, spec.id, d_cal, reported_d, not c["af_auto"], grav["accel_device"])
+            if not c["af_auto"] and st is not None and st["camera"] == spec.id and focus_matches(st["json"]["d_cal"],
+                                                                                                   d_cal):
+                fc_json = st["json"]
         tier, why = scale_gate(reported_d, not c["af_auto"], AF_FOCUSED_LOCKED,
                                [h["focus_d"] for h in self.calibration.get(spec.id, {}).get("heights", [])],
                                spec.min_focus_true_d - spec.focus_bias_d, False,
-                               model.pose_stale or model.cal_limit)  # type: ignore[attr-defined]
+                               model.pose_stale or model.cal_limit or sharp)  # type: ignore[attr-defined]
         known = tier == "CALIBRATED"  # a photo records only a measured scale
         umx, umy = ((1000.0 * v for v in model.mm_per_px(model.cx, model.cy)) if known else (math.nan, math.nan))
         um = math.sqrt(umx * umy)
@@ -751,6 +823,7 @@ class HoloscopeApp(VirtualApp):
                 "pose_moved_deg": None if math.isnan(model.pose_moved_deg) else model.pose_moved_deg,
                 "pose_stale_reason": model.pose_stale,  # type: ignore[attr-defined]
                 "calibration_height": model.height_used,  # type: ignore[attr-defined]
+                "focus_check": fc_json,
                 "gravity_down": model.gravity_down, "gravity": grav, "plane_model": plane_dict,
                 "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
                 "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,
@@ -782,8 +855,8 @@ class HoloscopeApp(VirtualApp):
         self.search(cam, c, lo, hi, n, rep)
         rep["timings_ms"]["search_ms"] = (self.device.boottime_s() - t0) * 1000.0
 
-    def search(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int, rep: dict[str, Any]) -> float:
-        steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
+    def score_steps(self, cam: Any, c: dict[str, Any], steps: list[float]) -> list[float]:
+        """The focus score of a frame at each focus setting (CameraController's focus search)."""
         dist_mm = float(self.world["distance_m"]) * 1000.0
         scores = []
         for d in steps:
@@ -791,6 +864,43 @@ class HoloscopeApp(VirtualApp):
             t = self.device.boottime_s()
             exp_ns, iso = self.expose(cam, c, t)
             scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
+        return scores
+
+    def calibrated_setting_at(self, camera_id: str, d: float) -> float:
+        """MainActivity.calibratedSettingAt: the calibrated focus setting within FOCUS_MATCH_D of d, or NaN."""
+        for h in self.calibration.get(camera_id, {}).get("heights", []):
+            if focus_matches(h["focus_d"], d):
+                return h["focus_d"]
+        return math.nan
+
+    def reported_focus(self, cam: Any, c: dict[str, Any]) -> float:
+        """MainActivity.reportedFocus: the focus distance the lens reports at the manual setting."""
+        return float(cam.af_focus(float(self.world["distance_m"]) * 1000.0, c["focus_d"])[1])
+
+    def run_focus_check(self, spec: Any, cam: Any, c: dict[str, Any], d_cal: float) -> dict[str, Any]:
+        """MainActivity.runFocusCheck (G-SCALE-0 (d)): bracket, judge, store where the plane model reads it."""
+        at = self.reported_focus(cam, c)
+        bias = at - c["focus_d"]  # steps are requested settings, d_cal a reported distance: fit on the reported scale
+        steps = focus_check_bracket(d_cal - bias)
+        j = focus_check(d_cal, at, [s + bias for s in steps], self.score_steps(cam, c, steps))
+        self.focus_check_state = {"camera": spec.id, "accel": self.gravity()["accel_device"], "json": j}
+        return j
+
+    def do_focus_check(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        spec, cam = self.camera(ex)
+        c = self.controls(ex)
+        rep["camera"] = self.camera_json(spec)
+        if c["af_auto"]:
+            raise ActionFailed("a focus check needs a manual focus: give focus_d")
+        d, rd = c["focus_d"], self.reported_focus(cam, c)
+        given, at = float(ex.get("d_cal", math.nan)), self.calibrated_setting_at(spec.id, rd)
+        d_cal = given if not math.isnan(given) else at if not math.isnan(at) else rd
+        rep["params"].update({"focus_d": d, "d_cal": d_cal})
+        rep["focus_check"] = self.run_focus_check(spec, cam, c, d_cal)
+
+    def search(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int, rep: dict[str, Any]) -> float:
+        steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
+        scores = self.score_steps(cam, c, steps)
         peak = parabola_peak(steps, scores)
         rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": steps, "scores": scores}
         return peak

@@ -50,6 +50,8 @@ import io.github.foadsf.holoscope.ui.OrientationFollower;
  * <pre>
  * adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id r1 [--ef focus_d 10]
  *     [--el exposure_us 10000] [--ei iso 100] [--ez torch true] [--ef zoom 2] [--ez focus_search true]
+ *     [--ez focus_check false]  (a manual focus at a calibrated setting is checked sharp first, G-SCALE-0 (d))
+ * --es action focus_check --ef focus_d 8.62 [--ef d_cal 8.62]  (the check alone; writes nothing)
  * --es action probe | live_bench [--ei seconds 60] [--ez peaking true] [--ez fit_surface true] | focus_search [--ef lo 6] [--ef hi 10]
  *     [--ei n 17] | selftest
  * </pre>
@@ -821,6 +823,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             case "focus_search":
                 runFocusSearch(it);
                 break;
+            case "focus_check":
+                runFocusCheckAction(runId, it);
+                break;
             case "calibrate":
                 runCalibrate(runId, it);
                 break;
@@ -1098,11 +1103,115 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 }
             });
         };
+        boolean check = after == null && (it == null || it.getBooleanExtra("focus_check", true));
         if (search) {
             runFocusSearchThen(shoot);
         } else {
-            ui.postDelayed(shoot, it != null ? 800 : 0);  // intent: let the new controls settle
+            ui.postDelayed(() -> {  // intent: let the new controls settle
+                if (!isRunning(runId)) return;
+                // G-SCALE-0 (d): a manual focus at a calibrated setting is checked sharp just before the shot (not
+                // a calibration's own photo, which makes the height)
+                double dCal = check ? manualCalibratedSetting() : Double.NaN;
+                if (Double.isNaN(dCal)) shoot.run();
+                else runFocusCheck(dCal, r -> {
+                    if (isRunning(runId)) shoot.run();
+                });
+            }, it != null ? 800 : 0);
         }
+    }
+
+    /** The focus distance the lens reports now, diopters, or the manual setting when there is no result yet. */
+    private double reportedFocus() {
+        TotalCaptureResult r = cam.lastResult();
+        Float fd = r == null ? null : r.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        return fd != null ? fd : cam.controls.focusDiopters;
+    }
+
+    /** At a manual focus, the calibrated setting where the lens reports it is (as the plane model matches it). */
+    private double manualCalibratedSetting() {
+        return cam.controls.afAuto ? Double.NaN : calibratedSettingAt(reportedFocus());
+    }
+
+    /** The calibrated focus setting within FOCUS_MATCH_D of d for this camera, or NaN. */
+    private double calibratedSettingAt(double d) {
+        try {
+            for (double h : calibration.heightsD(cam.cameraId())) if (Calibration.focusMatches(h, d)) return h;
+        } catch (JSONException ignored) {
+        }
+        return Double.NaN;
+    }
+
+    /** Called with a finished focus check, the lens back at its setting. */
+    interface FocusCheckDone {
+        void run(FocusCheck.Result r);
+    }
+
+    /**
+     * G-SCALE-0 (d): brackets the focus around the calibrated setting dCal (FocusCheck.bracket), judges the
+     * specimen's sharpness there, stores the result where the plane model reads it (CameraController.focusCheck), puts
+     * the lens back at its setting and, once the preview is there again, calls done. For the Measure UI as well as
+     * the photo and focus_check intents; needs a manual focus.
+     */
+    void runFocusCheck(double dCal, FocusCheckDone done) {
+        final float back = cam.controls.focusDiopters;
+        final double at = reportedFocus();  // the setting the check is for, as the plane model will see it
+        final double[] g = gravity.mean(PhotoSaver.GRAVITY_WINDOW_NS);
+        // the lens is driven by requested settings but dCal is a reported distance: the bracket and its fit use the
+        // reported scale, the requested one shifted by what the lens reports at this setting
+        final double bias = at - back;
+        float[] br = FocusCheck.bracket(dCal - bias);
+        setStatus("checking focus…");
+        cam.focusSearch(br[0], br[br.length - 1], br.length, (peak, steps, scores) -> ui.post(() -> {
+            float[] reported = new float[steps.length];
+            for (int i = 0; i < steps.length; i++) reported[i] = (float) (steps[i] + bias);
+            FocusCheck.Result r = FocusCheck.evaluate(cam.cameraId(), dCal, at, g, reported, scores);
+            cam.focusCheck = r;
+            cam.controls.afAuto = false;
+            cam.controls.focusDiopters = back;
+            cam.applyControls();
+            refreshButtons();
+            awaitLiveFocus(back, SystemClock.elapsedRealtime() + 3000, () -> done.run(r));
+        }));
+    }
+
+    /** As above at the calibrated setting of the current manual focus; done gets null when there is none. */
+    void runFocusCheck(FocusCheckDone done) {
+        double dCal = manualCalibratedSetting();
+        if (Double.isNaN(dCal)) done.run(null);
+        else runFocusCheck(dCal, done);
+    }
+
+    /**
+     * focus_check: --ef focus_d D [--ef d_cal X] runs a focus check (G-SCALE-0 (d)) at the manual focus D against
+     * the calibrated setting there (or X, or D itself) and reports it under "focus_check". It writes nothing to the
+     * calibration: a dry run of the check a photo makes.
+     */
+    private void runFocusCheckAction(String runId, Intent it) {
+        begin(runId, "focus_check");
+        applyIntentControls(it);
+        CameraController.Controls c = cam.controls;
+        if (c.afAuto) {
+            report.warn("a focus check needs a manual focus: give focus_d");
+            finishRun("failed");
+            return;
+        }
+        final double d = c.focusDiopters, given = num(it, "d_cal", Double.NaN);
+        report.param("focus_d", d);
+        awaitLiveFocus(d, SystemClock.elapsedRealtime() + 5000, () -> {
+            if (!isRunning(runId)) return;
+            double at = manualCalibratedSetting();
+            double dCal = !Double.isNaN(given) ? given : !Double.isNaN(at) ? at : reportedFocus();
+            report.param("d_cal", dCal);
+            runFocusCheck(dCal, r -> {
+                if (!isRunning(runId)) return;
+                try {
+                    report.put("focus_check", r.toJson());
+                    finishRun("ok");
+                } catch (JSONException e) {
+                    failRun("focus_check: " + e);
+                }
+            });
+        });
     }
 
     /**
