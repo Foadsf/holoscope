@@ -1,0 +1,38 @@
+2026-12-05T21:43:24 rotation before: accel=1 user=0
+2026-12-05T21:43:24 start battery 27 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 3.9 s
+2026-12-05T21:43:38 tap Photo tab at 339,2396
+2026-12-05T21:43:45 tap settings at 1026,2648
+2026-12-05T21:43:50 tap AE mode -> manual at 378,1394
+2026-12-05T21:43:55 exposure mode: 'Exposure mode: auto. Tap to switch'
+2026-12-05T21:43:58 tap Exposure slider at 90 % at 1042,1874
+2026-12-05T21:44:03 exposure slider: 'Exposure'
+2026-12-05T21:44:06 tap settings (close) at 1026,2648
+2026-12-05T21:44:12 readout before the first shot: 70.0 ms · ISO 80
+2026-12-05T21:44:15 tap settings at 1026,2648
+2026-12-05T21:44:21 tap format HDR at 610,1226
+2026-12-05T21:44:25 format: 'Save as HDR, on'
+2026-12-05T21:44:28 tap settings (close) at 1026,2648
+2026-12-05T21:44:34 HDR readout before: 70.0 ms · ISO 80
+2026-12-05T21:44:37 tap shutter (HDR) at 720,2648
+2026-12-05T21:44:41 HDR status line: 'HDR (exposure capped, ISO raised): merging 3 frames…'
+2026-12-05T21:44:51 HDR report report_20261205-214438.json status ok capped True requested 70000 us ISO 80 -> applied 30000 us ISO 187 cap 30000 flicker 50 ev_lost 0 restored True; readout 3 s after: 70.0 ms · ISO 80
+2026-12-05T21:44:54 tap settings at 1026,2648
+2026-12-05T21:45:00 tap format RAW at 394,1226
+2026-12-05T21:45:04 format: 'Save as RAW, on'
+2026-12-05T21:45:07 tap settings (close) at 1026,2648
+2026-12-05T21:45:13 RAW readout before: 70.0 ms · ISO 80
+2026-12-05T21:45:16 tap shutter (RAW) at 720,2648
+2026-12-05T21:45:20 RAW status line: 'RAW (exposure capped, ISO raised): taking 8 frames…'
+2026-12-05T21:45:33 RAW report report_20261205-214517.json status ok capped True requested 70000 us ISO 80 -> applied 30000 us ISO 187 cap 30000 flicker 50 ev_lost 0 restored True; readout 3 s after: 70.0 ms · ISO 80
+2026-12-05T21:45:40 tap settings at 1026,2648
+2026-12-05T21:45:45 tap format Photo at 170,1226
+2026-12-05T21:45:49 tap AE mode -> auto at 378,1394
+2026-12-05T21:45:53 tap settings (close) at 1026,2648
+grav_end: ok warnings=[] in 1.7 s
+Performing Streamed Install
+Success
+2026-12-05T21:46:01 rotation after: accel=1 user=0
+2026-12-05T21:46:01 end battery 28.6 C

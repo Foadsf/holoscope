@@ -1,4 +1,40 @@
-# A held exposure over the burst cap: run 1 (2026-12-05 21:35), NOT MEASURED
+# A held exposure over the burst cap: run 2 PASSES (run 1 not measured)
+
+## Run 2 (2026-12-05 21:44, build 0266874 + b0e68e7's prediction): PASS
+
+The prediction is in `PREDICTION-run2.md`, committed (b0e68e7) before the run. The run (`run2/`) used the real UI with uiautomator taps:
+
+1. Photo tab.
+2. Exposure switched to manual, slider at 90 %.
+3. The readout before was 70.0 ms, ISO 80, so the precondition holds.
+4. An HDR shot, then a RAW shot.
+
+| | HDR (`HDR_report_20261205-214438.json`) | RAW (`RAW_report_20261205-214517.json`) |
+|---|---|---|
+| status, `exposure_capped` | ok, true | ok, true |
+| requested → applied | 70 ms ISO 80 → 30 ms ISO 187 | 70 ms ISO 80 → 30 ms ISO 187 |
+| cap (`flicker_hz` 50) | 30 ms | 30 ms |
+| EV: 80 × 70 / 30 = 186.7 | 187, `ev_lost_to_iso_clamp` 0 | 187, 0 |
+| burst frames | 1.875 / 7.5 / 30 ms, all ISO 187 | 8 × 30 ms, all ISO 187 |
+| status line | "HDR (exposure capped, ISO raised): merging 3 frames…" | "RAW (exposure capped, ISO raised): taking 8 frames…" |
+| hand-back | restored, readout after 70.0 ms · ISO 80 | restored, readout after 70.0 ms · ISO 80 |
+
+All five predictions hold for both shots, and neither report has a warning. Before the cap, an 80 ms frame in this burst failed with "frame 2 settings not applied" (`../2026-12-05-shutter/README.md`).
+
+The run is on 0266874, which includes run 1's fix: a frame within 1 % of the cap is not capped. This run does not exercise that fix on the phone: its exposure was 133 % over the cap. The fix's unit test uses run 1's numbers.
+
+**A script note:** the log reads the AE toggle's description as "auto" right after the tap, while the readout shows manual control took effect (70.0 ms at ISO 80). The description is read before it updates.
+
+**Phone procedure:**
+
+- **Lock:** held from 21:43:24 to 21:46:02.
+- **Battery:** 27.0 °C at the start, 28.6 °C at the end.
+- **Rotation:** 1/0 before and after.
+- **Gravity:** references at the start and end.
+- **Display APK:** reinstalled at release.
+- **Settings:** the script set the format back to Photo and exposure back to auto before release.
+
+## Run 1 (2026-12-05 21:35): NOT MEASURED
 
 The prediction is in `PREDICTION.md`, committed (9004de3) before the run.
 
