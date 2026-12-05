@@ -30,9 +30,17 @@ import java.util.Locale;
  * (ui.SurfaceActivity). The report is report_&lt;run&gt;.json, action "surface".
  */
 public final class SurfaceMode {
-    /** Slices and span around the current focus: 0.125 D steps over 3 D (about 18 mm at 120 mm). */
-    static final int SLICES = 25;
-    static final float SPAN_D = 3.0f;
+    /** Hole fill: radius in cells and the measured neighbours a hole needs (of 24 in a 5 x 5 box). */
+    static final int FILL_R = 2, FILL_MIN = 8;
+    /**
+     * Surface's depth-from-focus geometry (Stack mode keeps the defaults): a 49 x 49 px focus box, a centroid over
+     * +-8 slices (+-1 D at SurfacePlan.STEP_D) and a half-peak fit threshold. Chosen on the old bench's training pair
+     * tdffc/tdffd (every 2nd slice, 0.12 D, as the app takes them) over stride {4, 8, 16} x box radius {6, 12, 24} x
+     * half-window {4, 6, 8} x threshold {1/3, 1/2}: valid cells 7 % -> 23 % per stack, and the pair's RMS depth
+     * difference over cells valid in both 0.66 -> 0.08 D. The best values sit at the sweep's edge; not extended.
+     */
+    static final int WINDOW_R = 24, FIT_HALF = 8;
+    static final double THRESHOLD = 0.5;
     static final double COC_PX = 2.0;
     static final int MIN_SLICES = 5;
     /** Below this share of cells with a depth the map says it is sparse. */
@@ -72,30 +80,47 @@ public final class SurfaceMode {
             float centre = !Double.isNaN(peak) ? (float) peak : now != null ? now : cam.controls.focusDiopters;
             rep.param("focus_search_peak", Double.isNaN(peak) ? "none" : peak).param("centre", centre);
             if (Double.isNaN(peak)) rep.warn("no focus peak found: the stack is centred on the focus in use");
-            float[] r = range(centre, max);
-            String m = String.format(Locale.US, "surface: %d slices %.2f–%.2f D, hold still…", SLICES, r[0], r[1]);
+            // the stack spans the scene's focus span from the search's tiles (SurfacePlan), not a fixed ±1.5 D
+            SurfacePlan plan = SurfacePlan.of(steps, cam.lastSearchTiles(), centre, max);
+            try {
+                org.json.JSONArray tp = new org.json.JSONArray();
+                for (double p : plan.tilePeaks) tp.put(Double.isNaN(p) ? JSONObject.NULL : p);
+                rep.put("plan", new JSONObject().put("tiles_with_peak", plan.tilesWithPeak).put("tile_peaks_d", tp)
+                        .put("lo", plan.lo).put("hi", plan.hi).put("n", plan.n));
+            } catch (org.json.JSONException ignored) {
+            }
+            String m = String.format(Locale.US, "surface: %d slices %.2f–%.2f D, hold still…", plan.n, plan.lo,
+                    plan.hi);
             host.ui(() -> host.setStatus(m));
-            new Thread(() -> run(host, runId, r[0], r[1], cb), "surface").start();
+            new Thread(() -> run(host, runId, plan.lo, plan.hi, plan.n, cb), "surface").start();
         });
     }
 
     static final int SEARCH_STEPS = 21;
 
-    /** SPAN_D around d0, kept inside [0, max] at full width where the lens allows. */
-    static float[] range(float d0, float max) {
-        float lo = d0 - SPAN_D / 2, hi = d0 + SPAN_D / 2;
-        if (lo < 0) {
-            hi = Math.min(max, hi - lo);
-            lo = 0;
-        }
-        if (hi > max) {
-            lo = Math.max(0, lo - (hi - max));
-            hi = max;
-        }
-        return new float[]{lo, hi};
+    /**
+     * The map's coverage line: measured and filled shares apart, e.g. "Sparse: 17.7 % measured, 3.7 % filled (...)".
+     * "Sparse" below SPARSE measured; null when the map is not sparse and nothing was filled.
+     */
+    static String coverageLine(int validCells, int filledCells, int cells) {
+        double measured = validCells / (double) Math.max(1, cells), filled = filledCells / (double) Math.max(1, cells);
+        if (measured >= SPARSE && filledCells == 0) return null;
+        String s = String.format(Locale.US, "%s: %.1f %% measured, %.1f %% filled", measured < SPARSE ? "Sparse"
+                : "Coverage", 100 * measured, 100 * filled);
+        return filledCells > 0 ? s + " (filled cells dimmed: not measured, not in the limits or Ra/Rq)." : s + ".";
     }
 
-    private static void run(CaptureActions.Host host, String runId, float lo, float hi, Done cb) {
+    /** Cells per flag bit (topo_dff.hpp): why cells have no depth. */
+    static JSONObject flagCounts(byte[] flags) throws org.json.JSONException {
+        int[] c = new int[4];
+        for (byte b : flags)
+            for (int k = 0; k < 4; k++) if ((b & (1 << k)) != 0) c[k]++;
+        return new JSONObject().put("valid", c[0]).put("edge_peak", c[1]).put("low_contrast", c[2])
+                .put("bad_fit", c[3]).put("cells", flags.length);
+    }
+
+
+    private static void run(CaptureActions.Host host, String runId, float lo, float hi, int n, Done cb) {
         final Report rep = host.report();
         final CameraController cam = host.cam();
         final long t0 = SystemClock.elapsedRealtimeNanos();
@@ -114,17 +139,20 @@ public final class SurfaceMode {
         final int aw = src.getWidth();
         final double pixelM = phys != null ? phys.getWidth() * 1e-3 / aw : 1.4e-6 * 4032.0 / aw;
         final double ref = 0.5 * (lo + hi);
-        double[] planned = new double[SLICES];
-        for (int i = 0; i < SLICES; i++) planned[i] = lo + (hi - lo) * i / (SLICES - 1);
+        double[] planned = new double[n];
+        for (int i = 0; i < n; i++) planned[i] = lo + (hi - lo) * i / (n - 1);
         final double dof = DepthFromFocus.dofDiopters(ref, f, fNum, pixelM, COC_PX);
-        final int fitHalf = DepthFromFocus.fitHalf(planned, dof);
+        // the depth-of-field window (DepthFromFocus.fitHalf) for analysis-size slices; FIT_HALF for full stills
+        final int fitHalf = photo ? FIT_HALF : DepthFromFocus.fitHalf(planned, dof);
+        final int windowR = photo ? WINDOW_R : DepthFromFocus.WINDOW_R;
+        final double threshold = photo ? THRESHOLD : DepthFromFocus.THRESHOLD;
         final DepthFromFocus[] dff = new DepthFromFocus[1];
         final double[] prev = {Double.NEGATIVE_INFINITY};
         final int[] used = {0}, skipped = {0}, unsettled = {0};
         String status = "failed", msg;
         File heightPng = null;
         try {
-            int got = StackCapture.run(cam, lo, hi, SLICES, photo, (i, y, w, h, req, reported, settled, still) -> {
+            int got = StackCapture.run(cam, lo, hi, n, photo, (i, y, w, h, req, reported, settled, still) -> {
                 double d = reported != null ? reported : req;
                 if (!settled) unsettled[0]++;
                 if (d <= prev[0]) {  // repeated or backwards: the lens did not move (end stop), as load_stack drops
@@ -132,19 +160,21 @@ public final class SurfaceMode {
                     return;
                 }
                 prev[0] = d;
-                if (dff[0] == null) dff[0] = new DepthFromFocus(w, h, fitHalf);
+                if (dff[0] == null)
+                    dff[0] = new DepthFromFocus(w, h, DepthFromFocus.STRIDE, windowR, fitHalf, threshold);
                 if (still != null) dff[0].addSliceNv21(y, d, DepthFromFocus.breathingScale(d, ref, f));  // colour
                 else dff[0].addSlice(y, w, d, DepthFromFocus.breathingScale(d, ref, f));
                 used[0]++;
             });
-            rep.param("lo", lo).param("hi", hi).param("n", SLICES).param("fit_half", fitHalf).param("dof_d", dof)
+            rep.param("lo", lo).param("hi", hi).param("n", n).param("fit_half", fitHalf).param("window_r", windowR)
+                    .param("threshold", threshold).param("dof_d", dof)
                     .param("focus_calibration", cal == null ? "unknown" : cal == 2 ? "calibrated" : cal == 1
                             ? "approximate" : "uncalibrated").param("slices_from", (photo ? "photo " : "analysis ") + aw + "x" + src.getHeight());
             rep.put("slices", new JSONObject().put("delivered", got).put("used", used[0]).put("skipped", skipped[0])
                     .put("unsettled", unsettled[0]));
             rep.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
             if (dff[0] == null || used[0] < MIN_SLICES) {
-                msg = "too few slices: " + used[0] + " of " + SLICES;
+                msg = "too few slices: " + used[0] + " of " + n;
                 rep.warn(msg);
             } else {
                 long t1 = SystemClock.elapsedRealtimeNanos();
@@ -154,7 +184,11 @@ public final class SurfaceMode {
                 // The map is turned upright (the preview's turn at the natural orientation) so that its scale bar and
                 // text read; the gallery turns sensor-frame pictures by that turn, so the saved picture is turned back.
                 int turn = turn(ch);
-                SurfaceMap map = SurfaceMap.from(res.depthD, valid, res.gridW, res.gridH, calibrated).rotated(turn);
+                // small holes filled from measured neighbours (1/sigma^2-weighted median), shown dimmed as filled
+                boolean[] filled = SurfaceMap.fillHoles(res.depthD, res.sigmaD, valid, res.gridW, res.gridH, FILL_R,
+                        FILL_MIN);
+                SurfaceMap map = SurfaceMap.from(res.depthD, valid, res.gridW, res.gridH, calibrated, filled)
+                        .rotated(turn);
                 rep.timing("dff_ms", (SystemClock.elapsedRealtimeNanos() - t1) / 1e6);
                 SurfaceMap.Roughness all = map.roughness(0, 0, map.gw, map.gh);
                 File dir = host.outDir();
@@ -179,9 +213,12 @@ public final class SurfaceMode {
                 save(map, res.stride, bin);
                 rep.param("turn", turn);
                 rep.put("surface", new JSONObject().put("grid", map.gw + "x" + map.gh).put("valid_cells", map.validCells)
+                        .put("filled_cells", map.filledCells)
+                        .put("shown_fraction", (map.validCells + map.filledCells) / (double) (map.gw * map.gh))
                         .put("valid_fraction", map.validCells / (double) (map.gw * map.gh)).put("unit", map.unit())
                         .put("lo", map.lo).put("hi", map.hi).put("ra", all.ra).put("rq", all.rq)
-                        .put("noise_floor", res.noiseFloor).put("gate", GATE_NOTE));
+                        .put("noise_floor", res.noiseFloor).put("flags", flagCounts(res.flags))
+                        .put("gate", GATE_NOTE));
                 rep.file("aif", aif.getName()).file("height", heightPng.getName()).file("surface", bin.getName());
                 status = map.validCells >= 3 ? "ok" : "failed";
                 msg = map.validCells >= 3 ? String.format(Locale.US, "surface: %d%% of cells with a depth",
@@ -255,11 +292,8 @@ public final class SurfaceMode {
         g.setTextSize(text * 0.85f);
         g.setColor(0xFFFFB300);
         java.util.List<String> gate = new java.util.ArrayList<>();
-        double cover = m.validCells / (double) Math.max(1, m.gw * m.gh);
-        if (cover < SPARSE) {  // a speckled map is read as such
-            gate.addAll(wrap(String.format(Locale.US, "Sparse: only %.1f %% of cells have a depth. Read this map as "
-                    + "scattered points, not a surface.", 100 * cover), g, w - 2 * pad));
-        }
+        String cov = coverageLine(m.validCells, m.filledCells, m.gw * m.gh);
+        if (cov != null) gate.addAll(wrap(cov, g, w - 2 * pad));
         gate.addAll(wrap(GATE_NOTE, g, w - 2 * pad));
         float lh = text * 1.3f, gh = text * 0.85f * 1.3f;
         int legend = Math.round(pad + bar + pad + lh * (1 + lines.size()) + gh * gate.size() + pad);
@@ -312,9 +346,10 @@ public final class SurfaceMode {
         if (line.length() > 0) out.add(line.toString());
         return out;
     }
+
     static void save(SurfaceMap m, int stride, File f) throws IOException {
-        try (DataOutputStream o = new DataOutputStream(new FileOutputStream(f))) {
-            o.writeInt(0x53524631);  // "SRF1"
+        try (DataOutputStream o = new DataOutputStream(new java.io.BufferedOutputStream(new FileOutputStream(f)))) {
+            o.writeInt(0x53524632);  // "SRF2": SRF1 plus the filled mask
             o.writeInt(m.gw);
             o.writeInt(m.gh);
             o.writeInt(stride);
@@ -323,20 +358,24 @@ public final class SurfaceMode {
             o.writeFloat(m.hi);
             o.writeInt(m.validCells);
             for (float v : m.h) o.writeFloat(v);
+            for (boolean b : m.filled) o.writeBoolean(b);
         }
     }
 
     /** Reads what save() wrote; [0] the map, [1] the stride (Integer). */
     public static Object[] load(File f) throws IOException {
         try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new FileInputStream(f)))) {
-            if (in.readInt() != 0x53524631) throw new IOException("not a surface file");
+            int magic = in.readInt();
+            if (magic != 0x53524631 && magic != 0x53524632) throw new IOException("not a surface file");
             int gw = in.readInt(), gh = in.readInt(), stride = in.readInt();
             boolean cal = in.readBoolean();
             float lo = in.readFloat(), hi = in.readFloat();
             int valid = in.readInt();
             float[] h = new float[gw * gh];
             for (int i = 0; i < h.length; i++) h[i] = in.readFloat();
-            return new Object[]{SurfaceMap.of(gw, gh, h, cal, lo, hi, valid), stride};
+            boolean[] filled = new boolean[h.length];
+            if (magic == 0x53524632) for (int i = 0; i < h.length; i++) filled[i] = in.readBoolean();
+            return new Object[]{SurfaceMap.of(gw, gh, h, cal, lo, hi, valid, filled), stride};
         }
     }
 }

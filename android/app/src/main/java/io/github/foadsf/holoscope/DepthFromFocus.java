@@ -14,7 +14,7 @@ public final class DepthFromFocus implements AutoCloseable {
     /** flags bit of a cell with a depth (topo_dff.hpp); others: 2 edge peak, 4 low contrast, 8 bad fit. */
     public static final int VALID = 1;
 
-    public final int width, height;
+    public final int width, height, stride;
     private long h;
     private int slices;
     private boolean colour;
@@ -25,10 +25,19 @@ public final class DepthFromFocus implements AutoCloseable {
     }
 
     public DepthFromFocus(int width, int height, int fitHalf) {
+        this(width, height, STRIDE, WINDOW_R, fitHalf, THRESHOLD);
+    }
+
+    /**
+     * Every geometry parameter: cell stride and focus-measure box radius in pixels, centroid half-window in slices,
+     * and the fit threshold (fraction of the peak above the curve's floor). The noise gates keep their defaults.
+     */
+    public DepthFromFocus(int width, int height, int stride, int windowR, int fitHalf, double threshold) {
         if (!Native.LOADED) throw new IllegalStateException("native library missing");
         this.width = width;
         this.height = height;
-        h = Native.dffCreate(width, height, STRIDE, WINDOW_R, AIF_R, fitHalf, THRESHOLD, REL_NOISE, MIN_RATIO, MIN_Z);
+        this.stride = stride;
+        h = Native.dffCreate(width, height, stride, windowR, AIF_R, fitHalf, threshold, REL_NOISE, MIN_RATIO, MIN_Z);
         if (h == 0) throw new IllegalArgumentException("hsp_dff_create failed for " + width + "x" + height);
     }
 
@@ -64,7 +73,7 @@ public final class DepthFromFocus implements AutoCloseable {
         if (h == 0) throw new IllegalStateException("finished");
         int[] g = Native.dffGridSize(h);
         if (g == null) throw new IllegalStateException("hsp_dff_grid_size failed");
-        Result r = new Result(width, height, g[0], g[1], colour);
+        Result r = new Result(width, height, g[0], g[1], stride, colour);
         double[] noise = new double[1];
         int rc = Native.dffFinish(h, r.depthD, r.sigmaD, null, r.flags, r.aif, r.aifVu, r.index, noise);
         close();
@@ -79,9 +88,9 @@ public final class DepthFromFocus implements AutoCloseable {
         h = 0;
     }
 
-    /** What finish() gives: the depth grid (one cell per STRIDE x STRIDE pixels) and the all-in-focus luma. */
+    /** What finish() gives: the depth grid (one cell per stride x stride pixels) and the all-in-focus luma. */
     public static final class Result {
-        public final int width, height, gridW, gridH, stride = STRIDE;
+        public final int width, height, gridW, gridH, stride;
         /** Diopters, NaN where the cell has no depth. */
         public final float[] depthD;
         /** One-sigma uncertainty of depthD, diopters. */
@@ -95,11 +104,12 @@ public final class DepthFromFocus implements AutoCloseable {
         public final byte[] index;
         public double noiseFloor;
 
-        Result(int width, int height, int gridW, int gridH, boolean colour) {
+        Result(int width, int height, int gridW, int gridH, int stride, boolean colour) {
             this.width = width;
             this.height = height;
             this.gridW = gridW;
             this.gridH = gridH;
+            this.stride = stride;
             depthD = new float[gridW * gridH];
             sigmaD = new float[gridW * gridH];
             flags = new byte[gridW * gridH];
