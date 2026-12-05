@@ -38,4 +38,20 @@ Phone runs on the SM-N950F (rear camera 0) on its stand, app built from `capture
 - **G-SHAKE-5 PASS.** All 100 frames carry a live value, the median update interval is 33.3 ms (the frame period is 33.3 ms), and Spearman ρ is 1.0 against the post-hoc prediction.
 - **G-SHAKE-6 UNMEASURED.** No frame has a predicted blur of 1.5 px or more (5 are needed), so the gate is not exercised. Deconvolution stays off in the app.
 
+**Blur model check** (off-phone, `python/tests/test_shake.py`)
+- No unit error. A constant 0.1 rad/s over 10 ms at f = 3000 px gives exactly the 3.0 px of ω·t·f.
+- The vibrator's rate is a buzz at about 157 Hz (the spectrum peak of the gyro in `slucky1`), not a steady turn. The image therefore moves by the angle's peak to peak, 2·f·ω/(2π·157 Hz), well under 1 px, not by ω·t·f.
+  - In frame 10 of `slucky1`, the mean |ω| is 0.066 rad/s and the model's extent is 0.65 px. The constant-rate estimate would give 2.0 px.
+  - The new test checks the path of a 157 Hz rate against the analytic sine path. Densely sampled, it matches within 1 %.
+  - At the phone's 500 Hz gyro rate (about 3 samples per cycle), the trapezoid path loses part of the extent: 0.51 against 0.84 px in the test window. That is a real limit of the model at this rate, by a factor of about 1.7, not 50.
+- G-SHAKE-4's result therefore stands as computed. The excitation moves the image by under 1 px, against static edge widths of 3.75–5 grid px, so the fit cannot find the kernel's scale. The FAIL is on record as judged.
+
+**Exposure.** Auto exposure chose 19.99 ms, but every judged burst ran at 10 ms. `CameraController.antiFlicker` on main rounds a manual exposure down to whole 10 ms periods (documented as intended), so 19.99 ms becomes 10 ms. The runs used the app's applied exposure, which is what G-SHAKE-2 asks for ("the app's default exposure").
+
+**Geometry stability** (`geom_check.py`; the phone was moved at about 01:28, before every run here, which ran from 01:45 to 02:09)
+- Gravity is 0.017° apart between `srec1` (02:00) and `lled2b1` (02:08); the tilt is 16.05°.
+- The analysis scene correlates at 0.997 between 01:46 and 02:00, with zero shift.
+- The first RAW frames of `soff4` (01:56) and `slucky1` (02:00) have zero shift and NCC 0.996.
+- These runs predate the screencap-and-gravity rule for each run, so this check takes its place after the fact.
+
 The DNG frames (about 3.6 MB each) are not committed. The reports, gyro logs, live shake log and judge outputs are here.

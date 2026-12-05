@@ -28,6 +28,29 @@ def test_path_matches_java_model():
     assert shake.path(gyro_const(), 190_000_000, 210_000_000, 3000) is None
 
 
+def test_path_of_an_oscillating_rate_is_its_angle_not_omega_t_f():
+    """A vibrator buzz (157 Hz on the test phone's gyro) has a high rate but a small angle: the image moves by the
+    angle's peak-to-peak f * 2 w0 / (2 pi f_vib), not by w0 * t_exp * f. Checked against the analytic sine path,
+    densely sampled (exact within 1 %) and at the phone's 500 Hz gyro rate. At 500 Hz a 157 Hz buzz has about 3
+    samples per cycle and the trapezoid path loses part of its extent (0.51 against 0.84 px in this window): a known
+    limit of the model at that rate, bounded here, not a unit error."""
+    f_px, w0, fv, t0, t1 = 3071.0, 0.15, 157.0, 50_000_000, 60_000_000  # 10 ms exposure
+    for step in (100_000, 2_000_000):  # 10 kHz and 500 Hz
+        t = np.arange(0, 200_000_000, step, dtype=np.int64)
+        w = np.zeros((len(t), 3))
+        w[:, 0] = w0 * np.cos(2 * np.pi * fv * t * 1e-9)
+        b = shake.path(shake.Gyro(t, w), t0, t1, f_px, 90)
+        tt = np.linspace(t0, t1, 20001) * 1e-9
+        u = f_px * w0 / (2 * np.pi * fv) * (np.sin(2 * np.pi * fv * tt) - np.sin(2 * np.pi * fv * tt[0]))
+        exact = float(np.max(np.abs(u)))
+        if step == 100_000:
+            assert b.extent_px == pytest.approx(exact, rel=0.01)
+        else:
+            assert 0.5 * exact <= b.extent_px <= 1.05 * exact
+        assert b.extent_px <= 1.05 * f_px * 2 * w0 / (2 * np.pi * fv)
+        assert b.extent_px < 0.25 * w0 * (t1 - t0) * 1e-9 * f_px  # far below the constant-rate estimate
+
+
 def test_kernel_is_a_normalised_line():
     b = shake.path(gyro_const(wx=0.1), 50_000_000, 70_000_000, 3000, 90)  # 6 px line along u
     k = shake.kernel(b)
