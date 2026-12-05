@@ -90,6 +90,23 @@ public class GalleryFilterTest {
         assertEquals(java.util.Arrays.asList(hdr, h), sorted(GalleryActivity.userCaptures(d)));
     }
 
+    @Test
+    public void aSuperResShotFromTheShutterIsTheUsers() throws IOException {
+        File d = tmp.getRoot();
+        // the shutter's super_res run: report_<run>.json with source user (begin() under shutterRun), its result and
+        // the single-frame comparison beside it
+        write(d, "report_20261205-150000.json", "{\"action\":\"super_res\",\"source\":\"user\"}");
+        File sr = touch(d, "sr_20261205-150000.png");
+        touch(d, "sr_20261205-150000_single.png");
+        write(d, "report_sra0.json", "{\"action\":\"super_res\",\"source\":\"automated\"}");  // an intent's
+        File auto = touch(d, "sr_sra0.png");
+
+        assertEquals("user", GalleryActivity.reportSource(sr));
+        assertEquals(java.util.Collections.singletonList(sr), GalleryActivity.userCaptures(d));
+        assertEquals(2, GalleryActivity.captures(d).size());  // the comparison is not a capture
+        assertTrue(GalleryActivity.captures(d).contains(auto));
+    }
+
     private static List<File> sorted(List<File> l) {
         java.util.Collections.sort(l);
         return l;
