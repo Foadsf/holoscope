@@ -1,0 +1,29 @@
+2026-12-05T12:47:22 rotation before: accel=1 user=0
+2026-12-05T12:47:23 start battery 35.8 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 2.9 s
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T12:47:36 tap Photo tab at 339,2396 ([283,2371][395,2420])
+2026-12-05T12:47:44 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:47:50 tap format RAW at 394,1226 ([298,1154][490,1298])
+2026-12-05T12:47:56 format chip: 'Save as RAW, on'
+2026-12-05T12:47:56 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:48:01 shutter: 'Shutter, take a RAW burst and merge it into one DNG' enabled=true
+2026-12-05T12:48:01 tap shutter (RAW) at 720,2648 ([606,2534][834,2762])
+2026-12-05T12:48:16 RAW report report_20261205-124803.json status ok in 15 s
+2026-12-05T12:48:22 pulled merged_20261205-124803_g0.dng
+2026-12-05T12:48:25 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T12:48:36 tap gallery thumbnail photo_20261205-124803_raw.png at 184,348 ([12,180][357,516])
+2026-12-05T12:48:47 gallery shows photo_20261205-124803_raw.png as a preview: photo_20261205-124803_raw.png, Preview of merged_20261205-124803_g0.dng
+2026-12-05T12:48:54 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:48:59 tap format HDR at 610,1226 ([514,1154][706,1298])
+2026-12-05T12:49:05 format chip: 'Save as HDR, on'
+2026-12-05T12:49:05 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:49:10 shutter: 'Shutter, take three exposures and merge them into one HDR DNG' enabled=true
+2026-12-05T12:49:10 tap shutter (HDR) at 720,2648 ([606,2534][834,2762])
+2026-12-05T12:49:20 HDR report report_20261205-124911.json status failed in 10 s
+Performing Streamed Install
+Success
+2026-12-05T12:49:24 rotation after: accel=1 user=0
+2026-12-05T12:49:24 end battery 35.9 C

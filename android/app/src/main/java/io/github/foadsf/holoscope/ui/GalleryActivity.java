@@ -202,8 +202,28 @@ public final class GalleryActivity extends Activity {
         int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
         io.execute(() -> {
             Bitmap bm = thumbnail(this, f, px);
-            ui.post(() -> iv.setImageBitmap(bm));
+            String dng = previewOf(f);
+            ui.post(() -> {
+                iv.setImageBitmap(bm);
+                if (dng != null) {
+                    name.setText(name.getText() + "\n" + getString(R.string.gallery_preview_of, dng));
+                    iv.setContentDescription(f.getName() + ", " + getString(R.string.gallery_preview_of, dng));
+                }
+            });
         });
+    }
+
+    /** The DNG a rendered RAW or HDR preview shows (its PNG metadata, RawBurst.preview), or null for a photo. */
+    static String previewOf(File f) {
+        if (!f.getName().endsWith(".png")) return null;
+        try {
+            String meta = PhotoOrientation.pngText(f, "holoscope");
+            if (meta == null) return null;
+            org.json.JSONObject j = new org.json.JSONObject(meta);
+            return "holoscope.preview/1".equals(j.optString("schema")) ? j.optString("dng", null) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

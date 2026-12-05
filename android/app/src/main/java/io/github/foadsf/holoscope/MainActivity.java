@@ -42,6 +42,7 @@ import io.github.foadsf.holoscope.ui.MicroscopeScreen;
 import io.github.foadsf.holoscope.ui.ScaleHelp;
 import io.github.foadsf.holoscope.ui.Mode;
 import io.github.foadsf.holoscope.ui.OrientationFollower;
+import io.github.foadsf.holoscope.ui.PhotoFormat;
 import io.github.foadsf.holoscope.ui.StackPlan;
 import io.github.foadsf.holoscope.ui.SurfaceActivity;
 
@@ -496,6 +497,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         // Stack: photos at set focus distances, merged natively (verified end to end on the phone, see
         // docs/evidence/STACK); a camera without manual focus or a build without the native library cannot stack.
         screen.setModeAvailable(Mode.STACK, cam.manualFocus() && Native.LOADED);
+        screen.setRawAvailable(cam.supportsRaw() && NativeRaw.LOADED);
         refreshButtons();
     }
 
@@ -640,9 +642,27 @@ public final class MainActivity extends Activity implements CameraController.Lis
             startStack(newRunId());
             return;
         }
+        if (mode == Mode.PHOTO && screen.photoFormat() != PhotoFormat.PHOTO) {
+            startRawShot(newRunId(), screen.photoFormat());
+            return;
+        }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
         if (search) screen.focusSearching();
         startPhoto(newRunId(), null, search);
+    }
+
+    /**
+     * Photo mode's shutter with RAW or HDR chosen in the settings: the capture engine's raw_burst (#7) with
+     * PhotoFormat's settings at the held auto exposure and current focus; it saves the merged DNG and its rendered
+     * preview (photo_&lt;run&gt;_raw.png or _hdr.png), which the gallery shows. Progress goes to the status line.
+     */
+    private void startRawShot(String runId, int format) {
+        Intent it = new Intent();
+        String[] kv = PhotoFormat.extras(format);
+        for (int i = 0; i + 1 < kv.length; i += 2) it.putExtra(kv[i], kv[i + 1]);
+        // the light as the user has it: raw_burst's own default is off
+        it.putExtra("torch", String.valueOf(cam.controls.torch));
+        capture.run("raw_burst", runId, it);
     }
 
     /**
@@ -949,6 +969,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
 
         @Override
+        public void progress(String s) {
+            ui.post(() -> screen.setStatus(s, false));
+        }
+
+        @Override
         public void ui(Runnable r) {
             ui.post(r);
         }
@@ -961,7 +986,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
         screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
-                || "stack".equals(action));
+                || "stack".equals(action) || "raw_burst".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
         try {
@@ -998,7 +1023,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
-        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction);
+        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction)
+                || "raw_burst".equals(runningAction);
         report = null;
         runningAction = null;
         screen.setBusy(false);

@@ -17,13 +17,21 @@ final class ControlSheet extends ScrollView {
     /** Stack mode only: how many photos and over what span of focus (StackPlan); shown while Stack is selected. */
     final ValueSlider stackSlices, stackRange;
 
+    /** Photo mode only: what the shutter saves (PhotoFormat), shown while Photo is selected. */
+    final Chip fmtPhoto, fmtRaw, fmtHdr;
+    private final WrapLayout formats;
+
+    interface FormatListener {
+        void onPhotoFormat(int format);
+    }
+
     interface StackListener {
         void onStackSlices(float fraction);
 
         void onStackRange(float fraction);
     }
 
-    ControlSheet(Context c, MicroscopeScreen.Listener l, StackListener sl) {
+    ControlSheet(Context c, MicroscopeScreen.Listener l, StackListener sl, FormatListener fl) {
         super(c);
         setFillViewport(false);
         setBackground(Style.rounded(c, Style.SURFACE, 20));
@@ -32,6 +40,22 @@ final class ControlSheet extends ScrollView {
         col.setOrientation(LinearLayout.VERTICAL);
         int p = Style.dp(c, 12);
         col.setPadding(p, p, p, p);
+
+        formats = new WrapLayout(c, Style.dp(c, Style.GAP_DP));
+        fmtPhoto = new Chip(c, c.getString(R.string.format_photo), true);
+        fmtRaw = new Chip(c, c.getString(R.string.format_raw), true);
+        fmtHdr = new Chip(c, c.getString(R.string.format_hdr), true);
+        Chip[] fc = {fmtPhoto, fmtRaw, fmtHdr};
+        for (int i = 0; i < fc.length; i++) {
+            final int f = i;
+            fc[i].setDescName(c.getString(R.string.format_desc, fc[i].label()));
+            fc[i].setOnClickListener(v -> fl.onPhotoFormat(f));
+            formats.addView(fc[i]);
+        }
+        formats.setVisibility(GONE);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.bottomMargin = Style.dp(c, 8);
+        col.addView(formats, flp);
 
         WrapLayout chips = new WrapLayout(c, Style.dp(c, Style.GAP_DP));
         af = new Chip(c, c.getString(R.string.af), false);
@@ -63,6 +87,16 @@ final class ControlSheet extends ScrollView {
             col.addView(s, lp);
         }
         addView(col, new LayoutParams(-1, -2));
+    }
+
+    /** The format row: shown in Photo mode; RAW and HDR enabled only where the camera captures RAW. */
+    void showFormat(boolean on, int format, boolean rawOk) {
+        formats.setVisibility(on ? VISIBLE : GONE);
+        fmtPhoto.setOn(format == PhotoFormat.PHOTO);
+        fmtRaw.setOn(format == PhotoFormat.RAW);
+        fmtHdr.setOn(format == PhotoFormat.HDR);
+        fmtRaw.setEnabled(rawOk);
+        fmtHdr.setEnabled(rawOk);
     }
 
     void showStack(boolean on, int slices, float spanD) {

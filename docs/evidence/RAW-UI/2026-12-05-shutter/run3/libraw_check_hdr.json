@@ -1,0 +1,28 @@
+{
+ "libraw_size": [
+  1512,
+  2016
+ ],
+ "app_size": [
+  1512,
+  2016
+ ],
+ "pixels_used": 1.0,
+ "app_rg_bg": [
+  0.9072517199798356,
+  0.9867244257136294
+ ],
+ "libraw_rg_bg": [
+  0.936544310173287,
+  1.124631984143071
+ ],
+ "rel_diff_rg_bg": [
+  -0.031277313710903254,
+  -0.12262460998254654
+ ],
+ "mean_luma_app_over_libraw": 36.692767080778516,
+ "luma_correlation": 0.9293940675441613,
+ "pass_size": true,
+ "pass_balance": false,
+ "pass_structure": false
+}

@@ -35,6 +35,16 @@
     <!-- Controls -->
     <string name="shutter_desc">Shutter, take photo</string>
     <string name="shutter_desc_focus">Shutter, find focus and take photo</string>
+    <string name="shutter_desc_raw">Shutter, take a RAW burst and merge it into one DNG</string>
+    <string name="shutter_desc_hdr">Shutter, take three exposures and merge them into one HDR DNG</string>
+    <string name="gallery_preview_of">Preview of %1$s</string>
+    <string name="photo_raw_hint">RAW: the shutter takes 8 frames at the current exposure and focus and merges them into one DNG, with less noise. The gallery shows a preview.</string>
+    <string name="photo_hdr_hint">HDR: the shutter takes three exposures (−4, −2 and 0 EV) and merges them into one DNG that keeps the highlights. Hold the phone still. The gallery shows a preview.</string>
+    <string name="format_photo">Photo</string>
+    <string name="format_raw">RAW</string>
+    <string name="format_hdr">HDR</string>
+    <string name="format_desc">Save as %1$s</string>
+    <string name="raw_unavailable">RAW and HDR need a camera with RAW capture</string>
     <string name="shutter_desc_disabled">Shutter, not available in this mode</string>
     <string name="settings_desc">Camera settings, show focus, exposure, ISO, zoom and light</string>
     <string name="settings_hide_desc">Hide camera settings</string>

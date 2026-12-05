@@ -43,6 +43,14 @@ final class NativeRaw {
     static native int burstMergedDng(long b, int slot, String path, double[] num, String[] str, double scale,
                                      double offset);
 
+    /**
+     * Merged slot as a half-resolution sRGB PNG (core raw_render): gains4 R, G even, G odd, B; ccm9 row-major camera
+     * RGB to linear sRGB; white the reference's clip (DN above black); hdr compresses up to the merge's clip level.
+     * kv: iTXt pairs. out4: compression used, render ms, PNG ms, 0.
+     */
+    static native int burstMergedPreview(long b, int slot, int cfa, double[] gains4, double[] ccm9, double white,
+                                         boolean hdr, String path, String[] kv, double[] out4);
+
     /** Readies the GPU merge for bursts of n frames of w x h: "ok: device" or "cpu: why". */
     static native String mergePrepare(int w, int h, int n);
 
