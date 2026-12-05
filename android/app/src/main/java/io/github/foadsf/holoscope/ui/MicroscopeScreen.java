@@ -893,7 +893,9 @@ public final class MicroscopeScreen extends FrameLayout {
                 : fmt == PhotoFormat.HDR ? R.string.shutter_desc_hdr : R.string.shutter_desc_focus)
                 : m == Mode.SURFACE ? R.string.shutter_desc_surface
                 : m == Mode.STACK ? R.string.shutter_desc_stack : R.string.shutter_desc));
-        if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
+        // not over a running capture's progress (RAW mode reconfigures the camera, which lands here)
+        if (canShoot && cameraReady && !busy) setStatus(c.getString(m == Mode.PHOTO && fmt == PhotoFormat.RAW
+                ? R.string.photo_raw_hint : m == Mode.PHOTO && fmt == PhotoFormat.HDR ? R.string.photo_hdr_hint : m.hint), true);
     }
 
     /** View used for haptic feedback from outside (the activity). */

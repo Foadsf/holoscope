@@ -44,9 +44,9 @@ public class PhotoFormatTest {
     }
 
     @Test
-    public void hdrIsOneBracketAroundTheHeldExposure() {
+    public void hdrIsOneBracketBelowTheHeldExposure() {
         Map<String, String> m = map(PhotoFormat.extras(PhotoFormat.HDR));
-        assertEquals("-2,0,2", m.get("ev"));
+        assertEquals("-4,-2,0", m.get("ev"));
         assertEquals("1", m.get("copies"));
         assertNull("frames come from the bracket", m.get("frames"));
         assertEquals("true", m.get("preview"));
