@@ -72,6 +72,7 @@ final class StitchSession implements CameraController.LumaSink {
     private volatile boolean done;
     private double cmdX, cmdY;
     private final float zoomBefore, panXBefore, panYBefore;
+    private final boolean aeLockBefore, awbLockBefore;
     private long tStart, tFirstTile = -1, tLastShutter = -1;
 
     private StitchSession(Host host, String runId, StitchPlan plan, String drive) {
@@ -84,6 +85,8 @@ final class StitchSession implements CameraController.LumaSink {
         zoomBefore = c.zoom;
         panXBefore = c.panX;
         panYBefore = c.panY;
+        aeLockBefore = c.aeLock;
+        awbLockBefore = c.awbLock;
     }
 
     /** Starts a run from the shutter (it == null: defaults) or an intent; the host's begin() makes it the run. */
@@ -99,6 +102,10 @@ final class StitchSession implements CameraController.LumaSink {
         r.param("cols", s.plan.cols).param("rows", s.plan.rows).param("overlap", s.plan.overlap).param("drive", drive)
                 .param("timeout_s", timeout / 1000);
         CameraController cam = host.cam();
+        // exposure and white balance held for the run, so the tiles match where they overlap
+        cam.controls.aeLock = true;
+        cam.controls.awbLock = true;
+        cam.applyControls();
         if (DRIVE_CROP.equals(drive)) {
             float z = (float) (it == null ? CROP_ZOOM : CaptureActions.num(it, "zoom", CROP_ZOOM));
             r.param("zoom", z);
@@ -259,6 +266,8 @@ final class StitchSession implements CameraController.LumaSink {
         cam.controls.zoom = zoomBefore;
         cam.controls.panX = panXBefore;
         cam.controls.panY = panYBefore;
+        cam.controls.aeLock = aeLockBefore;
+        cam.controls.awbLock = awbLockBefore;
         cam.applyControls();
         host.show(null);
     }
