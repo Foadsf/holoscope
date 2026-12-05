@@ -1,0 +1,71 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "ltorch2",
+ "action": "light_interleave",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_ltorch2.mcap",
+  "shake": "shake_ltorch2.csv"
+ },
+ "params": {
+  "source": "torch",
+  "frames": 200,
+  "period": 4,
+  "imu": true,
+  "tonemap": "linear",
+  "tonemap_supported": true,
+  "exposure_us": 1000,
+  "applied_exposure_us": 1000,
+  "iso": 64,
+  "focus_d": 8.5,
+  "anti_flicker": true,
+  "torch": false,
+  "gyro_offset_ns": 0,
+  "focal_px": 3071.320068359375,
+  "sensor_orientation": 90
+ },
+ "timings_ms": {
+  "record_ms": 7217.9
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "record": {
+  "file": "capture_ltorch2.mcap",
+  "frames_written": 200,
+  "frames_wanted": 200,
+  "sensor_events": 10652,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0,
+  "led": {
+   "period": 4,
+   "tally_during_run": {
+    "frames": 215,
+    "lit_requested": 53,
+    "lit_reported": 53,
+    "fired_on_lit": 53,
+    "fired_on_unlit": 0,
+    "mismatch": 0
+   },
+   "note": null
+  }
+ },
+ "ambient": {
+  "sensor": "TMD4906 lux Sensor",
+  "type": "android.sensor.light",
+  "samples": 12,
+  "mean": 2.8333333333333335,
+  "min": 0,
+  "max": 5
+ }
+}

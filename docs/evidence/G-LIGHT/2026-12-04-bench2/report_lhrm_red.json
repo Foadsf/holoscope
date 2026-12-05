@@ -1,0 +1,67 @@
+{
+ "schema": "holoscope.report/1",
+ "run_id": "lhrm_red",
+ "action": "light_interleave",
+ "status": "ok",
+ "app_version": "0.1.0",
+ "files": {
+  "capture": "capture_lhrm_red.mcap",
+  "light": "light_lhrm_red.csv",
+  "shake": "shake_lhrm_red.csv"
+ },
+ "params": {
+  "source": "hrm_red",
+  "half_ms": 500,
+  "frames": 120,
+  "period": 0,
+  "imu": true,
+  "tonemap": "linear",
+  "tonemap_supported": true,
+  "exposure_us": 5000,
+  "applied_exposure_us": 5000,
+  "iso": 100,
+  "focus_d": 8.5,
+  "anti_flicker": true,
+  "torch": false,
+  "gyro_offset_ns": 0,
+  "focal_px": 3071.320068359375,
+  "sensor_orientation": 90
+ },
+ "timings_ms": {
+  "record_ms": 4609.3
+ },
+ "warnings": [],
+ "camera": {
+  "id": "0",
+  "preview": "1440x1080",
+  "photo": "4032x3024",
+  "photo_jpeg": false,
+  "config_level": 0,
+  "notes": [
+   "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+  ]
+ },
+ "record": {
+  "file": "capture_lhrm_red.mcap",
+  "frames_written": 120,
+  "frames_wanted": 120,
+  "sensor_events": 6721,
+  "write_errors": 0,
+  "close_rc": 0,
+  "dropped": 0
+ },
+ "light": {
+  "source": "hrm_red",
+  "half_ms": 500,
+  "switched_on": 2,
+  "sensor_events": 0
+ },
+ "ambient": {
+  "sensor": "TMD4906 lux Sensor",
+  "type": "android.sensor.light",
+  "samples": 3,
+  "mean": 27.333333333333332,
+  "min": 0,
+  "max": 82
+ }
+}

@@ -1,0 +1,112 @@
+[
+ {
+  "run": "lhrm_red",
+  "status": "ok",
+  "source": "hrm_red",
+  "warnings": [],
+  "light": {
+   "source": "hrm_red",
+   "half_ms": 500,
+   "switched_on": 2,
+   "sensor_events": 0
+  },
+  "on_to_first_event_ms": [
+   null,
+   null
+  ],
+  "tags": {
+   "lit": 27,
+   "unlit": 89,
+   "transition": 4
+  },
+  "G-LIGHT-2": {
+   "snr": -2.080345564192472,
+   "signal_dn": -0.0013436044428520243,
+   "stderr_dn": 0.0006458563740459972,
+   "pairs": 27,
+   "region_pixels": 5582,
+   "region": "array (480, 640) bool",
+   "usable": false
+  },
+  "G-LIGHT-4": {
+   "frames_judged": 112,
+   "agree": 112,
+   "fraction": 1.0,
+   "pass": true
+  },
+  "region_signal_dn": {
+   "unlit_median": 0.022458110360557944,
+   "lit_median": 0.050443021317659445
+  }
+ },
+ {
+  "run": "lhrm_ir",
+  "status": "ok",
+  "source": "hrm_ir",
+  "warnings": [],
+  "light": {
+   "source": "hrm_ir",
+   "half_ms": 500,
+   "switched_on": 2,
+   "sensor_events": 0
+  },
+  "on_to_first_event_ms": [
+   null,
+   null
+  ],
+  "tags": {
+   "lit": 29,
+   "unlit": 87,
+   "transition": 4
+  },
+  "G-LIGHT-2": {
+   "snr": -0.19308967304739513,
+   "signal_dn": -0.00011068681166638997,
+   "stderr_dn": 0.0005732404530988106,
+   "pairs": 29,
+   "region_pixels": 6023,
+   "region": "array (480, 640) bool",
+   "usable": false
+  },
+  "G-LIGHT-4": {
+   "frames_judged": 112,
+   "agree": 112,
+   "fraction": 1.0,
+   "pass": true
+  },
+  "region_signal_dn": {
+   "unlit_median": 0.022414921465968587,
+   "lit_median": 0.047856675392670155
+  }
+ },
+ {
+  "run": "ltorch",
+  "status": "ok",
+  "source": "torch",
+  "warnings": [],
+  "tags": {
+   "lit": 30,
+   "unlit": 90,
+   "transition": 0
+  },
+  "G-LIGHT-2": {
+   "snr": 630956.3902291267,
+   "signal_dn": 254.99388658900546,
+   "stderr_dn": 0.00040413868618781486,
+   "pairs": 29,
+   "region_pixels": 10387,
+   "region": "array (480, 640) bool",
+   "usable": true
+  },
+  "G-LIGHT-4": {
+   "frames_judged": 61,
+   "agree": 61,
+   "fraction": 1.0,
+   "pass": false
+  },
+  "region_signal_dn": {
+   "unlit_median": 0.0,
+   "lit_median": 255.0
+  }
+ }
+]
