@@ -1,0 +1,17 @@
+acquired
+battery: 37.8 C, 100 %
+before: accel=1 user_rotation=0
+== g18-moved1 (g18-moved-a21e01a.apk)
+Performing Streamed Install
+Success
+installed sha256: aa4d3c02cecc5270a7c726712d16eda04f974dba887b8a1eda17d452854d8eca
+  restore-af: 13963 B xml
+  restore-af: 14368 B xml
+  restore-af: 27269 B xml
+  restore-af: 27267 B xml
+battery after: 37.9 C
+Performing Streamed Install
+Success
+display sha256: d28959e6d96d3f608b1bff088fc878dd34af5ccbb21863f5992f99434181ba18
+after: accel=1 user_rotation=0 (display APK main-44e0aae reinstalled)
+released
