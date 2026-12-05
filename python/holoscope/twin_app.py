@@ -107,6 +107,54 @@ def focus_matches(a: float, b: float) -> bool:
     return abs(a - b) <= FOCUS_MATCH_D
 
 
+CAL_MIN_DRAGS, CAL_MIN_SEGMENT_PX, CAL_AGREE, CAL_PRIOR = 3, 300.0, 0.010, 0.20  # InAppCalibration
+
+
+def in_app_calibration(drags: list[tuple[float, float, float, float]], af_manual: bool,
+                       thin_height_mm: float) -> dict[str, Any]:
+    """InAppCalibration.evaluate (G-SCALE-4): drags as (length_mm, unit_mm, px, focus_d); accepted, reason, the
+    median plane distance, the spread and each drag's plane distance."""
+    eps = 1e-12
+    r: dict[str, Any] = {"accepted": False, "reason": None, "height_mm": math.nan, "spread": math.nan,
+                         "focus_d": math.nan, "heights_mm": []}
+
+    def refuse(why: str) -> dict[str, Any]:
+        r["reason"] = why
+        return r
+    if len(drags) < CAL_MIN_DRAGS:
+        return refuse(f"needs at least {CAL_MIN_DRAGS} drags, got {len(drags)}")
+    if not af_manual:
+        return refuse("needs a manual focus (autofocus is on)")
+    r["focus_d"] = f0 = drags[0][3]
+    h, two = [], False
+    for i, (length, unit_mm, px, fd) in enumerate(drags):
+        if not focus_matches(fd, f0):
+            return refuse(f"drags at more than one focus setting ({f0:.2f} and {fd:.2f} D)")
+        if not px >= CAL_MIN_SEGMENT_PX:
+            return refuse(f"drag {i + 1} is {px:.0f} px; each needs at least {CAL_MIN_SEGMENT_PX:.0f} px")
+        if not (length > 0 and unit_mm > 0):
+            return refuse(f"drag {i + 1} has no length on the plane")
+        two = two or abs(length - drags[0][0]) > 1e-9 * length
+        h.append(length / unit_mm)
+    r["heights_mm"] = h
+    if not two:
+        return refuse("needs at least two different lengths")
+    s = sorted(h)
+    median = s[len(s) // 2] if len(s) % 2 else 0.5 * (s[len(s) // 2 - 1] + s[len(s) // 2])
+    r["spread"], r["height_mm"] = (s[-1] - s[0]) / median, median
+    if r["spread"] > CAL_AGREE + eps:
+        return refuse(f"the drags disagree by {100 * r['spread']:.2f} % (at most {100 * CAL_AGREE:.1f} %): check the "
+                      "lengths entered")
+    if not thin_height_mm > 0:
+        return refuse("no thin-lens plane distance to check against")
+    off = median / thin_height_mm - 1
+    if abs(off) > CAL_PRIOR + eps:
+        return refuse(f"the plane distance {median:.1f} mm is {100 * off:+.0f} % from the thin lens's "
+                      f"{thin_height_mm:.1f} mm (at most {100 * CAL_PRIOR:.0f} %): check the units")
+    r["accepted"] = True
+    return r
+
+
 def pose_stale(moved_deg: float) -> str | None:
     """Calibration.poseStale (G-SCALE-3): why a stored pose no longer applies after gravity turned, or None."""
     return f"pose stale: moved {moved_deg:.2f}°" if moved_deg > POSE_STALE_DEG else None
@@ -287,6 +335,12 @@ class HoloscopeApp(VirtualApp):
         for h in cal.get("heights", []):
             if focus_matches(h["focus_d"], focus_d):
                 m.height_mm = h["height_mm"]
+                if "gravity_ref" in h:  # Calibration.heightStale: an in-app height belongs to the pose it was made at
+                    moved = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(unit(h["gravity_ref"]), unit(g)))))))
+                    if math.isnan(m.pose_moved_deg):  # type: ignore[attr-defined]
+                        m.pose_moved_deg = moved  # type: ignore[attr-defined]
+                    if m.pose_stale is None:  # type: ignore[attr-defined]
+                        m.pose_stale = pose_stale(moved)  # type: ignore[attr-defined]
                 source = "image_calibration" if m.from_image else "ruler_calibration"  # type: ignore[attr-defined]
         if source == "focus_model":
             m.height_mm = 1000.0 / focus_d * m.down[2] if focus_d > 0 else math.nan
@@ -564,6 +618,46 @@ class HoloscopeApp(VirtualApp):
             cal["heights"] = [x for x in cal.get("heights", []) if not focus_matches(x["focus_d"], fd)]
             cal["heights"].append({"focus_d": fd, "height_mm": hmm, "run_id": rep["run_id"]})
             rep["params"].update({"height_mm": hmm, "focus_d": fd})
+        segs = ex.get("segments")
+        if segs is not None:  # G-SCALE-4: drags on the live preview, normalised over its buffer
+            dry = str(ex.get("dry_run", "false")).lower() == "true"
+            rep["params"].update({"segments": segs, "dry_run": dry})
+            c = self.controls(ex)
+            dist_mm = float(self.world["distance_m"]) * 1000.0
+            _, reported_d = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
+            grav = self.gravity()
+            m = self.plane(spec, spec.width, spec.height, reported_d, grav["accel_device"])
+            unit_model = PlaneModel.from_dict({**m.to_dict(), "height_mm": 1.0})
+            drags, px = [], []
+            for i, part in enumerate(str(segs).split(";")):
+                v = [x.strip() for x in part.split(",")]
+                if len(v) != 5:
+                    raise ValueError(f"segment {i + 1}: u0,v0,u1,v1,L")
+                u0, v0, u1, v1, length_i = (float(x) for x in v)
+                a = (u0 * spec.width - 0.5, v0 * spec.height - 0.5)
+                b = (u1 * spec.width - 0.5, v1 * spec.height - 0.5)
+                px.append(math.hypot(b[0] - a[0], b[1] - a[1]))
+                drags.append((length_i, unit_model.distance(a, b), px[-1], reported_d))
+            thin = 1000.0 / reported_d * m.down[2] if reported_d > 0 else math.nan
+            r = in_app_calibration(drags, not c["af_auto"], thin)
+            j = {"accepted": r["accepted"], "dry_run": dry, "reason": r["reason"],
+                 "height_mm": None if math.isnan(r["height_mm"]) else r["height_mm"],
+                 "spread": None if math.isnan(r["spread"]) else r["spread"],
+                 "focus_d": None if math.isnan(r["focus_d"]) else r["focus_d"],
+                 "thin_height_mm": None if math.isnan(thin) else thin, "heights_mm": r["heights_mm"],
+                 "segment_px": px, "drags": len(drags), "saved": False}
+            if r["accepted"] and not dry:
+                g = list(m.gravity_down)  # type: ignore[attr-defined]
+                cal["heights"] = [x for x in cal.get("heights", []) if not focus_matches(x["focus_d"], r["focus_d"])]
+                cal["heights"].append({"focus_d": r["focus_d"], "height_mm": r["height_mm"], "run_id": rep["run_id"],
+                                       "gravity_ref": g, "source": "in_app", "drags": len(drags),
+                                       "spread": r["spread"]})
+                j.update({"saved": True, "gravity_ref": g})
+            rep["in_app"] = j
+            rep["calibration"] = {**cal, "camera": spec.id}
+            if not r["accepted"]:  # MainActivity: status failed with the reason, numbers kept under "in_app"
+                raise ActionFailed("in-app calibration refused: " + r["reason"])
+            return
         length = float(ex.get("length_mm", -1))
         if length > 0:
             pts = [float(ex.get(k, -1)) for k in ("x0", "y0", "x1", "y1")]

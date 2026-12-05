@@ -1111,7 +1111,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
      * --ef gz stores the plane normal fitted from a calibration photo's image and the gravity that photo recorded
      * (holoscope.calib.fit_pose); --ef height_mm H --ef focus_d D stores a host-fitted plane distance at focus D;
      * --ef length_mm L --ef x0 --ef y0 --ef x1 --ef y1 takes a photo with the usual controls and stores the plane
-     * distance that makes the photo's segment (x0, y0)-(x1, y1) measure L at its focus setting.
+     * distance that makes the photo's segment (x0, y0)-(x1, y1) measure L at its focus setting; --es segments
+     * "u0,v0,u1,v1,L;..." [--ez dry_run true] with --ef focus_d D is the in-app calibration (G-SCALE-4) on the live
+     * preview, ends normalised over its buffer as Measure gives them (inAppCalibrate).
      */
     private void runCalibrate(String runId, Intent it) {
         begin(runId, "calibrate");
@@ -1143,6 +1145,38 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 calibration.addHeight(id, fd, hmm, runId);
                 report.param("height_mm", hmm).param("focus_d", fd);
             }
+            String segs = it.getStringExtra("segments");
+            if (segs != null) {  // G-SCALE-4 from the intent: "u0,v0,u1,v1,L;..." on the live preview, as Measure drags
+                boolean dry = it.getBooleanExtra("dry_run", false);
+                report.param("segments", segs).param("dry_run", dry);
+                applyIntentControls(it);
+                double want = num(it, "focus_d", -1);
+                awaitLiveFocus(want, SystemClock.elapsedRealtime() + 5000, () -> {
+                    if (!isRunning(runId)) return;  // this run already ended (failed on a camera error meanwhile)
+                    try {
+                        String[] parts = segs.split(";");
+                        float[][] s = new float[parts.length][];
+                        double[] lengths = new double[parts.length];
+                        for (int i = 0; i < parts.length; i++) {
+                            String[] v = parts[i].trim().split(",");
+                            if (v.length != 5) throw new IllegalArgumentException("segment " + (i + 1) + ": u0,v0,u1,v1,L");
+                            s[i] = new float[]{Float.parseFloat(v[0]), Float.parseFloat(v[1]), Float.parseFloat(v[2]),
+                                    Float.parseFloat(v[3])};
+                            lengths[i] = Double.parseDouble(v[4]);
+                        }
+                        InAppCalibration.Result r = inAppCalibrate(runId, s, lengths, dry);
+                        report.put("calibration", calibration.get(id).put("camera", id));
+                        if (r.accepted) finishRun("ok");
+                        else {
+                            report.warn("in-app calibration refused: " + r.reason);
+                            finishRun("failed");
+                        }
+                    } catch (Exception e) {
+                        failRun("calibrate: " + e);
+                    }
+                });
+                return;
+            }
             double len = num(it, "length_mm", -1);
             if (len > 0) {
                 double x0 = num(it, "x0", -1), y0 = num(it, "y0", -1), x1 = num(it, "x1", -1), y1 = num(it, "y1", -1);
@@ -1169,6 +1203,58 @@ public final class MainActivity extends Activity implements CameraController.Lis
         } catch (Exception e) {
             failRun("calibrate: " + e);
         }
+    }
+
+    /**
+     * G-SCALE-4: evaluates drags on the live preview (ends normalised over the preview buffer, as Measure gives them)
+     * with their entered lengths and, unless dryRun or refused, stores the plane distance at this focus setting with
+     * the gravity now, so G-SCALE-3 can tell when the phone has tilted since. Reports the numbers under "in_app".
+     * For the Measure UI as well as the calibrate intent.
+     */
+    InAppCalibration.Result inAppCalibrate(String runId, float[][] segments, double[] lengthsMm, boolean dryRun)
+            throws JSONException {
+        java.util.List<InAppCalibration.Drag> drags = new java.util.ArrayList<>();
+        for (int i = 0; i < segments.length; i++) {
+            InAppCalibration.Drag d = measure.drag(segments[i][0], segments[i][1], segments[i][2], segments[i][3],
+                    lengthsMm[i]);
+            if (d == null) throw new IllegalStateException("no live preview frame");
+            drags.add(d);
+        }
+        Plane pl = measure.latestPlane();
+        double thin = pl == null || !(pl.focusD > 0) ? Double.NaN : 1000.0 / pl.focusD * pl.down[2];
+        InAppCalibration.Result r = InAppCalibration.evaluate(drags, !cam.controls.afAuto, thin);
+        org.json.JSONArray hs = new org.json.JSONArray(), px = new org.json.JSONArray();
+        for (int i = 0; i < drags.size(); i++) {
+            if (i < r.heights.length) hs.put(r.heights[i]);
+            px.put(drags.get(i).px);
+        }
+        JSONObject j = new JSONObject().put("accepted", r.accepted).put("dry_run", dryRun)
+                .put("reason", r.reason == null ? JSONObject.NULL : r.reason)
+                .put("height_mm", Plane.json(r.heightMm)).put("spread", Plane.json(r.spread))
+                .put("focus_d", Plane.json(r.focusD)).put("thin_height_mm", Plane.json(thin))
+                .put("heights_mm", hs).put("segment_px", px).put("drags", drags.size()).put("saved", false);
+        if (r.accepted && !dryRun) {
+            if (pl == null || pl.gravityDown == null)
+                throw new IllegalStateException("no gravity: an in-app calibration stores the gravity it was made at");
+            org.json.JSONArray g = new org.json.JSONArray().put(pl.gravityDown[0]).put(pl.gravityDown[1])
+                    .put(pl.gravityDown[2]);
+            calibration.addHeight(cam.cameraId(), r.focusD, r.heightMm, runId, new JSONObject()
+                    .put("gravity_ref", g).put("source", "in_app").put("drags", drags.size()).put("spread", r.spread));
+            j.put("saved", true).put("gravity_ref", g);
+        }
+        report.put("in_app", j);
+        return r;
+    }
+
+    /** Runs next once a preview frame at focus wantD (any when < 0) has a plane model, or at the deadline anyway. */
+    private void awaitLiveFocus(double wantD, long deadlineMs, Runnable next) {
+        Plane pl = measure.latestPlane();
+        boolean ready = pl != null && (wantD < 0 || Calibration.focusMatches(pl.focusD, wantD));
+        if (ready || SystemClock.elapsedRealtime() > deadlineMs) {
+            ui.postDelayed(next, ready ? 300 : 0);  // a few more frames at the settled focus
+            return;
+        }
+        ui.postDelayed(() -> awaitLiveFocus(wantD, deadlineMs, next), 100);
     }
 
     private void runFocusSearchThen(Runnable next) {

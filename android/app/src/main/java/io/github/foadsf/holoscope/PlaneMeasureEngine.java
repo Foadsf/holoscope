@@ -42,6 +42,25 @@ final class PlaneMeasureEngine implements MeasureEngine {
         return null;
     }
 
+    /**
+     * G-SCALE-4: one drag of an in-app calibration on the latest frame, its ends normalised over the preview buffer
+     * as for measureSegment; null when there is no frame. Its length at unit plane distance comes from the same plane
+     * model, whatever the tier, since a calibration is what gives the tier.
+     */
+    InAppCalibration.Drag drag(float x0, float y0, float x1, float y1, double lengthMm) {
+        Frame fr = frame;
+        if (fr == null) return null;
+        double ax = toPx(x0, fr.w), ay = toPx(y0, fr.h), bx = toPx(x1, fr.w), by = toPx(y1, fr.h);
+        return new InAppCalibration.Drag(lengthMm, fr.plane.distanceAtHeight(1.0, ax, ay, bx, by),
+                Math.hypot(bx - ax, by - ay), fr.plane.focusD);
+    }
+
+    /** The latest frame's plane model, or null (for the calibration's thin-lens check and gravity). */
+    Plane latestPlane() {
+        Frame fr = frame;
+        return fr == null ? null : fr.plane;
+    }
+
     /** Preview px (pixel centres at integers) of a point normalised over a w-px-long buffer axis. */
     static double toPx(float u, int w) {
         return u * (double) w - 0.5;

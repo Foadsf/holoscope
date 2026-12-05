@@ -121,6 +121,43 @@ The pose holds no distance. `Calibration.setPose` stores only the normal and `gr
 
 Negative controls, in a unit test: 0.49° gives the pose ("image", CALIBRATED at a calibrated setting); 0.51° gives STALE ("gravity", APPROX with the reason); a calibrated setting with a fresh pose stays CALIBRATED. On the phone: the bench as left on 2026-12-05, with no pose recalibration, must give STALE. False STALE from noise, on the phone unmoved: 20 photos 10 s apart (manual focus 8.50 D, 500 ms gravity windows of 50 samples), with every reading taken in turn as the reference, as a pose fitted at that moment would be. Result: the largest angle between two readings was 0.14°, and 0 of 190 pairs exceeded 0.5°.
 
+- **G-SCALE-4 calibration in the app.** The phone alone can store a calibrated plane distance, with no computer. In Measure, at a manual focus setting D (autofocus off), the user drags segments onto a ruler in view and enters each one's known length. For drag i, with entered length L_i and the same segment measuring d_i on the current plane model at unit plane distance, the plane distance is H_i = L_i / d_i. This is the same arithmetic as the `calibrate` intent's `length_mm`, on the live stream's plane model (`PhotoSaver.planeFor`, as Measure uses).
+  - **The calibration is accepted only if all of these hold:**
+    - (a) at least three drags, all at one focus setting (within FOCUS_MATCH_D) with autofocus off;
+    - (b) each segment is at least 300 px long in the stream it is drawn on;
+    - (c) at least two different entered lengths;
+    - (d) agreement: (max H_i − min H_i) / median H_i ≤ **CAL_AGREE = 1.0 %**;
+    - (e) plausibility: the median within **CAL_PRIOR = 20 %** of the thin-lens plane distance at D (1000 / D · cos tilt).
+  - **What an accepted calibration writes.** The calibration record gets `heights[]` = {focus_d D, height_mm = median H_i, run_id, `gravity_ref` (the 500 ms mean gravity at acceptance, camera frame), source "in_app", the drags' count and spread}. The lens record is not touched. Nothing else is written; a refused one writes nothing and says which condition failed.
+  - **A dry run** evaluates (a)–(e) and reports the same numbers without writing anything.
+- **After an accepted in-app calibration** (G-SCALE-0 and G-SCALE-3):
+  - at D, manual focus, CALIBRATED: the readout, the bar, Measure lengths and a photo's `um_per_px`;
+  - within M of D but not within FOCUS_MATCH_D, APPROX;
+  - beyond M, UNKNOWN;
+  - once gravity has turned more than POSE_STALE_DEG from the height's `gravity_ref`, APPROX with "pose stale: moved X.XX°" (the same function as G-SCALE-3: a height measured on this bench belongs to this pose);
+  - autofocus not locked, or the focus at infinity, UNKNOWN as before.
+  - On a temporary bench, the calibration is valid only for the phone's pose at acceptance; that is what the staleness check is for.
+
+Why these numbers:
+- **(b)** For a drag in the 1440 px preview at 8.5 D, 300 px is about 28 mm of the card's 50 mm ruler.
+- **(d)** The end placement over ≥ 300 px allows about 0.5 % per drag at ±1 px per end. 1.0 % on the range of three drags passes that scatter and refuses one length entered 2 % or more wrong while the others are right.
+- **(e)** The thin-lens distance is biased: the calibrated 107.5 mm at 8.50 D on 2026-12-04 was 4.9 % under it. So 20 % refuses unit mix-ups (inch for mm, cm for mm, half or double lengths), with margin.
+- **Limits:** a length entered wrong by the same factor in every drag, under 20 %, passes (d) and (e) both. The ruler's own print error enters as it does in G-SCALE-1 (card truth). A person's drag precision is not measured on the phone: the phone checks place the ends by program.
+
+Checks:
+- **Unit tests** of the acceptance at each boundary:
+  - (a) two drags, three drags, or a focus 0.03 D away;
+  - (b) 299 / 300 px;
+  - (c) one length, or two different lengths;
+  - (d) 1.0 % passes, just over it refuses;
+  - (e) 20 % passes, just over it refuses;
+  - and of the tiers after a calibration, with a tilt of 0.49° / 0.51° from its `gravity_ref`.
+- **On the phone, as dry runs, which write nothing:**
+  - **repeatability:** three dry runs on the same ruler interval, each on its own frame. The ends sit at the ruler's tick positions found by the host in a photo of that frame's field. The spread of H is reported.
+  - **negative control:** a dry run with one length entered 5 % wrong (42 mm for a 40 mm interval) must be refused under (d).
+  - **positive control:** the same drags with the right lengths are accepted.
+- **Saving on the phone, and the tiers after it:** this changes the phone's stored calibration. So it runs only with the owner's go-ahead, with the calibration copied aside before and restored after, and the restore checked byte for byte.
+
 ### G-HEIGHT: focus stack, extended depth of field and height map
 
 - **G-HEIGHT-1 step.** The median height difference between the two sides of a known step, read from the app's height map, is within **max(10 % of the step, 0.1 · DOF†)** = max(10 %, **0.49 mm**) of its truth height. Why 0.1 · DOF: the precision of a focus-curve peak fitted to at least five slices per depth of field.

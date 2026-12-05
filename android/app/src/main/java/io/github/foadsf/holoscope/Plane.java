@@ -20,6 +20,8 @@ final class Plane {
     double poseMovedDeg = Double.NaN;
     /** Why a stored pose was not used (G-SCALE-3: "pose stale: moved X°"), or null. */
     String poseStale;
+    /** The reported focus distance this model was made at, diopters (NaN when unknown). */
+    double focusD = Double.NaN;
     String source = "focus_model";  // or "ruler_calibration" (gravity normal), "image_calibration" (image normal)
     /** Why no scale may be shown or recorded for this image (ScaleGate, G-SCALE-0), or null when one may. */
     ScaleGate.Verdict scale = new ScaleGate.Verdict(ScaleGate.Tier.UNKNOWN, "not decided");
@@ -101,6 +103,15 @@ final class Plane {
     /** Plane mm of image points (x, y interleaved); null without the native library. */
     double[] map(double... xy) {
         return Native.LOADED ? Native.planeMap(params(), xy) : null;
+    }
+
+    /** distance() as if the plane were at plane distance h (mm): lengths scale with it; null-safe like map(). */
+    double distanceAtHeight(double h, double x0, double y0, double x1, double y1) {
+        if (!Native.LOADED) return Double.NaN;
+        double[] a = params();
+        a[9] = h;
+        double[] q = Native.planeMap(a, new double[]{x0, y0, x1, y1});
+        return q == null ? Double.NaN : Math.hypot(q[2] - q[0], q[3] - q[1]);
     }
 
     double distance(double x0, double y0, double x1, double y1) {
