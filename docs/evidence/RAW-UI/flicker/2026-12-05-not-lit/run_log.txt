@@ -1,0 +1,29 @@
+2026-12-05T13:11:17 rotation before: accel=1 user=0
+2026-12-05T13:11:17 start battery 32.2 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 2.8 s
+flick: ok warnings=[] in 25.2 s
+2026-12-05T13:11:49 headless bracket done; files: 12 DNGs
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T13:11:56 tap Photo tab at 339,2396 ([283,2371][395,2420])
+2026-12-05T13:12:04 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:12:10 tap format HDR at 610,1226 ([514,1154][706,1298])
+2026-12-05T13:12:15 format chip: 'Save as HDR, on'
+2026-12-05T13:12:15 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:12:20 shutter: 'Shutter, take three exposures and merge them into one HDR DNG' enabled=true
+2026-12-05T13:12:20 tap shutter (HDR) at 720,2648 ([606,2534][834,2762])
+2026-12-05T13:12:31 HDR report report_20261205-131221.json status ok in 11 s
+2026-12-05T13:12:35 pulled merged_20261205-131221_g0.dng
+2026-12-05T13:12:38 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T13:12:48 tap gallery thumbnail photo_20261205-131221_hdr.png at 184,348 ([12,180][357,516])
+2026-12-05T13:12:59 gallery shows photo_20261205-131221_hdr.png as a preview: photo_20261205-131221_hdr.png, Preview of merged_20261205-131221_g0.dng
+2026-12-05T13:13:05 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:13:11 tap format Photo at 170,1226 ([66,1154][274,1298])
+2026-12-05T13:13:15 restored: 'Save as Photo, on', 'Light, off'
+2026-12-05T13:13:18 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+grav_end: ok warnings=[] in 1.8 s
+Performing Streamed Install
+Success
+2026-12-05T13:13:25 rotation after: accel=1 user=0
+2026-12-05T13:13:26 end battery 33.2 C
