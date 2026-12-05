@@ -225,8 +225,13 @@ Parts, all must pass:
 - **Screen off.** `KEYCODE_SLEEP` is sent, then after 5 s `KEYCODE_WAKEUP`; the app shows over the lock screen. The first camera `opened` line after the sleep must come after the wake-up.
   - If the wake-up logs no `opened` line within 20 s, this part fails.
 - **Labels.** The `live` dump after the last part passes G-UX-1, -3 and -7.
+- **Camera taken while paused** (added 2026-12-05 after run 1, before this part's first run; the parts above are unchanged). Since the camera now stays open while the app is paused, another app can take it then.
+  - Step: after the Intents part, the phone's own camera app (the activity that `android.media.action.STILL_IMAGE_CAMERA` resolves to) is started over the running app. After 5 s, `dumpsys media.camera` is saved. After 5 s more, the app is brought back with `am start` and no action, and 5 s later a `--es action live_bench --ei seconds 5` intent is sent.
+  - Measured only if the camera service's event log in the saved `dumpsys media.camera` has an `EVICT` line naming the app's package, stamped after the camera app's start: the camera was taken from the app, not closed by it first. Otherwise this part is reported as not measured, with what that log shows.
+  - Passes when, from the camera app's start to the bench report: there is no crash or ANR for the app in the event log (`am_crash`, `am_anr`), the app logs a camera `opened` line after the return, and the bench's report has status "ok" with at least 50 drawn frames (`live.frames`).
+  - Not covered by this part: an app that stays visible while it is paused, as in split screen. On the test phone (Android 13) split screen cannot be entered from the shell without changing a system setting.
 
-Negative control: the Intents part, on main 55ae10c's build, must fail.
+Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check.
 
 ## Not covered by these gates
 
