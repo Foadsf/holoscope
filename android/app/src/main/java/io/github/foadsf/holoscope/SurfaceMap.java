@@ -18,9 +18,14 @@ public final class SurfaceMap {
     public final boolean calibrated;
     /** Colour limits: 2nd and 98th percentile of the valid heights. */
     public final float lo, hi;
+    /** Cells with a measured depth (filled cells not counted). */
     public final int validCells;
+    /** Cells filled from their measured neighbours (fillHoles): drawn dimmed, never in the limits or Ra/Rq. */
+    public final boolean[] filled;
+    public final int filledCells;
 
-    private SurfaceMap(int gw, int gh, float[] h, boolean calibrated, float lo, float hi, int validCells) {
+    private SurfaceMap(int gw, int gh, float[] h, boolean calibrated, float lo, float hi, int validCells,
+                       boolean[] filled) {
         this.gw = gw;
         this.gh = gh;
         this.h = h;
@@ -28,11 +33,69 @@ public final class SurfaceMap {
         this.lo = lo;
         this.hi = hi;
         this.validCells = validCells;
+        this.filled = filled == null ? new boolean[gw * gh] : filled;
+        int k = 0;
+        for (boolean b : this.filled) if (b) k++;
+        this.filledCells = k;
+    }
+
+    /**
+     * Fills small holes: a cell without a depth that has at least minNeighbours cells with one within radius r gets
+     * their median weighted by 1 / sigma^2 (depthD is changed in place). One pass over the measured cells only, so a
+     * filled value never feeds another. Returns which cells were filled; they are shown as filled, not measured.
+     */
+    public static boolean[] fillHoles(float[] depthD, float[] sigmaD, boolean[] valid, int gw, int gh, int r,
+                                      int minNeighbours) {
+        boolean[] filled = new boolean[gw * gh];
+        float[] out = depthD.clone();
+        int side = 2 * r + 1;
+        double[] v = new double[side * side], w = new double[side * side];
+        Integer[] order = new Integer[side * side];
+        for (int y = 0; y < gh; y++)
+            for (int x = 0; x < gw; x++) {
+                int c = y * gw + x;
+                if (valid[c]) continue;
+                int k = 0;
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++) {
+                        int xx = x + dx, yy = y + dy;
+                        if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) continue;
+                        int i = yy * gw + xx;
+                        if (!valid[i]) continue;
+                        double s = Math.max(1e-4, sigmaD[i]);
+                        v[k] = depthD[i];
+                        w[k] = 1.0 / (s * s);
+                        k++;
+                    }
+                if (k < minNeighbours) continue;
+                for (int i = 0; i < k; i++) order[i] = i;
+                Arrays.sort(order, 0, k, (a, b) -> Double.compare(v[a], v[b]));
+                double total = 0, acc = 0;
+                for (int i = 0; i < k; i++) total += w[i];
+                int pick = order[k - 1];
+                for (int i = 0; i < k; i++) {
+                    acc += w[order[i]];
+                    if (acc >= total / 2) {
+                        pick = order[i];
+                        break;
+                    }
+                }
+                out[c] = (float) v[pick];
+                filled[c] = true;
+            }
+        System.arraycopy(out, 0, depthD, 0, out.length);
+        return filled;
     }
 
     /** A map as saved (SurfaceMode.save/load). */
     public static SurfaceMap of(int gw, int gh, float[] h, boolean calibrated, float lo, float hi, int validCells) {
-        return new SurfaceMap(gw, gh, h, calibrated, lo, hi, validCells);
+        return of(gw, gh, h, calibrated, lo, hi, validCells, null);
+    }
+
+    /** As of(), with the filled cells (null: none). */
+    public static SurfaceMap of(int gw, int gh, float[] h, boolean calibrated, float lo, float hi, int validCells,
+                                boolean[] filled) {
+        return new SurfaceMap(gw, gh, h, calibrated, lo, hi, validCells, filled);
     }
 
     /** The map turned clockwise by 0, 90, 180 or 270 degrees (sensor frame to upright). */
@@ -42,6 +105,7 @@ public final class SurfaceMap {
         boolean swap = t == 90 || t == 270;
         int ow = swap ? gh : gw, oh = swap ? gw : gh;
         float[] o = new float[h.length];
+        boolean[] of = new boolean[h.length];
         for (int y = 0; y < gh; y++)
             for (int x = 0; x < gw; x++) {
                 int nx, ny;
@@ -56,8 +120,9 @@ public final class SurfaceMap {
                     ny = gw - 1 - x;
                 }
                 o[ny * ow + nx] = h[y * gw + x];
+                of[ny * ow + nx] = filled[y * gw + x];
             }
-        return new SurfaceMap(ow, oh, o, calibrated, lo, hi, validCells);
+        return new SurfaceMap(ow, oh, o, calibrated, lo, hi, validCells, of);
     }
 
     public String unit() {
@@ -66,6 +131,12 @@ public final class SurfaceMap {
 
     /** depthD: diopters per cell (NaN or !valid[i] where none), gw x gh, row-major. */
     public static SurfaceMap from(float[] depthD, boolean[] valid, int gw, int gh, boolean calibrated) {
+        return from(depthD, valid, gw, gh, calibrated, null);
+    }
+
+    /** As from(), plus filled cells (fillHoles): heights on the measured cells' plane, outside its fit and limits. */
+    public static SurfaceMap from(float[] depthD, boolean[] valid, int gw, int gh, boolean calibrated,
+                                  boolean[] filled) {
         int n = gw * gh;
         double[] z = new double[n];
         boolean[] ok = new boolean[n];
@@ -79,7 +150,7 @@ public final class SurfaceMap {
         }
         float[] h = new float[n];
         Arrays.fill(h, Float.NaN);
-        if (m < 3) return new SurfaceMap(gw, gh, h, calibrated, Float.NaN, Float.NaN, m);
+        if (m < 3) return new SurfaceMap(gw, gh, h, calibrated, Float.NaN, Float.NaN, m, null);
         double[] p = fitPlane(z, ok, gw, 0, 0, gw, gh);
         for (int y = 0; y < gh; y++) {
             for (int x = 0; x < gw; x++) {
@@ -89,7 +160,19 @@ public final class SurfaceMap {
                 h[i] = (float) (calibrated ? r * 1000.0 : r);
             }
         }
-        float[] lim = percentiles(h, 2, 98);
+        float[] lim = percentiles(h, 2, 98);  // measured cells only
+        boolean[] fl = new boolean[n];
+        if (filled != null) {
+            for (int y = 0; y < gh; y++)
+                for (int x = 0; x < gw; x++) {
+                    int i = y * gw + x;
+                    if (ok[i] || !filled[i] || Float.isNaN(depthD[i]) || depthD[i] <= 0) continue;
+                    double zi = calibrated ? 1000.0 / depthD[i] : -depthD[i];
+                    double r = p[0] + p[1] * x + p[2] * y - zi;
+                    h[i] = (float) (calibrated ? r * 1000.0 : r);
+                    fl[i] = true;
+                }
+        }
         if (!calibrated) {
             float span = lim[1] - lim[0];
             if (span > 0) {
@@ -97,7 +180,7 @@ public final class SurfaceMap {
                 lim = new float[]{0f, 1f};
             }
         }
-        return new SurfaceMap(gw, gh, h, calibrated, lim[0], lim[1], m);
+        return new SurfaceMap(gw, gh, h, calibrated, lim[0], lim[1], m, fl);
     }
 
     /** Least-squares plane v = a + b x + c y over ok cells in [x0, x1) x [y0, y1); {a, b, c}, or {mean, 0, 0}. */
@@ -165,7 +248,7 @@ public final class SurfaceMap {
         double[] v = new double[h.length];
         boolean[] ok = new boolean[h.length];
         for (int i = 0; i < h.length; i++) {
-            ok[i] = !Float.isNaN(h[i]);
+            ok[i] = !Float.isNaN(h[i]) && !filled[i];  // measured cells only
             v[i] = ok[i] ? h[i] : 0;
         }
         double[] p = fitPlane(v, ok, gw, x0, y0, x1, y1);
@@ -188,6 +271,14 @@ public final class SurfaceMap {
             0xADDC30, 0xFDE725};
     public static final int NO_DEPTH = 0xFF303030;
 
+    /** A filled cell's colour: halfway to the no-depth grey, so measured and filled cells read apart. */
+    public static int dim(int argb) {
+        int out = 0xFF000000;
+        for (int sh = 16; sh >= 0; sh -= 8)
+            out |= ((((argb >> sh) & 0xFF) + ((NO_DEPTH >> sh) & 0xFF)) / 2) << sh;
+        return out;
+    }
+
     /** ARGB of a fraction t in [0, 1] (clamped). */
     public static int colour(double t) {
         if (Double.isNaN(t)) return NO_DEPTH;
@@ -207,7 +298,8 @@ public final class SurfaceMap {
         int[] px = new int[h.length];
         float span = hi - lo;
         for (int i = 0; i < h.length; i++)
-            px[i] = Float.isNaN(h[i]) || !(span > 0) ? NO_DEPTH : colour((h[i] - lo) / span);
+            px[i] = Float.isNaN(h[i]) || !(span > 0) ? NO_DEPTH
+                    : filled[i] ? dim(colour((h[i] - lo) / span)) : colour((h[i] - lo) / span);
         return px;
     }
 }
