@@ -67,6 +67,7 @@ public final class MicroscopeScreen extends FrameLayout {
     private final Listener l;
     private final GestureLayer gestures;
     private final MeasureOverlay measure;
+    private final StitchOverlay stitch;
     private final LinearLayout top;
     private final WrapLayout readouts;
     private final TextView umPerPx, focusDist, expIso, status, notYetTitle, notYetBody;
@@ -142,6 +143,9 @@ public final class MicroscopeScreen extends FrameLayout {
         measure.setPanelDock(this::dockPanel);
         measure.setVisibility(GONE);
         addView(measure, imageAreaParams());
+        stitch = new StitchOverlay(c);
+        stitch.setVisibility(GONE);
+        addView(stitch, imageAreaParams());
 
         // ---- readouts and status (top start): wrap on narrow screens, a column in landscape
         top = new LinearLayout(c);
@@ -410,6 +414,7 @@ public final class MicroscopeScreen extends FrameLayout {
         // The gallery button keeps the photo as the live view shows it (a window, G-UX-12), so it does not turn.
         for (View v : new View[]{settings, shutter, notYet, scaleCard}) spin(v, t);
         modes.setTurn(t);
+        measure.setTurn(t);  // the Measure readout reads upright at the viewer's top, clear of the readouts
         for (View v : new View[]{scaleBar, corner}) if (v instanceof Turnable) ((Turnable) v).setTurn(t);
         anchorBlocks();
         placeSheet();
@@ -556,7 +561,7 @@ public final class MicroscopeScreen extends FrameLayout {
         if (corner != null) corner.setLayoutParams(cornerParams());
         if (rotate != null) rotate.setLayoutParams(rotateParams());
         if (sheetHost != null) sheetHost.setLayoutParams(imageAreaParams());
-        for (View v : new View[]{preview, gestures, measure, scaleBar})
+        for (View v : new View[]{preview, gestures, measure, stitch, scaleBar})
             if (v != null) v.setLayoutParams(imageAreaParams());
     }
 
@@ -653,6 +658,7 @@ public final class MicroscopeScreen extends FrameLayout {
         geo = new ImageGeometry(gestures.getWidth(), gestures.getHeight(), bufW, bufH, rotation);
         gestures.setGeometry(geo);
         measure.setGeometry(geo);
+        stitch.setGeometry(geo);
     }
 
     /** Current image placement, or null before the camera opened. */
@@ -889,18 +895,29 @@ public final class MicroscopeScreen extends FrameLayout {
         int fmt = photoFormat();
         sheet.showFormat(ok && m == Mode.PHOTO, fmt, rawAvailable);
         boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
-                || m == Mode.SUPER_RES);
+                || m == Mode.STITCH || m == Mode.SUPER_RES);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO && fmt == PhotoFormat.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
                 : m == Mode.PHOTO ? (fmt == PhotoFormat.RAW ? R.string.shutter_desc_raw
                 : fmt == PhotoFormat.HDR ? R.string.shutter_desc_hdr : R.string.shutter_desc_focus)
                 : m == Mode.SURFACE ? R.string.shutter_desc_surface
-                : m == Mode.STACK ? R.string.shutter_desc_stack
+                : m == Mode.STACK ? R.string.shutter_desc_stack : m == Mode.STITCH ? R.string.shutter_desc_stitch
                 : m == Mode.SUPER_RES ? R.string.shutter_desc_superres : R.string.shutter_desc));
         // not over a running capture's progress (RAW mode reconfigures the camera, which lands here)
         if (canShoot && cameraReady && !busy) setStatus(c.getString(m == Mode.PHOTO && fmt == PhotoFormat.RAW
                 ? R.string.photo_raw_hint : m == Mode.PHOTO && fmt == PhotoFormat.HDR ? R.string.photo_hdr_hint : m.hint), true);
+    }
+
+    /** Selects a mode as a tap on its tab would (an intent's mode). */
+    public void selectMode(Mode m) {
+        modes.select(m);
+        updateModeUi();
+    }
+
+    /** Stitch mode's guide: the tiles taken and the next one; null hides it. */
+    public void setStitchState(StitchOverlay.State s) {
+        stitch.setState(s);
     }
 
     /** View used for haptic feedback from outside (the activity). */
