@@ -1,0 +1,33 @@
+2026-12-05T13:02:21 rotation before: accel=1 user=0
+2026-12-05T13:02:22 start battery 36.9 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 3.5 s
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T13:02:36 tap Photo tab at 339,2396 ([283,2371][395,2420])
+2026-12-05T13:02:44 probe live-view mean 0.29 -> light chip (torch)
+2026-12-05T13:02:47 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:02:53 tap light on at 594,1394 ([498,1322][690,1466])
+2026-12-05T13:02:57 light chip: 'Light, on'
+2026-12-05T13:03:00 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:03:14 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:03:19 tap format HDR at 610,1226 ([514,1154][706,1298])
+2026-12-05T13:03:26 format chip: 'Save as HDR, on'
+2026-12-05T13:03:26 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:03:32 shutter: 'Shutter, take three exposures and merge them into one HDR DNG' enabled=true
+2026-12-05T13:03:32 tap shutter (HDR) at 720,2648 ([606,2534][834,2762])
+2026-12-05T13:03:44 HDR report report_20261205-130333.json status ok in 12 s
+2026-12-05T13:03:48 pulled merged_20261205-130333_g0.dng
+2026-12-05T13:03:51 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T13:04:02 tap gallery thumbnail photo_20261205-130333_hdr.png at 184,348 ([12,180][357,516])
+2026-12-05T13:04:14 gallery shows photo_20261205-130333_hdr.png as a preview: photo_20261205-130333_hdr.png, Preview of merged_20261205-130333_g0.dng
+2026-12-05T13:04:21 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:04:27 tap light off at 594,1394 ([498,1322][690,1466])
+2026-12-05T13:04:32 tap format Photo at 170,1226 ([66,1154][274,1298])
+2026-12-05T13:04:37 restored: 'Save as Photo, on', 'Light, off'
+2026-12-05T13:04:40 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+grav_end: ok warnings=[] in 2.2 s
+Performing Streamed Install
+Success
+2026-12-05T13:04:51 rotation after: accel=1 user=0
+2026-12-05T13:04:52 end battery 37.6 C
