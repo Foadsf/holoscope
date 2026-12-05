@@ -56,6 +56,8 @@ final class CameraController {
         volatile boolean afAuto = true;
         volatile float focusDiopters = 0;
         volatile boolean aeAuto = true;
+        /** Holds auto exposure and white balance where they are (Stitch mode, so tiles match). */
+        volatile boolean aeLock, awbLock;
         volatile long exposureNs = 10_000_000;
         volatile int iso = 100;
         volatile boolean torch;
@@ -797,6 +799,7 @@ final class CameraController {
             b.set(CaptureRequest.SENSOR_FRAME_DURATION, Math.max(33_333_333L, e));
         } else {
             b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+            b.set(CaptureRequest.CONTROL_AE_LOCK, c.aeLock);
             b.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, c.flickerHz == 60
                     ? CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_60HZ
                     : c.flickerHz == 50 ? CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_50HZ
@@ -814,6 +817,7 @@ final class CameraController {
         if (ois != null && ois.length > 1)
             b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, c.ois
                     ? CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON : CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
+        b.set(CaptureRequest.CONTROL_AWB_LOCK, c.awbLock);
         Rect crop = cropRegion(c.zoom, c.panX, c.panY);
         b.set(CaptureRequest.SCALER_CROP_REGION, crop);
         Integer maxAf = chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
