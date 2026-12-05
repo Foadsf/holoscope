@@ -620,8 +620,20 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     // ---------------------------------------------------------------- MicroscopeScreen.Listener
 
+    /** True only while onShutter runs: begin() marks the run a press starts as the user's ("source"). */
+    private boolean shutterRun;
+
     @Override
     public void onShutter(Mode mode) {
+        shutterRun = true;
+        try {
+            shoot(mode);
+        } finally {
+            shutterRun = false;
+        }
+    }
+
+    private void shoot(Mode mode) {
         if (!cameraReady) {
             setStatus(cameraUnavailable != null ? cameraUnavailable : "camera not ready");
             return;
@@ -649,14 +661,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (mode == Mode.STITCH) {
             Intent armed = stitchArmed;  // an intent's "stitch" with arm=true sets this press's parameters
             stitchArmed = null;
+            if (armed != null) shutterRun = false;  // an intent set this run up: automated
             stitchSession = StitchSession.start(stitchHost, newRunId(), armed);
-            if (armed == null && report != null) report.source(Report.SOURCE_USER);
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
         if (search) screen.focusSearching();
         startPhoto(newRunId(), null, search);
-        if (report != null) report.source(Report.SOURCE_USER);
     }
 
     /**
@@ -1056,6 +1067,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
                 || "stack".equals(action));
         report = new Report(runId, action);
+        if (shutterRun) report.source(Report.SOURCE_USER);  // a shutter press; intents stay "automated"
         reportRun = runId;
         try {
             report.put("camera", cameraJson());
