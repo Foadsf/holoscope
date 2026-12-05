@@ -9,6 +9,8 @@ package io.github.foadsf.holoscope;
 final class BurstExposure {
     /** The frame duration the burst ran at on the SM-N950F when a longer frame was asked for. */
     static final long OBSERVED_CAP_NS = 33_333_333L;
+    /** A frame up to 1 % over the cap is applied at the cap by anti-flicker rounding (CameraController.antiFlicker). */
+    static final double SLACK = 1.01;
 
     final long exposureNs;
     final int iso;
@@ -46,7 +48,9 @@ final class BurstExposure {
      */
     static BurstExposure fit(long exposureNs, int iso, double maxEv, long capNs, int isoMin, int isoMax) {
         double longest = exposureNs * Math.pow(2, maxEv);
-        if (longest <= capNs) return new BurstExposure(exposureNs, iso, false, 0);
+        // within 1 % of the cap is not over it: anti-flicker rounds such a frame to the cap (a 30.006 ms auto
+        // exposure is applied as 30 ms), so there is nothing to trade and no ISO to raise
+        if (longest <= capNs * SLACK) return new BurstExposure(exposureNs, iso, false, 0);
         double k = capNs / longest;  // < 1
         long e = (long) Math.floor(exposureNs * k);
         double wantIso = iso / k;

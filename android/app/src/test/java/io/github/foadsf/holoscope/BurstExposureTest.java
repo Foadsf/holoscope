@@ -24,6 +24,15 @@ public class BurstExposureTest {
     }
 
     @Test
+    public void aHairOverTheCapIsNotCapped() {
+        // phone run 2026-12-05 21:35: auto exposure 30.006 ms against the 50 Hz cap of 30 ms
+        BurstExposure f = BurstExposure.fit(30_006_000L, 320, 0, 30_000_000L, 40, 1600);
+        assertFalse(f.capped);
+        assertEquals(320, f.iso);
+        assertTrue(BurstExposure.fit(30_400_000L, 320, 0, 30_000_000L, 40, 1600).capped);  // 1.3 % over
+    }
+
+    @Test
     public void justAboveTheCapTradesExposureForIsoAtEqualEv() {
         long held = CAP + 1_000_000L;  // 1 ms over
         BurstExposure f = BurstExposure.fit(held, 400, 0, CAP, 40, 1600);
