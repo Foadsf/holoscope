@@ -108,7 +108,7 @@ def reports(tmp_path_factory):
                                           "nz": 1.0, "gx": 0.0, "gy": 0.0, "gz": 1.0}),
                            ("calibrate", {"length_mm": 10.0, "x0": 600.0, "y0": 540.0, "x1": 900.0, "y1": 540.0,
                                           "focus_d": 9.0}),
-                           ("record", {"frames": 30}), ("led_interleave", {})]:
+                           ("record", {"frames": 30}), ("led_interleave", {}), ("stitch", {"drive": "crop"})]:
         run_id = "g" + action + ("_len" if "length_mm" in extras else "")
         app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
                                     extras={"action": action, "run_id": run_id, **extras}))
@@ -158,27 +158,31 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # Keys the app and the twin added together after some fixtures were recorded on the phone. A fixture that predates the
 # key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
 # prove the app writes it.
-ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height"}}
+# "report" is the report's top level. "source" (user or automated) came with Stitch mode; the stitch fixture has it, in
+# the report and in the image block.
+ADDED_SINCE_FIXTURE = {"report": {"source"}, "camera": {"choice"},
+                       "image": {"pose_stale_reason", "calibration_height", "source"}}
 FRESH = {"choice": ("probe", "calibrate"), "pose_stale_reason": ("photo", "calibrate"),
-         "calibration_height": ("photo", "calibrate")}
+         "calibration_height": ("photo", "calibrate"), "source": ("stitch",)}
 # phone_report_photo and phone_report_calibrate were recaptured on 2026-12-05 with the owner's go-ahead (G-SCALE-4,
 # docs/evidence/G-SCALE-4/2026-12-05-save-and-tiers/); the calibration was restored byte for byte afterwards.
 
 
 @pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
-                                    "led_interleave"])
+                                    "led_interleave", "stitch"])
 def test_report_keys_match_phone(reports, action):
     twin, _ = reports[action]
     ref = phone(action.removesuffix("_len"))
     assert twin["status"] == "ok", twin["warnings"]
     assert twin["sim3d_twin"]["twin"] is True and twin["sim3d_twin"]["counts_as_phone_measurement"] is False
-    assert set(twin) - {"sim3d_twin"} == set(ref)
+    assert set(twin) - {"sim3d_twin"} - (ADDED_SINCE_FIXTURE["report"] - set(ref)) == set(ref)
+    assert twin["source"] == "automated"
     if "record" in ref:
         assert set(twin["record"]) == set(ref["record"])
         if "led" in ref["record"]:
             led_t, led_r = twin["record"]["led"], ref["record"]["led"]
             assert set(led_t) == set(led_r) and set(led_t["tally_during_run"]) == set(led_r["tally_during_run"])
-    for block in ("files", "params", "camera", "image", "live", "calibration"):
+    for block in ("files", "params", "camera", "image", "live", "calibration", "stitch"):
         if block in ref and isinstance(ref[block], dict) and ref[block]:
             lag = ADDED_SINCE_FIXTURE.get(block, set()) - set(ref[block])
             assert set(twin[block]) - lag == set(ref[block]), block
@@ -187,9 +191,10 @@ def test_report_keys_match_phone(reports, action):
 
 def test_fresh_fixtures_carry_the_added_keys():
     for key, actions in FRESH.items():
-        block = next(b for b, keys in ADDED_SINCE_FIXTURE.items() if key in keys)
-        for action in actions:
-            assert key in phone(action)[block], (action, key)
+        for block in (b for b, keys in ADDED_SINCE_FIXTURE.items() if key in keys):
+            for action in actions:
+                ref = phone(action)
+                assert key in (ref if block == "report" else ref[block]), (action, block, key)
 
 
 @pytest.mark.parametrize("action", ["photo", "live_bench"])
