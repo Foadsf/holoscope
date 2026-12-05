@@ -16,6 +16,7 @@
 
 #include "holoscope/dng.hpp"
 #include "holoscope/raw_merge.hpp"
+#include "holoscope/raw_render.hpp"
 #if defined(HOLOSCOPE_HAS_VK)
 #include "merge_vk.hpp"
 #endif
@@ -417,6 +418,32 @@ int hsp_burst_merged_dng(void* bp, int slot, const char* path, const hsp_dng_met
     } catch (...) {
         return HSP_ERR_INTERNAL;
     }
+}
+
+int hsp_render_cfa(const float* in, int w, int h, int cfa, const double* gains4, const double* ccm9, double white,
+                   double compress, uint8_t* rgb) {
+    if (!in || !rgb || !gains4 || !ccm9) return HSP_ERR_ARG;
+    try {
+        RawRender p;
+        p.cfa = cfa;
+        for (int k = 0; k < 4; ++k) p.gains[k] = gains4[k];
+        for (int k = 0; k < 9; ++k) p.ccm[k] = ccm9[k];
+        p.white = white;
+        p.compress = compress;
+        return render_cfa_rgb8(in, w, h, p, rgb) ? HSP_OK : HSP_ERR_ARG;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
+
+int hsp_burst_merged_render(void* bp, int slot, int cfa, const double* gains4, const double* ccm9, double white,
+                            int hdr, uint8_t* rgb, double* compress) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || b->merged[slot].v.empty() || !(white > 0)) return HSP_ERR_ARG;
+    const Merged& mg = b->merged[slot];
+    const double c = hdr && mg.clip > white ? mg.clip / white : 0;
+    if (compress) *compress = c;
+    return hsp_render_cfa(mg.v.data(), b->w, b->h, cfa, gains4, ccm9, white, c, rgb);
 }
 
 }  // extern "C"

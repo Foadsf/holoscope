@@ -258,6 +258,9 @@ final class RawBurst {
         final int[] crop = cropX == null || cropX.length != 4 ? null : new int[]{((int) cropX[0]) & ~1,
                 ((int) cropX[1]) & ~1, ((int) cropX[2]) & ~1, ((int) cropX[3]) & ~1};
         final int lucky = Math.max(0, (int) CaptureActions.num(it, "lucky", 0));
+        preview = CaptureActions.bool(it, "preview", false);
+        hdr = ev != null;
+        previewLabel = hdr ? "HDR" : "RAW";
         loadShakeOffset(host.outDir(), cam);
         List<CameraController.FrameSpec> specs = new ArrayList<>();
         for (int k = 0; k < nFrames; k++) {
@@ -302,8 +305,9 @@ final class RawBurst {
                 .param("exposure_source", expSource).param("focus_d", Float.isNaN(focus) ? null : focus)
                 .param("ev", ev == null ? null : new JSONArray(toList(ev))).param("copies", copies)
                 .param("torch", torch).param("dng", writeDng).param("merge", doMerge).param("align", align)
-                .param("flicker_hz", cam.controls.flickerHz);
-        host.setStatus("RAW burst…");
+                .param("flicker_hz", cam.controls.flickerHz).param("preview", preview);
+        if (preview) host.progress(previewLabel + ": taking " + nFrames + (hdr ? " exposures…" : " frames…"));
+        else host.setStatus("RAW burst…");
         final Size rs = crop != null ? new Size(crop[2], crop[3]) : cam.rawSize();
         if (doMerge && rs != null && NativeRaw.LOADED) {
             int nMax = 0;
@@ -320,6 +324,7 @@ final class RawBurst {
                 rep.timing("configure_ms", (sh - t0) / 1e6)
                         .timing("shutter_to_submit_ms", (cam.burstSubmitNs - sh) / 1e6)
                         .timing("shutter_to_last_frame_ms", (cam.burstLastFrameNs - sh) / 1e6);
+                if (preview) host.progress(previewLabel + ": merging " + frames.size() + " frames…");
                 new Thread(() -> {
                     shake(frames, lucky, groups, refs);
                     finish(b, size, frames, settled, note, groups, refs, writeDng, doMerge, align);
@@ -342,6 +347,9 @@ final class RawBurst {
         return l;
     }
 
+    // set by the UI (Photo settings, RAW or HDR): the merged DNG gets a rendered preview photo for the gallery
+    private boolean preview, hdr, previewFailed;
+    private String previewLabel = "RAW";
     private Thread dngThread;
     private volatile double dngMs = Double.NaN;
     // the GPU merge's buffers and kernels, readied while RAW mode switches on (NativeRaw.mergePrepare)
@@ -581,8 +589,13 @@ final class RawBurst {
                         int rc2 = NativeRaw.burstMergedDng(b, g, new File(host.outDir(), name).getPath(), p.num, p.str,
                                 scale, offset);
                         m.put("scale", scale).put("offset", offset).put("clip_level", clip);
-                        if (rc2 == 0) m.put("dng", name);
-                        else {
+                        if (rc2 == 0) {
+                            m.put("dng", name);
+                            if (preview && g == 0) {
+                                host.progress(previewLabel + ": rendering the preview…");
+                                m.put("preview", preview(b, g, cc, ref, wl == null ? 1023 : wl, name, idx.length));
+                            }
+                        } else {
                             rep.warn("merged dng failed " + rc2);
                             status = "failed";
                         }
@@ -593,6 +606,10 @@ final class RawBurst {
                 }
                 rep.timing("merge_ms", (SystemClock.elapsedRealtimeNanos() - tM) / 1e6);
                 rep.put("merge", mj);
+            }
+            if (preview && (previewFailed || !rep.files.has("png"))) {
+                if (!previewFailed) rep.warn("no preview: nothing was merged");
+                status = "failed";
             }
         } catch (Exception e) {
             Log.e(TAG, "raw burst", e);
@@ -614,6 +631,66 @@ final class RawBurst {
             rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - cam.burstShutterNs) / 1e6);
         final String fs = status;
         cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
+    }
+
+    /**
+     * The merged DNG rendered for the gallery (core raw_render, half resolution): photo_&lt;run&gt;_raw.png or _hdr.png,
+     * white-balanced and colour-corrected with the reference frame's capture result, its iTXt naming the DNG it shows.
+     * Returns the report's preview entry; a failed preview is a warning and fails the run.
+     */
+    private JSONObject preview(long b, int slot, CameraCharacteristics cc, Frame ref, int white, String dng, int n)
+            throws JSONException {
+        Report rep = host.report();
+        Integer cfa = cc.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+        double[] gains = null, ccm = null;
+        String gainsSrc = "none", ccmSrc = "identity";
+        android.hardware.camera2.params.RggbChannelVector gv = ref.result.get(CaptureResult.COLOR_CORRECTION_GAINS);
+        if (gv != null) {
+            gains = new double[]{gv.getRed(), gv.getGreenEven(), gv.getGreenOdd(), gv.getBlue()};
+            gainsSrc = "color_correction_gains";
+        } else {
+            android.util.Rational[] nc = ref.result.get(CaptureResult.SENSOR_NEUTRAL_COLOR_POINT);
+            if (nc != null && nc.length == 3)
+                gains = gainsFromNeutral(nc[0].doubleValue(), nc[1].doubleValue(), nc[2].doubleValue());
+            if (gains != null) gainsSrc = "sensor_neutral_color_point";
+        }
+        if (gains == null) gains = new double[]{1, 1, 1, 1};
+        android.hardware.camera2.params.ColorSpaceTransform ct = ref.result.get(CaptureResult.COLOR_CORRECTION_TRANSFORM);
+        if (ct != null) {
+            ccm = new double[9];
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++) ccm[3 * r + c] = ct.getElement(c, r).doubleValue();
+            ccmSrc = "color_correction_transform";
+        } else {
+            ccm = new double[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
+        }
+        double black = (ref.black[0] + ref.black[1] + ref.black[2] + ref.black[3]) / 4.0;
+        double whiteDn = white - black;
+        String name = "photo_" + runId + (hdr ? "_hdr" : "_raw") + ".png";
+        JSONObject render = new JSONObject().put("cfa", cfa == null ? JSONObject.NULL : cfa)
+                .put("gains", new JSONArray(gains)).put("gains_source", gainsSrc).put("ccm", new JSONArray(ccm))
+                .put("ccm_source", ccmSrc).put("white_dn", whiteDn).put("half_resolution", true)
+                .put("tone", hdr ? "extended Reinhard on luminance up to the merge's clip level" : "clip at the reference's white");
+        JSONObject meta = new JSONObject().put("schema", "holoscope.preview/1").put("run_id", runId)
+                .put("camera", host.cam().cameraId()).put("what", (hdr ? "HDR" : "RAW") + " merge of " + n
+                        + " frames, rendered preview of the DNG").put("dng", dng).put("render", render);
+        double[] o4 = new double[4];
+        int rc = cfa == null || cfa > 3 ? -1 : NativeRaw.burstMergedPreview(b, slot, cfa, gains, ccm, whiteDn, hdr,
+                new File(host.outDir(), name).getPath(), new String[]{"holoscope", meta.toString()}, o4);
+        render.put("rc", rc).put("compress", o4[0]).put("render_ms", o4[1]).put("png_ms", o4[2]);
+        if (rc != 0) {
+            rep.warn("preview failed " + rc + (cfa == null || cfa > 3 ? " (no Bayer layout)" : ""));
+            previewFailed = true;
+            return render;
+        }
+        rep.file("png", name);
+        return render.put("png", name);
+    }
+
+    /** White-balance gains (R, G even, G odd, B) from the neutral colour point: green over each channel. Pure. */
+    static double[] gainsFromNeutral(double r, double g, double b) {
+        if (!(r > 0) || !(g > 0) || !(b > 0)) return null;
+        return new double[]{g / r, 1, 1, g / b};
     }
 
     private String description(Frame f, String what) {

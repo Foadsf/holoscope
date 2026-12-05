@@ -35,6 +35,14 @@
     <!-- Controls -->
     <string name="shutter_desc">Shutter, take photo</string>
     <string name="shutter_desc_focus">Shutter, find focus and take photo</string>
+    <string name="shutter_desc_raw">Shutter, take a RAW burst and merge it into one DNG</string>
+    <string name="shutter_desc_hdr">Shutter, take three exposures and merge them into one HDR DNG</string>
+    <string name="gallery_preview_of">Preview of %1$s</string>
+    <string name="format_photo">Photo</string>
+    <string name="format_raw">RAW</string>
+    <string name="format_hdr">HDR</string>
+    <string name="format_desc">Save as %1$s</string>
+    <string name="raw_unavailable">RAW and HDR need a camera with RAW capture</string>
     <string name="shutter_desc_disabled">Shutter, not available in this mode</string>
     <string name="settings_desc">Camera settings, show focus, exposure, ISO, zoom and light</string>
     <string name="settings_hide_desc">Hide camera settings</string>
