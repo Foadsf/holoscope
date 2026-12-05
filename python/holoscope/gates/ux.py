@@ -1151,6 +1151,83 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
     return {"verdicts": v, "extra_turn": extra_turn, "states": states}
 
 
+G16_HEADS = ("No scale", "Approximate scale", "Calibrated scale")
+G16_READOUT_HINT = "Tap for what the scale means"
+
+
+def _g16_expected(readout: str) -> str:
+    """G-UX-16's table: the card line's opening words for what the scale readout shows."""
+    if readout.startswith("Scale unknown"):
+        return "No scale"
+    if readout.startswith("≈"):
+        return "Approximate scale"
+    return "Calibrated scale"
+
+
+def _g16_state(text: str, density: float, img: np.ndarray | None) -> dict[str, Any]:
+    nodes, screen = parse_dump(text)
+    ro = [n for n in nodes if n.desc.endswith(G16_READOUT_HINT)]
+    line = next((n.text for n in nodes if n.text.startswith(G16_HEADS)), None)
+    ok_btn = any((n.desc or n.text) == "Got it" for n in nodes)
+    js = judge_state(nodes, screen, density, img)
+    dp = 160.0 / density
+    return {"readout": ro[0].text if ro else None, "readout_h_dp": round(ro[0].h * dp, 1) if ro else None,
+            "card_line": line, "card": line is not None and ok_btn,
+            "small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"]}
+
+
+def judge_g16(run: Path) -> dict[str, Any]:
+    """G-UX-16 from a g16 run (ux_audit.py --g16): first-run card, card per tier, labels and reach."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+
+    def state(key: str) -> dict[str, Any] | None:
+        p = run / f"{key}.xml"
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not t.startswith("<?xml"):
+            return None
+        png = run / f"{key}.png"
+        return _g16_state(t, density, read_screencap(png) if png.exists() else None)
+
+    def matches(s: dict[str, Any]) -> bool:
+        return bool(s["card"] and s["readout"] is not None and s["card_line"].startswith(_g16_expected(s["readout"])))
+
+    def reach(s: dict[str, Any]) -> bool:
+        return not s["small"] and not s["unlabeled"] and not s["low_contrast"] and (s["readout_h_dp"] or 0) >= 48
+
+    first, gone, again = state("first"), state("dismissed"), state("restarted")
+    fr: dict[str, Any] = {"first": first, "dismissed": gone, "restarted": again}
+    if first is None or gone is None or again is None:
+        fr["status"] = "FAIL"
+        fr["error"] = "a first-run dump was not captured"
+    elif first["readout"] is not None and _g16_expected(first["readout"]) == "Calibrated scale":
+        fr["status"] = "not measured"
+    else:
+        fr["status"] = "PASS" if matches(first) and not gone["card"] and not again["card"] else "FAIL"
+    tiers: dict[str, Any] = {}
+    want = {"inf": "No scale", "approx": "Approximate scale", "cal": "Calibrated scale"}
+    for key, head in want.items():
+        s = state(f"card-{key}")
+        fs = run / f"focus_{key}.json"
+        set_ok = json.loads(fs.read_text()).get("ok", False) if fs.exists() else False
+        if s is None:
+            tiers[key] = {"status": "FAIL", "error": "not captured"}
+            continue
+        reached = s["readout"] is not None and _g16_expected(s["readout"]) == head
+        if not set_ok or not reached:
+            tiers[key] = {**s, "focus_set": set_ok, "status": "not measured"}
+            continue
+        ok = matches(s) and (key != "inf" or "focus at infinity" in s["card_line"].lower())
+        tiers[key] = {**s, "focus_set": set_ok, "status": "PASS" if ok else "FAIL"}
+    card_dumps = [x for x in [first, *[tiers[k] for k in tiers]] if isinstance(x, dict) and x.get("card")]
+    labels_ok = bool(card_dumps) and all(reach(x) for x in card_dumps)
+    ts = [t["status"] for t in tiers.values()]
+    v = {"G-UX-16-first-run": fr["status"].upper() if fr["status"] != "not measured" else "NOT MEASURED",
+         "G-UX-16-each-tier": "FAIL" if "FAIL" in ts else "NOT MEASURED" if "not measured" in ts else "PASS",
+         "G-UX-16-labels": "PASS" if labels_ok else "FAIL"}
+    return {"verdicts": v, "first_run": fr, "tiers": tiers}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -1164,8 +1241,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g13", action="store_true", help="judge G-UX-13 (a run directory with gallery.xml)")
     ap.add_argument("--g14", action="store_true", help="judge G-UX-14 (a g14 run directory)")
     ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
+    ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
     a = ap.parse_args(argv)
-    if a.g15:
+    if a.g16:
+        res = judge_g16(a.run)
+    elif a.g15:
         res = judge_g15(a.run, a.extra_turn)
     elif a.g13:
         res = judge_g13(a.run)
