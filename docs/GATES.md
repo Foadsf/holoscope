@@ -114,7 +114,7 @@ The decision gives one of three tiers, and nothing measured gets an unmeasured n
     - **A sample counts** only from a frame whose own capture result, matched by sensor timestamp, meets all three conditions:
       - it arrived at least two results after the step was requested;
       - it reports LENS_STATE STATIONARY (when the lens reports a state);
-      - its LENS_FOCUS_DISTANCE is within **SAMPLE_TOL = 0.03 D** (half the check's step) of the step.
+      - its LENS_FOCUS_DISTANCE is within **SAMPLE_TOL = 0.03 D** (half the check's step) of the step plus the sweep's start offset. That offset is the reported minus the requested focus at the manual setting the sweep starts from, and 0 when it starts from autofocus. A lens that reports a steady offset from the requested focus still settles.
     - **Its position** is that reported focus, not the requested one.
     - **A step with no such frame within 1.0 s is dropped.** The check needs at least 9 of its 11 steps, or it fails with "no focus peak".
     - **The focus search used as a reference** (the photo's `focus_search`, the `focus_search` intent without `lo`/`hi`) spans the lens's own range, 0 D to LENS_INFO_MINIMUM_FOCUS_DISTANCE, in 21 steps. A fine pass of 11 steps, ±0.5 D around the best coarse step, follows, and the peak is the fine pass's. A peak at either end of the lens's range is reported as such.
