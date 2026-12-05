@@ -279,6 +279,7 @@ public final class MicroscopeScreen extends FrameLayout {
         rotate.addOnLayoutChangeListener(reanchor);
         gestures.addOnLayoutChangeListener(reanchor);
         sheetHost.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::placeSheet));
+        dock.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::fitImageAreaToDock));
     }
 
     private static TextView readout(Context c) {
@@ -314,9 +315,23 @@ public final class MicroscopeScreen extends FrameLayout {
     private LayoutParams imageAreaParams() {
         Context c = getContext();
         LayoutParams lp = new LayoutParams(-1, -1);
-        if (landscape) lp.rightMargin = Style.dp(c, DOCK_SIDE_DP);
-        else lp.bottomMargin = Style.dp(c, DOCK_BOTTOM_DP);
+        if (landscape) lp.rightMargin = Math.max(Style.dp(c, DOCK_SIDE_DP), panelDockPx);
+        else lp.bottomMargin = Math.max(Style.dp(c, DOCK_BOTTOM_DP), panelDockPx);
         return lp;
+    }
+
+    /**
+     * The dock's size across the image area while the calibration panel is docked (0 otherwise). The panel is taller
+     * than the mode strip and shutter row it replaces, so the image area gives way to it: G-UX-18 run 2 had the dock
+     * reach up under the image area's gesture layer and scale bar.
+     */
+    private int panelDockPx;
+
+    private void fitImageAreaToDock() {
+        int want = dockedPanel == null ? 0 : (landscape ? dock.getWidth() : dock.getHeight());
+        if (want == panelDockPx) return;
+        panelDockPx = want;
+        applyImageArea();
     }
 
     /**
@@ -774,6 +789,7 @@ public final class MicroscopeScreen extends FrameLayout {
             dockedPanel = null;
             modes.setVisibility(VISIBLE);
             controls.setVisibility(VISIBLE);
+            fitImageAreaToDock();
         }
     }
 
