@@ -659,7 +659,7 @@ final class CameraController {
             // RAW mode: the RAW16 stream takes the full-size slot (preview + YUV analysis + RAW is guaranteed on
             // RAW-capable devices; a fourth full-size YUV stream is not)
             ps = null;
-            rawReader = ImageReader.newInstance(rs.getWidth(), rs.getHeight(), ImageFormat.RAW_SENSOR, 6);
+            rawReader = ImageReader.newInstance(rs.getWidth(), rs.getHeight(), ImageFormat.RAW_SENSOR, RAW_READER_IMAGES);
             rawReader.setOnImageAvailableListener(this::onRawImage, handler);
             outs.add(rawReader.getSurface());
         } else if (rawMode) {
@@ -1473,6 +1473,12 @@ final class CameraController {
         List<FrameSpec> specs;
         int n, delivered, warmup, restarts;
         long lastTs, lastDurNs, firstBurstTs;  // firstBurstTs: the burst's first frame; older images are the preview's
+        long stepLimitNs;                       // G-RAW-1's bound on a uniform burst's steps (0: use lastDurNs)
+        long lastFrameNumber = -1;
+        // diagnostics for the report: every delivered frame (restarted ones too), each restart, the most RAW images
+        // held at once (the reader has RAW_READER_IMAGES buffers; the sensor skips a slot when none is free)
+        final org.json.JSONArray diagFrames = new org.json.JSONArray(), diagRestarts = new org.json.JSONArray();
+        int heldPeak;
         boolean uniform;                        // every request the same: any frame showing the settings counts
         String lastWarmup;                      // what a warm-up frame showed (why it did not count)
         final java.util.HashSet<Long> foreign = new java.util.HashSet<>();  // timestamps of preview-request frames
@@ -1480,13 +1486,38 @@ final class CameraController {
         final java.util.TreeMap<Long, TotalCaptureResult> results = new java.util.TreeMap<>();
     }
 
-    /** A burst starts over when two kept frames are further apart than this many frame durations. */
-    static final double RAW_GAP_FACTOR = 1.5;
+    /**
+     * A uniform burst starts over when two kept frames are further apart than G-RAW-1 allows: num/den of the requested
+     * frame duration, which is the stream's minimum frame duration whenever the exposure fits in it. The fraction is
+     * python/holoscope/gates/raw_step_bound.json (BuildConfig), the file G-RAW-1's judge reads too.
+     */
+    static final long RAW_GAP_NUM = BuildConfig.RAW_STEP_NUM, RAW_GAP_DEN = BuildConfig.RAW_STEP_DEN,
+            RAW_GAP_CAP_NS = BuildConfig.RAW_STEP_CAP_NS;
     static final int RAW_MAX_RESTARTS = 3;
+    static final int RAW_READER_IMAGES = 6;
     /** RAW surface prepared (buffers allocated) and how long it took; the last burst's warm-up frames and restarts. */
     volatile boolean rawPrepared;
     volatile double rawPrepareMs = Double.NaN;
     volatile int lastBurstWarmup, lastBurstRestarts;
+    /** The last burst's diagnostics (frames, restarts, held images), JSON; null before the first burst. */
+    volatile String lastBurstDiag;
+
+    /**
+     * Largest step a uniform burst keeps, as G-RAW-1's judge computes it (raw.py raw_step_limit_ns): num/den of the
+     * minimum frame duration, capped at RAW_GAP_CAP_NS; for an exposure longer than that (outside G-RAW-1), num/den of
+     * the exposure, uncapped. 0 when both are unknown.
+     */
+    static long rawStepLimitNs(long minFrameNs, long exposureNs) {
+        if (minFrameNs <= 0 && exposureNs <= 0) return 0;
+        if (exposureNs > minFrameNs) return exposureNs * RAW_GAP_NUM / RAW_GAP_DEN;
+        return Math.min(minFrameNs * RAW_GAP_NUM / RAW_GAP_DEN, RAW_GAP_CAP_NS);
+    }
+
+    /** True when a uniform burst must start over: the step from the last kept frame exceeds the limit (G-RAW-1). */
+    static boolean rawStepTooLong(long lastTs, long ts, long stepLimitNs, long lastDurNs) {
+        long limit = stepLimitNs > 0 ? stepLimitNs : rawStepLimitNs(Math.max(1, lastDurNs), 0);
+        return ts - lastTs > limit;
+    }
     private long rawPrepareNs;
     private Runnable rawAfterPrepare;
     private boolean rawStreamOk;  // the RAW surface may be targeted (prepared, or prepare unavailable)
@@ -1660,6 +1691,7 @@ final class CameraController {
             run.uniform = true;
             for (FrameSpec f : specs) run.uniform &= f.sameAs(specs.get(0));
             run.n = reqs.size();
+            run.stepLimitNs = rawStepLimitNs(minFrame, appliedExposure(specs.get(0).exposureNs));
             burstRun = run;
             // A repeating burst, not captureBurst: on the SM-N950F a captureBurst taking over from the preview
             // request skipped sensor slots. The requests repeat until n consecutive frames are in (matchBurst).
@@ -1714,7 +1746,20 @@ final class CameraController {
     }
 
     private void restartBurst(RawBurstRun run, String why) {
+        restartBurst(run, why, -1, 0);
+    }
+
+    /** trigger*: the frame that caused the restart (frame number, sensor timestamp), -1 and 0 when there is none. */
+    private void restartBurst(RawBurstRun run, String why, long triggerFrameNumber, long triggerTs) {
         if (burstRun != run) return;
+        try {
+            run.diagRestarts.put(new org.json.JSONObject().put("why", why).put("delivered", run.delivered)
+                    .put("last_frame_number", run.lastFrameNumber).put("last_t_ns", run.lastTs)
+                    .put("trigger_frame_number", triggerFrameNumber).put("trigger_t_ns", triggerTs)
+                    .put("held_images", run.images.size()).put("at_ns", SystemClock.elapsedRealtimeNanos()));
+        } catch (org.json.JSONException ignored) {
+            // the diagnostics are best effort; the burst does not depend on them
+        }
         if (++run.restarts > RAW_MAX_RESTARTS) {
             failBurst("gave up after " + RAW_MAX_RESTARTS + " restarts: " + why);
             return;
@@ -1724,6 +1769,7 @@ final class CameraController {
         if (bp != null && run.delivered > 0) bp.onProgress(0, run.n);
         run.delivered = 0;
         run.lastTs = 0;
+        run.lastFrameNumber = -1;
     }
 
     private void onRawImage(ImageReader r) {
@@ -1744,13 +1790,16 @@ final class CameraController {
             return;
         }
         burstRun.images.put(img.getTimestamp(), img);
+        burstRun.heldPeak = Math.max(burstRun.heldPeak, burstRun.images.size());
         matchBurst();
     }
 
     /**
      * Pairs RAW images with the burst's results in timestamp order. Frames before the first one whose result shows
      * request 0's settings are warm-up and closed; after that, frame k must be request k with its settings applied and
-     * follow the previous one within RAW_GAP_FACTOR frame durations, or the burst starts over (RAW_MAX_RESTARTS).
+     * follow the previous one within G-RAW-1's step bound (rawStepTooLong), or the burst starts over (RAW_MAX_RESTARTS).
+     * The restart keeps the frame that broke the run as the new frame 0, so a gap costs the frames before it and the
+     * gap's extra length; any policy that kept frames across the gap would deliver a step G-RAW-1 fails.
      */
     private void matchBurst() {
         RawBurstRun run = burstRun;
@@ -1786,12 +1835,13 @@ final class CameraController {
             if (run.delivered > 0) {
                 // consecutive frames only for a uniform burst: changing the exposure between frames stretches a
                 // frame's slot on some sensors, which a bracket does not need to avoid
-                boolean gap = run.uniform && ts - run.lastTs > RAW_GAP_FACTOR * Math.max(1, run.lastDurNs);
+                boolean gap = run.uniform && rawStepTooLong(run.lastTs, ts, run.stepLimitNs, run.lastDurNs);
                 boolean stale = k < 0 || k >= run.specs.size() || !resultMatches(res, run.specs.get(k));
                 if (k != run.delivered || gap || stale) {
                     restartBurst(run, gap ? "gap of " + (ts - run.lastTs) / 1_000_000 + " ms before frame " + k
                             : k != run.delivered ? "frame " + k + " out of order"
-                            : "frame " + k + " settings not applied (" + describe(res) + ")");
+                            : "frame " + k + " settings not applied (" + describe(res) + ")",
+                            res.getFrameNumber(), ts);
                     if (burstRun != run) {
                         img.close();
                         return;
@@ -1805,6 +1855,8 @@ final class CameraController {
                 img.close();
                 continue;
             }
+            long t0 = SystemClock.elapsedRealtimeNanos();
+            int held = run.images.size() + 1;  // the queue and this image
             try {
                 run.sink.onFrame(k, img, res);
             } catch (RuntimeException ex) {
@@ -1813,6 +1865,16 @@ final class CameraController {
                 return;
             }
             img.close();
+            long t1 = SystemClock.elapsedRealtimeNanos();
+            try {
+                // latency: sensor timestamp (REALTIME, frame start) to the handler starting; handler: its run time
+                run.diagFrames.put(new org.json.JSONObject().put("attempt", run.restarts).put("index", k)
+                        .put("frame_number", res.getFrameNumber()).put("t_ns", ts)
+                        .put("latency_ms", (t0 - ts) / 1e6).put("handler_ms", (t1 - t0) / 1e6).put("held_images", held));
+            } catch (org.json.JSONException ignored) {
+                // best effort, as above
+            }
+            run.lastFrameNumber = res.getFrameNumber();
             run.delivered++;
             BurstProgress bp = burstProgress;
             if (bp != null) bp.onProgress(run.delivered, run.n);
@@ -1835,6 +1897,13 @@ final class CameraController {
         burstRun = null;
         lastBurstWarmup = run.warmup;
         lastBurstRestarts = run.restarts;
+        try {
+            lastBurstDiag = new org.json.JSONObject().put("step_limit_ns", run.stepLimitNs)
+                    .put("reader_images", RAW_READER_IMAGES).put("held_peak", run.heldPeak)
+                    .put("frames", run.diagFrames).put("restarts", run.diagRestarts).toString();
+        } catch (org.json.JSONException e) {
+            lastBurstDiag = null;
+        }
         for (Image i : run.images.values()) i.close();
         run.images.clear();
         applyControlsNow();

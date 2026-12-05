@@ -499,6 +499,8 @@ final class RawBurst {
             JSONArray steps = new JSONArray();
             for (int i = 1; i < frames.size(); i++) steps.put(frames.get(i).tNs - frames.get(i - 1).tNs);
             raw.put("timestamp_steps_ns", steps);
+            String diag = cam.lastBurstDiag;
+            raw.put("burst_diag", diag == null ? JSONObject.NULL : new JSONObject(diag));
             rep.put("raw", raw);
             // The frame DNGs are written while the merge runs: file I/O against CPU, and both only read the frames.
             if (writeDng) {

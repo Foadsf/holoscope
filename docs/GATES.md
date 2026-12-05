@@ -213,6 +213,7 @@ Live view with peaking for 10 minutes, with one 16-slice focus stack every minut
 
 - **G-RAW-1.** 8-frame RAW bursts at full resolution: consecutive sensor timestamps step by **≤ 1.2 ×** the minimum frame duration (≤ 40 ms), and every frame's capture result carries the requested exposure and sensitivity.
 - **G-RAW-2.** Every DNG opens in LibRaw (`rawpy`) with the camera's CFA pattern, the capture result's black level, the reported white level, AsShotNeutral, colour matrices and orientation.
+- **G-RAW-4 burst restarts.** A uniform RAW burst starts over exactly when a step exceeds G-RAW-1's bound (6/5 of the requested frame duration), and every restart is on record: the frames on both sides of the step, the RAW images the app held, and each delivered frame's latency and handler time.
 - **G-RAW-3 denoise.** Merging N aligned frames of a static flat field gives an SNR gain of at least **0.85 · √N** over one frame on the linear data (N = 8: ≥ 2.40 ×).
 
 ### G-HDR: high dynamic range
