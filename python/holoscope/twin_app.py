@@ -49,7 +49,8 @@ except ImportError:  # pragma: no cover
 PACKAGE = "io.github.foadsf.holoscope"
 TAG = "holoscope"
 REPORT_SCHEMA = "holoscope.report/1"
-ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate", "record", "led_interleave")
+ACTIONS = ("probe", "selftest", "photo", "live_bench", "focus_search", "calibrate", "record", "led_interleave",
+           "stitch")
 ANALYSIS_WIDTH = 640  # CameraController's analysis stream on the SM-N950F (640x480)
 FLASH_PERIOD_MIN, FLASH_PERIOD_MAX, FLASH_PERIOD_DEFAULT = 3, 8, 4  # FlashPlan
 RECORD_SETTLE_S = 0.5  # CaptureRecord: held controls settle before the first recorded frame
@@ -229,10 +230,35 @@ def parse_measured(spec: str) -> dict[str, float]:
     return out
 
 
+# Stitch mode (StitchPlan, StitchMosaic, StitchSession): defaults and constants as in the app
+STITCH_COLS, STITCH_ROWS, STITCH_OVERLAP, STITCH_CROP_ZOOM = 3, 3, 0.3, 3.0
+STITCH_MIN_OVERLAP, STITCH_FEATHER = 0.08, 96
+
+
+def stitch_spiral(cols: int, rows: int) -> list[tuple[int, int]]:
+    """StitchPlan.spiral: the grid's cells relative to its centre, spiralling out from it (right, down, left, up)."""
+    c0, r0 = -((cols - 1) // 2), -((rows - 1) // 2)
+    c1, r1 = c0 + cols - 1, r0 + rows - 1
+    out, x, y, d, length = [(0, 0)], 0, 0, 0, 1
+    dirs = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+    while len(out) < cols * rows and length <= 2 * max(cols, rows) + 2:
+        for _ in range(2):
+            for _ in range(length):
+                if len(out) >= cols * rows:
+                    break
+                x, y = x + dirs[d][0], y + dirs[d][1]
+                if c0 <= x <= c1 and r0 <= y <= r1:
+                    out.append((x, y))
+            d = (d + 1) % 4
+        length += 1
+    return out
+
+
 def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
-    """The keys every report starts with (Report.java)."""
+    """The keys every report starts with (Report.java). Every twin run is started by an intent: source "automated"."""
     return {"schema": REPORT_SCHEMA, "run_id": run_id, "action": action, "status": "running",
-            "app_version": __version__, "files": {}, "params": {}, "timings_ms": {}, "warnings": []}
+            "app_version": __version__, "files": {}, "params": {}, "timings_ms": {}, "warnings": [],
+            "source": "automated"}
 
 
 def modified_laplacian_score(y: np.ndarray) -> float:
@@ -621,6 +647,92 @@ class HoloscopeApp(VirtualApp):
         rep["camera"] = self.camera_json(spec)
         self.take_photo(spec, cam, c, search, rep)
 
+    def do_stitch(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
+        """MainActivity.runStitchIntent / StitchSession with drive "crop": the view pans across one frame of the scene
+        in a STITCH_COLS × STITCH_ROWS spiral, each tile a halved crop, joined by a feathered blend into
+        stitch_RUN.png. The twin has no hand to move the view, and it places each tile at its exact crop position
+        (no live tracking, no registration noise): it checks the flow, the files and the report, not the joining."""
+        spec, cam = self.camera(ex)
+        c = self.controls(ex)
+        rep["camera"] = self.camera_json(spec)
+        drive = str(ex.get("drive", "hand"))
+        if str(ex.get("arm", "false")).lower() == "true":
+            rep["params"].update({"arm": True, "drive": drive})
+            return
+        cols, rows = int(ex.get("cols", STITCH_COLS)), int(ex.get("rows", STITCH_ROWS))
+        overlap = min(0.9, max(0.05, float(ex.get("overlap", STITCH_OVERLAP))))
+        timeout_s = int(float(ex.get("timeout_s", 600)))
+        rep["params"].update({"cols": cols, "rows": rows, "overlap": overlap, "drive": drive, "timeout_s": timeout_s})
+        if drive != "crop":
+            raise ActionFailed("the twin has no hand to move the view: use drive crop")
+        zoom = float(ex.get("zoom", STITCH_CROP_ZOOM))
+        rep["params"]["zoom"] = zoom
+        t_first = self.device.boottime_s()
+        dist_mm = float(self.world["distance_m"]) * 1000.0
+        true_d, _ = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
+        t = self.device.boottime_s()
+        exp_ns, iso = self.expose(cam, c, t)
+        frame = np.asarray(cam.capture(t, exp_ns, iso, true_d, c["torch"]), dtype=np.float32)
+        fh_img, fw_img = frame.shape
+        cw, ch = int(fw_img / zoom) & ~1, int(fh_img / zoom) & ~1
+        fw = 640
+        fh = int(round(fw * ch / cw))
+        cells, step = stitch_spiral(cols, rows), 1 - overlap
+        tw, th = (cw // 2) & ~1, (ch // 2) & ~1
+        tiles, views = [], []
+        for cx, cy in cells:
+            vx, vy = cx * step * fw, cy * step * fh
+            x0 = int(round((fw_img - cw) / 2 + vx * cw / fw))
+            y0 = int(round((fh_img - ch) / 2 + vy * ch / fh))
+            crop = frame[y0:y0 + 2 * th, x0:x0 + 2 * tw]
+            tiles.append(crop.reshape(th, 2, tw, 2).mean(axis=(1, 3)))
+            views.append((vx, vy, vx * tw / fw, vy * th / fh))
+        t_last = self.device.boottime_s()
+        t1 = self.device.boottime_s()
+        gx = [v[2] for v in views]
+        gy = [v[3] for v in views]
+        pairs = []
+        for i in range(len(tiles)):
+            for j in range(i + 1, len(tiles)):
+                ow = min(gx[i] + tw, gx[j] + tw) - max(gx[i], gx[j])
+                oh = min(gy[i] + th, gy[j] + th) - max(gy[i], gy[j])
+                if ow > 0 and oh > 0 and ow * oh >= STITCH_MIN_OVERLAP * tw * th:
+                    pairs.append({"i": i, "j": j, "dx": gx[j] - gx[i], "dy": gy[j] - gy[i], "peak": 1.0,
+                                  "used": True, "rejected": False})
+        t2 = self.device.boottime_s()
+        ox = [int(round((x - min(gx)) / 2)) * 2 for x in gx]
+        oy = [int(round((y - min(gy)) / 2)) * 2 for y in gy]
+        mw, mh = (max(ox) + tw) & ~1, (max(oy) + th) & ~1
+        acc, wsum = np.zeros((mh, mw), np.float64), np.zeros((mh, mw), np.float64)
+        yy, xx = np.mgrid[0:th, 0:tw]
+        wt = np.minimum(STITCH_FEATHER, np.minimum(np.minimum(xx + 1, tw - xx), np.minimum(yy + 1, th - yy)))
+        for k, tile in enumerate(tiles):
+            acc[oy[k]:oy[k] + th, ox[k]:ox[k] + tw] += wt * tile
+            wsum[oy[k]:oy[k] + th, ox[k]:ox[k] + tw] += wt
+        mosaic = np.where(wsum > 0, np.round(acc / np.maximum(wsum, 1e-9)), 0).clip(0, 255).astype(np.uint8)
+        t3 = self.device.boottime_s()
+        run = rep["run_id"]
+        png = f"stitch_{run}.png"
+        meta = {"schema": "holoscope.image/1", "mode": "stitch", "run_id": run, "source": "automated",
+                "camera": spec.id, "width": mw,
+                "height": mh, "tiles": len(tiles), "tile_width": tw, "tile_height": th, "um_per_px": None,
+                "scale_approximate": False, "scale_unknown_reason": "stitch: the mosaic carries no scale yet",
+                "seam_rms_px": 0.0, "model": self.device.profile.model, "app_version": __version__}
+        self.device.vfs.write(self.path(png), png_gray(mosaic, 0.0, {"holoscope": json.dumps(meta)}))
+        t4 = self.device.boottime_s()
+        rep["files"]["png"] = png
+        rep["stitch"] = {
+            "tiles": [{"guided_x": v[2], "guided_y": v[3], "x": v[2], "y": v[3], "ox": ox[k], "oy": oy[k], "gain": 1.0,
+                       "view_x": v[0], "view_y": v[1], "tile_ms": 0.0} for k, v in enumerate(views)],
+            "pairs": pairs, "pairs_used": len(pairs), "pairs_rejected": 0, "seam_rms_px": 0.0, "width": mw,
+            "height": mh, "tile_width": tw, "tile_height": th, "live_frame": [fw, fh], "tracker_frames": 0,
+            "tracker_lost": 0}
+        rep["image"] = meta
+        ms = 1000.0
+        rep["timings_ms"].update({"capture_ms": (t_last - t_first) * ms, "register_ms": (t2 - t1) * ms,
+                                  "blend_ms": (t3 - t2) * ms, "png_ms": (t4 - t3) * ms, "join_ms": (t4 - t1) * ms,
+                                  "result_ms": (t4 - t_last) * ms})
+
     def do_calibrate(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:
         """MainActivity.runCalibrate: reset, a host-fitted lens, or a truth length on a new photo."""
         spec, cam = self.camera(ex)
@@ -742,7 +854,8 @@ class HoloscopeApp(VirtualApp):
                         width=spec.width, height=spec.height, row_stride=spec.width, pixel_format=1, cfa=255,
                         lens_state=0, white_level=255, flags=flags, payload_bytes=spec.width * spec.height,
                         timestamp_source=1)
-        meta = {"schema": "holoscope.image/1", "run_id": run, "camera": spec.id, "width": spec.width,
+        meta = {"schema": "holoscope.image/1", "run_id": run, "source": "automated", "camera": spec.id,
+                "width": spec.width,
                 "height": spec.height, "um_per_px": None if math.isnan(um) else um,
                 "um_per_px_x": None if math.isnan(umx) else umx, "um_per_px_y": None if math.isnan(umy) else umy,
                 "scale_source": model.source if known else "approx_thin_lens" if tier == "APPROX" else "none",

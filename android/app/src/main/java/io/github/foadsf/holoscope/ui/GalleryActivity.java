@@ -59,7 +59,8 @@ public final class GalleryActivity extends Activity {
         if (all == null) return out;
         for (File f : all) {
             String n = f.getName();
-            if (n.startsWith("photo_") && (n.endsWith(".png") || n.endsWith(".jpg"))) out.add(f);
+            // photos, and Stitch mosaics (stitch_RUN.png)
+            if ((n.startsWith("photo_") || n.startsWith("stitch_")) && (n.endsWith(".png") || n.endsWith(".jpg"))) out.add(f);
         }
         Collections.sort(out, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
         return out;
