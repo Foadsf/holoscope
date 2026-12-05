@@ -484,6 +484,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setCornerIndicator(level, 96);
         screen.setMeasureEngine(measure);
         screen.setCalibrationHost(calibrationHost);
+        screen.setModeAvailable(Mode.STITCH, true);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
