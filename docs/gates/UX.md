@@ -205,6 +205,29 @@ Parts:
 
 Negative control, which must fail: the each-tier part on main 7fee8cb's build, where tapping the readout shows no card.
 
+**G-UX-17, the camera stays open when an intent reaches the running app.** Background: an intent delivered to the running activity (an `am start` with an action, as the bench and the emulator CI send) pauses and resumes it. On main 55ae10c the pause closes the camera and the resume opens it again, which is G-UX-11's no-restart failure. Closing on a real stop, going to the background or the screen going off, must stay.
+
+Setup:
+
+- The phone is on its stand, with the pin on Auto and the bench rotation settings (`accelerometer_rotation` 1, `user_rotation` 0), read before and after.
+- The app's log (tags `holoscope` and `holoscope.ui`) and the event log are streamed to files from before the start, as in G-UX-11.
+- The app is force-stopped and started. The capture waits for the first camera `opened` line, then 3 s.
+- Judged by `python -m holoscope.gates.ux <run> --g17`.
+
+Parts, all must pass:
+
+- **Intents.** Five intents are sent to the running activity, 4 s apart, with distinct `run_id`s: `--es action probe` three times, `--es action live_bench --ei seconds 10` once, then `probe` once more.
+  - The event log shows a `wm_new_intent` (or `am_new_intent`) for the app after each send. If fewer than five are seen, this part is not measured.
+  - From the first open until 15 s after the last send, the app logs no new camera `opened` line, and the event log has no `am_create_activity` for the app.
+  - Each of the five `run_id`s has its report written (the app's "report_<run_id>.json written" line), and no report's status is "failed".
+- **Background.** The Home key is sent, then after 5 s the app is brought back with `am start` and no action. The first camera `opened` line after Home must come after the return.
+  - If the return logs no `opened` line within 20 s, this part fails.
+- **Screen off.** `KEYCODE_SLEEP` is sent, then after 5 s `KEYCODE_WAKEUP`; the app shows over the lock screen. The first camera `opened` line after the sleep must come after the wake-up.
+  - If the wake-up logs no `opened` line within 20 s, this part fails.
+- **Labels.** The `live` dump after the last part passes G-UX-1, -3 and -7.
+
+Negative control: the Intents part, on main 55ae10c's build, must fail.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
