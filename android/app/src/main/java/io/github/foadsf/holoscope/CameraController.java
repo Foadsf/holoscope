@@ -745,10 +745,25 @@ final class CameraController {
         }
     }
 
-    /** Exposure rounded down to a whole number of flicker half-periods (10 ms at 50 Hz) when at least one fits. */
+    /** The frame duration the controller requests: at least this, and the exposure when that is longer. */
+    static final long MIN_FRAME_NS = 33_333_333L;
+
+    /** antiFlicker with the controller's frame duration, max(MIN_FRAME_NS, exposure), as the ceiling. */
     static long antiFlicker(long exposureNs, int mainsHz) {
+        return antiFlicker(exposureNs, mainsHz, Math.max(MIN_FRAME_NS, exposureNs));
+    }
+
+    /**
+     * Exposure as a whole number of flicker half-periods (10 ms at 50 Hz). A request at most 1 % short of the next
+     * whole number (exposure ≥ 0.99 × it) is snapped up to it, unless that would pass maxNs (the frame duration); the
+     * snap lengthens a request by at most 1/0.99 − 1 ≈ 1.01 %. Otherwise it is rounded down when at least one period
+     * fits, and kept when shorter. An auto exposure of 19.99 ms gives 20 ms, not 10 ms.
+     */
+    static long antiFlicker(long exposureNs, int mainsHz, long maxNs) {
         if (mainsHz <= 0) return exposureNs;
         long period = 1_000_000_000L / (2L * mainsHz);
+        long next = (exposureNs / period + 1) * period;
+        if (exposureNs * 100 >= next * 99 && next <= maxNs) return next;
         return exposureNs >= period ? (exposureNs / period) * period : exposureNs;
     }
 
