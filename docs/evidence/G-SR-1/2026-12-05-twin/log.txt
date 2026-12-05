@@ -1,0 +1,32 @@
+{
+ "a_registration": {
+  "max_rms_px": 0.061992255384752476,
+  "limit_px": 0.1,
+  "pass": true
+ },
+ "b_honesty": {
+  "iso100": {
+   "still_or_integer_labelled_gain": 0,
+   "random_labelled_gain": 20,
+   "pass": true
+  },
+  "iso800": {
+   "still_or_integer_labelled_gain": 0,
+   "random_labelled_gain": 20,
+   "pass": true
+  },
+  "pass": true
+ },
+ "c_resolution": {
+  "iso100_median_ratio": 1.1362792365254477,
+  "iso100_at_least_1": 20,
+  "iso800_median_ratio": 1.0233114948358455,
+  "pass": true
+ },
+ "d_aliasing": {
+  "random_at_true_frequency": 18,
+  "still_not_at_true_frequency": 20,
+  "pass": true
+ },
+ "pass": true
+}
