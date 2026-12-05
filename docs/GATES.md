@@ -105,6 +105,20 @@ The decision gives one of three tiers, and nothing measured gets an unmeasured n
 
 Negative controls, both in a unit test of the decision and on the phone: focus at infinity, autofocus not locked, and a locked focus outside (c) each give UNKNOWN; a locked or manual focus at a calibrated setting gives CALIBRATED. The unit test also checks each tier boundary: 0.02 D from a calibrated setting (CALIBRATED or APPROX) and M from the calibrated range (APPROX or UNKNOWN). Why: in the dark on 2026-12-04 the autofocus sat unlocked at 0.03 D, and the app showed "≈ 10208.0 µm/px" and a "≈ 5000 mm" bar for a specimen 118 mm away. A number that is far outside the scale's support is worse than none.
 
+- **G-SCALE-3 no stale plane pose.** A plane normal stored from a calibration photo's image (`Calibration.setPose`) is stored with the gravity direction that photo recorded (`gravity_ref`, camera frame). It describes the card where it lay, so it is used only while the phone has not tilted since. At capture, the angle between the current gravity (the 500 ms mean) and `gravity_ref` is `pose_moved_deg`.
+  - Up to **POSE_STALE_DEG = 0.5°**, the stored normal is used, turned as gravity turned (`plane_from` "image").
+  - Beyond it, the pose is **STALE**. The plane falls back to gravity-normal, and the photo records `plane_from` "gravity" and `pose_stale_reason` "pose stale: moved X.XX°". The scale is then at most APPROX (G-SCALE-0), because the stored plane distance belongs to the stale pose: no `um_per_px` in the photo, the Measure engine refuses with the reason, and the live readout and bar show "≈".
+
+Why 0.5°:
+- **Detection.** At rest the accelerometer's per-axis scatter is about 0.01 m/s² over the 50 samples of the window, which puts the noise of the mean gravity direction near 0.01°. In the noisiest committed photo (posV, per-axis std up to 0.20 m/s² across the image plane) it is 0.16°. Between two photos minutes apart on one bench, `pose_moved_deg` was 0.07° (posV). So 0.5° is at least 3σ of the worst observed noise and 7× the observed change at rest. A false STALE costs only a "≈" instead of a number, the safe side.
+- **Consequence.** A plane normal wrong by δ changes the scale at a distance r from the field centre by r · tan δ / Z. At δ = 0.5°, at the corner of the central 80 % of the photo (r = 68 mm) and Z = 118 mm (8.5 D), that is 0.50 %, G-SCALE-1's bound. So a tilt the check lets through cannot, on its own, break G-SCALE-1.
+
+The threshold was derived from these numbers before the code was written. One photo taken on the bench as Foad left it on 2026-12-05 (`pose_moved_deg` 0.72° against the stored pose, which was still applied and recorded 33.63 µm/px from `image_calibration`) was read first, only to learn whether gravity sees that move at all.
+
+Limits: gravity sees only a change of tilt. A turn about the vertical, a shift of the phone, or a card moved under a still phone leaves `gravity_ref` unchanged and is not detected. On 2026-12-05 the card turned about 90° in the frame while gravity moved 0.72°. Without gravity at capture, the stored pose is not applied (unchanged).
+
+Negative controls, in a unit test: 0.49° gives the pose ("image", CALIBRATED at a calibrated setting); 0.51° gives STALE ("gravity", APPROX with the reason); a calibrated setting with a fresh pose stays CALIBRATED. On the phone: the bench as left on 2026-12-05, with no pose recalibration, must give STALE.
+
 ### G-HEIGHT: focus stack, extended depth of field and height map
 
 - **G-HEIGHT-1 step.** The median height difference between the two sides of a known step, read from the app's height map, is within **max(10 % of the step, 0.1 · DOF†)** = max(10 %, **0.49 mm**) of its truth height. Why 0.1 · DOF: the precision of a focus-curve peak fitted to at least five slices per depth of field.
