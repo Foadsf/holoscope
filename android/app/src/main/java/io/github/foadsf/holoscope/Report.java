@@ -25,7 +25,7 @@ final class Report {
         try {
             root.put("schema", SCHEMA).put("run_id", runId).put("action", action).put("status", "running")
                     .put("app_version", BuildConfigShim.VERSION).put("files", files).put("params", params)
-                    .put("timings_ms", timings).put("warnings", warnings);
+                    .put("timings_ms", timings).put("warnings", warnings).put("source", SOURCE_AUTOMATED);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -74,6 +74,20 @@ final class Report {
 
     Report status(String s) {
         return put("status", s);
+    }
+
+    /**
+     * Who started the capture: "user" for the shutter in the app, "automated" for an intent (adb, the bench
+     * scripts), including a shutter press that an intent armed. The gallery hides automated captures by default.
+     */
+    static final String SOURCE_USER = "user", SOURCE_AUTOMATED = "automated";
+
+    Report source(String s) {
+        return put("source", s);
+    }
+
+    String source() {
+        return root.optString("source", SOURCE_AUTOMATED);
     }
 
     void write(File dir, String runId) throws IOException {

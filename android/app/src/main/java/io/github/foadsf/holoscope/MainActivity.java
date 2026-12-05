@@ -630,11 +630,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
             Intent armed = stitchArmed;  // an intent's "stitch" with arm=true sets this press's parameters
             stitchArmed = null;
             stitchSession = StitchSession.start(stitchHost, newRunId(), armed);
+            if (armed == null && report != null) report.source(Report.SOURCE_USER);
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
         if (search) screen.focusSearching();
         startPhoto(newRunId(), null, search);
+        if (report != null) report.source(Report.SOURCE_USER);
     }
 
     @Override
@@ -1365,7 +1367,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                     String runId = newRunId();
                     begin(runId, "calibrate");
                     try {
-                        report.param("source", "measure_ui").param("dry_run", !save);
+                        report.source(Report.SOURCE_USER).param("source", "measure_ui").param("dry_run", !save);
                         InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, !save);
                         String id = cam.cameraId();
                         if (id != null) report.put("calibration", calibration.get(id).put("camera", id));
@@ -1433,6 +1435,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         String runId = fromIntent && it.getStringExtra("run_id") != null ? it.getStringExtra("run_id") : newRunId();
         if (runningAction != null) return;
         begin(runId, "focus_search");
+        if (!fromIntent) report.source(Report.SOURCE_USER);
         float hi = fromIntent ? (float) num(it, "hi", cam.minFocusDiopters()) : cam.minFocusDiopters();
         float lo = fromIntent ? (float) num(it, "lo", Math.max(0, hi - 4f)) : Math.max(0, hi - 4f);
         int n = fromIntent ? (int) num(it, "n", 21) : 21;
