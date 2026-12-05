@@ -30,6 +30,8 @@
     <string name="settings_hide_desc">Hide camera settings</string>
     <string name="gallery_desc">Gallery, %1$d captures</string>
     <string name="gallery_empty_desc">Gallery, no captures yet</string>
+    <string name="gallery_opening">Opening the photo…</string>
+    <string name="gallery_open_failed">This photo could not be opened: %1$s</string>
     <string name="focus">Focus</string>
     <string name="exposure">Exposure</string>
     <string name="iso">ISO</string>
