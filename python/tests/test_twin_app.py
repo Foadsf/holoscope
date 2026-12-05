@@ -108,7 +108,7 @@ def reports(tmp_path_factory):
                                           "nz": 1.0, "gx": 0.0, "gy": 0.0, "gz": 1.0}),
                            ("calibrate", {"length_mm": 10.0, "x0": 600.0, "y0": 540.0, "x1": 900.0, "y1": 540.0,
                                           "focus_d": 9.0}),
-                           ("record", {"frames": 30}), ("led_interleave", {})]:
+                           ("focus_check", {"focus_d": 9.0}), ("record", {"frames": 30}), ("led_interleave", {})]:
         run_id = "g" + action + ("_len" if "length_mm" in extras else "")
         app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
                                     extras={"action": action, "run_id": run_id, **extras}))
@@ -160,13 +160,13 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # prove the app writes it.
 ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason", "calibration_height", "focus_check"}}
 FRESH = {"choice": ("probe", "calibrate"), "pose_stale_reason": ("photo", "calibrate"),
-         "calibration_height": ("photo", "calibrate")}
+         "calibration_height": ("photo", "calibrate"), "focus_check": ("photo",)}
 # phone_report_photo and phone_report_calibrate were recaptured on 2026-12-05 with the owner's go-ahead (G-SCALE-4,
 # docs/evidence/G-SCALE-4/2026-12-05-save-and-tiers/); the calibration was restored byte for byte afterwards.
 
 
-@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
-                                    "led_interleave"])
+@pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "focus_check",
+                                    "record", "led_interleave"])
 def test_report_keys_match_phone(reports, action):
     twin, _ = reports[action]
     ref = phone(action.removesuffix("_len"))
