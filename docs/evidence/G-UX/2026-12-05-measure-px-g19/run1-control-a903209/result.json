@@ -1,0 +1,59 @@
+{
+ "verdicts": {
+  "G-UX-19-no_card": "PASS",
+  "G-UX-19-pixels": "FAIL",
+  "G-UX-19-follows": "FAIL",
+  "G-UX-19-reason": "FAIL",
+  "G-UX-19-labels": "PASS"
+ },
+ "readout1": [
+  "no measurement: focus 3.28 D is outside the calibrated 8.50\u20138.50 D"
+ ],
+ "readout2": [
+  "no measurement: focus 3.28 D is outside the calibrated 8.50\u20138.50 D"
+ ],
+ "no_card": {
+  "measure_tab": [
+   "Measure mode"
+  ],
+  "not_built_texts": [],
+  "status": "PASS"
+ },
+ "pixels": {
+  "p1": null,
+  "p2": null,
+  "lengths": [],
+  "status": "FAIL"
+ },
+ "follows": {
+  "d1": 384.0,
+  "d2": 649.3265742290239,
+  "p1": null,
+  "p2": null,
+  "status": "FAIL",
+  "error": "no pixel count in a dump"
+ },
+ "reason": {
+  "reason": null,
+  "how_to": null,
+  "entry_on_screen": true,
+  "status": "FAIL"
+ },
+ "labels": {
+  "m1": {
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "ok": true
+  },
+  "m2": {
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "contrast_measured": true,
+   "ok": true
+  },
+  "status": "PASS"
+ }
+}

@@ -73,6 +73,32 @@ public class MeasureReadoutTest {
     }
 
     @Test
+    public void refusalShowsPixelsReasonAndHowTo() {  // G-UX-19
+        TierEngine e = new TierEngine();
+        MeasureOverlay.Readout r = new MeasureOverlay.Readout();
+        r.bufW = 1920;
+        r.bufH = 1080;
+        r.howTo = "How to calibrate: set the focus by hand, then tap Calibrate scale.";
+        r.next(e, A, B, true);  // 0.2 of the 1920 px width
+        assertEquals("384 px\n" + UNKNOWN_WHY + "\nHow to calibrate: set the focus by hand, then tap Calibrate scale.", r.text);
+        assertFalse(r.text.matches("(?s)" + LENGTH));  // no µm or mm without a calibrated scale
+
+        float[] c = {0.4f, 0.5f}, d = {0.7f, 0.9f};  // 576 x 432 px: 720 px
+        assertTrue(r.next(e, c, d, false));  // a handle moved: the pixels follow without waiting for STEADY
+        assertTrue(r.text.startsWith("720 px\n"));
+
+        e.tier = Tier.CALIBRATED;  // once calibrated, the physical length replaces the pixels
+        assertTrue(r.next(e, A, B, false));
+        assertEquals("27.000 mm", r.text);
+    }
+
+    @Test
+    public void pixelLengthNeedsTheBufferSize() {
+        assertTrue(Double.isNaN(MeasureOverlay.pixelLength(A, B, 0, 1080)));
+        assertEquals(384.0, MeasureOverlay.pixelLength(A, B, 1920, 1080), 1e-3);
+    }
+
+    @Test
     public void calibratedLengthHasNoApproximateMark() {
         TierEngine e = new TierEngine();
         e.tier = Tier.CALIBRATED;
