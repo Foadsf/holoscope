@@ -288,6 +288,26 @@ Parts:
 
 Negative control: the Entry part, on #55's build (13d10a1), must fail. For "Clear of the screen", run 1's fix build (9324985) is the control and must fail. For "Steady image", run 3's build (7c194e2) is the control and must fail.
 
+**G-UX-18b, the calibration panel with the focus as a precondition, and its screen parts apart from the ruler.** Added 2026-12-05 after G-UX-18's first run on the moved bench was NOT MEASURED, because the focus search reported the end of its sweep as a peak. G-UX-18, its parts and its results stay as they are.
+
+Ruler parts: the accepted check and the refused check with a wrong length on the ruler. They are set up as in G-UX-18's "Setup on a moved bench", with one addition. Each counts as measured only when the focus search returns a peak inside its sweep, and its report says so; the search is the lead's fix in #62 (G-SCALE-0 d). Otherwise it is NOT MEASURED.
+- The locator takes its focus from that search; nothing else in the setup changes.
+- The bench of 2026-12-05 afternoon has been seen for these parts, so they are scored once, on the next bench Foad sets up, after #62 has landed.
+
+Screen parts: these need no ruler and no focus, so any bench serves. Every point is a fixed buffer point, the same on every bench. The drags start at (0.30, 0.50) and end at (0.70, 0.50). The short drag goes from (0.45, 0.50) to (0.55, 0.50).
+- **Entry.** As in G-UX-18.
+- **Length entry.** The panel opens at 10 mm. Tapping +5, +1, −1, −5, −5, −5 and −5 in turn, the length control's description reads 15, 16, 15, 10, 5, 1 and 1 mm: the length never goes below 1 mm.
+- **Size hint.** On the short drag, 0.1 of the frame's width, "Add drag" is not enabled. On the long one, 0.4 of the width (at least 300 preview px on a preview 750 px or more wide), it is enabled.
+- **Refusal shows its reason.** Three drags on the long points, entered as 10, 10 and 12 mm, then "Check". The panel shows "Not calibrated: " followed by exactly the report's `in_app.reason`. The report has accepted false, saved false, dry_run true and drags 3.
+- **Nothing saved, scale card, labels, clear of the screen and steady image.** As in G-UX-18, over this run's dumps with the panel open. Steady image uses the "panel" dump as its reference.
+- **Rotation.** With the panel open and the length set to 16 mm, the pin is set to 90, 180 and 270 degrees, then back to Auto. In each dump:
+  - the window rotation is 0, so the portrait layout holds;
+  - "clear of the screen" and G-UX-1, -3 and -7 pass;
+  - the length control still reads 16 mm.
+  - The panel's own text does not turn with the pin; that is a known limitation, not part of this gate.
+
+Negative control: the build of main eb84451, which has no panel. Entry must fail on it.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
