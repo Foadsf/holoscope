@@ -161,6 +161,14 @@ final class MeasureOverlay extends FrameLayout {
         openCal.setVisibility(!on && host != null ? VISIBLE : GONE);
         refreshPanel();
         place();
+        if (on && geo != null) {
+            // G-UX-18's capture places the end points from this: the screen point of buffer (0,0), (1,0) and (0,1)
+            int[] at = new int[2];
+            getLocationOnScreen(at);
+            float[] o = geo.toView(0, 0), ex = geo.toView(1, 0), ey = geo.toView(0, 1);
+            Log.i("holoscope.ui", String.format(Locale.US, "measure geo o=%.2f,%.2f ex=%.2f,%.2f ey=%.2f,%.2f",
+                    at[0] + o[0], at[1] + o[1], at[0] + ex[0], at[1] + ex[1], at[0] + ey[0], at[1] + ey[1]));
+        }
     }
 
     /** Adds the current segment with the length set, or drops the last drag; an earlier outcome no longer applies. */

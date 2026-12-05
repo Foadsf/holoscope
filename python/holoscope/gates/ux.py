@@ -1373,6 +1373,130 @@ def judge_g17(run: Path) -> dict[str, Any]:
     v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
          for k in ("intents", "background", "screen_off", "labels", "taken_while_paused",
                                                                  "camera_refused")}
+
+
+G18_PANEL = ("Add drag", "Check", "Save", "Cancel")
+
+
+def judge_g18(run: Path) -> dict[str, Any]:
+    """G-UX-18 from a g18 run (ux_audit.py --g18): the Measure mode calibration panel, dry runs only."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
+
+    def load(key: str) -> tuple[list[Node], tuple[int, int, int, int], dict[str, Any]] | None:
+        p = run / f"{key}.xml"
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not t.startswith("<?xml"):
+            return None
+        nodes, screen = parse_dump(t)
+        png = run / f"{key}.png"
+        return nodes, screen, judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+
+    def desc(nodes: list[Node], d: str) -> Node | None:
+        return next((n for n in nodes if n.desc == d), None)
+
+    def labels_ok(js: dict[str, Any]) -> bool:
+        return not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+
+    res: dict[str, Any] = {}
+    live, measure, panel = load("live"), load("measure"), load("panel")
+    entry: dict[str, Any] = {}
+    if live is None or measure is None or panel is None:
+        entry["status"] = "FAIL"
+        entry["error"] = "a dump is missing"
+    else:
+        pn = panel[0]
+        length = next((n.desc for n in pn if re.match(r"Length \d+ mm$", n.desc)), None)
+        steps = [d for d in ("Length 1 mm shorter", "Length 1 mm longer") if desc(pn, d) is not None]
+        controls = {c: desc(pn, c) is not None for c in G18_PANEL}
+        box = next((n for n in pn if n.text == "Calibrate scale" and not n.interactive), None)
+        handles = [desc(pn, d) for d in ("Measure start point", "Measure end point")]
+        # the panel's box: the smallest box holding its title and its controls
+        parts = [n for n in pn if n.desc in G18_PANEL or (box is not None and n is box)]
+        if parts:
+            pb = (min(n.bounds[0] for n in parts), min(n.bounds[1] for n in parts),
+                  max(n.bounds[2] for n in parts), max(n.bounds[3] for n in parts))
+        else:
+            pb = None
+        clear = pb is not None and all(h is not None and not _overlap(h.bounds, pb) for h in handles)
+        entry.update({"in_live": desc(live[0], "Calibrate scale") is not None,
+                      "in_measure": desc(measure[0], "Calibrate scale") is not None,
+                      "length_node": length, "length_steps": steps, "controls": controls,
+                      "panel_box": pb, "handles": [h.bounds if h else None for h in handles],
+                      "handles_clear_of_panel": clear})
+        ok = (entry["in_measure"] and not entry["in_live"] and length is not None and len(steps) == 2
+              and all(controls.values()) and clear)
+        entry["status"] = "PASS" if ok else "FAIL"
+    res["entry"] = entry
+
+    def check(key: str, accepted: bool) -> dict[str, Any]:
+        st = load(key)
+        rep = (info.get(key) or {}).get("report") or {}
+        ia = rep.get("in_app") or {}
+        out: dict[str, Any] = {"in_app": ia, "lengths": (info.get(key) or {}).get("lengths")}
+        if st is None or not ia:
+            out["status"] = "FAIL"
+            out["error"] = "no dump or no report with in_app"
+            return out
+        line = next((n.text for n in st[0] if n.text.startswith(("Check passed", "Not calibrated", "Saved"))), None)
+        out["panel_line"] = line
+        common = (rep.get("action") == "calibrate" and ia.get("dry_run") is True and ia.get("saved") is False
+                  and ia.get("drags") == 3)
+        if accepted:
+            if not ia.get("accepted"):
+                out["status"] = "not measured"
+                out["reason"] = ia.get("reason")
+                return out
+            m = re.search(r"plane distance ([\d.]+) mm", line or "")
+            shown = m.group(1) if m else None
+            same = shown is not None and f"{float(ia.get('height_mm', float('nan'))):.{len(shown.split('.')[-1])}f}" \
+                == shown
+            out.update({"shown_mm": shown, "same_as_report": same})
+            out["status"] = "PASS" if common and line is not None and line.startswith("Check passed") and same \
+                else "FAIL"
+        else:
+            want = "Not calibrated: " + str(ia.get("reason"))
+            out["status"] = "PASS" if common and ia.get("accepted") is False and line == want else "FAIL"
+        return out
+
+    res["accepted_check"] = check("check-ok", True)
+    res["refused_check"] = check("check-refused", False)
+
+    hint: dict[str, Any] = {}
+    for k in ("hint-short", "hint-long"):
+        st = load(k)
+        add = desc(st[0], "Add drag") if st else None
+        px = next((int(m.group(1)) for n in (st[0] if st else []) for m in [re.match(r"This drag: (\d+) px", n.text)]
+                   if m), None)
+        hint[k] = {"px": px, "add_enabled": add.enabled if add else None}
+    s, lg = hint["hint-short"], hint["hint-long"]
+    hint["status"] = ("PASS" if s["px"] is not None and s["px"] < 300 and s["add_enabled"] is False
+                      and lg["px"] is not None and lg["px"] >= 300 and lg["add_enabled"] is True else "FAIL")
+    res["size_hint"] = hint
+
+    before, after = info.get("calibration_before"), info.get("calibration_after")
+    saved = [k for k in ("reference", "check-ok", "check-refused")
+             if (((info.get(k) or {}).get("report") if k != "reference" else info.get(k)) or {}).get("in_app", {})
+             .get("saved")]
+    res["nothing_saved"] = {"before": before, "after": after, "saved_reports": saved,
+                            "status": "PASS" if before and before == after and not saved else "FAIL"}
+
+    card = load("card")
+    how = next((n.text for n in card[0] if n.text.startswith("How to calibrate")), None) if card else None
+    res["scale_card"] = {"how": how, "status": "PASS" if how and "Measure" in how and "Calibrate scale" in how
+                         and "computer" not in how else "FAIL"}
+
+    panel_dumps = [k for k in ("panel", "hint-short", "hint-long", "check-ok", "check-refused")]
+    lab = {}
+    for k in panel_dumps:
+        st = load(k)
+        lab[k] = None if st is None else {"small": st[2]["small_targets"], "unlabeled": st[2]["unlabeled"],
+                                          "low_contrast": st[2]["low_contrast"], "ok": labels_ok(st[2])}
+    res["labels"] = {"dumps": lab, "status": "PASS" if all(v and v["ok"] for v in lab.values()) else "FAIL"}
+    res["reference"] = (info.get("reference") or {}).get("in_app")
+    v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
+         for k in ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels")}
     return {"verdicts": v, **res}
 
 
@@ -1391,8 +1515,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
     ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
     ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
+    ap.add_argument("--g18", action="store_true", help="judge G-UX-18 (a g18 run directory)")
     a = ap.parse_args(argv)
-    if a.g16:
+    if a.g18:
+        res = judge_g18(a.run)
+    elif a.g16:
         res = judge_g16(a.run)
     elif a.g17:
         res = judge_g17(a.run)
