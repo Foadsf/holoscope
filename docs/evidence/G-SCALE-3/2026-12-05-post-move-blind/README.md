@@ -14,5 +14,6 @@ The owner moved the phone on purpose, and this bench is held out. The prediction
 
 - **The new bench, as measured:** device-frame gravity (0.14, 5.53, 8.43) m/s², against the old pose's `gravity_ref` (0.27, 0.04, 0.96) as a unit vector. The card's focus-search peak is 6.27 D, against about 8.6 D before, so the card is now farther from the lens. Autofocus with defaults settled at 3.09 D, not on the card.
 - **A drift during the hold:** `pose_moved_deg` rose by 0.19° over the 24 s of the hold (17.43 → 17.54 → 17.61°). That is above the 0.07° seen at rest on the earlier bench. The phone may still have been settling after the move. It does not change the verdict.
+- **Limit:** 17.5° is 35× the threshold. This blind test shows that a gross move is caught. It says nothing about the sensitivity near 0.5°, which stays as measured before: the non-blind 0.72° photo and the at-rest control (`docs/evidence/G-SCALE-3/2026-12-05-stale-bench/`).
 - **Claim:** measured on this bench and the earlier ones only.
 - **Photo 3** (`photo_pm3.png`) is kept for hold 2's dry runs. It is not analysed until the ruler locator is committed (see `PREDICTIONS.md`).
