@@ -1,0 +1,12 @@
+2026-12-05T12:29:39 acquired
+2026-12-05T12:29:39 settings before: user_rotation=0 accel=1
+2026-12-05T12:29:39 battery 34.2 C
+2026-12-05T12:29:40 install: Success
+2026-12-05T12:29:58 shutter desc found at 720 2648
+2026-12-05T12:29:59 shutter tapped
+2026-12-05T12:31:23 report report_20261205-123000.json after 74 s
+2026-12-05T12:31:55 pulled run 20261205-123000
+2026-12-05T12:31:56 reinstall display: Success
+2026-12-05T12:31:56 sha after: 86b817aaf2056595653fd830208c05dcfe968145f4ce6ea55c045c4568f3e204 want 86b817aaf2056595653fd830208c05dcfe968145f4ce6ea55c045c4568f3e204
+2026-12-05T12:31:59 settings after: user_rotation=0 accel=1
+2026-12-05T12:31:59 released
