@@ -678,6 +678,76 @@ def tap_hint(adb: Adb, xml: str) -> bool:
     return True
 
 
+G17_SENDS = (("probe", ""), ("probe", ""), ("probe", ""), ("live_bench", " --ei seconds 10"), ("probe", ""))
+
+
+def g17_run(adb: Adb, out: Path) -> None:
+    """G-UX-17: five intents to the running app, then Home and back, then screen off and on. The app log and the event
+    log are streamed; `marks.json` records each stream's line count at every step, so the judge splits the logs there."""
+    app_log = LogStream(adb, ["-s", "holoscope:I", "holoscope.ui:I"], out / "logcat_app.txt")
+    ev_log = LogStream(adb, ["-b", "events"], out / "logcat_events.txt")
+    marks: list[dict[str, object]] = []
+
+    def mark(name: str) -> None:
+        marks.append({"step": name, "app": len(app_log.lines()), "events": len(ev_log.lines()), "t": phone_stamp(adb)})
+        (out / "marks.json").write_text(json.dumps(marks, indent=1) + "\n")
+
+    def opens() -> int:
+        return sum(": opened " in ln for ln in app_log.lines())
+
+    def wait_open(n0: int, limit_s: int) -> None:
+        for _ in range(limit_s):
+            if opens() > n0:
+                return
+            time.sleep(1)
+
+    try:
+        adb.sh(f"am force-stop {PKG}")
+        time.sleep(1)
+        mark("start")
+        n0 = opens()
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        wait_open(n0, 60)
+        time.sleep(3)
+        mark("first-open")
+        files = f"/sdcard/Android/data/{PKG}/files"
+        ids = []
+        for i, (action, extra) in enumerate(G17_SENDS):
+            rid = f"g17-{datetime.datetime.now():%Y%m%d-%H%M%S}-{i}"
+            ids.append(rid)
+            mark(f"send{i}")
+            adb.sh(f"am start -n {PKG}/.MainActivity --es action {action} --es run_id {rid}{extra}")
+            time.sleep(4)
+        time.sleep(15)
+        mark("intents-end")
+        reports = {rid: adb.sh(f"cat {files}/report_{rid}.json", check=False) for rid in ids}
+        (out / "reports.json").write_text(json.dumps(reports, indent=1) + "\n")
+        adb.sh("input keyevent KEYCODE_HOME")
+        mark("home")
+        time.sleep(5)
+        mark("return")
+        n0 = opens()
+        adb.sh(f"am start -n {PKG}/.MainActivity")
+        wait_open(n0, 20)
+        time.sleep(3)
+        mark("return-end")
+        mark("sleep")
+        adb.sh("input keyevent KEYCODE_SLEEP")
+        time.sleep(5)
+        mark("wake")
+        n0 = opens()
+        adb.sh("input keyevent KEYCODE_WAKEUP")
+        wait_open(n0, 20)
+        time.sleep(3)
+        mark("wake-end")
+        dump(adb, out, "live", tries=10)
+    finally:
+        adb.sh("input keyevent KEYCODE_WAKEUP", check=False)
+        time.sleep(1)
+        app_log.stop()
+        ev_log.stop()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -696,6 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--focus-d", type=float, help="G-UX-14 from run 4: set this focus (diopters) by hand")
     ap.add_argument("--g15", action="store_true", help="G-UX-15: sheet, scale bar and level turn with the labels")
     ap.add_argument("--g16", action="store_true", help="G-UX-16: first-run scale card and the card at each tier")
+    ap.add_argument("--g17", action="store_true", help="G-UX-17: the camera stays open when an intent reaches the app")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -733,6 +804,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.g16:
         g16_run(adb, a.out)
+        return 0
+    if a.g17:
+        g17_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

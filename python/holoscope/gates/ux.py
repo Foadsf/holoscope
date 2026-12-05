@@ -1228,6 +1228,86 @@ def judge_g16(run: Path) -> dict[str, Any]:
     return {"verdicts": v, "first_run": fr, "tiers": tiers}
 
 
+G17_SENDS = 5
+
+
+def judge_g17(run: Path) -> dict[str, Any]:
+    """G-UX-17 from a g17 run (ux_audit.py --g17): intents to the running app, Home and back, screen off and on."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    marks_p = run / "marks.json"
+    if not marks_p.exists():
+        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels")}
+        return {"verdicts": v, "error": "no marks.json"}
+    marks = {m["step"]: m for m in json.loads(marks_p.read_text())}
+
+    def lines(name: str) -> list[str]:
+        p = run / name
+        return p.read_text(encoding="utf-8", errors="replace").splitlines() if p.exists() else []
+
+    app, ev = lines("logcat_app.txt"), lines("logcat_events.txt")
+
+    def cut(ls: list[str], key: str, a: str, b: str | None) -> list[str]:
+        if a not in marks or (b is not None and b not in marks):
+            return []
+        return ls[marks[a][key]:marks[b][key] if b else len(ls)]
+
+    def opened(ls: list[str]) -> list[str]:
+        return [ln.strip() for ln in ls if ": opened " in ln]
+
+    # Intents: from the first open to 15 s after the last send
+    res: dict[str, Any] = {}
+    seg_app = cut(app, "app", "first-open", "intents-end")
+    seg_ev = cut(ev, "events", "first-open", "intents-end")
+    first_open = opened(cut(app, "app", "start", "first-open"))
+    new_intents = [ln.strip() for ln in seg_ev if ("wm_new_intent" in ln or "am_new_intent" in ln) and PKG in ln]
+    creates = [ln.strip() for ln in seg_ev if "am_create_activity" in ln and PKG in ln]
+    reopen = opened(seg_app)
+    reports_p = run / "reports.json"
+    reports = json.loads(reports_p.read_text()) if reports_p.exists() else {}
+    written = {rid: any(f"report_{rid}.json written" in ln for ln in app) for rid in reports}
+    status = {}
+    for rid, txt in reports.items():
+        try:
+            status[rid] = json.loads(txt).get("status")
+        except (ValueError, AttributeError):
+            status[rid] = None
+    reports_ok = len(reports) == G17_SENDS and all(written.values()) and all(
+        s is not None and s != "failed" for s in status.values())
+    if not first_open:
+        st = "FAIL"
+    elif len(new_intents) < G17_SENDS:
+        st = "not measured"
+    else:
+        st = "PASS" if not reopen and not creates and reports_ok else "FAIL"
+    res["intents"] = {"first_open": first_open, "new_intents": new_intents, "creates": creates, "reopens": reopen,
+                      "reports_written": written, "report_status": status, "status": st}
+
+    # Background and screen off: the first open after leaving comes after coming back
+    def leave_and_back(leave: str, back: str, end: str) -> dict[str, Any]:
+        away = opened(cut(app, "app", leave, back))
+        after = opened(cut(app, "app", back, end))
+        ok = leave in marks and not away and bool(after)
+        return {"opened_while_away": away, "opened_after_return": after[:1], "status": "PASS" if ok else "FAIL"}
+
+    res["background"] = leave_and_back("home", "return", "return-end")
+    res["screen_off"] = leave_and_back("sleep", "wake", "wake-end")
+    lp = run / "live.xml"
+    t = lp.read_text(encoding="utf-8") if lp.exists() else ""
+    if t.startswith("<?xml"):
+        nodes, screen = parse_dump(t)
+        png = run / "live.png"
+        js = judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+        lab_ok = not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+        res["labels"] = {"small": js["small_targets"], "unlabeled": js["unlabeled"],
+                         "low_contrast": js["low_contrast"], "status": "PASS" if lab_ok else "FAIL"}
+    else:
+        res["labels"] = {"status": "FAIL", "error": "no live dump"}
+    v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
+         for k in ("intents", "background", "screen_off", "labels")}
+    return {"verdicts": v, **res}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -1242,9 +1322,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g14", action="store_true", help="judge G-UX-14 (a g14 run directory)")
     ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
     ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
+    ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
     a = ap.parse_args(argv)
     if a.g16:
         res = judge_g16(a.run)
+    elif a.g17:
+        res = judge_g17(a.run)
     elif a.g15:
         res = judge_g15(a.run, a.extra_turn)
     elif a.g13:
