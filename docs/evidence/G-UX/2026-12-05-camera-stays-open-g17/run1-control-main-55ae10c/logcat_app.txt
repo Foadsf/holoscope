@@ -1,0 +1,79 @@
+--------- beginning of main
+12-05 02:41:50.475  1536  1536 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-05 02:41:51.028  1536  1536 I holoscope.ui: orient g=0.27,2.69,9.43 angle=5.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:51.891  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:41:52.001  1536  1536 I holoscope.ui: level turn=0 text=16.0° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 02:41:52.087  1536  1536 I holoscope.ui: orient g=0.31,2.84,9.38 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:53.098  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:54.108  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:55.110  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:55.784  1536  1536 I holoscope: report_g17-20261205-024150-0.json written
+12-05 02:41:56.114  1536  1536 I holoscope.ui: orient g=0.27,2.71,9.42 angle=5.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:57.009  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:41:57.115  1536  1536 I holoscope.ui: orient g=0.31,2.85,9.38 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:58.126  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:41:59.126  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:00.183  1536  1536 I holoscope: report_g17-20261205-024155-1.json written
+12-05 02:42:00.469  1536  1536 I holoscope.ui: orient g=0.26,2.70,9.42 angle=5.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:01.292  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:01.471  1536  1536 I holoscope.ui: orient g=0.30,2.85,9.38 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:02.481  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:03.481  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:04.482  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:04.678  1536  1536 I holoscope: report_g17-20261205-024159-2.json written
+12-05 02:42:05.488  1536  1536 I holoscope.ui: orient g=0.29,2.80,9.39 angle=5.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:05.871  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:06.498  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:07.509  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:08.509  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:09.517  1536  1536 I holoscope.ui: orient g=0.27,2.72,9.42 angle=5.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:10.268  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:10.517  1536  1536 I holoscope.ui: orient g=0.31,2.86,9.37 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:11.518  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:12.519  1536  1536 I holoscope.ui: orient g=0.32,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:13.520  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:14.523  1536  1536 I holoscope.ui: orient g=0.30,2.82,9.39 angle=6.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:14.872  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:15.537  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:16.544  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:17.547  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:18.546  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:19.038  1536  1536 I holoscope.ui: level turn=0 text=16.1° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 02:42:19.557  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:20.567  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:21.567  1536  1536 I holoscope.ui: orient g=0.32,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:21.589  1536  1536 I holoscope: report_g17-20261205-024204-3.json written
+12-05 02:42:21.672  1536  1536 I holoscope: report_g17-20261205-024208-4.json written
+12-05 02:42:22.578  1536  1536 I holoscope.ui: orient g=0.32,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:23.580  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.36 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:24.590  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.36 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:25.599  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.36 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:26.600  1536  1536 I holoscope.ui: orient g=0.31,2.89,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:27.601  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:28.602  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:29.605  1536  1536 I holoscope.ui: orient g=0.32,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:29.836  1536  1536 I holoscope.ui: level turn=0 text=16.0° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 02:42:30.606  1536  1536 I holoscope.ui: orient g=0.32,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:31.614  1536  1536 I holoscope.ui: orient g=0.32,2.88,9.37 angle=6.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:32.614  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:33.615  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:39.955  1536  1536 I holoscope.ui: orient g=0.26,2.68,9.43 angle=5.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:40.403  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:40.964  1536  1536 I holoscope.ui: orient g=0.30,2.84,9.38 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:41.965  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:42.966  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:43.977  1536  1536 I holoscope.ui: orient g=0.32,2.88,9.37 angle=6.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:50.178  1536  1536 I holoscope.ui: orient g=0.26,2.69,9.43 angle=5.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:50.556  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 02:42:51.188  1536  1536 I holoscope.ui: orient g=0.30,2.84,9.38 angle=6.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:52.189  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:53.200  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:54.212  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:55.221  1536  1536 I holoscope.ui: orient g=0.31,2.87,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:56.231  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:57.232  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:57.380  2289  2289 I holoscope.ui: capture begin live
+12-05 02:42:58.233  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:59.243  1536  1536 I holoscope.ui: orient g=0.32,2.88,9.37 angle=6.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 02:42:59.381  2296  2296 I holoscope.ui: capture end live
+12-05 02:43:00.244  1536  1536 I holoscope.ui: orient g=0.31,2.88,9.37 angle=6.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
