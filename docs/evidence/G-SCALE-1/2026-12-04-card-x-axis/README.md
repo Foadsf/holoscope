@@ -1,5 +1,7 @@
 # G-SCALE-1, x axis only: calibration card on a 15.9° tilted stand
 
+**Earlier bench.** This run's geometry ended when the phone was moved at about 01:28 on 2026-12-05. Its pose, plane distance and fits describe this geometry only. They are not combined with captures from any later bench ([gates/SCALE2_PLAN.md](../../../gates/SCALE2_PLAN.md), "One geometry per data set").
+
 The phone sits on its stand at 15.9° from vertical and 8.5 D manual focus, over the printed calibration card. The steel ruler on the bench rests on the card at one end, so it is neither on the card's plane nor flat. It contributed only to the lens shape fit, never to scale truth. The card's 0–50 mm scale (0.5 mm ticks) is the only truth on the measured plane, and it runs along the image x axis.
 
 The protocol had five steps:

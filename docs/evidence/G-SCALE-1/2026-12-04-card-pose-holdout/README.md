@@ -1,5 +1,7 @@
 # G-SCALE-1: plane from the image, hold-out by feature (calibration card turned 90°)
 
+**Earlier bench.** This run's geometry ended when the phone was moved at about 01:28 on 2026-12-05. Its pose, plane distance and fits describe this geometry only. They are not combined with captures from any later bench ([gates/SCALE2_PLAN.md](../../../gates/SCALE2_PLAN.md), "One geometry per data set").
+
 The phone sits on its stand at 16.1° from vertical and 8.5 D manual focus. The calibration card lies as it is, turned 90° from the earlier bench, so its 0–50 mm and 0–2 in rulers now run along the image y axis. Nothing was flattened or moved for this run.
 
 ## Protocol
