@@ -13,7 +13,19 @@ import numpy as np
 import pytest
 
 from holoscope.pngio import read_png
-from holoscope.twin_app import LIVE_HEADER, live_rows, parabola_peak, png_gray
+from holoscope.twin_app import LIVE_HEADER, anti_flicker_ns, live_rows, parabola_peak, png_gray
+
+
+def test_anti_flicker_matches_the_app():
+    # the cases of LogicTest.antiFlicker and antiFlickerSnapsWithinOnePercentBelowAMultiple, value for value
+    cases = [((33_000_000, 50), 30_000_000), ((20_000_000, 60), 16_666_666), ((4_000_000, 50), 4_000_000),
+             ((33_000_000, 0), 33_000_000), ((19_790_000, 50), 10_000_000), ((19_800_000, 50), 20_000_000),
+             ((19_990_000, 50), 20_000_000), ((20_000_000, 50), 20_000_000), ((20_010_000, 50), 20_000_000),
+             ((15_000_000, 50), 10_000_000), ((9_900_000, 50), 10_000_000), ((9_890_000, 50), 9_890_000),
+             ((39_700_000, 50), 30_000_000), ((19_990_000, 50, 19_990_000), 10_000_000),
+             ((19_990_000, 50, 33_333_333), 20_000_000)]
+    for args, want in cases:
+        assert anti_flicker_ns(*args) == want, args
 
 DATA = Path(__file__).parent / "data"
 

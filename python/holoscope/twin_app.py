@@ -66,11 +66,21 @@ def flag(ex: dict[str, Any], key: str, default: bool) -> bool:
     return default if v is None else str(v).lower() == "true"
 
 
-def anti_flicker_ns(exposure_ns: int, mains_hz: int) -> int:
-    """CameraController.antiFlicker: a manual exposure of at least one flicker period, floored to a multiple of it."""
+MIN_FRAME_NS = 33_333_333
+
+
+def anti_flicker_ns(exposure_ns: int, mains_hz: int, max_ns: int | None = None) -> int:
+    """CameraController.antiFlicker: whole flicker half-periods. A request at most 1 % short of the next multiple is
+    snapped up to it unless that passes max_ns (default: the frame duration, max(33.3 ms, exposure)); otherwise it is
+    rounded down when at least one period fits, and kept when shorter."""
     if mains_hz <= 0:
         return exposure_ns
+    if max_ns is None:
+        max_ns = max(MIN_FRAME_NS, exposure_ns)
     period = 1_000_000_000 // (2 * mains_hz)
+    nxt = (exposure_ns // period + 1) * period
+    if exposure_ns * 100 >= nxt * 99 and nxt <= max_ns:
+        return nxt
     return (exposure_ns // period) * period if exposure_ns >= period else exposure_ns
 
 
