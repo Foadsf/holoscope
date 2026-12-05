@@ -9,8 +9,13 @@ public final class PhotoFormat {
     public static final int PHOTO = 0, RAW = 1, HDR = 2;
     /** Frames of a RAW burst (one merge). */
     public static final int RAW_FRAMES = 8;
-    /** Exposures of the HDR bracket, EV from the held auto exposure (ISO kept); 0 EV is the merge's reference. */
-    public static final String HDR_EV = "-2,0,2";
+    /**
+     * Exposures of the HDR bracket, EV from the held auto exposure (ISO kept); 0 EV is the merge's reference. The
+     * bracket goes down from the held exposure: highlights gain 4 stops, and no frame is longer than the live view's.
+     * Longer frames are not applied by every camera in a burst (the SM-N950F's rear camera gives 33.3 ms for an 80 ms
+     * request, docs/evidence/RAW-UI).
+     */
+    public static final String HDR_EV = "-4,-2,0";
 
     private PhotoFormat() {
     }
