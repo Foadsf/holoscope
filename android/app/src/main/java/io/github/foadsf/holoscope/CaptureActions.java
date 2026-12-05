@@ -38,6 +38,11 @@ final class CaptureActions {
         this.host = host;
     }
 
+    /** The activity's host, for UI-started runs that use the same report plumbing (SurfaceMode). */
+    Host host() {
+        return host;
+    }
+
     static boolean handles(String action) {
         for (String a : ACTIONS) if (a.equals(action)) return true;
         return false;

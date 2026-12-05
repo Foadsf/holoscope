@@ -60,6 +60,19 @@ final class Native {
     /** Image points (x, y interleaved) to object-plane mm; params as hsp_plane_map (Plane.params). */
     static native double[] planeMap(double[] params, double[] xy);
 
+    /** Depth from focus (hsp_dff_*): a handle, 0 on failure. Used through DepthFromFocus. */
+    static native long dffCreate(int w, int h, int stride, int windowR, int aifR, int fitHalf, double threshold,
+                                 double relNoise, double minRatio, double minZ);
+
+    static native int dffAddSlice(long h, byte[] y, int yStride, double focusD, double scale, double tx, double ty);
+
+    static native int[] dffGridSize(long h);
+
+    static native int dffFinish(long h, float[] depthD, float[] sigmaD, float[] peak, byte[] flags, byte[] aif,
+                                byte[] index, double[] noise);
+
+    static native void dffFree(long h);
+
     /** Gravity direction in the camera frame from an accelerometer reading (device frame). */
     static native double[] cameraDown(int sensorOrientation, boolean back, double[] accel);
 }

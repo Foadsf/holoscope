@@ -17,7 +17,16 @@
     <string name="mode_superres_hint">Super-resolution is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_measure_hint">Measuring is not built yet: calibrated lengths come with the scale work. Nothing is measured in this mode.</string>
-    <string name="mode_surface_hint">Surface height and roughness are not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_surface_hint">Surface: the shutter takes a focus stack around the current focus and maps the height. Hold the phone still.</string>
+    <string name="shutter_desc_surface">Shutter, take a focus stack and map the surface height</string>
+    <string name="surface_title">Surface %1$s</string>
+    <string name="surface_label">Surface</string>
+    <string name="surface_aif">All in focus</string>
+    <string name="surface_map_desc">Height map: drag a box on it to measure roughness there</string>
+    <string name="surface_pick_hint">Drag a box on the map for Ra and Rq there.</string>
+    <string name="surface_unreadable">This surface result cannot be read: %1$s</string>
+    <string name="surface_whole">Whole map</string>
+    <string name="surface_region">Region</string>
     <string name="not_yet">Not yet</string>
     <string name="not_yet_desc">%1$s mode, not yet available</string>
     <string name="mode_desc">%1$s mode</string>
