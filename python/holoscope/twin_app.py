@@ -98,6 +98,7 @@ def analysis_spec(spec: Any) -> Any:
 GRAVITY_WINDOW_MS = 500.0
 FOCUS_MATCH_D = 0.02  # Calibration.FOCUS_MATCH_D
 THIN_LENS_MARGIN_D = 1.0  # ScaleGate.THIN_LENS_MARGIN_D
+POSE_STALE_DEG = 0.5  # Calibration.POSE_STALE_DEG (G-SCALE-3)
 AF_PASSIVE_FOCUSED, AF_FOCUSED_LOCKED = 2, 4  # CaptureResult.CONTROL_AF_STATE_*
 
 
@@ -106,9 +107,23 @@ def focus_matches(a: float, b: float) -> bool:
     return abs(a - b) <= FOCUS_MATCH_D
 
 
+def pose_stale(moved_deg: float) -> str | None:
+    """Calibration.poseStale (G-SCALE-3): why a stored pose no longer applies after gravity turned, or None."""
+    return f"pose stale: moved {moved_deg:.2f}°" if moved_deg > POSE_STALE_DEG else None
+
+
 def scale_gate(focus_d: float, af_manual: bool, af_state: int | None, calibrated_d: list[float], min_focus_d: float,
-               focus_uncalibrated: bool) -> tuple[str, str | None]:
-    """ScaleGate.decide (G-SCALE-0, docs/GATES.md): (tier, reason); tier CALIBRATED, APPROX or UNKNOWN."""
+               focus_uncalibrated: bool, stale: str | None = None) -> tuple[str, str | None]:
+    """ScaleGate.decide (G-SCALE-0, docs/GATES.md): (tier, reason); tier CALIBRATED, APPROX or UNKNOWN. A stale pose
+    (G-SCALE-3, ``stale`` its reason) takes CALIBRATED down to APPROX with that reason."""
+    tier, why = _scale_gate_focus(focus_d, af_manual, af_state, calibrated_d, min_focus_d, focus_uncalibrated)
+    if tier == "CALIBRATED" and stale is not None:
+        return "APPROX", "approximate only: " + stale
+    return tier, why
+
+
+def _scale_gate_focus(focus_d: float, af_manual: bool, af_state: int | None, calibrated_d: list[float],
+                      min_focus_d: float, focus_uncalibrated: bool) -> tuple[str, str | None]:
     if not (focus_d > 0) or math.isinf(focus_d):
         return "UNKNOWN", "focus at infinity or unknown"
     if not af_manual and af_state not in (AF_FOCUSED_LOCKED, AF_PASSIVE_FOCUSED):
@@ -258,14 +273,17 @@ class HoloscopeApp(VirtualApp):
         cal = self.calibration.get(spec.id, {})
         source = "focus_model"
         m.gravity_down, m.from_image, m.pose_moved_deg = g, False, math.nan  # type: ignore[attr-defined]
+        m.pose_stale = None  # type: ignore[attr-defined]
         if "lens" in cal:
             lens = cal["lens"]
             m.f, m.k1, m.k2 = lens["f_px"] * width / lens["width"], lens["k1"], lens["k2"]
-        if "pose" in cal:  # Calibration.apply: the image normal, turned as gravity turned since its photo
-            g0, g1 = cal["pose"]["gravity_ref"], unit(g)
-            m.down = rotate_like(g0, g1, cal["pose"]["normal"])
-            m.from_image = True  # type: ignore[attr-defined]
+        if "pose" in cal:  # Calibration.applyPose: the image normal, turned as gravity turned, unless stale
+            g0, g1 = unit(cal["pose"]["gravity_ref"]), unit(g)
             m.pose_moved_deg = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(g0, g1))))))  # type: ignore
+            m.pose_stale = pose_stale(m.pose_moved_deg)  # type: ignore[attr-defined]
+            if m.pose_stale is None:  # type: ignore[attr-defined]
+                m.down = rotate_like(g0, g1, unit(cal["pose"]["normal"]))
+                m.from_image = True  # type: ignore[attr-defined]
         for h in cal.get("heights", []):
             if focus_matches(h["focus_d"], focus_d):
                 m.height_mm = h["height_mm"]
@@ -583,7 +601,8 @@ class HoloscopeApp(VirtualApp):
         # G-SCALE-0 as ScaleGate decides it; the twin's autofocus always settles, so an AF photo is FOCUSED_LOCKED
         tier, why = scale_gate(reported_d, not c["af_auto"], AF_FOCUSED_LOCKED,
                                [h["focus_d"] for h in self.calibration.get(spec.id, {}).get("heights", [])],
-                               spec.min_focus_true_d - spec.focus_bias_d, False)
+                               spec.min_focus_true_d - spec.focus_bias_d, False,
+                               model.pose_stale)  # type: ignore[attr-defined]
         known = tier == "CALIBRATED"  # a photo records only a measured scale
         umx, umy = ((1000.0 * v for v in model.mm_per_px(model.cx, model.cy)) if known else (math.nan, math.nan))
         um = math.sqrt(umx * umy)
@@ -604,6 +623,7 @@ class HoloscopeApp(VirtualApp):
                 "scale_approximate": tier == "APPROX", "scale_unknown_reason": why,
                 "tilt_deg": tilt_deg(model.down), "plane_from": "image" if model.from_image else "gravity",
                 "pose_moved_deg": None if math.isnan(model.pose_moved_deg) else model.pose_moved_deg,
+                "pose_stale_reason": model.pose_stale,  # type: ignore[attr-defined]
                 "gravity_down": model.gravity_down, "gravity": grav, "plane_model": plane_dict,
                 "focus_diopters": reported_d, "exposure_ns": exp_ns, "iso": iso,
                 "focal_length_mm": spec.f_mm, "aperture": spec.f_number, "flags": h.flags,

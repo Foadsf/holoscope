@@ -18,6 +18,8 @@ final class Plane {
     boolean fromImage;
     /** Angle gravity has turned in the camera frame since that calibration photo, degrees (NaN without a pose). */
     double poseMovedDeg = Double.NaN;
+    /** Why a stored pose was not used (G-SCALE-3: "pose stale: moved X°"), or null. */
+    String poseStale;
     String source = "focus_model";  // or "ruler_calibration" (gravity normal), "image_calibration" (image normal)
     /** Why no scale may be shown or recorded for this image (ScaleGate, G-SCALE-0), or null when one may. */
     ScaleGate.Verdict scale = new ScaleGate.Verdict(ScaleGate.Tier.UNKNOWN, "not decided");

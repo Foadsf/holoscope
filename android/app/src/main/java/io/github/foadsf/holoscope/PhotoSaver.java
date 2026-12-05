@@ -82,7 +82,8 @@ final class PhotoSaver {
         pl.scale = ScaleGate.decide(fd == null ? Double.NaN : fd,
                 afMode != null && afMode == CaptureResult.CONTROL_AF_MODE_OFF, afState,
                 cal == null ? new double[0] : cal.heightsD(cam.cameraId()), minFocus == null ? 0 : minFocus,
-                fdCal != null && fdCal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED);
+                fdCal != null && fdCal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED,
+                pl.poseStale);
         return pl;
     }
 
@@ -110,6 +111,7 @@ final class PhotoSaver {
                 .put("tilt_deg", g == null ? JSONObject.NULL : pl.tiltDeg())
                 .put("plane_from", pl.fromImage ? "image" : "gravity")
                 .put("pose_moved_deg", Plane.json(pl.poseMovedDeg))
+                .put("pose_stale_reason", pl.poseStale == null ? JSONObject.NULL : pl.poseStale)
                 .put("gravity_down", pl.gravityDown == null ? JSONObject.NULL : new org.json.JSONArray()
                         .put(pl.gravityDown[0]).put(pl.gravityDown[1]).put(pl.gravityDown[2]))
                 .put("gravity", g == null ? JSONObject.NULL : new JSONObject()
