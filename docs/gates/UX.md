@@ -266,8 +266,12 @@ Parts:
 - **Nothing saved.** No report of the run has `in_app.saved` true, and the stored calibration's hash is the same before and after.
 - **Scale card.** The G-UX-16 card's how-to text names Measure and "Calibrate scale", and no longer says that calibration runs from a computer.
 - **Labels.** G-UX-1, -3 and -7 pass in every dump with the panel open.
+- **Clear of the screen** (added 2026-12-05 after run 1, before its first run; the parts above are unchanged). Run 1 passed every part above, but its screenshots show the panel under the screen's top readouts. The title, the length control and part of the status were covered, and the scale readout's pill lay over the "−5 mm" control.
+  - In every dump with the panel open, the panel's box overlaps no other visible node of the app, except its own children and the handles' line.
+  - The box is the union of the title, the length control, the "Add drag"…"Cancel" controls and the status text.
+  - The other nodes include the readouts, the level, the pin control and the scale bar.
 
-Negative control: the Entry part, on #55's build (13d10a1), must fail.
+Negative control: the Entry part, on #55's build (13d10a1), must fail. For "Clear of the screen", run 1's fix build (9324985) is the control and must fail.
 
 ## Not covered by these gates
 
