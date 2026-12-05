@@ -301,6 +301,133 @@ def score_dff1b(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> di
     return out
 
 
+def measured_focus(res: dict, tag: str) -> dict:
+    """PLAN3.md check 1, version J: each slice's diopter from its breathing, D_i = (s_i - c) / k, with k and c fitted
+    over the stack's own slices (so the stack's mean landing stays its mean request)."""
+    f = np.asarray(res[tag]["focus_d"], float)
+    s = np.asarray(res[tag]["scale_measured"], float)
+    k, c = np.polyfit(f, s, 1)
+    d = (s - c) / k
+    step = np.diff(d)
+    return {"k": float(k), "c": float(c), "focus_meas_d": d, "focus_req_d": f, "jitter_rms_d": float(np.std(d - f)),
+            "monotonic": bool(np.all(step * np.sign(f[-1] - f[0]) > 0))}
+
+
+def lighting(stack: Path, paths: list[Path], meta: dict) -> dict:
+    """PLAN3.md check 2: torch, exposure, ISO, luma mean and p99 (8-bit DN, median over slices), reported focus."""
+    reps = sorted(stack.glob("report_*.json"))
+    p = [json.loads(r.read_text()) for r in reps]
+    mean, p99 = [], []
+    for q in paths:
+        a = luma(q)
+        mean.append(float(a.mean()))
+        p99.append(float(np.percentile(a, 99)))
+    req = np.array([float(r["params"]["focus_d"]) for r in p])
+    got = np.array([float(r["image"]["focus_diopters"]) for r in p])
+    return {"torch": sorted({str(r["params"].get("torch")) for r in p}),
+            "exposure_us": sorted({r["params"].get("exposure_us") for r in p}),
+            "iso": sorted({r["params"].get("iso") for r in p}), "luma_mean_dn": float(np.median(mean)),
+            "luma_p99_dn": float(np.median(p99)), "luma_mean_range_dn": [min(mean), max(mean)],
+            "reported_minus_requested_focus_d": {"median": float(np.median(got - req)),
+                                                 "max_abs": float(np.max(np.abs(got - req)))},
+            "capture_s": meta.get("capture_s")}
+
+
+def round3(a: argparse.Namespace, res: dict, pa: list[Path], pb: list[Path], fa, ma: dict, mb: dict) -> dict:
+    out = {"plan": "docs/evidence/G-TOPO-DFF-1/2026-12-04-bench/cause/PLAN3.md"}
+    d1, d2 = np.load(a.pair_out / "depth_d_s1.npy"), np.load(a.pair_out / "depth_d_s2.npy")
+    f1, f2 = np.load(a.pair_out / "flags_s1.npy"), np.load(a.pair_out / "flags_s2.npy")
+    curves = {"s1": focus_curves(pa, res, "s1"), "s2": focus_curves(pb, res, "s2")}
+    dom = {t: dominant(c)[0] for t, c in curves.items()}
+    valid = (f1 == 1) & (f2 == 1)
+    cells = valid & dom["s1"] & dom["s2"]
+    # check 1
+    mf = {t: measured_focus(res, t) for t in ("s1", "s2")}
+    out["measured_focus"] = {t: {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in m.items()}
+                             for t, m in mf.items()}
+    print("measured focus", {t: (m["k"], m["jitter_rms_d"], m["monotonic"]) for t, m in mf.items()}, flush=True)
+    if not (mf["s1"]["monotonic"] and mf["s2"]["monotonic"]):
+        out["check1"] = "not run: measured focus not monotonic"
+    else:
+        new = {}
+        for tag, paths in (("s1", pa), ("s2", pb)):
+            new[tag] = D.run_native((luma(q) for q in paths), mf[tag]["focus_meas_d"].tolist(),
+                                    scale=res[tag]["scale_measured"], shift=[tuple(s) for s in res[tag]["shift_px"]],
+                                    params=D.DffParams(**res[tag]["params"]))
+        n1, n2 = new["s1"].depth_d, new["s2"].depth_d
+        z = (lambda d: 1000.0 / d)
+        dz_old = (z(d2) - z(d1))[cells]
+        corr = ((z(n2) - z(d2)) - (z(n1) - z(d1)))[cells]
+        ok = np.isfinite(corr)
+        rms_old = float(np.sqrt(np.mean(dz_old ** 2)))
+        sig_l = float(np.sqrt(np.mean(corr[ok] ** 2)))
+        dz_new = dz_old + corr
+        rms_new = float(np.sqrt(np.mean(dz_new[ok] ** 2)))
+        # J+O: stack b's diopters shifted by the cross-stack landing offset (reported, not scored)
+        print("cross-stack magnification ...", flush=True)
+        lens = check_geometry_and_lens(pa, pb, np.asarray(fa), res, len(fa) // 2)["lens"]
+        off = float(lens["dd_median_d"])
+        nb = D.run_native((luma(q) for q in pb), (mf["s2"]["focus_meas_d"] + off).tolist(),
+                          scale=res["s2"]["scale_measured"], shift=[tuple(s) for s in res["s2"]["shift_px"]],
+                          params=D.DffParams(**res["s2"]["params"]))
+        dz_jo = (z(nb.depth_d) - z(n1))[cells]
+        okj = np.isfinite(dz_jo)
+        out["check1"] = {
+            "cells": int(cells.sum()), "cells_finite_after": int(ok.sum()),
+            "new_flags_valid_fraction_of_cells": [float((new["s1"].flags[cells] == 1).mean()),
+                                                  float((new["s2"].flags[cells] == 1).mean())],
+            "rms_old_mm": rms_old, "sigma_L_pred_mm": sig_l,
+            "rms_new_if_independent_mm": float(np.sqrt(max(rms_old ** 2 - sig_l ** 2, 0.0))),
+            "rms_new_mm": rms_new, "median_abs_dz_new_mm": float(np.median(np.abs(dz_new[ok]))),
+            "median_dz_old_mm": float(np.median(dz_old)), "median_dz_new_mm": float(np.median(dz_new[ok])),
+            "corr_dz_old_vs_landing": float(np.corrcoef(dz_old[ok], -corr[ok])[0, 1]),
+            "J+O": {"offset_d": off, "rms_mm": float(np.sqrt(np.mean(dz_jo[okj] ** 2)))}}
+        print("check 1", json.dumps(out["check1"]), flush=True)
+    # check 2
+    out["lighting"] = {"s1": lighting(a.stack_a, pa, ma), "s2": lighting(a.stack_b, pb, mb)}
+    print("lighting", json.dumps(out["lighting"]), flush=True)
+    a.out.mkdir(parents=True, exist_ok=True)
+    for tag, f in (("s1", f1), ("s2", f2)):
+        c = curves[tag].astype(np.float64)
+        contrast = np.log(np.maximum(c.max(0), 1e-9) / np.maximum(c.min(0), 1e-9))
+        np.savez_compressed(a.out / f"contrast_{tag}.npz", contrast=contrast.astype(np.float32), dominant=dom[tag],
+                            valid=f == 1)
+        out[f"contrast_{tag}"] = {"median_valid": float(np.median(contrast[f == 1])),
+                                  "single_peak_share_valid": float(dom[tag][f == 1].mean())}
+    return out
+
+
+def combine3(first: Path, fresh: Path) -> dict:
+    """PLAN3.md check 2 across the pairs: single-peak share in pooled contrast deciles."""
+    st = {p: {t: np.load(p / f"contrast_{t}.npz") for t in ("s1", "s2")} for p in (first, fresh)}
+    pooled = np.concatenate([st[p][t]["contrast"][st[p][t]["valid"]] for p in st for t in ("s1", "s2")])
+    edges = np.quantile(pooled, np.linspace(0, 1, 11))
+    rows, skipped = [], 0
+    for i in range(10):
+        lo, hi = edges[i], edges[i + 1]
+        share, n = {}, {}
+        for p in st:
+            s, c = [], []
+            for t in ("s1", "s2"):
+                z = st[p][t]
+                m = z["valid"] & (z["contrast"] >= lo) & ((z["contrast"] < hi) if i < 9 else (z["contrast"] <= hi))
+                s.append(float(z["dominant"][m].mean()) if m.any() else float("nan"))
+                c.append(int(m.sum()))
+            share[p], n[p] = float(np.mean(s)), min(c)
+        if min(n.values()) < 200:
+            skipped += 1
+            continue
+        rows.append({"bin": i, "contrast": [float(lo), float(hi)], "share_first": share[first],
+                     "share_fresh": share[fresh], "diff_pp": 100 * (share[fresh] - share[first]),
+                     "cells_min": min(n.values())})
+    med = float(np.median([abs(r["diff_pp"]) for r in rows])) if rows else float("nan")
+    lower = all(float(np.median(st[fresh][t]["contrast"][st[fresh][t]["valid"]]))
+                < float(np.median(st[first][t]["contrast"][st[first][t]["valid"]])) for t in ("s1", "s2"))
+    return {"bins": rows, "bins_skipped": skipped, "median_abs_diff_pp": med, "fresh_contrast_lower_both": lower,
+            "verdict": ("coverage tracks contrast" if lower and med <= 10 else
+                        "contrast does not explain the drop" if med > 10 else "not met: contrast not lower")}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stack_a", type=Path)
@@ -311,7 +438,16 @@ def main() -> int:
     ap.add_argument("--round2", action="store_true", help="PLAN2.md: direct registration and empirical sigma")
     ap.add_argument("--dff1b", action="store_true", help="score G-TOPO-DFF-1b on a (fresh) pair")
     ap.add_argument("--first-round", type=Path, help="first round's output (dominant_both.npy) for --round2")
+    ap.add_argument("--round3", action="store_true", help="PLAN3.md: measured focus, lighting and contrast")
+    ap.add_argument("--combine3", nargs=2, type=Path, metavar=("FIRST", "FRESH"),
+                    help="PLAN3.md check 2 across two --round3 outputs (positional arguments ignored)")
     a = ap.parse_args()
+    if a.combine3:
+        r = combine3(*a.combine3)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "contrast.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
     res = json.loads((a.pair_out / "results.json").read_text())
     pa, fa, ma = load_stack(a.stack_a)
     pb, fb, mb = load_stack(a.stack_b)
@@ -322,6 +458,11 @@ def main() -> int:
         r = score_dff1b(pa, pb, res, a.pair_out)
         (a.out / "dff1b.json").write_text(json.dumps(r, indent=1) + "\n")
         print(json.dumps(r, indent=1))
+        return 0
+    if a.round3:
+        a.out.mkdir(parents=True, exist_ok=True)
+        r3 = round3(a, res, pa, pb, fa, ma, mb)
+        (a.out / "cause3.json").write_text(json.dumps(r3, indent=1) + "\n")
         return 0
     if a.round2:
         a.out.mkdir(parents=True, exist_ok=True)
