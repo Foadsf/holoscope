@@ -118,7 +118,7 @@ public final class SurfaceActivity extends Activity {
         shown = bm;
         readout.setText(String.format(Locale.US, "%s: Ra %s, Rq %s over %d of %d cells with a depth (%s)",
                 r == null ? getString(R.string.surface_whole) : getString(R.string.surface_region),
-                fmt(q.ra), fmt(q.rq), q.cells, q.total, map.unit()));
+                fmt(q.ra), fmt(q.rq), q.cells, q.total, map.calibrated ? "calibrated" : "relative"));
         show();
     }
 

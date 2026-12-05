@@ -237,8 +237,8 @@ public final class SurfaceMode {
         int pad = Math.round(text / 2), bar = Math.round(text * 1.2f);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTextSize(text);
-        String scale = "height above the fitted plane, " + m.unit() + (m.calibrated ? ""
-                : " (focus distance not calibrated)");
+        String scale = m.calibrated ? "height above the fitted plane (calibrated focus distance)"
+                : "relative height above the fitted plane (focus distance not calibrated)";
         String rr = r == null ? "" : String.format(Locale.US, "%s: Ra %s, Rq %s (%d of %d cells with a depth)",
                 region == null ? "whole map" : "region", fmt(r.ra, m.calibrated), fmt(r.rq, m.calibrated), r.cells,
                 r.total);
