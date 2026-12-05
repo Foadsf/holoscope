@@ -15,6 +15,20 @@ public class PortraitTurnTest {
     private static final int L = 0, T = 0, R = 100, B = 200;
 
     @Test
+    public void viewerPointsMapTheViewersFrame() {
+        // a 100 x 200 rectangle at (10, 20); a point 30 to the viewer's right and 5 down from the viewer's top-left
+        float l = 10, t = 20, r = 110, b = 220;
+        assertArrayEquals(new float[]{40, 25}, MicroscopeScreen.viewerPoint(0, l, t, r, b, 30, 5), 0f);
+        assertArrayEquals(new float[]{105, 50}, MicroscopeScreen.viewerPoint(90, l, t, r, b, 30, 5), 0f);
+        assertArrayEquals(new float[]{80, 215}, MicroscopeScreen.viewerPoint(180, l, t, r, b, 30, 5), 0f);
+        assertArrayEquals(new float[]{15, 190}, MicroscopeScreen.viewerPoint(270, l, t, r, b, 30, 5), 0f);
+        // the viewer's bottom-left corner (where the scale bar sits): screen top-left at 90, bottom-right at 270
+        assertArrayEquals(new float[]{10, 20}, MicroscopeScreen.viewerPoint(90, l, t, r, b, 0, 100), 0f);
+        assertArrayEquals(new float[]{110, 220}, MicroscopeScreen.viewerPoint(270, l, t, r, b, 0, 100), 0f);
+        assertArrayEquals(new float[]{200, 100}, MicroscopeScreen.viewerSize(90, 100, 200), 0f);
+    }
+
+    @Test
     public void viewerCornersFollowTheTurn() {
         // turn 0: viewer top-left is the screen's top-left
         assertArrayEquals(new int[]{L, T}, MicroscopeScreen.viewerCorner(0, false, L, T, R, B));

@@ -133,3 +133,61 @@ def test_g13_lattice_on_phone_dumps() -> None:
     fix = ux.grid_lattice((G13 / "fix/gallery.xml").read_text(encoding="utf-8"))
     assert not ctl["pass"] and not ctl["first_at_top_left"] and ctl["slots"][0] == 1
     assert fix["pass"] and fix["cells"] == ctl["cells"] + 1 and fix["columns"] == 4
+
+
+G15_BG = Path(__file__).resolve().parent / "data" / "g15_level_bg"
+
+
+def _level_crop(bg: np.ndarray, turn: int, alpha: float, text: str = "16.0") -> np.ndarray:
+    """The level's text as LevelView draws it since 172a59f, white on a Style.SURFACE pill (alpha 0.9) at the
+    square's bottom-left, the square turned clockwise about its centre by `turn`, over a real background; returns the
+    text box crop as the judge cuts it from a screenshot."""
+    cv2 = pytest.importorskip("cv2")
+    s = bg.shape[0]
+    pad, size = 12, 30  # 4 dp at 480 dpi; LevelView's 30 px text
+    scale = cv2.getFontScaleFromHeight(cv2.FONT_HERSHEY_SIMPLEX, size - 8, 2)
+    (tw, _), base_d = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
+    x0, x1, y1 = 2, 2 + pad + tw + pad, s - 2
+    y0 = y1 - pad - base_d - size - pad
+    layer = np.zeros((s, s, 3), np.float64)
+    mask = np.zeros((s, s), np.float64)
+    layer[y0:y1, x0:x1] = (0x16, 0x10, 0x0B)  # Style.SURFACE 0xE60B1016 as BGR
+    mask[y0:y1, x0:x1] = alpha
+    txt = np.zeros((s, s), np.uint8)
+    cv2.putText(txt, text, (x0 + pad, y1 - pad - base_d), cv2.FONT_HERSHEY_SIMPLEX, scale, 255, 2, cv2.LINE_AA)
+    box = np.zeros((s, s), np.uint8)
+    box[y0:y1, x0:x1] = 1
+    k = -(turn // 90)
+    layer, mask, txt, box = (np.rot90(a, k) for a in (layer, mask, txt, box))
+    out = bg.astype(np.float64) * (1 - mask[..., None]) + layer * mask[..., None]
+    t = txt[..., None] / 255.0
+    out = out * (1 - t) + 255 * t
+    ys, xs = np.nonzero(box)
+    return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def test_g15_level_pill_same_upright_judgement_at_every_pin() -> None:
+    """Off-phone check for G-UX-15's level part. Backgrounds: the phone's scene behind the level's box at each pin
+    (run 2 screenshots, taken where no overlay covered it). The same text on the pill is upright at all four pins,
+    near NCC 1, and fails at every pin when judged 90° further. (Other digits on the pill still score about 0.75, so\n    pairing the right text, as the capture markers now do, matters.)"""
+    cv2 = pytest.importorskip("cv2")
+    bg = {p: cv2.imread(str(G15_BG / f"bg_{p}.png")) for p in (0, 90, 180, 270)}
+    ref = _level_crop(bg[0], 0, 0.9)
+    same = {p: ux.upright4(_level_crop(bg[p], p, 0.9), ref, p) for p in (0, 90, 180, 270)}
+    assert all(r["pass"] and r["ncc"]["0"] >= 0.95 for r in same.values()), same
+    # the gate's control: the same crops judged 90° further must fail at every pin
+    turned = {p: ux.upright4(_level_crop(bg[p], p, 0.9), ref, (p + 90) % 360) for p in (0, 90, 180, 270)}
+    assert not any(r["pass"] for r in turned.values()), turned
+
+
+def test_g15_level_text_read_between_capture_markers() -> None:
+    line = "12-04 20:48:3{0}.000 I/holoscope.ui(1): level turn={1} text={2} text_rect=1,2,3,4 view=5,6,7,8\n"
+    mark = "12-04 20:48:3{0}.500 I/holoscope.ui(1): capture {1} live-pin90\n"
+    log = line.format(1, 90, "16.0°") + line.format(2, 90, "16.1°") + mark.format(3, "begin") + mark.format(4, "end") \
+        + line.format(5, 90, "16.0°")
+    m, src = ux._level_at_shot(log, "live-pin90", 90)
+    assert src == "at the shot" and m is not None and m.group(2) == "16.1°"  # not the later 16.0°
+    during = mark.format(3, "begin") + line.format(3, 90, "16.0°") + mark.format(4, "end")
+    assert ux._level_at_shot(line.format(1, 90, "16.1°") + during, "live-pin90", 90)[1] == "changed"
+    m, src = ux._level_at_shot(line.format(1, 90, "16.1°") + line.format(2, 90, "16.0°"), "live-pin90", 90)
+    assert src == "last line" and m.group(2) == "16.0°"

@@ -52,7 +52,10 @@ def dump(adb: Adb, out: Path, key: str, tries: int = 4) -> str:
         time.sleep(1)
     adb.sh("rm -f /sdcard/hs_ux_dump.xml", check=False)
     (out / f"{key}.xml").write_text(xml, encoding="utf-8")
+    # markers in the app's log tag around the screenshot, so a judge can tell what a logged view showed in it
+    adb.sh(f'log -p i -t holoscope.ui "capture begin {key}"', check=False)
     (out / f"{key}.png").write_bytes(adb.out("screencap -p"))
+    adb.sh(f'log -p i -t holoscope.ui "capture end {key}"', check=False)
     print(f"  {key}: {len(xml)} B xml")
     return xml
 
@@ -363,6 +366,8 @@ def g11_run(adb: Adb, out: Path, bench_s: int, on_start=None) -> None:
 
 def tap_any(adb: Adb, xml: str, prefix: str) -> bool:
     """Taps the first node whose content description starts with prefix, interactive or not (grid cells)."""
+    if not xml.startswith("<?xml"):
+        return False
     nodes, _ = parse_dump(xml)
     hit = [n for n in nodes if n.desc.startswith(prefix)]
     if not hit:
@@ -481,6 +486,65 @@ def g14_run(adb: Adb, out: Path, light: bool = False) -> None:
         dump(adb, out, "zoom1" if key == "sheet-z1" else "zoom2", tries=10)
 
 
+def set_pin(adb: Adb, out: Path, want: str) -> bool:
+    """Cycles the pin chip (Auto, 0, 90, 180, 270) until its content description names `want`."""
+    for _ in range(6):
+        xml = dump(adb, out, "pin", tries=6)
+        if not xml.startswith("<?xml"):
+            return False
+        nodes, _ = parse_dump(xml)
+        chip = [n for n in nodes if n.desc.startswith("Screen orientation")]
+        if not chip:
+            return False
+        if want in chip[0].desc:
+            return True
+        b = chip[0].bounds
+        adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+        time.sleep(1.5)
+    return False
+
+
+def g15_run(adb: Adb, out: Path) -> None:
+    """G-UX-15: at pins 0/90/180/270, Live (scale bar, level) and the open sheet; the Peaking toggle tapped twice.
+    The app's light and overlays are restored at the end, and the pin goes back to Auto."""
+    adb.sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(6)
+    adb.sh("logcat -c", check=False)
+    light_on(adb, out)
+    xml = dump(adb, out, "focus-sheet", tries=6)
+    if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+        xml = dump(adb, out, "focus-sheet", tries=6)
+        tap_any(adb, xml, "Find focus")
+        time.sleep(20)  # a focus search takes up to about 15 s
+        xml = dump(adb, out, "focus-sheet", tries=10)
+        tap_desc(adb, xml, "Hide camera settings")
+    for pin in (0, 90, 180, 270):
+        if not set_pin(adb, out, f"pinned at {pin} degrees"):
+            print(f"  pin {pin} not set")
+            continue
+        time.sleep(2)
+        xml = dump(adb, out, f"live-pin{pin}", tries=10)
+        (out / f"log-pin{pin}.txt").write_bytes(adb.out("logcat -d -v time -s holoscope.ui:I"))
+        if not tap_desc(adb, xml, SHEET_HANDLE_DESC):
+            continue
+        time.sleep(1)
+        xml = dump(adb, out, f"sheet-pin{pin}", tries=10)
+        for k in (1, 2):
+            if not tap_any(adb, xml, "Peaking"):
+                break
+            xml = dump(adb, out, f"peak{k}-pin{pin}", tries=10)
+        tap_desc(adb, xml, "Hide camera settings")
+    set_pin(adb, out, "automatic")
+    # light_on switched the light on and peaking and zebra off: put them back
+    xml = dump(adb, out, "restore", tries=6)
+    if tap_desc(adb, xml, SHEET_HANDLE_DESC):
+        for ctl in ("Light, on", "Peaking, off", "Zebra, off"):
+            xml = dump(adb, out, "restore", tries=6)
+            tap_desc(adb, xml, ctl)
+        xml = dump(adb, out, "restore", tries=6)
+        tap_desc(adb, xml, "Hide camera settings")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -496,6 +560,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--light", action="store_true", help="G-UX-12/14: light the bench with the app's torch")
     ap.add_argument("--g13", action="store_true", help="G-UX-13: gallery cells in the accessibility tree")
     ap.add_argument("--g14", action="store_true", help="G-UX-14: Measure readout follows the engine untouched")
+    ap.add_argument("--g15", action="store_true", help="G-UX-15: sheet, scale bar and level turn with the labels")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -518,6 +583,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.g14:
         g14_run(adb, a.out, a.light)
+        return 0
+    if a.g15:
+        g15_run(adb, a.out)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

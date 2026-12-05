@@ -10,11 +10,30 @@ import android.view.View;
  * A bubble level for the phone over the specimen: the bubble sits where gravity's tilt points in the preview, and turns
  * green within 1 degree. The scale stays right at any tilt (the object-plane model undoes it), but a level phone keeps
  * the whole field in focus and the magnification uniform.
+ * <p>
+ * The level is a guide for the person holding the phone. Its text holds a shown value within ±0.1° so the digit does not
+ * flicker ({@link #shownTilt}). Nothing measures from it: scale and lengths take tilt from the accelerometer through the
+ * plane model, never from this view.
  */
-final class LevelView extends View {
+final class LevelView extends View implements io.github.foadsf.holoscope.ui.MicroscopeScreen.Turnable {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG),
-            text = new Paint(Paint.ANTI_ALIAS_FLAG);
+            text = new Paint(Paint.ANTI_ALIAS_FLAG), pill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float bx, by, tilt = Float.NaN;
+    private int turn;
+    private String lastLog = "";
+    /** The tilt as shown, to 0.1°; it moves only when the tilt leaves ±0.1° of it, so the last digit does not flicker. */
+    private float shown = Float.NaN;
+    private final android.graphics.Matrix m = new android.graphics.Matrix();
+    private final android.graphics.RectF tr = new android.graphics.RectF();
+
+    /** The bubble stays in screen axes (it shows the phone's tilt); only the text turns to the viewer (G-UX-15). */
+    @Override
+    public void setTurn(int deg) {
+        int t = ((deg % 360) + 360) % 360;
+        if (t == turn) return;
+        turn = t;
+        invalidate();
+    }
 
     LevelView(Context c) {
         super(c);
@@ -24,6 +43,7 @@ final class LevelView extends View {
         text.setColor(Color.WHITE);
         text.setTextSize(30f);
         text.setShadowLayer(3f, 0, 0, Color.BLACK);
+        pill.setColor(io.github.foadsf.holoscope.ui.Style.SURFACE);
     }
 
     /** Gravity in screen axes (x right, y down) as a unit vector's horizontal part, and the tilt in degrees. */
@@ -32,6 +52,13 @@ final class LevelView extends View {
         by = (float) sy;
         tilt = (float) tiltDeg;
         invalidate();
+    }
+
+    /** The 0.1° value to show for a new tilt, given the one shown now (NaN when none). */
+    static float shownTilt(float shown, float tilt) {
+        if (Float.isNaN(tilt)) return shown;
+        if (!Float.isNaN(shown) && Math.abs(tilt - shown) < 0.1f) return shown;
+        return Math.round(tilt * 10f) / 10f;
     }
 
     @Override
@@ -45,6 +72,30 @@ final class LevelView extends View {
         float px = cx + Math.max(-r, Math.min(r, bx * k)), py = cy + Math.max(-r, Math.min(r, by * k));
         bubble.setColor(tilt <= 1f ? 0xDD33DD55 : tilt <= 5f ? 0xDDFFBB33 : 0xDDFF4444);
         c.drawCircle(px, py, r * 0.15f, bubble);
-        c.drawText(String.format(java.util.Locale.US, "%.1f°", tilt), 4f, getHeight() - 6f, text);
+        shown = shownTilt(shown, tilt);
+        String s = String.format(java.util.Locale.US, "%.1f°", shown);
+        // the square turns onto itself about its centre, so the text keeps the viewer's bottom-left corner
+        m.reset();
+        m.postRotate(turn, cx, cy);
+        float d = getResources().getDisplayMetrics().density, pad = 4 * d;
+        float x = 2f + pad, base = getHeight() - 2f - pad - text.descent();
+        tr.set(2f, base - text.getTextSize() - pad, x + text.measureText(s) + pad, getHeight() - 2f);
+        c.save();
+        c.concat(m);
+        // on a dark pill like the other readouts, so it reads over any part of the scene (G-UX-3)
+        c.drawRoundRect(tr, 8 * d, 8 * d, pill);
+        c.drawText(s, x, base, text);
+        c.restore();
+        m.mapRect(tr);
+        int[] at = new int[2];
+        getLocationOnScreen(at);
+        String log = String.format(java.util.Locale.US, "level turn=%d text=%s text_rect=%.0f,%.0f,%.0f,%.0f view=%d,%d,%d,%d",
+                turn, s, at[0] + tr.left, at[1] + tr.top, at[0] + tr.right, at[1] + tr.bottom,
+                at[0], at[1], at[0] + getWidth(), at[1] + getHeight());
+        // every change of what is shown (rare: the text holds still within ±0.1°), so a capture knows the text on screen
+        if (!log.equals(lastLog)) {
+            lastLog = log;
+            android.util.Log.i("holoscope.ui", log);
+        }
     }
 }

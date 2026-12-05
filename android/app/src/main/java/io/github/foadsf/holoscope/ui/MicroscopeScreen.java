@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Outline;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -76,6 +77,8 @@ public final class MicroscopeScreen extends FrameLayout {
     private final ImageView settings;
     private final ControlSheet sheet;
     private final LinearLayout dock;
+    /** Holds the open sheet over the image area at turns other than 0 ({@link #placeSheet}). */
+    private final FrameLayout sheetHost;
     private final LinearLayout controls;
     /** Docked strip + shutter row: portrait height (6 + 56 + 112 dp) and landscape width (96 + 112 dp). */
     private static final int DOCK_BOTTOM_DP = 174, DOCK_SIDE_DP = 208;
@@ -216,6 +219,8 @@ public final class MicroscopeScreen extends FrameLayout {
         controls.setGravity(Gravity.CENTER);
         dock = new LinearLayout(c);
         dock.setBackgroundColor(Style.SURFACE);
+        sheetHost = new FrameLayout(c);
+        addView(sheetHost, imageAreaParams());
         addView(dock);
         setSheetOpen(false);
         layoutFor(false);
@@ -224,6 +229,7 @@ public final class MicroscopeScreen extends FrameLayout {
         top.addOnLayoutChangeListener(reanchor);
         rotate.addOnLayoutChangeListener(reanchor);
         gestures.addOnLayoutChangeListener(reanchor);
+        sheetHost.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::placeSheet));
     }
 
     private static TextView readout(Context c) {
@@ -249,6 +255,7 @@ public final class MicroscopeScreen extends FrameLayout {
     public void setScaleBar(View v) {
         scaleBar = v;
         addView(v, indexOfChild(measure) + 1, imageAreaParams());
+        if (v instanceof Turnable) ((Turnable) v).setTurn(turn);
     }
 
     /**
@@ -271,6 +278,8 @@ public final class MicroscopeScreen extends FrameLayout {
         corner = v;
         cornerDp = sizeDp;
         addView(v, indexOfChild(top), cornerParams());
+        v.addOnLayoutChangeListener((w, a, b, cc, d, e, f, g, h) -> post(this::anchorBlocks));
+        if (v instanceof Turnable) ((Turnable) v).setTurn(turn);
         layoutFor(landscape);
     }
 
@@ -302,7 +311,9 @@ public final class MicroscopeScreen extends FrameLayout {
         // The gallery button keeps the photo as the live view shows it (a window, G-UX-12), so it does not turn.
         for (View v : new View[]{settings, shutter, notYet}) spin(v, t);
         modes.setTurn(t);
+        for (View v : new View[]{scaleBar, corner}) if (v instanceof Turnable) ((Turnable) v).setTurn(t);
         anchorBlocks();
+        placeSheet();
     }
 
     public int turn() {
@@ -323,13 +334,98 @@ public final class MicroscopeScreen extends FrameLayout {
         int l = gestures.getLeft(), tp = gestures.getTop(), r = gestures.getRight(), b = gestures.getBottom();
         place(top, false, l, tp, r, b, m);
         place(rotate, true, l, tp, r, b, m);
+        placeCorner(l, tp, r, b, m);
+    }
+
+    /**
+     * The corner indicator (the level) at the viewer's top-right, under the pin, as at turn 0. It moves but does not
+     * rotate: the level draws its bubble in screen axes and turns only its own text.
+     */
+    private void placeCorner(int l, int t, int r, int b, int m) {
+        if (corner == null || corner.getWidth() == 0) return;
+        float s = corner.getWidth();
+        float vw = viewerSize(turn, r - l, b - t)[0];
+        float below = m + Style.dp(getContext(), Style.TOUCH_DP + 8) + s / 2f;
+        float[] p = viewerPoint(turn, l, t, r, b, vw - m - s / 2f, below);
+        corner.setTranslationX(p[0] - (corner.getLeft() + s / 2f));
+        corner.setTranslationY(p[1] - (corner.getTop() + corner.getHeight() / 2f));
+    }
+
+    /**
+     * At a turn other than 0 (portrait only) the open sheet leaves the dock and lies along the viewer's bottom edge of
+     * the image area, turned with the labels, so its sliders run along the viewer's horizontal. At 0 it stays docked.
+     */
+    private void placeSheet() {
+        boolean over = turn != 0 && !landscape;
+        ViewGroup want = over ? sheetHost : dock;
+        if (sheet.getParent() != want) {
+            if (sheet.getParent() != null) ((ViewGroup) sheet.getParent()).removeView(sheet);
+            if (!over) {
+                layoutFor(landscape);  // re-docks the sheet in its place
+                return;
+            }
+            sheetHost.addView(sheet, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.START));
+        }
+        if (!over) {
+            sheet.setRotation(0);
+            sheet.setTranslationX(0);
+            sheet.setTranslationY(0);
+            return;
+        }
+        int hw = sheetHost.getWidth(), hh = sheetHost.getHeight();
+        if (hw == 0 || hh == 0) {
+            sheetHost.post(this::placeSheet);
+            return;
+        }
+        float[] v = viewerSize(turn, hw, hh);
+        int gap = Style.dp(getContext(), 10);
+        int w = Math.round(v[0]) - 2 * gap;
+        sheet.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int h = Math.min(sheet.getMeasuredHeight(), Math.round(v[1] * 0.6f));
+        ViewGroup.LayoutParams lp = sheet.getLayoutParams();
+        if (lp.width != w || lp.height != h) {
+            lp.width = w;
+            lp.height = h;
+            sheet.setLayoutParams(lp);
+        }
+        float[] c = viewerPoint(turn, 0, 0, hw, hh, v[0] / 2f, v[1] - gap - h / 2f);
+        sheet.setPivotX(w / 2f);
+        sheet.setPivotY(h / 2f);
+        sheet.setRotation(turn);
+        sheet.setTranslationX(c[0] - w / 2f);
+        sheet.setTranslationY(c[1] - h / 2f);
+    }
+
+    /**
+     * Maps a point in the viewer's frame of the rectangle (l, t, r, b) to the screen. The viewer's frame starts at the
+     * viewer's top-left corner, x to the viewer's right, y to the viewer's bottom; for a turn of 90 or 270 its width is
+     * the rectangle's height. Clockwise turns, as {@link #setTurn}.
+     */
+    public static float[] viewerPoint(int turn, float l, float t, float r, float b, float vx, float vy) {
+        int k = ((turn / 90) % 4 + 4) % 4;
+        float[][] c = {{l, t}, {r, t}, {r, b}, {l, b}};
+        float[] o = c[k];
+        // the viewer's right and down as screen unit vectors
+        int[][] right = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+        int[][] down = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
+        return new float[]{o[0] + vx * right[k][0] + vy * down[k][0], o[1] + vx * right[k][1] + vy * down[k][1]};
+    }
+
+    /** The viewer's width and height of a w × h screen rectangle at this turn. */
+    public static float[] viewerSize(int turn, float w, float h) {
+        return turn % 180 == 0 ? new float[]{w, h} : new float[]{h, w};
+    }
+
+    /** A view that draws its own text upright for the viewer (the scale bar, the level). */
+    public interface Turnable {
+        void setTurn(int deg);
     }
 
     /** Pure geometry for {@link #place}: the screen corner (x, y) of the viewer's top-left or top-right corner. */
     static int[] viewerCorner(int turn, boolean right, int l, int t, int r, int b) {
-        // corners clockwise from the screen's top-left; the viewer's top-left is k steps along for a turn of k * 90°
-        int[][] c = {{l, t}, {r, t}, {r, b}, {l, b}};
-        return c[((turn / 90) + (right ? 1 : 0)) % 4];
+        float[] p = viewerPoint(turn, l, t, r, b, right ? viewerSize(turn, r - l, b - t)[0] : 0, 0);
+        return new int[]{Math.round(p[0]), Math.round(p[1])};
     }
 
     private void place(View v, boolean right, int l, int t, int r, int b, int m) {
@@ -360,6 +456,7 @@ public final class MicroscopeScreen extends FrameLayout {
     private void applyImageArea() {
         if (corner != null) corner.setLayoutParams(cornerParams());
         if (rotate != null) rotate.setLayoutParams(rotateParams());
+        if (sheetHost != null) sheetHost.setLayoutParams(imageAreaParams());
         for (View v : new View[]{preview, gestures, measure, scaleBar})
             if (v != null) v.setLayoutParams(imageAreaParams());
     }
@@ -392,6 +489,7 @@ public final class MicroscopeScreen extends FrameLayout {
         controls.addView(settings, tlp);
         modes.setVertical(land);
         sheet.setVisibility(sheetOpen ? VISIBLE : GONE);
+        if (sheet.getParent() != null) ((ViewGroup) sheet.getParent()).removeView(sheet);
         if (land) {
             dock.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(Style.dp(c, 360), -1);
@@ -423,6 +521,7 @@ public final class MicroscopeScreen extends FrameLayout {
         top.setLayoutParams(tp);
         applyImageArea();
         requestLayout();
+        placeSheet();
     }
 
     public boolean isSheetOpen() {
@@ -437,6 +536,7 @@ public final class MicroscopeScreen extends FrameLayout {
         settings.setBackground(Style.pressable(c, open ? Style.ACCENT : Style.SURFACE_HI, 28));
         settings.setColorFilter(open ? Style.ON_ACCENT : Style.TEXT);
         settings.setContentDescription(c.getString(open ? R.string.settings_hide_desc : R.string.settings_desc));
+        if (sheetHost != null) placeSheet();
     }
 
 

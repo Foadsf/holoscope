@@ -1,0 +1,445 @@
+{
+ "verdicts": {
+  "G-UX-15-scale_bar": "PASS",
+  "G-UX-15-level": "FAIL",
+  "G-UX-15-sheet": "PASS"
+ },
+ "extra_turn": 0,
+ "states": {
+  "0": {
+   "scale_bar": {
+    "pill": [
+     36.0,
+     2144.0,
+     390.0,
+     2270.0
+    ],
+    "area": [
+     0,
+     0,
+     1440,
+     2294
+    ],
+    "inside": true,
+    "viewer_xy": [
+     213,
+     2207
+    ],
+    "bottom_left_quarter": true,
+    "long_side_along_viewer_horizontal": true,
+    "upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.029,
+      "180": 0.178,
+      "270": 0.031
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "level": {
+    "text": "16.0\u00b0",
+    "text_source": "last line",
+    "box": [
+     1122.0,
+     198.0,
+     1410.0,
+     486.0
+    ],
+    "viewer_xy": [
+     1266,
+     342
+    ],
+    "top_right_quarter": true,
+    "clear_of_readouts_and_pin": true,
+    "upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.014,
+      "180": -0.086,
+      "270": 0.008
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      1646,
+      1122,
+      1790
+     ],
+     [
+      318,
+      1802,
+      1122,
+      1946
+     ],
+     [
+      318,
+      1958,
+      1122,
+      2102
+     ],
+     [
+      318,
+      2114,
+      1122,
+      2258
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.121,
+      "180": 0.497,
+      "270": 0.104
+     },
+     "best": "0",
+     "pass": true
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "PASS"
+   }
+  },
+  "90": {
+   "scale_bar": {
+    "pill": [
+     24.0,
+     36.0,
+     150.0,
+     390.0
+    ],
+    "area": [
+     0,
+     0,
+     1440,
+     2294
+    ],
+    "inside": true,
+    "viewer_xy": [
+     213,
+     1353
+    ],
+    "bottom_left_quarter": true,
+    "long_side_along_viewer_horizontal": true,
+    "upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.029,
+      "180": 0.178,
+      "270": 0.03
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "level": {
+    "text": "16.1\u00b0",
+    "text_source": "last line",
+    "box": [
+     954.0,
+     1976.0,
+     1242.0,
+     2264.0
+    ],
+    "viewer_xy": [
+     2120,
+     342
+    ],
+    "top_right_quarter": true,
+    "clear_of_readouts_and_pin": true,
+    "upright": "not measured (pin 0 shows other text, or none)",
+    "status": "PASS"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      534,
+      318,
+      678,
+      1976
+     ],
+     [
+      378,
+      318,
+      522,
+      1976
+     ],
+     [
+      222,
+      318,
+      366,
+      1976
+     ],
+     [
+      66,
+      318,
+      210,
+      1976
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.99,
+      "90": 0.097,
+      "180": 0.477,
+      "270": 0.08
+     },
+     "best": "0",
+     "pass": true
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "PASS"
+   }
+  },
+  "180": {
+   "scale_bar": {
+    "pill": [
+     1050.0,
+     24.0,
+     1404.0,
+     150.0
+    ],
+    "area": [
+     0,
+     0,
+     1440,
+     2294
+    ],
+    "inside": true,
+    "viewer_xy": [
+     213,
+     2207
+    ],
+    "bottom_left_quarter": true,
+    "long_side_along_viewer_horizontal": true,
+    "upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.029,
+      "180": 0.178,
+      "270": 0.031
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "level": {
+    "text": "16.0\u00b0",
+    "text_source": "last line",
+    "box": [
+     30.0,
+     1808.0,
+     318.0,
+     2096.0
+    ],
+    "viewer_xy": [
+     1266,
+     342
+    ],
+    "top_right_quarter": true,
+    "clear_of_readouts_and_pin": true,
+    "upright": {
+     "ncc": {
+      "0": 0.67,
+      "90": 0.054,
+      "180": -0.063,
+      "270": -0.08
+     },
+     "best": "0",
+     "pass": false
+    },
+    "status": "FAIL"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      318,
+      534,
+      1122,
+      678
+     ],
+     [
+      318,
+      378,
+      1122,
+      522
+     ],
+     [
+      318,
+      222,
+      1122,
+      366
+     ],
+     [
+      318,
+      66,
+      1122,
+      210
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.998,
+      "90": 0.114,
+      "180": 0.492,
+      "270": 0.096
+     },
+     "best": "0",
+     "pass": true
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "PASS"
+   }
+  },
+  "270": {
+   "scale_bar": {
+    "pill": [
+     1290.0,
+     1904.0,
+     1416.0,
+     2258.0
+    ],
+    "area": [
+     0,
+     0,
+     1440,
+     2294
+    ],
+    "inside": true,
+    "viewer_xy": [
+     213,
+     1353
+    ],
+    "bottom_left_quarter": true,
+    "long_side_along_viewer_horizontal": true,
+    "upright": {
+     "ncc": {
+      "0": 1.0,
+      "90": 0.029,
+      "180": 0.177,
+      "270": 0.028
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "level": {
+    "text": "16.0\u00b0",
+    "text_source": "last line",
+    "box": [
+     198.0,
+     30.0,
+     486.0,
+     318.0
+    ],
+    "viewer_xy": [
+     2120,
+     342
+    ],
+    "top_right_quarter": true,
+    "clear_of_readouts_and_pin": true,
+    "upright": {
+     "ncc": {
+      "0": 0.711,
+      "90": -0.037,
+      "180": -0.053,
+      "270": 0.031
+     },
+     "best": "0",
+     "pass": true
+    },
+    "status": "PASS"
+   },
+   "sheet": {
+    "seekbars": [
+     [
+      762,
+      318,
+      906,
+      1976
+     ],
+     [
+      918,
+      318,
+      1062,
+      1976
+     ],
+     [
+      1074,
+      318,
+      1218,
+      1976
+     ],
+     [
+      1230,
+      318,
+      1374,
+      1976
+     ]
+    ],
+    "seekbars_along_viewer_horizontal": true,
+    "inside_screen": true,
+    "g_ux_1_7": true,
+    "small": [],
+    "unlabeled": [],
+    "find_focus_upright": {
+     "ncc": {
+      "0": 0.995,
+      "90": 0.108,
+      "180": 0.486,
+      "270": 0.091
+     },
+     "best": "0",
+     "pass": true
+    },
+    "peaking": [
+     "Peaking, off",
+     "Peaking, on",
+     "Peaking, off"
+    ],
+    "peaking_flips": true,
+    "status": "PASS"
+   }
+  }
+ }
+}
