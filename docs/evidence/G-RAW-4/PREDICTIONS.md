@@ -16,6 +16,7 @@ Written 2026-12-05, after the new-bench G-TIME-4 run (nraw2: a 66 ms gap before 
 Build: this branch (capture/burst-gap) at the commit that adds this file. The procedure is fixed now. It was revised before any reading (orchestrator, 11:28) to two lock holds, released in between so other sessions can interleave.
 
 **Hold 1, the cool block.**
+
 1. Take the lock, install the APK, then a screencap and a gravity reference (`grav_start_c`).
 2. Ids `gc01`-`gc15`: fifteen 8-frame full-size bursts (`raw_burst --ei frames 8`). Each burst's DNGs are deleted on the phone once its report is read.
    - The battery must be **below 35.0 °C before the first burst**.
@@ -23,6 +24,7 @@ Build: this branch (capture/burst-gap) at the commit that adds this file. The pr
 3. `grav_end_c` and a screencap. Rotation 1/0, display APK reinstalled, lock released.
 
 **Hold 2, heat and the warm block**, taken no sooner than 60 s after hold 1 ends.
+
 4. Take the lock, install the APK, then a screencap and `grav_start_w`.
 5. Heat: run `merge_bench --vulkan --reps 3` (the native binary built from #60) until the CPU zone `mngs-thermal` reads ≥ 60 °C. Stop at 4 min or at a battery of 38.5 °C, whichever comes first.
 6. Ids `gw01`-`gw15`, as in the cool block.
@@ -31,6 +33,7 @@ Build: this branch (capture/burst-gap) at the commit that adds this file. The pr
 7. `grav_end_w` and a screencap. Rotation 1/0, display APK reinstalled, lock released.
 
 **In both holds:**
+
 - The battery is read before every burst. At 40.0 °C or above, that block ends there: no further burst. The report says how many bursts the block got, and only those are judged.
 - Each hold stays under 20 min. A block that runs out of time ends the same way.
 
