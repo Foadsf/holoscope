@@ -722,6 +722,33 @@ def g17_run(adb: Adb, out: Path) -> None:
         mark("intents-end")
         reports = {rid: adb.sh(f"cat {files}/report_{rid}.json", check=False) for rid in ids}
         (out / "reports.json").write_text(json.dumps(reports, indent=1) + "\n")
+        # camera taken while paused (amended before its first run): the phone's camera app over the running app
+        res = adb.sh("cmd package resolve-activity --brief -a android.media.action.STILL_IMAGE_CAMERA", check=False)
+        cam_act = res.splitlines()[-1].strip() if res else ""
+        mark("cam-start")
+        adb.sh(f"am start -n {cam_act}" if "/" in cam_act else "am start -a android.media.action.STILL_IMAGE_CAMERA",
+               check=False)
+        time.sleep(5)
+        raw = adb.sh("dumpsys media.camera", check=False)
+        (out / "dumpsys_camera.raw").write_text(raw, encoding="utf-8")
+        events = [ln.strip() for ln in raw.splitlines() if re.search(r"\b(CONNECT|DISCONNECT|EVICT)\b", ln)]
+        (out / "camera_events.json").write_text(json.dumps({"camera_activity": cam_act, "events": events}, indent=1)
+                                                + "\n")
+        time.sleep(5)
+        mark("cam-return")
+        adb.sh(f"am start -n {PKG}/.MainActivity")
+        time.sleep(5)
+        rid = f"g17-{datetime.datetime.now():%Y%m%d-%H%M%S}-cam"
+        mark("cam-bench")
+        adb.sh(f"am start -n {PKG}/.MainActivity --es action live_bench --ei seconds 5 --es run_id {rid}")
+        rep = ""
+        for _ in range(30):
+            time.sleep(1)
+            rep = adb.sh(f"cat {files}/report_{rid}.json", check=False)
+            if rep.startswith("{"):
+                break
+        (out / "report_cam.json").write_text(json.dumps({rid: rep}, indent=1) + "\n")
+        mark("cam-end")
         adb.sh("input keyevent KEYCODE_HOME")
         mark("home")
         time.sleep(5)

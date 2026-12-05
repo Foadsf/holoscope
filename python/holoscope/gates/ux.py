@@ -1173,7 +1173,8 @@ def _g16_state(text: str, density: float, img: np.ndarray | None) -> dict[str, A
     dp = 160.0 / density
     return {"readout": ro[0].text if ro else None, "readout_h_dp": round(ro[0].h * dp, 1) if ro else None,
             "card_line": line, "card": line is not None and ok_btn,
-            "small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"]}
+            "small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"],
+            "contrast_measured": js["contrast_measured"]}
 
 
 def judge_g16(run: Path) -> dict[str, Any]:
@@ -1193,7 +1194,8 @@ def judge_g16(run: Path) -> dict[str, Any]:
         return bool(s["card"] and s["readout"] is not None and s["card_line"].startswith(_g16_expected(s["readout"])))
 
     def reach(s: dict[str, Any]) -> bool:
-        return not s["small"] and not s["unlabeled"] and not s["low_contrast"] and (s["readout_h_dp"] or 0) >= 48
+        return (not s["small"] and not s["unlabeled"] and not s["low_contrast"] and s["contrast_measured"]
+                and (s["readout_h_dp"] or 0) >= 48)
 
     first, gone, again = state("first"), state("dismissed"), state("restarted")
     fr: dict[str, Any] = {"first": first, "dismissed": gone, "restarted": again}
@@ -1237,7 +1239,7 @@ def judge_g17(run: Path) -> dict[str, Any]:
     density = float(meta.get("density", 480))
     marks_p = run / "marks.json"
     if not marks_p.exists():
-        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels")}
+        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels", "taken_while_paused")}
         return {"verdicts": v, "error": "no marks.json"}
     marks = {m["step"]: m for m in json.loads(marks_p.read_text())}
 
@@ -1290,6 +1292,32 @@ def judge_g17(run: Path) -> dict[str, Any]:
         ok = leave in marks and not away and bool(after)
         return {"opened_while_away": away, "opened_after_return": after[:1], "status": "PASS" if ok else "FAIL"}
 
+    # Camera taken while paused (amended before its first run): an EVICT of the app's client after the camera app's
+    # start makes it measured; then no crash or ANR, an open after the return, and a bench with >= 50 drawn frames.
+    ce_p = run / "camera_events.json"
+    if "cam-start" in marks and ce_p.exists():
+        ce = json.loads(ce_p.read_text())
+        t0 = str(marks["cam-start"]["t"])[:14]
+        evict = [ln for ln in ce["events"] if "EVICT" in ln and PKG in ln and ln[:14] >= t0]
+        crashes = [ln.strip() for ln in cut(ev, "events", "cam-start", "cam-end")
+                   if ("am_crash" in ln or "am_anr" in ln) and PKG in ln]
+        reopened = opened(cut(app, "app", "cam-return", "cam-end"))
+        rc_p = run / "report_cam.json"
+        frames, bstat = None, None
+        if rc_p.exists():
+            try:
+                rep = json.loads(next(iter(json.loads(rc_p.read_text()).values())))
+                bstat, frames = rep.get("status"), (rep.get("live") or {}).get("frames")
+            except (ValueError, StopIteration, AttributeError):
+                pass
+        ok = not crashes and bool(reopened) and bstat == "ok" and (frames or 0) >= 50
+        res["taken_while_paused"] = {"camera_activity": ce.get("camera_activity"), "evict": evict,
+                                     "camera_events": [ln for ln in ce["events"] if ln[:14] >= t0][:12],
+                                     "crashes": crashes, "opened_after_return": reopened[:1],
+                                     "bench_status": bstat, "bench_frames": frames,
+                                     "status": ("not measured" if not evict else "PASS" if ok else "FAIL")}
+    else:
+        res["taken_while_paused"] = {"status": "FAIL", "error": "the step was not captured"}
     res["background"] = leave_and_back("home", "return", "return-end")
     res["screen_off"] = leave_and_back("sleep", "wake", "wake-end")
     lp = run / "live.xml"
@@ -1304,7 +1332,7 @@ def judge_g17(run: Path) -> dict[str, Any]:
     else:
         res["labels"] = {"status": "FAIL", "error": "no live dump"}
     v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
-         for k in ("intents", "background", "screen_off", "labels")}
+         for k in ("intents", "background", "screen_off", "labels", "taken_while_paused")}
     return {"verdicts": v, **res}
 
 
