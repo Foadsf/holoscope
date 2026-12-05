@@ -20,6 +20,8 @@ The predictions (`PREDICTIONS.md`, 6fb9f15) were committed at 10:05:55, before t
 
 ## What the numbers show (inference, not tested by a separate run)
 
+**Not established, see `DIAGNOSIS.md`.** The first two bullets below, that the card lies below 5.4 D and near 3.2 D, are not tested. The falling brackets also fit samples scored at the lens's previous setting. The card's distance is treated as unknown, between the autofocus readings and 6 D. The bullets are kept as written.
+
 - **Every bracket peaks at its second step and falls from there**, wherever it sits (maxima at 5.46, 5.76, 6.06 and 8.26 D, in `gs0nm`, `gs0p*`, `gs0np`, `gs0s850`). Its first step is always low (positives: 6.41–6.67 at 5.70 D, against 6.91–6.99 at 5.76 D). So over 5.4–8.8 D, the card's score falls as D rises: its best focus lies below 5.4 D.
 - **The two autofocus photos** of this bench settled at 3.09 D (`report_pm1.json` on `evidence/post-move-bench`) and 3.32 D (`report_gs0fixphoto.json`). That suggests the card lies near 3.2 D (about 31 cm), outside the focus search's fixed 6–10 D range.
 - **The reference's "peak" at 6.00 D** is its first step, scored high, probably on frames from the lens's previous position near the autofocus focus. On the earlier bench, `report_gs4p.json` shows the same first-step jump (10.7 at 6.00 D against 6.1 at 6.20 D), hidden there because the card's peak lay inside the range.

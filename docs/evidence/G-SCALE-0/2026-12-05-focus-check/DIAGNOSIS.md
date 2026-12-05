@@ -2,7 +2,7 @@
 
 This is a diagnosis, not a validation. It uses only the reports of this folder (the second bench, already seen) and `report_tstack1.json` from the first bench. A fix found here is validated only on a bench not yet seen.
 
-**My earlier inference is withdrawn.** `README.md` inferred that the card lies near 3.2 D, from the autofocus photos at 3.09 and 3.32 D. hs-topo's independent sweep of this bench (10:17–10:20, 4–12 D in 0.25 D steps) found 41,532 valid cells, with a median best focus of 7.15 D, P2 4.25 D and P98 9.75 D, and a probe focus of 7.14 D. Most of the scene is sharp inside the 6–10 D search. The autofocus probably locked onto something else.
+**Where the card lies is unknown.** `README.md` inferred that the card lies near 3.2 D, from the autofocus photos at 3.09 and 3.32 D. An independent sweep of this bench (10:17–10:20, 4–12 D in 0.25 D steps) found the whole scene's best focus at a median 7.15 D (P2 4.25 D, P98 9.75 D). That sweep does not locate the card or its ruler, so it neither confirms nor refutes the inference. A later G-UX-18 run on this bench found the ruler's scores falling steadily from 6.2 D to 10 D, which puts the ruler's best focus below 6 D. The card's distance is treated as unknown, between the autofocus readings and the low end of the 6–10 D search. The diagnosis below does not depend on it.
 
 ## The first sample scores the lens's starting setting
 
