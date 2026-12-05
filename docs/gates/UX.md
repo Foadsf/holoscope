@@ -239,6 +239,31 @@ Parts, all must pass:
 
 Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check. For "camera refused", e0ab521's build is run as a control, and its result is reported as measured. It is not required to fail: its API 21 failure came from a dead camera service, which a refused uid may not reproduce.
 
+**G-UX-20, the gallery shows the user's captures, with the test output behind a toggle.** Added 2026-12-05 before its first run. Background: most captures on the test phone are automated test output (intents), and the gallery listed them all. The lead's change adds a top-level "source", "user" or "automated", to every report.
+
+Rule under test: a capture's report (`report_<run>.json`, where `<run>` is the capture's name between `photo_` and the extension) decides by its top-level "source". With no report, or no such field, the capture counts as the user's only if its name is `photo_yyyymmdd-hhmmss.png` or `.jpg` (the UI shutter's).
+
+Setup:
+- The phone is on its stand, with the pin on Auto and the bench rotation settings (1 and 0), read before and after.
+- The capture lists the app's folder with `ls`, and reads each `photo_*` file's report with `cat`. The judge applies the rule in Python, apart from the app, which gives the expected user set U and test set T.
+- The app is force-stopped and started. The capture opens the gallery with its button and waits 3 s, then dumps (`grid`). It taps the first cell and dumps after 3 s (`viewer`), then goes back.
+- It taps the toggle and dumps after 2 s (`grid-all`). It taps the first cell and dumps after 3 s (`viewer-all`), then goes back twice.
+- The app's `holoscope.ui` log is saved, and the folder is listed again at the end.
+- If U has fewer than one photo or T fewer than ten, the run is reported as not measured. Fewer than 90 captures in all is not "the full gallery".
+- Judged by `python -m holoscope.gates.ux <run> --g20`.
+
+Parts, all must pass:
+
+- **User captures by default.** In `grid`, the title reads "Captures · |U|", the toggle reads "Show test captures (|T|)", and every cell's name (its content description) is in U. If |U| ≤ 6 (all on screen), the cells' names must equal U.
+- **Toggle.** In `grid-all`, the title reads "Captures · |U| + |T|" and the toggle reads "Hide test captures (|T|)". Its first cell, the newest capture in the folder, is the newest file of U ∪ T by modification time; a GridView may leave the first cell out of the tree, so it is placed as in G-UX-13.
+- **Newest opens within a second.** In each view, the app's log has a "gallery open" line for the first cell's photo, then a "gallery shown" line within 1000 ms. Each viewer dump has the photo's name on screen.
+- **Nothing deleted.** The folder's listing at the end has every file of the first listing.
+- **Labels.** `grid` and `grid-all` pass G-UX-1, -3 and -7.
+
+Negative control, which must fail "user captures by default": main 870e5a1's build, which lists every capture and has no toggle.
+
+Not covered: captures from before the field whose names match the shutter's pattern but came from an intent. The rule counts them as the user's, which this gate accepts.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

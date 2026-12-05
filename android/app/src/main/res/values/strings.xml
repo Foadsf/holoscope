@@ -5,6 +5,9 @@
     <string name="gallery_back_desc">Back to the microscope</string>
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
     <string name="gallery_grid_desc">Captures, %1$d photos</string>
+    <string name="gallery_show_tests">Show test captures (%1$d)</string>
+    <string name="gallery_hide_tests">Hide test captures (%1$d)</string>
+    <string name="gallery_empty_mine">No photos of yours yet. Test captures are hidden: tap Show test captures to see them.</string>
     <string name="scale_help_title">Scale</string>
     <string name="scale_help_how">How to calibrate: set the focus by hand, photograph a ruler at that focus and give the app a known length on it. A calibration holds at its own focus setting. There is no button for this in the app yet: it runs from a computer (see the project\'s MEASURE guide).</string>
     <string name="scale_help_ok">Got it</string>
