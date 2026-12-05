@@ -1,0 +1,64 @@
+acquired
+battery: 32 C, 100 %
+before: accel=1 user_rotation=0
+== g16-ctl (g16-ctl-7fee8cb.apk)
+Performing Streamed Install
+Success
+installed sha256: 5d04951f1b208006287268308ab228452dbed376883065854b80a382028aaaf2
+  first: 13922 B xml
+  no node 'Got it'
+  restarted: 13922 B xml
+  focus-set: 13922 B xml
+  focus-set: 27228 B xml
+  focus-set: 27219 B xml
+  pre-inf: 13917 B xml
+  focus-set: 13917 B xml
+  focus-set: 27219 B xml
+  focus-set: 27229 B xml
+  focus-set: 27229 B xml
+  focus-set: 27256 B xml
+  pre-approx: 13949 B xml
+  focus-set: 13949 B xml
+  focus-set: 27256 B xml
+  focus-set: 27229 B xml
+  focus-set: 27256 B xml
+  focus-set: 27252 B xml
+  pre-cal: 13945 B xml
+  restore-af: 13945 B xml
+  restore-af: 27252 B xml
+  restore-af: 27228 B xml
+== g16-fix (g16-fix-6e6df55.apk)
+Performing Streamed Install
+Success
+installed sha256: 2bdd0d55a5595a31d663eeed3e897cfd7e4196c126a7886fd9d8ada1e938aec9
+  first: 16322 B xml
+  dismissed: 13964 B xml
+  restarted: 13964 B xml
+  focus-set: 13964 B xml
+  focus-set: 27271 B xml
+  focus-set: 27260 B xml
+  pre-inf: 13958 B xml
+  card-inf: 16324 B xml
+  focus-set: 13958 B xml
+  focus-set: 27260 B xml
+  focus-set: 27271 B xml
+  focus-set: 27271 B xml
+  focus-set: 27303 B xml
+  pre-approx: 13996 B xml
+  card-approx: 16402 B xml
+  focus-set: 13996 B xml
+  focus-set: 27303 B xml
+  focus-set: 27271 B xml
+  focus-set: 27303 B xml
+  focus-set: 27297 B xml
+  pre-cal: 13990 B xml
+  card-cal: 16346 B xml
+  restore-af: 13990 B xml
+  restore-af: 27297 B xml
+  restore-af: 27271 B xml
+battery after: 33.5 C
+Performing Streamed Install
+Success
+display sha256: 9472c049297966665e175debd24371ba91af07b6ae6928fbb807c007c519aec2
+after: accel=1 user_rotation=0 (display APK main-55ae10c reinstalled)
+released

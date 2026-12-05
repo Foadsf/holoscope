@@ -1,0 +1,72 @@
+{
+ "verdicts": {
+  "G-UX-16-first-run": "PASS",
+  "G-UX-16-each-tier": "PASS",
+  "G-UX-16-labels": "PASS"
+ },
+ "first_run": {
+  "first": {
+   "readout": "Scale unknown",
+   "readout_h_dp": 48.0,
+   "card_line": "No scale: no lengths and no scale bar.\nAutofocus not locked.",
+   "card": true,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": []
+  },
+  "dismissed": {
+   "readout": "Scale unknown",
+   "readout_h_dp": 48.0,
+   "card_line": null,
+   "card": false,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": []
+  },
+  "restarted": {
+   "readout": "Scale unknown",
+   "readout_h_dp": 48.0,
+   "card_line": null,
+   "card": false,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": []
+  },
+  "status": "PASS"
+ },
+ "tiers": {
+  "inf": {
+   "readout": "Scale unknown",
+   "readout_h_dp": 48.0,
+   "card_line": "No scale: no lengths and no scale bar.\nFocus at infinity or unknown.",
+   "card": true,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "focus_set": true,
+   "status": "PASS"
+  },
+  "approx": {
+   "readout": "\u2248 34.1 \u00d7 32.7 \u00b5m/px",
+   "readout_h_dp": 48.0,
+   "card_line": "Approximate scale (\u2248): a guide from the lens, not a measurement.\nApproximate only: no calibration at 9.00 D.",
+   "card": true,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "focus_set": true,
+   "status": "PASS"
+  },
+  "cal": {
+   "readout": "34.3 \u00d7 33.0 \u00b5m/px",
+   "readout_h_dp": 48.0,
+   "card_line": "Calibrated scale: lengths here are measurements at this focus.",
+   "card": true,
+   "small": [],
+   "unlabeled": [],
+   "low_contrast": [],
+   "focus_set": true,
+   "status": "PASS"
+  }
+ }
+}
