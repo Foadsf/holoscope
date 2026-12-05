@@ -55,3 +55,27 @@ Two fresh pairs each change one variable from the fresh G-TOPO-DFF-1b pair (`tdf
 
 - G-TOPO-DFF-1b (a), (b) and (c) for pair A at N = 4 and for pair B, each a fresh pair, each with its verdict.
 - The cause criteria above, with the build sha, settings and lighting of every hold, and any hold that captured nothing. Null results are reported as they come.
+
+## Addendum, 2026-12-05 01:47: new geometry, a same-session baseline, and a one-hour window
+
+Written after hold A1 (01:35:53–01:45:47) and before any later hold. The phone was moved at about 01:28 to a temporary position (focus about 7.77 D, 129 mm; the card turned about 90°; level 16.2°), so all of this round's data are in the new geometry. Comparisons with the earlier pairs are confounded and are not made.
+
+- **Three pairs, each scored on G-TOPO-DFF-1b on its own:**
+  - **Baseline:** N = 1, torch off, 20 ms, ISO 160. This is the N = 1 control already defined above, (`tdffe1`, `tdfff1`), captured back to back in hold A1.
+  - **Pair A:** N = 4, the same lighting.
+  - **Pair B:** torch on, N = 1.
+- **Pair A versus the baseline:** the criteria above, with RMS₁ and coverage₁ from the baseline.
+- **Pair B versus the baseline,** replacing pair B's criteria above:
+  - The contrast bins are the deciles of the baseline's contrast, pooled over its two stacks. The baseline's own within-bin single-peak shares predict pair B's share from pair B's contrast distribution (below the first edge counts in the first bin, above the last in the last).
+  - **The link holds** if pair B's median contrast is above the baseline's in both stacks, and its share is within 5 points of the prediction.
+  - **The link fails** if the contrast rises but the share is at most the baseline's + 2 points, or if the share misses the prediction by more than 10 points.
+  - **Otherwise inconclusive.**
+- **Build:** the display APK was replaced at 21:03 (2026-12-04) by a build of main at cf04e75, sha256 `762c3c…ae54a2`. That is what was installed at 01:35:45 and what hold A1 used, not the `1cd3395e…` written above. Every hold must find this sha.
+- **Schedule:** hold A2 captures `tdffe2`, `tdfff2` and `tdffe3`, and hold A3 captures `tdfff3`, `tdffe4` and `tdfff4`, each under 20 minutes. Hold B follows, with 60 s between holds. If any hold cannot start by 02:40, about an hour after the set began, the set stops there, and any pair not finished is NOT MEASURED.
+- **Geometry check per pair:**
+  - Every hold from A2 on takes a screencap at its start and end.
+  - The gravity vector is taken from the photo reports of the pair's first and last slices; it must not turn by more than 0.5°.
+  - Each stack's middle slice must register to the pair's first stack's middle slice within 1 px of shift (pair A's averaging check of 0.3 px also applies).
+  - If either check fails, the pair is NOT MEASURED.
+  - Hold A1 took no screencaps, so the baseline rests on gravity and registration alone.
+- **For the record:** 0.1 · DOF is recomputed at the new distance. The gate stays 0.49 mm, as written.
