@@ -22,7 +22,10 @@ import java.io.File;
  *     [--es tonemap linear|default] [--ez imu true]
  * --es action record [--ei frames 100] [--ei exposure_us E --ei iso I] [--ef focus_d D] [--ez torch false]
  *     [--es tonemap default|linear] [--ez imu true] [--ez anti_flicker true]
+ * --es action imu_burst [--ei frames 90] [--ei exposure_us E --ei iso I] [--ei max_exposure_us 10000] [--ef focus_d D]
  * </pre>
+ * imu_burst is record for handheld multi-view: OIS off, the IMU on, and the held exposure capped at max_exposure_us
+ * (the ISO raised by the same factor, within the sensor's range) so frames stay sharp while the hand moves.
  * Without exposure_us and iso the auto exposure's last values are held (rounded to the flicker period); with
  * anti_flicker false a requested exposure is used as given (to show what flicker does). Every live shake value of
  * the run (CameraController.shakePx, with the calibrated gyro offset) goes to shake_&lt;run&gt;.csv (G-SHAKE-5).
@@ -33,6 +36,7 @@ final class CaptureRecord {
     private final Intent it;
     private final Context ctx;
     private final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+    private boolean savedOis;
 
     CaptureRecord(Context ctx, CaptureActions.Host host, String runId, String action, Intent it) {
         this.ctx = ctx;
@@ -47,10 +51,11 @@ final class CaptureRecord {
         final Report rep = host.report();
         final CameraController cam = host.cam();
         final CameraController.Controls c = cam.controls;
-        final boolean led = "led_interleave".equals(action);
-        final int frames = Math.max(1, (int) CaptureActions.num(it, "frames", led ? 200 : 100));
+        final boolean led = "led_interleave".equals(action), handheld = "imu_burst".equals(action);
+        final int frames = Math.max(1, (int) CaptureActions.num(it, "frames", led ? 200 : handheld ? 90 : 100));
         final int period = led ? FlashPlan.period((int) CaptureActions.num(it, "period", FlashPlan.DEFAULT_PERIOD)) : 0;
-        final boolean imu = CaptureActions.bool(it, "imu", true);
+        final boolean imu = handheld || CaptureActions.bool(it, "imu", true);
+        final double maxExpUs = handheld ? CaptureActions.num(it, "max_exposure_us", 10_000) : -1;
         final boolean antiFlicker = CaptureActions.bool(it, "anti_flicker", true);
         String tm = it == null ? null : it.getStringExtra("tonemap");
         final boolean linear = tm == null ? led : "linear".equalsIgnoreCase(tm);
@@ -63,6 +68,8 @@ final class CaptureRecord {
         c.torch = !led && CaptureActions.bool(it, "torch", false);
         c.linearTonemap = linear;
         c.ledPeriod = 0;
+        savedOis = c.ois;
+        if (handheld) c.ois = false;
         if (!antiFlicker) c.flickerHz = 0;
         if (eUs > 0 && iso > 0) {
             c.aeAuto = false;
@@ -77,6 +84,15 @@ final class CaptureRecord {
                 c.iso = s;
             }
         }
+        if (maxExpUs > 0 && !c.aeAuto && c.exposureNs > maxExpUs * 1000) {
+            // keep the exposure product: shorter exposure, higher ISO (capped by the sensor's range)
+            double k = c.exposureNs / (maxExpUs * 1000);
+            c.exposureNs = (long) (maxExpUs * 1000);
+            android.util.Range<Integer> ir = cam.isoRange();
+            int want = (int) Math.round(c.iso * k);
+            c.iso = ir == null ? want : Math.max(ir.getLower(), Math.min(ir.getUpper(), want));
+            c.flickerHz = 0;  // a capped exposure below one flicker period cannot be a multiple of it
+        }
         if (fd >= 0 && cam.manualFocus()) {
             c.afAuto = false;
             c.focusDiopters = (float) fd;
@@ -88,10 +104,12 @@ final class CaptureRecord {
                 .param("tonemap_supported", cam.supportsTonemapCurve()).param("exposure_us", c.aeAuto ? -1 : c.exposureNs / 1000.0)
                 .param("applied_exposure_us", c.aeAuto ? -1 : cam.appliedExposure(c.exposureNs) / 1000.0)
                 .param("iso", c.aeAuto ? -1 : c.iso).param("focus_d", c.afAuto ? -1 : c.focusDiopters)
-                .param("anti_flicker", antiFlicker).param("torch", c.torch);
+                .param("anti_flicker", antiFlicker).param("torch", c.torch).param("ois", c.ois)
+                .param("max_exposure_us", maxExpUs);
         if (led && !cam.setLedInterleave(period)) {
             rep.warn("led interleave refused: " + cam.ledNote());
             c.flickerHz = savedFlicker;
+            c.ois = savedOis;
             host.finishRun("failed");
             return;
         }
@@ -100,6 +118,7 @@ final class CaptureRecord {
         if (s == null) {
             rep.warn("no analysis stream to record");
             c.flickerHz = savedFlicker;
+            c.ois = savedOis;
             host.finishRun("failed");
             return;
         }
@@ -120,12 +139,14 @@ final class CaptureRecord {
         } catch (Exception e) {
             rep.warn("recorder: " + e);
             c.flickerHz = savedFlicker;
+            c.ois = savedOis;
             host.finishRun("failed");
             return;
         }
         if (!rec.isOpen()) {
             rep.warn("capture file could not be opened");
             c.flickerHz = savedFlicker;
+            c.ois = savedOis;
             host.finishRun("failed");
             return;
         }
@@ -202,6 +223,7 @@ final class CaptureRecord {
         if (st[0] < want) rep.warn(st[0] + " of " + want + " frames written");
         final String fs = status;
         cam.controls.flickerHz = savedFlicker;
+        cam.controls.ois = savedOis;
         cam.controls.linearTonemap = false;
         if (led) cam.setLedInterleave(0);
         host.ui(() -> host.finishRun(fs));
