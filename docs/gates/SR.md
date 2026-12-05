@@ -42,4 +42,24 @@ Run on the test phone at the bench placed on 2026-12-05. Its frames are a held-o
 - **(b) Resolution, where a straight high-contrast edge is in view.** For a run labelled `gain`: MTF50(result) / MTF50(single-frame 2× upscale) is at least **1.10**, and MTF50(result) / MTF50(still control) is at least **1.00**. The still control is the same pipeline on a burst without excitation, recomputed on the host from its DNGs with the same core. The edge ROI is chosen on the still control's reference frame before any MTF is computed. If no such edge is in view, (b) is UNMEASURED, not passed.
 - **(c) Honesty on the stand.** A burst without excitation, with the phone untouched on its stand, is labelled `no_gain` and saves nothing. This is the expected and correct result for a still phone, and it is checked from the shutter like (a).
 
-The mode is turned on (`SuperRes.ENABLED`, which makes `setModeAvailable(SUPER_RES)` true on a RAW camera) only after G-SR-2 (a) and (c) pass and (b) passes or is UNMEASURED with its reason stated.
+### Motion source on the stand (exploration, not counted)
+
+A phone on its stand gives the burst no sub-pixel motion, and nobody is asked to hold it. The vibrator's 157 Hz buzz averages out over a 20–30 ms exposure (G-SHAKE bench evidence: merge offsets 0, scene unshifted). Hypothesis: with the torch on and an exposure of 1 ms or less, a fraction of the 6.4 ms buzz period, each frame freezes the buzz at a random phase, so it lands at a different displacement with little blur. Before any capture, this procedure fixes how that is checked. Its runs only answer "does the source exist"; none counts for G-SR-2, and nothing in the method above is changed by them.
+
+- **Runs**, from action `super_res` with `--ei frames 16 --ei exposure_us 1000 --ei iso I --ez torch true --ez dng true`:
+  - `sra0`: still, no vibrator.
+  - `sra1`: excited, with the vibrator on from before the intent until the report is written, then cancelled. The command is `cmd vibrator_manager synced -f -B -d srmotion waveform -r 0 50 1000`.
+  - I starts at 800. If `sra0`'s frames clip (clipped fraction > 1 %) or their mean above black is below 40 DN, I is changed once (halved or doubled) and `sra0` is repeated before `sra1`.
+- **Measures** (`python -m holoscope.gates.sr motion --dir <run dir> --still sra0 --excited sra1`):
+  - The spread: the RMS distance of the frames' registered shifts at the crop centre from their mean, in raw px.
+  - The sharpness ratio: the median over frames of the 2×2-grey gradient energy of `sra1` over that of `sra0`.
+- **The source exists** if `sra1`'s spread is at least **0.25 px** and its sharpness ratio is at least **0.8**.
+- **(b) If it does not**, the same two runs are made with the optical image stabiliser toggled between frames instead of the vibrator. That needs an app change, committed with its own procedure before it runs.
+- **(c) Whichever source works**, its acquisition procedure and the G-SR-2 predictions are committed before the counted runs, which use fresh captures. If neither works, the phone evidence for G-SR-2 is (a) and (c) on the `no_gain` path.
+
+The mode is turned on (`SuperRes.ENABLED`, which makes `setModeAvailable(SUPER_RES)` true on a RAW camera) once two things hold, whether or not a stand-side motion source exists:
+
+- G-SR-1 passes.
+- The phone's `no_gain` path from the shutter works: G-SR-2 (a) with `no_gain`, and (c).
+
+A handheld user's own tremor supplies the motion, and the mode's hint says plainly that it needs slight hand motion and reports no gain on a stand. G-SR-2 (b) is reported as measured, or as UNMEASURED with its reason.

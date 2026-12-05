@@ -31,8 +31,10 @@ import java.util.Locale;
  * saved and the screen says why.
  *
  * <pre>
- * --es action super_res [--ei frames 8] [--ei exposure_us E --ei iso I] [--ef focus_d D] [--ez dng false]
+ * --es action super_res [--ei frames 8] [--ei exposure_us E --ei iso I] [--ef focus_d D] [--ez torch T]
+ *     [--ez dng false]
  * </pre>
+ * Without torch the light stays as it is in the live view; with it the burst sets the torch on or off.
  * dng true also writes every frame as a DNG (raw_&lt;run&gt;_NN.dng), so that the host can recompute the result and
  * its controls (docs/gates/SR.md).
  */
@@ -118,7 +120,7 @@ final class SuperRes {
         final float focus = fdX >= 0 ? (float) fdX : lastFd != null ? lastFd : Float.NaN;
         final int n = Math.max(2, Math.min(16, (int) CaptureActions.num(it, "frames", DEFAULT_FRAMES)));
         final boolean writeDng = CaptureActions.bool(it, "dng", false);
-        final boolean torch = cam.controls.torch;
+        final boolean torch = CaptureActions.bool(it, "torch", cam.controls.torch);
         Size raw = cam.rawSize();
         Rect active = cam.characteristics().get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
         final int[] crop = crop(raw, active, cam.cropRegion(cam.controls.zoom));

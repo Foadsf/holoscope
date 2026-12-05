@@ -420,6 +420,50 @@ def _jsonable(o: Any) -> Any:
         return list(o)
     return str(o)
 
+def _grey_energy(path: Path) -> float:
+    """Mean squared central difference of the 2x2-quad grey of a DNG (its sharpness, up to the scene's contrast)."""
+    from ..dng import read
+    _, px = read(path)
+    a = px.astype(np.float64)
+    g = 0.25 * (a[0::2, 0::2] + a[0::2, 1::2] + a[1::2, 0::2] + a[1::2, 1::2])
+    gx = 0.5 * (g[1:-1, 2:] - g[1:-1, :-2])
+    gy = 0.5 * (g[2:, 1:-1] - g[:-2, 1:-1])
+    return float(np.mean(gx * gx + gy * gy))
+
+
+def motion_spread(report: dict[str, Any]) -> dict[str, Any]:
+    """Per-frame shift (raw px) of a super_res run at its crop centre, from the report's registration, and its RMS
+    spread about the mean; plus the run's phase-test label."""
+    sr = report["super_res"]
+    w, h = report["raw"]["size"]
+    cx, cy = w / 2, h / 2
+    shifts = []
+    for f in sr["registration"]:
+        A = f["A"]
+        shifts.append((A[0] * cx + A[1] * cy + A[2] - cx, A[3] * cx + A[4] * cy + A[5] - cy))
+    s = np.array(shifts)
+    spread = float(np.sqrt(np.mean(np.sum((s - s.mean(axis=0)) ** 2, axis=1))))
+    return {"shifts_px": s.tolist(), "spread_px": spread, "verdict": sr["verdict"],
+            "gain_fraction": sr["gain_fraction"], "models": [f["model"] for f in sr["registration"]]}
+
+
+def motion_check(d: Path, still: str, excited: str) -> dict[str, Any]:
+    """The motion-source check of docs/gates/SR.md: the excited run's shift spread, and its frames' sharpness
+    against the still run's (median gradient energy ratio). Source exists: spread >= 0.25 px and ratio >= 0.8."""
+    out: dict[str, Any] = {}
+    energy = {}
+    for name in (still, excited):
+        rep = json.loads((d / f"report_{name}.json").read_text())
+        out[name] = motion_spread(rep)
+        e = [_grey_energy(d / f["dng"]) for f in rep["raw"]["frames"] if f.get("dng")]
+        energy[name] = e
+        out[name]["grey_energy"] = e
+    ratio = float(np.median(energy[excited]) / np.median(energy[still])) if energy[still] and energy[excited] \
+        else math.nan
+    out["sharpness_ratio"] = ratio
+    out["source_exists"] = bool(out[excited]["spread_px"] >= 0.25 and ratio >= 0.8)
+    return out
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="holoscope.gates.sr")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -427,7 +471,18 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--out", type=Path, default=Path("results-twin/sr"))
     t.add_argument("--cases", type=int, default=20)
     t.add_argument("--workers", type=int, default=0)
+    m = sub.add_parser("motion", help="motion-source check from two super_res runs (report + frame DNGs)")
+    m.add_argument("--dir", type=Path, required=True)
+    m.add_argument("--still", required=True)
+    m.add_argument("--excited", required=True)
     a = ap.parse_args(argv)
+    if a.cmd == "motion":
+        r = motion_check(a.dir, a.still, a.excited)
+        (a.dir / f"motion_{a.excited}.json").write_text(json.dumps(r, indent=1, default=_jsonable))
+        print(json.dumps({k: v for k, v in r.items() if k in ("sharpness_ratio", "source_exists")}
+                         | {n: {k: r[n][k] for k in ("spread_px", "verdict", "gain_fraction")}
+                            for n in (a.still, a.excited)}, indent=1, default=_jsonable))
+        return 0
     if a.cmd == "twin":
         res = gsr1(a.out, a.cases, workers=a.workers)
         print(json.dumps(res["judgement"], indent=1, default=_jsonable))
