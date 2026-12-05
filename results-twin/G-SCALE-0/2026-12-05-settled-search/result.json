@@ -1,0 +1,114 @@
+{
+ "sim3d_twin": true,
+ "gate": "G-SCALE-0 (d)",
+ "note": "twin run of PREDICTIONS.md (docs/evidence/G-SCALE-0/2026-12-05-settled-search); not a phone measurement",
+ "sim3d_camera_py_sha256": "017A21F97275026959FD6655383B3D6B12EDE4127EF720B53ED2D6F8FB4EDF02",
+ "truth_reported_d": 9.176,
+ "reference": [
+  {
+   "peak": 9.149879524670148,
+   "kept": 11,
+   "dropped": 0,
+   "coarse_kept": 21
+  },
+  {
+   "peak": 9.182029541939992,
+   "kept": 11,
+   "dropped": 0,
+   "coarse_kept": 21
+  },
+  {
+   "peak": 9.196907638492629,
+   "kept": 11,
+   "dropped": 0,
+   "coarse_kept": 21
+  },
+  {
+   "peak": 9.176878747761135,
+   "kept": 11,
+   "dropped": 0,
+   "coarse_kept": 21
+  },
+  {
+   "peak": 9.18455286490611,
+   "kept": 11,
+   "dropped": 0,
+   "coarse_kept": 21
+  }
+ ],
+ "positive": [
+  {
+   "peak": 9.170370080209121,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.167995046966762,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.169962048190568,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.170372130774975,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.171000637464608,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.171343305841821,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.173053586809276,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.172964213602437,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.170540821476909,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  },
+  {
+   "peak": 9.171191704918401,
+   "kept": 11,
+   "pass": true,
+   "reason": null
+  }
+ ],
+ "positive_sd": 0.0013854013292361569,
+ "negative": {
+  "-0.30": {
+   "pass": false,
+   "reason": "no focus peak within \u00b10.30 D of 8.85 D",
+   "kept": 11
+  },
+  "+0.30": {
+   "pass": false,
+   "reason": "no focus peak within \u00b10.30 D of 9.45 D",
+   "kept": 11
+  }
+ }
+}

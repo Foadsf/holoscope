@@ -35,7 +35,7 @@ final class ActionTimeouts {
 
     /** Actions that wait on camera callbacks and have no end of their own (a live bench ends on its own timer). */
     static boolean boundedWhileRunning(String action) {
-        return "photo".equals(action) || "focus_search".equals(action);
+        return "photo".equals(action) || "focus_search".equals(action) || "focus_check".equals(action);
     }
 
     /** Actions that need no camera (they run at once, whatever the camera does). */

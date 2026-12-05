@@ -99,11 +99,58 @@ Edges: the blade edge and the outer edge of the card grid (b). The line ladder (
   - (c) the focus setting lies where the scale model has support. On a camera with calibrated heights, that is within FOCUS_MATCH_D (0.02 D) of one of them, for a calibrated scale, or within M = 1.0 D of the calibrated settings' range, for the "≈" thin-lens scale. On a camera with no calibration, it is the lens's own focus range (0 D to LENS_INFO_MINIMUM_FOCUS_DISTANCE), provided the lens's focus distances are not UNCALIBRATED.
 
 The decision gives one of three tiers, and nothing measured gets an unmeasured number:
-  - **CALIBRATED**: (a) and (b) hold, and the focus is within FOCUS_MATCH_D of a calibrated setting. Everything may use the scale: the readout, the bar, a Measure length, and a photo's `um_per_px` and plane distance.
+  - **CALIBRATED**: (a) and (b) hold, the focus is within FOCUS_MATCH_D of a calibrated setting, and at a manual focus (d) holds. Everything may use the scale: the readout, the bar, a Measure length, and a photo's `um_per_px` and plane distance.
   - **APPROX**: (a), (b) and (c) hold, but there is no calibration at this focus. Only the live readout and bar show the thin-lens scale, marked "≈", as a guide. The Measure engine refuses with the reason. A photo records `scale_source` "approx_thin_lens", with `um_per_px` and the plane distance null and the reason. The thin-lens scale's error at up to M = 1.0 D from a calibrated setting is unmeasured until G-SCALE-2 gives the scale-against-focus curve, so M is a guide's limit, not an accuracy claim.
   - **UNKNOWN**: anything else. "Scale unknown": no number, no bar and no length; a photo records `scale_source` "none", `um_per_px` null and the reason.
 
+- **(d) Sharp at the calibrated setting** (added 2026-12-05, before any data of its own). A manual focus says where the lens is, not where the specimen is. A specimen that is not sharp at a calibrated setting D_cal lies at another distance, and its scale is off by about as much as its distance. The calibrated plane distance H holds only for a specimen at that plane. So at a manual focus, CALIBRATED also needs a passing **focus check**:
+  - **The check:** a bracket of 11 focus steps from D_cal − 0.30 D to D_cal + 0.30 D (0.06 D apart), with the app's centre focus score on each (the same score and two-frame mean as the focus search). D_peak is the vertex of a least-squares parabola fitted to all 11 scores. The lens is then put back at the setting it was at.
+  - **It passes** when all of these hold:
+    - the parabola opens downwards and its vertex lies inside the bracket;
+    - the curve is not just noise: the parabola's fall over half the bracket, |a| · 0.30², is at least 3 times the fit's residual RMS;
+    - |D_peak − D_cal| ≤ **SHARP_TOL · D_cal**, with **SHARP_TOL = 0.005**. At 8.62 D that is ±0.043 D.
+  - **The estimator was changed on the twin, before any phone data** (amended 2026-12-05; the threshold did not change). The first wording used `FocusSearch.peak`, a parabola through the best score and its two neighbours, with a 1.05 max/min flatness test. On the twin's flat, noisy curve near the peak, that vertex scattered by about ±0.04 D between neighbouring settings, so the check would have passed or failed at random near ±0.045 D. The least-squares fit over all 11 points scattered by 0.0035 D (SD, nine settings). The 1.05 ratio would also have called the phone's curve flat: 13.3 to 13.6 over ±0.3 D in `report_gs4p.json`.
+  - **Settled samples and the lens's own range** (amended 2026-12-05, after the phone check FAILED on the second bench; that bench is now seen for (d), so this change is validated only on the next one). In all 13 sweeps of that run, the first sample scored the same as the lens's starting setting, within 3 %, while the next sample jumped 7–9 %. So the frames being scored predated the move (`docs/evidence/G-SCALE-0/2026-12-05-focus-check/DIAGNOSIS.md`). From now on, every sweep (this check and the focus search) works like this:
+    - **A sample counts** only from a frame whose own capture result, matched by sensor timestamp, meets all three conditions:
+      - it arrived at least two results after the step was requested;
+      - it reports LENS_STATE STATIONARY (when the lens reports a state);
+      - its LENS_FOCUS_DISTANCE is within **SAMPLE_TOL = 0.03 D** (half the check's step) of the step plus the sweep's start offset. That offset is the reported minus the requested focus at the manual setting the sweep starts from, and 0 when it starts from autofocus. A lens that reports a steady offset from the requested focus still settles.
+    - **Its position** is that reported focus, not the requested one.
+    - **A step with no such frame within 1.0 s is dropped.** The check needs at least 9 of its 11 steps, or it fails with "no focus peak".
+    - **The focus search used as a reference** (the photo's `focus_search`, the `focus_search` intent without `lo`/`hi`) spans the lens's own range, 0 D to LENS_INFO_MINIMUM_FOCUS_DISTANCE, in 21 steps. A fine pass of 11 steps, ±0.5 D around the best coarse step, follows, and the peak is the fine pass's. An end of a sweep is not a peak: a best sample at a sweep's first or last step gives no peak (`peak_diopters` null). When that end is an end of the lens's range, the report says so (`at_range_end`, with a warning).
+    - SHARP_TOL, the bracket and the fit are unchanged.
+  - **Without a passing check**, CALIBRATED becomes APPROX with the reason:
+    - none at this setting: "focus not checked at 8.62 D";
+    - a failed check: "not sharp at 8.62 D: best focus 8.41 D (−0.210 D, at most ±0.043 D)", or "no focus peak within ±0.30 D of 8.62 D".
+  - **Which check counts:**
+    - A photo at a manual focus on a calibrated setting runs its own check just before the shot.
+    - The live readout, the bar and Measure use the latest check. It holds while the focus setting stays within FOCUS_MATCH_D of the setting it was made at, and gravity stays within POSE_STALE_DEG of the gravity it was made at.
+    - The live view runs no check by itself (the lens would visibly move). The Measure UI starts one (`MainActivity.runFocusCheck`).
+  - **Autofocus locked** at a calibrated setting is unchanged. The autofocus has put the peak there, within FOCUS_MATCH_D of D_cal, which is below SHARP_TOL · D_cal at any D_cal ≥ 4 D. Its own accuracy is not measured here.
+  - **A photo records** `focus_check`: d_cal, peak_d, offset_d, tol_d, steps, scores, pass and reason, or null when no check applied.
+
+Why (d)'s numbers:
+- **SHARP_TOL = 0.005.** A specimen in best focus at D_s instead of D_cal is at 1000 / D_s mm instead of 1000 / D_cal mm. Its scale is off by D_cal / D_s − 1 ≈ −ΔD / D_cal. CALIBRATED claims G-SCALE-1's 0.5 %, so ΔD / D_cal ≤ 0.5 %. This is not the depth of field: a specimen that merely looks sharp can be ±0.25 D (±2.9 %) off at 8.6 D.
+- **The bracket.** ±0.30 D (about ±0.6 depth of field) keeps the peak of a specimen at the calibrated plane well inside the ends. 0.06 D steps are the spacing of the G-HEIGHT-3 stack (`docs/evidence/G-HEIGHT-3/2026-12-04-bench/`), where the per-cell focus peak scattered by 0.25 mm (about 0.018 D at 116 mm). That is below the 0.043 D tolerance, so the check can resolve it. The centre-box score of the focus search is flat near its peak (`report_gs4p.json`: 13.6 at the peak, 13.5 at ±0.2 D), so the phone check reports the spread of repeated checks.
+- **Limits:**
+  - The check assumes the calibration target was at its own focus peak at D_cal. That holds for an in-app calibration at a focus-search peak. Requiring the check in G-SCALE-4's acceptance is a follow-up.
+  - A specimen swapped under an unmoved phone at the same setting is not noticed by the live readout until the next check. A photo always checks for itself.
+
 Negative controls, both in a unit test of the decision and on the phone: focus at infinity, autofocus not locked, and a locked focus outside (c) each give UNKNOWN; a locked or manual focus at a calibrated setting gives CALIBRATED. The unit test also checks each tier boundary: 0.02 D from a calibrated setting (CALIBRATED or APPROX) and M from the calibrated range (APPROX or UNKNOWN). Why: in the dark on 2026-12-04 the autofocus sat unlocked at 0.03 D, and the app showed "≈ 10208.0 µm/px" and a "≈ 5000 mm" bar for a specimen 118 mm away. A number that is far outside the scale's support is worse than none.
+
+Checks of (d):
+- **Unit tests** of the decision:
+  - an offset of exactly SHARP_TOL · D_cal passes, and just over it fails;
+  - a vertex outside the bracket, an upward parabola, or a curve whose fall is under 3 times its residual RMS, fails;
+  - no check at a manual calibrated setting gives APPROX "focus not checked";
+  - a passing check stops counting once the focus setting moves past FOCUS_MATCH_D, or gravity past POSE_STALE_DEG;
+  - autofocus locked at a calibrated setting needs no check;
+  - a sample counts only from a settled frame matched to its own result, at the result's reported focus; a frame whose result is too early, still MOVING or 0.031 D off is not counted; a bracket with only 8 of its 11 steps fails.
+- **Twin:** a specimen at the calibrated plane passes and gives CALIBRATED. The negative control is the same specimen moved so that its peak lies 0.2 D from the calibrated setting: a defocused frame at the calibrated setting, which must give APPROX "not sharp".
+- **On the phone, dry runs only** (`focus_check` intent; nothing is written to the calibration):
+  - **Positive:** at least 10 checks at the card's focus-search peak. Report the scatter of D_peak and the share that pass; a false refusal gives "≈", the safe side.
+  - **Negative control:** checks at D_cal = 0.3 D on either side of that peak must fail.
+  - **Stored setting:** a photo at the stored calibration's 8.50 D, where the card is not sharp on this bench, must record a failing `focus_check`.
 
 - **G-SCALE-3 no stale plane pose.** A plane normal stored from a calibration photo's image (`Calibration.setPose`) is stored with the gravity direction that photo recorded (`gravity_ref`, camera frame). It describes the card where it lay, so it is used only while the phone has not tilted since. At capture, the angle between the current gravity (the 500 ms mean) and `gravity_ref` is `pose_moved_deg`.
   - Up to **POSE_STALE_DEG = 0.5°**, the stored normal is used, turned as gravity turned (`plane_from` "image").

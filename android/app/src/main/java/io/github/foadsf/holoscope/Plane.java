@@ -25,9 +25,14 @@ final class Plane {
     /** The stored height used (Calibration.applyHeight: run_id, focus_d, plane_from, spread), or null. */
     org.json.JSONObject heightUsed;
 
+    /** Why the calibrated height used is not confirmed sharp here (G-SCALE-0 (d), FocusCheck.limit), or null. */
+    String sharpLimit;
+    /** The focus check that applied to the calibrated height used (FocusCheck.Result.toJson), or null. */
+    org.json.JSONObject focusCheck;
+
     /** The reason a calibrated scale is at most APPROX here (ScaleGate.decide), or null: the pose first. */
     String demoteReason() {
-        return poseStale != null ? poseStale : calLimit;
+        return poseStale != null ? poseStale : calLimit != null ? calLimit : sharpLimit;
     }
 
     /** The reported focus distance this model was made at, diopters (NaN when unknown). */
