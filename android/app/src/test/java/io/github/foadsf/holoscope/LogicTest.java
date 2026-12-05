@@ -228,6 +228,23 @@ public class LogicTest {
     }
 
     @Test
+    public void antiFlickerSnapsWithinOnePercentBelowAMultiple() {
+        // 10 ms period (50 Hz): within 1 % below 20 ms snaps up; further below, or at or above 20 ms, rounds down
+        assertEquals(10_000_000L, CameraController.antiFlicker(19_790_000L, 50));
+        assertEquals(20_000_000L, CameraController.antiFlicker(19_800_000L, 50));
+        assertEquals(20_000_000L, CameraController.antiFlicker(19_990_000L, 50));  // the SM-N950F's auto exposure
+        assertEquals(20_000_000L, CameraController.antiFlicker(20_000_000L, 50));
+        assertEquals(20_000_000L, CameraController.antiFlicker(20_010_000L, 50));
+        assertEquals(10_000_000L, CameraController.antiFlicker(15_000_000L, 50));  // negative control: rounds down
+        assertEquals(10_000_000L, CameraController.antiFlicker(9_900_000L, 50));   // within 1 % below one period
+        assertEquals(9_890_000L, CameraController.antiFlicker(9_890_000L, 50));    // shorter, beyond 1 %: kept
+        // never past the frame duration: 39.7 ms would snap to 40 ms, beyond its own 39.7 ms frame
+        assertEquals(30_000_000L, CameraController.antiFlicker(39_700_000L, 50));
+        assertEquals(10_000_000L, CameraController.antiFlicker(19_990_000L, 50, 19_990_000L));
+        assertEquals(20_000_000L, CameraController.antiFlicker(19_990_000L, 50, 33_333_333L));
+    }
+
+    @Test
     public void liveSummary() {
         List<LiveStats.Row> rows = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
