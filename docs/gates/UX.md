@@ -239,6 +239,75 @@ Parts, all must pass:
 
 Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check. For "camera refused", e0ab521's build is run as a control, and its result is reported as measured. It is not required to fail: its API 21 failure came from a dead camera service, which a refused uid may not reproduce.
 
+**G-UX-18, calibrating the scale from Measure mode.** Background: G-SCALE-4 (docs/GATES.md, #55) decides whether drags on a ruler in view, each with its entered length, make a calibration. This gate covers the screen around it. On the phone every check is a dry run; nothing is saved until Foad says so.
+
+Setup:
+
+- The card with its ruler is in view on the stand. The focus is set by hand to the focus of the scale lead's accepted dry runs, and read back as in G-UX-14 run 4.
+- The segments are those dry runs' ends, in buffer coordinates; the evidence names the file they came from.
+- The capture moves each Measure end point onto a segment's end by a swipe on its handle node. The app logs both end points on every drag end (`measure a=… b=…`), and the judge takes the positions from that log.
+- The app's stored calibration (`shared_prefs/calibration.xml`, read with `run-as`) is hashed before and after the run.
+- Judged by `python -m holoscope.gates.ux <run> --g18`.
+
+Setup on a moved bench (added 2026-12-05, before the first run after Foad moved the phone; the parts below are unchanged). Earlier benches are training data, and this one is held out. Nothing positional from an earlier bench is used: the focus, the segments, the lengths and the screen points are found again by the steps below, which were committed before any reading on the new bench.
+
+- **Focus.** The capture first takes a photo with the app's focus search (`--es action photo --ez focus_search true`). The report's `focus_search.peak_diopters`, rounded to 0.01 D, is the manual focus, set and read back as in G-UX-14 run 4.
+- **Ruler.** That photo goes to `holoscope.calib.locate_rulers`, with the prior scale 1000 / D / f px from the photo's own metadata.
+  - The locator finds tiles whose spectrum has one grating peak near 0.5 or 1 mm at the prior scale. It refines each group's line to the band where the ticks cross it, and keeps the stretch along it where the pitch holds. It then numbers the ticks with `ruler_ticks` and its 1-D projective model. The pitch is named 0.5 or 1 mm by the prior, within 0.8–1.25 of it.
+  - The ruler used is the first, in the locator's order (most ticks first), that `g18_ruler_problems` passes: at least 30 mm usable at least 5 % of the frame from its edges, fit rms at most 0.1 of the pitch, at least 80 % of the ticks the span implies, and its shortest drag at least 300 preview px.
+- **Drags** (`holoscope.calib.plan_drags`).
+  - All three start on the tick 1 mm in from the first usable tick. S is the usable span less 2 mm. The lengths are L3 = floor(0.9 S) mm, L2 = round(8/9 L3) and L1 = round(7/9 L3). They take the place of 35, 40 and 45 mm in the parts below, and every end is on a tick.
+  - The refused check enters L2 + max(2, ceil(0.05 L2)) mm for the L2 drag, in place of 42 mm.
+  - The size hint's short drag ends min(0.5, 200 px / L1's preview px) of the way along L1.
+- **No ruler.** If no ruler passes, every part is reported as not measured, with the locator's reasons. Then, and only then, two points along a ruler's ticks may be marked by hand in that run's photo for a fresh run (`--g18-marks`). The marks say where to look and nothing more: the band, the angle, the pitch, the ticks, the fit, the limits and the drags all come from the same steps.
+- Nothing here is tuned after a reading on the new bench. A miss is reported as a FAIL with its numbers.
+
+Parts:
+
+- **Entry.** In Measure mode a node described "Calibrate scale" exists; no such node exists in Live mode.
+  - Tapping it shows a panel with: the length control (a node whose description gives the length in mm, with controls to lower and raise it), "Add drag", "Check", "Save" and "Cancel".
+  - With the panel open, both handles lie in the image area and do not overlap the panel.
+- **Accepted check.** Three drags on the segments, entered as 35, 40 and 45 mm, then "Check". The lengths are set with the length control and read back from its description.
+  - The panel shows a line starting "Check passed" with a plane distance.
+  - The report written for that check has action "calibrate", and an `in_app` block with accepted true, dry_run true, saved false and drags 3.
+  - The plane distance on screen equals `in_app.height_mm` to the digits shown.
+  - If `in_app` refuses these drags (the bench or the placement may have moved), this part is reported as not measured, with the reason.
+- **Refused check.** The same three drags with the 40 mm one entered as 42 mm, then "Check".
+  - The panel shows "Not calibrated: " followed by exactly the report's `in_app.reason`.
+  - The report has accepted false and saved false.
+- **Size hint.** With the end points placed less than 300 preview px apart, the panel shows the drag's px and "Add drag" is not enabled. On a segment of 300 px or more it is enabled. This is a hint only: the engine's refusal decides.
+- **Nothing saved.** No report of the run has `in_app.saved` true, and the stored calibration's hash is the same before and after.
+- **Scale card.** The G-UX-16 card's how-to text names Measure and "Calibrate scale", and no longer says that calibration runs from a computer.
+- **Labels.** G-UX-1, -3 and -7 pass in every dump with the panel open.
+- **Clear of the screen** (added 2026-12-05 after run 1, before its first run; the parts above are unchanged). Run 1 passed every part above, but its screenshots show the panel under the screen's top readouts. The title, the length control and part of the status were covered, and the scale readout's pill lay over the "−5 mm" control.
+  - In every dump with the panel open, the panel's box overlaps no other visible node of the app, except its own children and the handles' line.
+  - The box is the union of the title, the length control, the "Add drag"…"Cancel" controls and the status text.
+  - The other nodes include the readouts, the level, the pin control and the scale bar.
+- **Steady image** (added 2026-12-05 after run 3, before its first run; the parts above are unchanged). In run 3 the image area gave way to the docked panel and moved again on every "Add drag" as the panel grew. The picture and both handles jumped while a person was placing the next drag.
+  - The image area's box is the bounds of the gesture layer ("Drag up or down to focus"). It must be the same as in the "panel" dump in every other dump with the panel open: hint-short, hint-long, and for both checks the start dump, the dump after each "Add drag", and the dump after "Check".
+
+Negative control: the Entry part, on #55's build (13d10a1), must fail. For "Clear of the screen", run 1's fix build (9324985) is the control and must fail. For "Steady image", run 3's build (7c194e2) is the control and must fail.
+
+**G-UX-18b, the calibration panel with the focus as a precondition, and its screen parts apart from the ruler.** Added 2026-12-05 after G-UX-18's first run on the moved bench was NOT MEASURED, because the focus search reported the end of its sweep as a peak. G-UX-18, its parts and its results stay as they are.
+
+Ruler parts: the accepted check and the refused check with a wrong length on the ruler. They are set up as in G-UX-18's "Setup on a moved bench", with one addition. Each counts as measured only when the focus search returns a peak inside its sweep, and its report says so; the search is the lead's fix in #62 (G-SCALE-0 d). Otherwise it is NOT MEASURED.
+- The locator takes its focus from that search; nothing else in the setup changes.
+- The bench of 2026-12-05 afternoon has been seen for these parts, so they are scored once, on the next bench Foad sets up, after #62 has landed.
+
+Screen parts: these need no ruler and no focus, so any bench serves. Every point is a fixed buffer point, the same on every bench. The drags start at (0.30, 0.50) and end at (0.70, 0.50). The short drag goes from (0.45, 0.50) to (0.55, 0.50).
+- **Entry.** As in G-UX-18.
+- **Length entry.** The panel opens at 10 mm. Tapping +5, +1, −1, −5, −5, −5 and −5 in turn, the length control's description reads 15, 16, 15, 10, 5, 1 and 1 mm: the length never goes below 1 mm.
+- **Size hint.** On the short drag, 0.1 of the frame's width, "Add drag" is not enabled. On the long one, 0.4 of the width (at least 300 preview px on a preview 750 px or more wide), it is enabled.
+- **Refusal shows its reason.** Three drags on the long points, entered as 10, 10 and 12 mm, then "Check". The panel shows "Not calibrated: " followed by exactly the report's `in_app.reason`. The report has accepted false, saved false, dry_run true and drags 3.
+- **Nothing saved, scale card, labels, clear of the screen and steady image.** As in G-UX-18, over this run's dumps with the panel open. Steady image uses the "panel" dump as its reference.
+- **Rotation.** With the panel open and the length set to 16 mm, the pin is set to 90, 180 and 270 degrees, then back to Auto. In each dump:
+  - the window rotation is 0, so the portrait layout holds;
+  - "clear of the screen" and G-UX-1, -3 and -7 pass;
+  - the length control still reads 16 mm.
+  - The panel's own text does not turn with the pin; that is a known limitation, not part of this gate.
+
+Negative control: the build of main eb84451, which has no panel. Entry must fail on it.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

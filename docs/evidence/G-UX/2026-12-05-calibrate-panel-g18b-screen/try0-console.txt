@@ -1,0 +1,59 @@
+acquired
+battery: 38.4 C, 100 %
+before: accel=1 user_rotation=0
+== g18b-ctl (g18b-ctl-eb84451.apk)
+Performing Streamed Install
+Success
+installed sha256: a3b08831136c1c4d1406c6536b20fc35273c1b5005ea892c6c203fee546fa26f
+== portrait
+  live_portrait: 13963 B xml
+  sheet_portrait: 27267 B xml
+  mode-live_portrait: 14368 B xml
+  mode-photo_portrait: 14394 B xml
+  mode-stack_portrait: 15072 B xml
+  mode-super-res_portrait: 15078 B xml
+  mode-stitch_portrait: 15068 B xml
+  mode-measure_portrait: 15472 B xml
+  mode-surface_portrait: 15089 B xml
+== landscape
+  live_landscape: 11596 B xml
+  sheet_landscape: 23847 B xml
+  no control 'Live mode'
+  no control 'Photo mode'
+  mode-stack_landscape: 24951 B xml
+  mode-super-res_landscape: 24951 B xml
+  mode-stitch_landscape: 24951 B xml
+  no control 'Measure mode'
+  mode-surface_landscape: 24951 B xml
+  no control 'Live mode'
+== g18b-head (g18b-head-0d52f53.apk)
+Performing Streamed Install
+Success
+installed sha256: aa4d3c02cecc5270a7c726712d16eda04f974dba887b8a1eda17d452854d8eca
+== portrait
+  live_portrait: 13963 B xml
+  sheet_portrait: 27267 B xml
+  mode-live_portrait: 14368 B xml
+  mode-photo_portrait: 14394 B xml
+  mode-stack_portrait: 15072 B xml
+  mode-super-res_portrait: 15078 B xml
+  mode-stitch_portrait: 15068 B xml
+  mode-measure_portrait: 16174 B xml
+  mode-surface_portrait: 15089 B xml
+== landscape
+  live_landscape: 11596 B xml
+  sheet_landscape: 23847 B xml
+  no control 'Live mode'
+  no control 'Photo mode'
+  mode-stack_landscape: 24951 B xml
+  mode-super-res_landscape: 24951 B xml
+  mode-stitch_landscape: 24951 B xml
+  no control 'Measure mode'
+  mode-surface_landscape: 24951 B xml
+  no control 'Live mode'
+battery after: 38.8 C
+Performing Streamed Install
+Success
+display sha256: d28959e6d96d3f608b1bff088fc878dd34af5ccbb21863f5992f99434181ba18
+after: accel=1 user_rotation=0 (display APK main-44e0aae reinstalled)
+released

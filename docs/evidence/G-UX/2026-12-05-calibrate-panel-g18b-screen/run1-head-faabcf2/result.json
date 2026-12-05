@@ -1,0 +1,311 @@
+{
+ "verdicts": {
+  "G-UX-18b-entry": "PASS",
+  "G-UX-18b-length_entry": "PASS",
+  "G-UX-18b-size_hint": "PASS",
+  "G-UX-18b-refused_check": "PASS",
+  "G-UX-18b-nothing_saved": "PASS",
+  "G-UX-18b-scale_card": "PASS",
+  "G-UX-18b-labels": "PASS",
+  "G-UX-18b-clear_of_screen": "PASS",
+  "G-UX-18b-steady_image": "PASS",
+  "G-UX-18b-rotation": "PASS",
+  "G-UX-18b-accepted_check": "NOT MEASURED",
+  "G-UX-18b-refused_on_ruler": "NOT MEASURED"
+ },
+ "ruler_parts": "not measured: a screen run has no ruler (docs/gates/UX.md, G-UX-18b)",
+ "entry": {
+  "in_live": false,
+  "in_measure": true,
+  "length_node": "Length 10 mm",
+  "length_steps": [
+   "Length 1 mm shorter",
+   "Length 1 mm longer"
+  ],
+  "controls": {
+   "Add drag": true,
+   "Check": true,
+   "Save": true,
+   "Cancel": true
+  },
+  "panel_box": [
+   60,
+   2154,
+   1242,
+   2609
+  ],
+  "handles": [
+   [
+    636,
+    771,
+    804,
+    939
+   ],
+   [
+    636,
+    1155,
+    804,
+    1323
+   ]
+  ],
+  "handles_clear_of_panel": true,
+  "status": "PASS"
+ },
+ "refused_check": {
+  "in_app": {
+   "accepted": false,
+   "dry_run": true,
+   "reason": "needs a manual focus (autofocus is on)",
+   "height_mm": null,
+   "spread": null,
+   "focus_d": null,
+   "thin_height_mm": 227.3299685551418,
+   "heights_mm": [],
+   "segment_px": [
+    576.1875057220459,
+    576.1875057220459,
+    576.1875057220459
+   ],
+   "drags": 3,
+   "saved": false,
+   "plane_from": "gravity"
+  },
+  "lengths": {
+   "10": 10,
+   "12": 12
+  },
+  "panel_line": "Not calibrated: needs a manual focus (autofocus is on)",
+  "status": "PASS"
+ },
+ "size_hint": {
+  "hint-short": {
+   "px": 144,
+   "add_enabled": false
+  },
+  "hint-long": {
+   "px": 578,
+   "add_enabled": true
+  },
+  "status": "PASS"
+ },
+ "nothing_saved": {
+  "before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "saved_reports": [],
+  "status": "PASS"
+ },
+ "scale_card": {
+  "how": "How to calibrate: set the focus by hand and lay a ruler in view. In Measure mode, tap Calibrate scale, drag the two points onto ruler marks and enter the length between them, three times or more with at least two different lengths, then Check and Save. A calibration holds at its own focus setting.",
+  "status": "PASS"
+ },
+ "labels": {
+  "dumps": {
+   "panel": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-short": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-long": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "check-refused": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   }
+  },
+  "status": "PASS"
+ },
+ "clear_of_screen": {
+  "dumps": {
+   "panel": {
+    "panel_box": [
+     60,
+     2154,
+     1380,
+     2756
+    ],
+    "overlaps": []
+   },
+   "hint-short": {
+    "panel_box": [
+     60,
+     2154,
+     1380,
+     2756
+    ],
+    "overlaps": []
+   },
+   "hint-long": {
+    "panel_box": [
+     60,
+     2154,
+     1380,
+     2756
+    ],
+    "overlaps": []
+   },
+   "check-refused": {
+    "panel_box": [
+     60,
+     2154,
+     1242,
+     2756
+    ],
+    "overlaps": []
+   }
+  },
+  "status": "PASS"
+ },
+ "steady_image": {
+  "panel": [
+   0,
+   0,
+   1440,
+   2094
+  ],
+  "dumps": {
+   "hint-short": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "hint-long": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused-start": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused-drag1": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused-drag2": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused-drag3": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused": [
+    0,
+    0,
+    1440,
+    2094
+   ]
+  },
+  "moved": [],
+  "status": "PASS"
+ },
+ "length_entry": {
+  "opening": "Length 10 mm",
+  "after_each_step": [
+   "Length 15 mm",
+   "Length 16 mm",
+   "Length 15 mm",
+   "Length 10 mm",
+   "Length 5 mm",
+   "Length 1 mm",
+   "Length 1 mm"
+  ],
+  "status": "PASS"
+ },
+ "rotation": {
+  "dumps": {
+   "rot-pin90": {
+    "window_rotation": 0,
+    "clear": {
+     "panel_box": [
+      60,
+      2154,
+      1242,
+      2756
+     ],
+     "overlaps": []
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": "Length 16 mm",
+    "ok": true
+   },
+   "rot-pin180": {
+    "window_rotation": 0,
+    "clear": {
+     "panel_box": [
+      60,
+      2154,
+      1242,
+      2756
+     ],
+     "overlaps": []
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": "Length 16 mm",
+    "ok": true
+   },
+   "rot-pin270": {
+    "window_rotation": 0,
+    "clear": {
+     "panel_box": [
+      60,
+      2154,
+      1242,
+      2756
+     ],
+     "overlaps": []
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": "Length 16 mm",
+    "ok": true
+   },
+   "rot-auto": {
+    "window_rotation": 0,
+    "clear": {
+     "panel_box": [
+      60,
+      2154,
+      1242,
+      2756
+     ],
+     "overlaps": []
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": "Length 16 mm",
+    "ok": true
+   }
+  },
+  "status": "PASS"
+ }
+}

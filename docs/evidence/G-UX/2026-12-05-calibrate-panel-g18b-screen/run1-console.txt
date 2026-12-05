@@ -1,0 +1,114 @@
+held by: hs-topo (settling probe tset058, <1 min)
+held by: hs-topo (settling probe tset060, <1 min)
+acquired
+battery: 38.8 C, 100 %
+before: accel=1 user_rotation=0
+== g18b-ctl (g18b-ctl-eb84451.apk)
+Performing Streamed Install
+Success
+installed sha256: a3b08831136c1c4d1406c6536b20fc35273c1b5005ea892c6c203fee546fa26f
+  live: 13963 B xml
+  measure: 15472 B xml
+  no control 'Calibrate scale'
+  panel: 15472 B xml
+  no control 'Length 5 mm longer'
+  length1: 15472 B xml
+  no control 'Length 1 mm longer'
+  length2: 15472 B xml
+  no control 'Length 1 mm shorter'
+  length3: 15472 B xml
+  no control 'Length 5 mm shorter'
+  length4: 15472 B xml
+  no control 'Length 5 mm shorter'
+  length5: 15472 B xml
+  no control 'Length 5 mm shorter'
+  length6: 15472 B xml
+  no control 'Length 5 mm shorter'
+  length7: 15472 B xml
+  rot-pre: 15472 B xml
+  pin: 15472 B xml
+  pin: 15481 B xml
+  pin: 15515 B xml
+  rot-pin90: 15515 B xml
+  pin: 15515 B xml
+  pin: 15515 B xml
+  rot-pin180: 15515 B xml
+  pin: 15515 B xml
+  pin: 15493 B xml
+  rot-pin270: 15493 B xml
+  pin: 15493 B xml
+  pin: 15472 B xml
+  rot-auto: 15472 B xml
+  close: 15472 B xml
+  no control 'Cancel'
+  close: 15472 B xml
+  pre-card: 13963 B xml
+  card: 16352 B xml
+  pin: 13963 B xml
+  restore-af: 13963 B xml
+== g18b-head (g18b-head-0d52f53.apk)
+Performing Streamed Install
+Success
+installed sha256: aa4d3c02cecc5270a7c726712d16eda04f974dba887b8a1eda17d452854d8eca
+  live: 13963 B xml
+  measure: 16174 B xml
+  panel: 17544 B xml
+  length1: 17544 B xml
+  length2: 17544 B xml
+  length3: 17544 B xml
+  length4: 17544 B xml
+  length5: 17540 B xml
+  length6: 17540 B xml
+  length7: 17540 B xml
+  move: 17541 B xml
+  move: 17541 B xml
+  hint-short: 17541 B xml
+  move: 17539 B xml
+  move: 17539 B xml
+  hint-long: 17539 B xml
+  check-refused-start: 17539 B xml
+  move: 17539 B xml
+  move: 17539 B xml
+  length: 17539 B xml
+  length: 17539 B xml
+  length: 17539 B xml
+  length: 17539 B xml
+  length: 17543 B xml
+  check-refused-drag1: 17540 B xml
+  move: 17540 B xml
+  check-refused-drag2: 17544 B xml
+  move: 17544 B xml
+  length: 17544 B xml
+  length: 17544 B xml
+  check-refused-drag3: 17548 B xml
+  check-refused: 17443 B xml
+  rot-pre: 17443 B xml
+  length: 17443 B xml
+  length: 17443 B xml
+  length: 17443 B xml
+  length: 17443 B xml
+  pin: 17443 B xml
+  pin: 17452 B xml
+  pin: 17486 B xml
+  rot-pin90: 17486 B xml
+  pin: 17486 B xml
+  pin: 17486 B xml
+  rot-pin180: 17486 B xml
+  pin: 17486 B xml
+  pin: 17464 B xml
+  rot-pin270: 17464 B xml
+  pin: 17464 B xml
+  pin: 17443 B xml
+  rot-auto: 17443 B xml
+  close: 17443 B xml
+  close: 16173 B xml
+  pre-card: 13963 B xml
+  card: 16388 B xml
+  pin: 13963 B xml
+  restore-af: 13963 B xml
+battery after: 39.5 C
+Performing Streamed Install
+Success
+display sha256: d28959e6d96d3f608b1bff088fc878dd34af5ccbb21863f5992f99434181ba18
+after: accel=1 user_rotation=0 (display APK main-44e0aae reinstalled)
+released
