@@ -231,7 +231,13 @@ Parts, all must pass:
   - Passes when, from the camera app's start to the bench report: there is no crash or ANR for the app in the event log (`am_crash`, `am_anr`), the app logs a camera `opened` line after the return, and the bench's report has status "ok" with at least 50 drawn frames (`live.frames`).
   - Not covered by this part: an app that stays visible while it is paused, as in split screen. On the test phone (Android 13) split screen cannot be entered from the shell without changing a system setting.
 
-Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check.
+- **Camera refused** (added 2026-12-05 after run 2, before this part's first run, after the API 21 emulator job of e0ab521 left an action with no report). Every action must still end with a report when the camera fails.
+  - Step: after "camera taken while paused", `cmd media.camera set-uid-state io.github.foadsf.holoscope idle` is run, so the camera service refuses the app. Then `photo`, `focus_search` and `live_bench --ei seconds 5` are sent one after another. Each is sent when the previous report is written, or after 75 s. Then `cmd media.camera reset-uid-state io.github.foadsf.holoscope` is run, and 5 s later `live_bench --ei seconds 5` is sent.
+  - Measured only if the command is accepted and at least one of the three actions sent while refused does not end "ok" or the app logs a camera error; otherwise this part is reported as not measured.
+  - Passes when each of the three actions writes its report within 75 s of its send (either status), the final bench reports "ok" with at least 50 drawn frames within 75 s, and there is no `am_crash` or `am_anr` for the app.
+  - The uid state is reset in every case, also when the capture fails.
+
+Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check. For "camera refused", e0ab521's build is run as a control, and its result is reported as measured. It is not required to fail: its API 21 failure came from a dead camera service, which a refused uid may not reproduce.
 
 ## Not covered by these gates
 
