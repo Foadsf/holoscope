@@ -326,6 +326,9 @@ Parts, all must pass:
 - **Pixels follow the handles.** The view distance between the two handles' centres (from their bounds) is d1 in `m1` and d2 in `m2`; the readouts give p1 and p2. (p2 / p1) / (d2 / d1) must be within 3 % of 1. The buffer is drawn at one scale on both axes, so pixel counts are proportional to view distances. If d2 / d1 < 1.3, the drag did not move the handle enough, and this part is reported as not measured.
 - **Reason and how-to.** In `m1`, the readout's second line is the engine's reason and starts with "no scale", "no measurement" or "measurement library". Its last line starts with "How to calibrate" and names "Calibrate scale". In `m1`, a control labelled "Calibrate scale" (G-UX-18's entry) is on screen, so the line points at something that is there.
 - **Labels.** `m1` and `m2` pass G-UX-1, -3 and -7.
+- **Clear of other text** (added 2026-12-05 after run 1, before this part's first run; the parts above are unchanged). Run 1 passed every part above, while its screenshots show the exposure readout over the pixel count and the level over the readout's end.
+  - In `m1` and `m2`, the readout's bounds must not intersect the bounds of any other node that shows text or has a content description. Nodes whose bounds contain the whole readout (the screen's layers) are exempt.
+  - The level draws no node in the dump, so the judge cannot see it. Each run's README says, from the screenshots, whether the readout is clear of it.
 
 Negative control, which must fail the Pixels part: main a903209's build, where the readout shows only the reason.
 

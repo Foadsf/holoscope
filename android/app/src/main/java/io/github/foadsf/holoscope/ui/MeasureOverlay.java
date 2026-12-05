@@ -421,6 +421,41 @@ final class MeasureOverlay extends FrameLayout {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         place();
+        clearReadout();
+    }
+
+    /** Views of the screen the readout must not cover: the top readouts, the pin and the level. */
+    private final java.util.List<View> avoid = new java.util.ArrayList<>();
+
+    void avoid(View v) {
+        avoid.add(v);
+        v.addOnLayoutChangeListener((w, l, t, r, b, ol, ot, or, ob) -> post(this::clearReadout));
+    }
+
+    /**
+     * Moves the readout down, below every avoided view it would overlap on screen (G-UX-19 run 1: the exposure readout
+     * covered its first line, and the level its end). Window rectangles, so the readouts' turns and moves count.
+     */
+    private void clearReadout() {
+        if (readout.getWidth() == 0) return;
+        int[] at = new int[2];
+        getLocationInWindow(at);  // the same frame as getGlobalVisibleRect
+        android.graphics.Rect r = new android.graphics.Rect();
+        int gap = Style.dp(getContext(), 8);
+        float shift = 0;
+        for (int pass = 0; pass < 4; pass++) {  // a move can bring it under the next view down
+            int top = at[1] + readout.getTop() + Math.round(shift), bottom = top + readout.getHeight();
+            int left = at[0] + readout.getLeft(), right = left + readout.getWidth();
+            float need = shift;
+            for (View v : avoid) {
+                if (!v.isShown() || !v.getGlobalVisibleRect(r)) continue;
+                if (r.left < right && left < r.right && r.top < bottom && top < r.bottom)
+                    need = Math.max(need, shift + r.bottom + gap - top);
+            }
+            if (need == shift) break;
+            shift = need;
+        }
+        if (readout.getTranslationY() != shift) readout.setTranslationY(shift);
     }
 
     @Override
