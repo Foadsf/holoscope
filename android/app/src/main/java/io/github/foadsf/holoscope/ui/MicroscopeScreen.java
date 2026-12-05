@@ -100,6 +100,8 @@ public final class MicroscopeScreen extends FrameLayout {
     /** Stack mode settings (StackPlan), kept across launches. */
     private int stackSlices;
     private float stackSpanD;
+    private int photoFormat;
+    private boolean rawAvailable;
 
     public MicroscopeScreen(Context c, Listener listener) {
         super(c);
@@ -255,7 +257,17 @@ public final class MicroscopeScreen extends FrameLayout {
                 stackPrefs().edit().putFloat("span_d", stackSpanD).apply();
                 sheet.showStack(true, stackSlices, stackSpanD);
             }
+        }, f -> {
+            if (f != PhotoFormat.PHOTO && !rawAvailable) {
+                setStatus(getContext().getString(R.string.raw_unavailable), true);
+                return;
+            }
+            photoFormat = PhotoFormat.clamp(f);
+            getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).edit().putInt("format", photoFormat).apply();
+            updateModeUi();
         });
+        photoFormat = PhotoFormat.clamp(getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).getInt("format",
+                PhotoFormat.PHOTO));
         sheet.setVisibility(GONE);
         modes = new ModeStrip(c, m -> {
             updateModeUi();
@@ -798,6 +810,17 @@ public final class MicroscopeScreen extends FrameLayout {
         return stackSpanD;
     }
 
+    /** Photo mode: what the shutter saves now (PhotoFormat; RAW and HDR only where the camera captures RAW). */
+    public int photoFormat() {
+        return PhotoFormat.effective(photoFormat, rawAvailable);
+    }
+
+    /** Whether this camera takes RAW bursts (the activity, when the camera is configured). */
+    public void setRawAvailable(boolean ok) {
+        rawAvailable = ok;
+        updateModeUi();
+    }
+
     private android.content.SharedPreferences stackPrefs() {
         return getContext().getSharedPreferences("stack", Context.MODE_PRIVATE);
     }
@@ -863,11 +886,15 @@ public final class MicroscopeScreen extends FrameLayout {
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
         if (m != Mode.MEASURE) measure.closePanel();
         sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
+        int fmt = photoFormat();
+        sheet.showFormat(ok && m == Mode.PHOTO, fmt, rawAvailable);
         boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK);
         shutter.setEnabled(canShoot);
-        shutter.setFocusFirst(m == Mode.PHOTO);
+        shutter.setFocusFirst(m == Mode.PHOTO && fmt == PhotoFormat.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
-                : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
+                : m == Mode.PHOTO ? (fmt == PhotoFormat.RAW ? R.string.shutter_desc_raw
+                : fmt == PhotoFormat.HDR ? R.string.shutter_desc_hdr : R.string.shutter_desc_focus)
+                : m == Mode.SURFACE ? R.string.shutter_desc_surface
                 : m == Mode.STACK ? R.string.shutter_desc_stack : R.string.shutter_desc));
         if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
     }

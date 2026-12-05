@@ -4,6 +4,8 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -203,6 +205,48 @@ JNIEXPORT jint JNICALL JFN(burstMergedDng)(JNIEnv* env, jclass, jlong b, jint sl
     MetaHolder h;
     if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
     return hsp_burst_merged_dng(reinterpret_cast<void*>(b), slot, jstr(env, path).c_str(), &h.m, scale, offset);
+}
+
+// The merged slot rendered at half resolution (hsp_burst_merged_render) and written as an 8-bit RGB PNG with the
+// iTXt pairs kv (key, value, ...). out4: compression used, render ms, PNG ms, 0.
+JNIEXPORT jint JNICALL JFN(burstMergedPreview)(JNIEnv* env, jclass, jlong b, jint slot, jint cfa, jdoubleArray gains4,
+                                               jdoubleArray ccm9, jdouble white, jboolean hdr, jstring path,
+                                               jobjectArray kv, jdoubleArray out4) {
+    void* bp = reinterpret_cast<void*>(b);
+    if (!bp || !gains4 || !ccm9 || !path || env->GetArrayLength(gains4) < 4 || env->GetArrayLength(ccm9) < 9)
+        return HSP_ERR_ARG;
+    const int w = hsp_burst_width(bp), h = hsp_burst_height(bp);
+    if (w < 2 || h < 2) return HSP_ERR_ARG;
+    try {
+        double g[4], m[9];
+        env->GetDoubleArrayRegion(gains4, 0, 4, g);
+        env->GetDoubleArrayRegion(ccm9, 0, 9, m);
+        std::vector<uint8_t> rgb(static_cast<size_t>(w / 2) * (h / 2) * 3);
+        double compress = 0;
+        const auto t0 = std::chrono::steady_clock::now();
+        int rc = hsp_burst_merged_render(bp, slot, cfa, g, m, white, hdr ? 1 : 0, rgb.data(), &compress);
+        if (rc != HSP_OK) return rc;
+        const auto t1 = std::chrono::steady_clock::now();
+        std::string text;
+        const int n = kv ? env->GetArrayLength(kv) : 0;
+        for (int i = 0; i + 1 < n; i += 2) {
+            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i)));
+            text.push_back('\0');
+            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1)));
+            text.push_back('\0');
+        }
+        text.push_back('\0');
+        rc = hsp_write_png(jstr(env, path).c_str(), rgb.data(), w / 2, h / 2, 3, 8, 0, text.data(), 1);
+        const auto t2 = std::chrono::steady_clock::now();
+        if (out4 && env->GetArrayLength(out4) >= 4) {
+            const double o[4] = {compress, std::chrono::duration<double, std::milli>(t1 - t0).count(),
+                                 std::chrono::duration<double, std::milli>(t2 - t1).count(), 0};
+            env->SetDoubleArrayRegion(out4, 0, 4, o);
+        }
+        return rc;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
 }
 
 }  // extern "C"

@@ -26,6 +26,9 @@ final class CaptureActions {
 
         void setStatus(String s);
 
+        /** A status line that stays until the next one or the run's end (progress of a run the user started). */
+        void progress(String s);
+
         /** Runs r on the UI thread. */
         void ui(Runnable r);
     }
