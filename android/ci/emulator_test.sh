@@ -14,6 +14,32 @@ mkdir -p "$OUT"
 
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 echo "== API $API"
+# True when the log shows the camera service's process dying: mediaserver (API <= 23) or cameraserver (API 24+).
+camera_service_died() {
+  grep -q -E ">>> /system/bin/(mediaserver|cameraserver) <<<|service 'media.camera' died" "$1"
+}
+# Keep the device log however the run ends: a failed check exits here early (set -e), and the log explains it.
+on_exit() {
+  rc=$?
+  adb logcat -d -v threadtime > "$OUT/logcat.txt" 2>/dev/null || true
+  if [ "$rc" -ne 0 ]; then
+    echo "== camera and media server log (exit $rc)"
+    grep -iE "camera|mediaserver|cameraserver|DEBUG|tombstone|died" "$OUT/logcat.txt" | tail -120 || true
+    if [ "$rc" -ne 3 ] && camera_service_died "$OUT/logcat.txt"; then
+      echo "== the camera service died during this run (see above): its failures may follow from that"
+      # exit 4 only when the failure is shown to follow the diagnosed crash (classify_failure.sh); else unchanged
+      if [ "$rc" -eq 1 ]; then
+        sh "$(dirname "$0")/classify_failure.sh" "$OUT/logcat.txt" "$OUT" "$FAILED_RUN" "$API"
+        if [ "$?" -eq 4 ]; then
+          echo "G-CRASH-1 failed after the diagnosed camera service crash on API $API: not a pass (not an app crash)"
+          exit 4
+        fi
+      fi
+    fi
+  fi
+}
+FAILED_RUN=
+trap on_exit EXIT
 [ -n "${KEEP_LOGCAT:-}" ] || adb logcat -c || true  # KEEP_LOGCAT=1 on a real phone: leave its log alone
 adb install -r "$APK"
 if [ "$API" -ge 23 ]; then adb shell pm grant "$PKG" android.permission.CAMERA; fi
@@ -28,6 +54,7 @@ app_cat() {
 
 run_action() {
   action=$1; run=$2; shift 2
+  adb shell log -t holoscope-ci "start $run" || true  # orders each action against platform events in the log
   # am start -W waits for the activity to report itself drawn, with no limit of its own: on the API 21 image it
   # never returned (CI jobs cancelled at 45 min). Bound it; the report poll below decides, and dumps the log if not.
   timeout 60 adb shell am start -W -n "$PKG/.MainActivity" --es action "$action" --es run_id "$run" "$@" \
@@ -49,7 +76,7 @@ run_action() {
 
 # check <report> <python expression over d>: the action finished; status ok, or failed with a stated reason
 check() {
-  python3 - "$1" "$2" <<'PY'
+  if python3 - "$1" "$2" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert d.get("schema") == "holoscope.report/1", d
@@ -57,6 +84,12 @@ assert d["status"] == "ok" or (d["status"] == "failed" and d["warnings"]), d
 assert eval(sys.argv[2]), (sys.argv[2], d)
 print("check ok:", d["action"], d["status"], d["warnings"])
 PY
+  then
+    return 0
+  fi
+  FAILED_RUN=$(basename "$1" .json)
+  FAILED_RUN=${FAILED_RUN#report_}  # for on_exit: which action's check failed
+  return 1
 }
 
 run_action probe "pr$API"
@@ -96,5 +129,13 @@ adb logcat -d > "$OUT/logcat.txt" || true
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
   grep -n -A 20 -E "FATAL EXCEPTION|ANR in $PKG" "$OUT/logcat.txt" | head -80
   echo "G-CRASH-1 FAIL on API $API"; exit 1
+fi
+# The platform's camera service dying (its tombstone names the process, or the service manager reports
+# media.camera died) is not the app's crash, but the actions after it ran on a restarted service: never a clean pass.
+if camera_service_died "$OUT/logcat.txt"; then
+  grep -n -E "Fatal signal|>>> /system/bin/(mediaserver|cameraserver) <<<|#0[0-9] pc|'media.camera' died" \
+    "$OUT/logcat.txt" | head -40
+  echo "G-CRASH-1 passed after a camera service restart on API $API: not a clean pass (not an app crash)"
+  exit 3
 fi
 echo "G-CRASH-1 PASS on API $API"

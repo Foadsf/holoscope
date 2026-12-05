@@ -39,6 +39,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "cmake;3.22.1" \
             "build-tools;$BUILD_TOOLS" "platforms;android-37.0"
+      - name: Self-test of the emulator failure classifier (real API 21 crash logs, negative controls)
+        run: sh android/ci/test_classify_failure.sh
       - name: Build debug APK, run unit tests and the lint gate (NewApi is an error)
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug testDebugUnitTest lintGate
@@ -78,7 +80,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api-level: 21, target: default, arch: x86_64}
+          # The API 21 image (generic_x86_64 5.0.2 LSY66K/4174711) crashes its own mediaserver on the
+          # first camera preview frame, before the app can do anything about it:
+          #   F libc: Fatal signal 11 (SIGSEGV) ... (mediaserver)
+          #   #00 libc.so memcpy
+          #   #01 libOpenglSystemCommon.so goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)
+          #   #02 libOpenglSystemCommon.so ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)
+          #   #04 hw/gralloc.ranchu.so
+          #   #05 libui.so android::GraphicBufferMapper::unlock(native_handle const*)
+          #   #06 hw/camera.ranchu.so android::PreviewWindow::onNextFrameAvailable(...)
+          # then "service 'media.camera' died", and every later camera call fails or runs on a restarted service.
+          # Measured 2026-12-04: main 0 of 8 green (16:32-17:59 UTC+1); with -feature -GLDMA 4 of 4 attempts had the
+          # death (2 of them green); with -gpu guest 1 of 5 clean (the image kept host GL and the same stack).
+          # So API 21 alone tolerates that mechanism and nothing else (emulator_gate.sh), with a warning: exit 3, every
+          # check passed but the camera service died; exit 4, a check failed after the crash and because of it
+          # (classify_failure.sh: every camera service tombstone through goldfish_dma_write / PreviewWindow, the
+          # failed action started after the death, every failed report after it says the camera service is
+          # unavailable, probe and selftest passed, no app crash or ANR). Any other failure (an app crash, a check
+          # failing before the crash or for another reason, another crash stack, install or boot) fails the
+          # workflow, as on every other API: minSdk 21 must keep working.
+          - {api-level: 21, target: default, arch: x86_64, camera-restart-ok: true}
           - {api-level: 24, target: default, arch: x86_64}
           - {api-level: 29, target: default, arch: x86_64}
           - {api-level: 34, target: default, arch: x86_64}
@@ -103,7 +124,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
-          script: sh android/ci/emulator_test.sh apks/app-debug.apk ci-out
+          script: sh android/ci/emulator_gate.sh ${{ matrix.camera-restart-ok == true }} apks/app-debug.apk ci-out
       - uses: actions/upload-artifact@v4.6.2
         if: always()
         with:
