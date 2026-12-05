@@ -213,9 +213,11 @@ public final class SurfaceMode {
         }
     }
 
-    static String fmt(double v, boolean calibrated) {
-        return Double.isNaN(v) ? "—" : calibrated ? String.format(Locale.US, "%.1f µm", v)
-                : String.format(Locale.US, "%.3f (relative)", v);
+    /** A height (µm when calibrated, shown in mm from 1000 µm on) or a relative value. */
+    public static String fmt(double v, boolean calibrated) {
+        if (Double.isNaN(v)) return "—";
+        if (!calibrated) return String.format(Locale.US, "%.3f (relative)", v);
+        return Math.abs(v) >= 1000 ? String.format(Locale.US, "%.2f mm", v / 1000) : String.format(Locale.US, "%.1f µm", v);
     }
 
     /** Pixels per cell in render(): the map at least 1080 px wide so the text reads (memory stays ~12 MB). */

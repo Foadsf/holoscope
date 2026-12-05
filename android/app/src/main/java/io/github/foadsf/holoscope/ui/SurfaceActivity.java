@@ -79,7 +79,11 @@ public final class SurfaceActivity extends Activity {
         image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setContentDescription(getString(R.string.surface_map_desc));
-        image.setOnTouchListener((v, e) -> pick(e));
+        image.setOnTouchListener((v, e) -> {
+            boolean used = pick(e);
+            if (e.getAction() == MotionEvent.ACTION_UP) v.performClick();  // accessibility: a drag ends in a click
+            return used;
+        });
         col.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
         readout = new TextView(this);
         Style.text(readout, Style.TEXT_LABEL_SP, Style.TEXT);
@@ -112,15 +116,14 @@ public final class SurfaceActivity extends Activity {
         Bitmap bm = SurfaceMode.render(map, stride, q, r);
         if (shown != null && shown != bm && !aifShown) shown.recycle();
         shown = bm;
-        readout.setText(String.format(Locale.US, "%s: Ra %s, Rq %s over %d of %d cells (%s)",
+        readout.setText(String.format(Locale.US, "%s: Ra %s, Rq %s over %d of %d cells with a depth (%s)",
                 r == null ? getString(R.string.surface_whole) : getString(R.string.surface_region),
                 fmt(q.ra), fmt(q.rq), q.cells, q.total, map.unit()));
         show();
     }
 
     private String fmt(double v) {
-        return Double.isNaN(v) ? "—" : map.calibrated ? String.format(Locale.US, "%.1f µm", v)
-                : String.format(Locale.US, "%.3f", v);
+        return SurfaceMode.fmt(v, map.calibrated);
     }
 
     private void show() {
