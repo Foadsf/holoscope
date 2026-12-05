@@ -30,9 +30,8 @@
 - **The planned check passes** (`run/libraw_check_hdr.json`, same script and criteria as run3):
   - sizes equal;
   - R/G +5.6 % and B/G −5.1 % (limit 10 %);
-  - luminance correlation 0.985 on all pixels (limit 0.95).
-
-  The HDR check that failed in the dark scene passes in a lit one, as predicted. This supports the view that the run3 failure came from the check's 8-bit output of a dark scene and not from the renderer. The run3 FAIL stays recorded.
+  - luminance correlation 0.985 on all pixels (limit 0.95);
+  - so the HDR check that failed in the dark scene passes in a lit one, as predicted. This supports the view that the run3 failure came from the check's 8-bit output of a dark scene and not from the renderer. The run3 FAIL stays recorded.
 - **The 16-bit diagnostic misses its stated 5 %** (`run/libraw_diag16_hdr.txt`): R/G differs by 5.8 % and B/G by 5.1 %; Pearson 0.985, Spearman 1.000. LibRaw at 8 and 16 bits now agree with each other (R/G 1.2062 against 1.2039), so quantisation no longer plays a part here.
   - The remaining ~5 % lies between the two renderers. The app uses the capture result's COLOR_CORRECTION_GAINS and TRANSFORM; LibRaw uses the DNG's AsShotNeutral and ColorMatrix.
   - The app's highlight compression may add to it: it scales each pixel, which re-weights the frame means.
