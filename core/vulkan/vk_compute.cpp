@@ -44,6 +44,9 @@ struct Pipe {
 struct DevBuf {
     VkBuffer buf = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkDeviceSize size = 0;
+    bool cached = false;
+    bool coherent = true;
 };
 
 }  // namespace
@@ -62,6 +65,7 @@ struct VkCompute::Impl {
     VkCommandPool cpool = VK_NULL_HANDLE;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     std::map<std::pair<const uint32_t*, uint32_t>, Pipe> pipes;
+    std::map<int, DevBuf> slots;  // buffers kept between run_sequence calls (VkBufferArg::slot)
 
     ~Impl() { destroy(); }
 
@@ -235,7 +239,8 @@ struct VkCompute::Impl {
         p = Pipe();
     }
 
-    bool make_buf(VkDeviceSize size, DevBuf* b, std::string* err) {
+    // cached: prefer host-cached memory (read back by the host; uncached reads are slow), else any coherent type
+    bool make_buf(VkDeviceSize size, DevBuf* b, std::string* err, bool cached = false) {
         VkBufferCreateInfo bi{};
         bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
         bi.size = size;
@@ -245,14 +250,24 @@ struct VkCompute::Impl {
         if (r != VK_SUCCESS) return fail(err, "vkCreateBuffer failed", r);
         VkMemoryRequirements mr;
         f.vkGetBufferMemoryRequirements(dev, b->buf, &mr);
-        const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        const VkMemoryPropertyFlags vis = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
+                                    coh = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                                    cac = VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+        // cached: host-cached and coherent, else host-cached (flushed and invalidated around host access, as on
+        // Mali), else coherent; otherwise coherent
+        const VkMemoryPropertyFlags order_cached[3] = {vis | cac | coh, vis | cac, vis | coh};
+        const VkMemoryPropertyFlags order_plain[1] = {vis | coh};
+        const VkMemoryPropertyFlags* order = cached ? order_cached : order_plain;
+        const int norder = cached ? 3 : 1;
         uint32_t type = memprops.memoryTypeCount;
-        for (uint32_t i = 0; i < memprops.memoryTypeCount; ++i)
-            if ((mr.memoryTypeBits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & want) == want) {
-                type = i;
-                break;
-            }
+        for (int o = 0; o < norder && type == memprops.memoryTypeCount; ++o)
+            for (uint32_t i = 0; i < memprops.memoryTypeCount; ++i)
+                if ((mr.memoryTypeBits & (1u << i)) && (memprops.memoryTypes[i].propertyFlags & order[o]) == order[o]) {
+                    type = i;
+                    break;
+                }
         if (type == memprops.memoryTypeCount) return fail(err, "no host-visible coherent memory type");
+        b->coherent = (memprops.memoryTypes[type].propertyFlags & coh) != 0;
         VkMemoryAllocateInfo mi{};
         mi.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         mi.allocationSize = mr.size;
@@ -260,7 +275,28 @@ struct VkCompute::Impl {
         r = f.vkAllocateMemory(dev, &mi, nullptr, &b->mem);
         if (r != VK_SUCCESS) return fail(err, "vkAllocateMemory failed", r);
         r = f.vkBindBufferMemory(dev, b->buf, b->mem, 0);
+        b->size = size;
+        b->cached = cached;
         return r == VK_SUCCESS || fail(err, "vkBindBufferMemory failed", r);
+    }
+
+    // Maps b and hands the mapping to fn: write (the host fills it) or read (the host reads the device's results).
+    // Non-coherent memory is invalidated before a read and flushed after a write.
+    template <class Fn>
+    bool with_map(DevBuf& b, bool write, Fn&& fn, std::string* err) {
+        void* p = nullptr;
+        VkResult r = f.vkMapMemory(dev, b.mem, 0, VK_WHOLE_SIZE, 0, &p);
+        if (r != VK_SUCCESS || !p) return fail(err, "vkMapMemory failed", r);
+        VkMappedMemoryRange range{};
+        range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+        range.memory = b.mem;
+        range.offset = 0;
+        range.size = VK_WHOLE_SIZE;
+        if (!b.coherent && !write) f.vkInvalidateMappedMemoryRanges(dev, 1, &range);
+        fn(p);
+        if (!b.coherent && write) f.vkFlushMappedMemoryRanges(dev, 1, &range);
+        f.vkUnmapMemory(dev, b.mem);
+        return true;
     }
 
     void free_buf(DevBuf* b) {
@@ -270,16 +306,13 @@ struct VkCompute::Impl {
     }
 
     bool copy(DevBuf& b, void* host, size_t n, bool to_device, std::string* err) {
-        void* p = nullptr;
-        VkResult r = f.vkMapMemory(dev, b.mem, 0, VK_WHOLE_SIZE, 0, &p);
-        if (r != VK_SUCCESS || !p) return fail(err, "vkMapMemory failed", r);
-        if (to_device) {
-            if (host && n) std::memcpy(p, host, n);
-        } else {
-            std::memcpy(host, p, n);
-        }
-        f.vkUnmapMemory(dev, b.mem);
-        return true;
+        return with_map(b, to_device, [&](void* p) {
+            if (to_device) {
+                if (host && n) std::memcpy(p, host, n);
+            } else {
+                std::memcpy(host, p, n);
+            }
+        }, err);
     }
 
     bool run(const uint32_t* spv, size_t words, std::vector<VkBufferArg>& bufs, const void* push, uint32_t push_bytes,
@@ -396,8 +429,18 @@ struct VkCompute::Impl {
         VkDescriptorPool pool = VK_NULL_HANDLE;
         bool ok = true;
         for (size_t i = 0; ok && i < bufs.size(); ++i) {
-            ok = make_buf((bufs[i].bytes + 3) & ~static_cast<VkDeviceSize>(3), &dbufs[i], err);
-            if (ok && bufs[i].upload && bufs[i].host) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, true, err);
+            const VkBufferArg& a = bufs[i];
+            const VkDeviceSize need = (a.bytes + 3) & ~static_cast<VkDeviceSize>(3);
+            if (a.slot >= 0) {
+                DevBuf& s = slots[a.slot];
+                if (s.buf && (s.size < need || s.cached != a.download)) free_buf(&s);
+                if (!s.buf) ok = make_buf(need, &s, err, a.download);
+                dbufs[i] = s;
+            } else {
+                ok = make_buf(need, &dbufs[i], err, a.read != nullptr);
+            }
+            if (ok && a.upload && a.fill) ok = with_map(dbufs[i], true, [&](void* p) { a.fill(p); }, err);
+            else if (ok && a.upload && a.host) ok = copy(dbufs[i], a.host, a.bytes, true, err);
         }
         if (ok) {
             VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, ndesc};
@@ -487,15 +530,34 @@ struct VkCompute::Impl {
                 }
             }
         }
-        for (size_t i = 0; ok && i < bufs.size(); ++i)
-            if (bufs[i].download) ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, false, err);
+        for (size_t i = 0; ok && i < bufs.size(); ++i) {
+            if (!bufs[i].download) continue;
+            if (bufs[i].read) ok = with_map(dbufs[i], false, [&](void* p) { bufs[i].read(p); }, err);
+            else ok = copy(dbufs[i], bufs[i].host, bufs[i].bytes, false, err);
+        }
         if (pool) f.vkDestroyDescriptorPool(dev, pool, nullptr);
-        for (auto& b : dbufs) free_buf(&b);
+        for (size_t i = 0; i < dbufs.size(); ++i)
+            if (bufs[i].slot < 0) free_buf(&dbufs[i]);
         return ok;
+    }
+
+    void release_slots() {
+        for (auto& kv : slots) free_buf(&kv.second);
+        slots.clear();
+    }
+
+    bool reserve_slot(int slot, size_t bytes, bool cached, std::string* err) {
+        if (slot < 0 || bytes == 0 || bytes > props.limits.maxStorageBufferRange) return fail(err, "invalid slot");
+        const VkDeviceSize need = (bytes + 3) & ~static_cast<VkDeviceSize>(3);
+        DevBuf& s = slots[slot];
+        if (s.buf && (s.size < need || s.cached != cached)) free_buf(&s);
+        if (!s.buf && !make_buf(need, &s, err, cached)) return false;
+        return with_map(s, true, [&](void* p) { std::memset(p, 0, static_cast<size_t>(s.size)); }, err);
     }
 
     void destroy() {
         if (dev) {
+            release_slots();
             for (auto& kv : pipes) destroy_pipe(kv.second);
             pipes.clear();
             if (cpool) f.vkDestroyCommandPool(dev, cpool, nullptr);
@@ -536,6 +598,17 @@ bool VkCompute::run_sequence(std::vector<VkBufferArg>& bufs, const std::vector<V
         return impl_->run_seq(bufs, steps, err);
     } catch (...) {
         return fail(err, "exception during Vulkan sequence");
+    }
+}
+
+void VkCompute::release_slots() { impl_->release_slots(); }
+
+bool VkCompute::reserve_slot(int slot, size_t bytes, bool cached, std::string* err) {
+    try {
+        return impl_->reserve_slot(slot, bytes, cached, err);
+    } catch (...) {
+        if (err) *err = "exception";
+        return false;
     }
 }
 

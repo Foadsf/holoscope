@@ -1,0 +1,92 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// Burst merge stage 3 on the GPU: the robustness weight of every quad of every frame, as holoscope::mq::weights
+// (core/src/raw_merge.cpp): the 3x3 sum of aligned grey differences against the noise model, Q8, in exact 64-bit
+// integers. Each workgroup also writes its weight sum and its count of zero weights (MergeStats).
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 16, local_size_y = 16) in;
+#include "merge_u64.glsl"
+
+layout(std430, binding = 0) readonly buffer Gb { int G[]; };
+layout(std430, binding = 1) readonly buffer Cb { uint Cq[]; };
+layout(std430, binding = 2) readonly buffer Pb { uint prm[]; };
+layout(std430, binding = 3) readonly buffer Tb { int T[]; };
+layout(std430, binding = 4) writeonly buffer Wb { uint Wq[]; };   // frames x W0*H0 weights, Q8
+layout(std430, binding = 5) writeonly buffer Sb { uint wst[]; };  // per workgroup and frame: (sum, zeros)
+layout(push_constant) uniform P {
+    int w; int h; int W0; int H0; int nf; int ref; int tile; int tx_n; int ty_n; int ncand; int clip_at; int uniform_;
+    int co0; int co1; int co2; int co3; int inject; int fpb;
+} pc;
+
+const int PRM_STRIDE = 20;
+shared uint ssum[256];
+shared uint szero[256];
+
+uint clipped(int i, int k) {
+    uint idx = uint(i * pc.W0 * pc.H0 + k);
+    return (Cq[idx >> 2] >> ((idx & 3u) * 8u)) & 0xffu;
+}
+
+uint weight_q8(int S, int n, uvec2 V16) {
+    if (n == 0) return 0u;
+    uint aS = uint(abs(S));
+    uvec2 s2 = mul32(aS, aS);
+    if (V16 == uvec2(0u)) return s2 == uvec2(0u) ? 256u : 0u;
+    uvec2 nv = mul64_32(V16, uint(n));
+    uvec2 s16 = shl64(s2, 4u);
+    if (le64(s16, mul64_32(nv, 9u))) return 256u;
+    if (le64(mul64_32(nv, 25u), s16)) return 0u;
+    // the largest m in [384, 640) with m^2 n V16 <= 2^18 S^2
+    uvec2 rhs = shl64(s2, 18u);
+    int lo = 384, hi = 639;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (le64(mul64_32(nv, uint(mid * mid)), rhs)) lo = mid;
+        else hi = mid - 1;
+    }
+    return uint(640 - lo);
+}
+
+void main() {
+    int qx = int(gl_GlobalInvocationID.x), qy = int(gl_GlobalInvocationID.y), i = int(gl_GlobalInvocationID.z);
+    int lid = int(gl_LocalInvocationIndex);
+    bool inside = qx < pc.W0 && qy < pc.H0;
+    uint wgt = 256u;
+    if (inside && i != pc.ref) {
+        int plane = pc.W0 * pc.H0, ir = pc.ref * plane, ii = i * plane;
+        int S = 0, n = 0;
+        uint cl = 0u;
+        for (int ny = max(0, qy - 1); ny <= min(pc.H0 - 1, qy + 1); ++ny)
+            for (int nx = max(0, qx - 1); nx <= min(pc.W0 - 1, qx + 1); ++nx) {
+                int t = (i * pc.ty_n + min(ny / pc.tile, pc.ty_n - 1)) * pc.tx_n + min(nx / pc.tile, pc.tx_n - 1);
+                int sx = nx + T[2 * t], sy = ny + T[2 * t + 1];
+                if (sx < 0 || sy < 0 || sx >= pc.W0 || sy >= pc.H0) continue;
+                cl |= clipped(pc.ref, ny * pc.W0 + nx) | clipped(i, sy * pc.W0 + sx);
+                S += G[ii + sy * pc.W0 + sx] - G[ir + ny * pc.W0 + nx];
+                ++n;
+            }
+        if (n > 0 && cl != 0u) {
+            wgt = 256u;
+        } else {
+            int base_p = i * PRM_STRIDE;
+            uint L = uint(max(0, G[ir + qy * pc.W0 + qx]));
+            uvec2 V16 = add64(uvec2(prm[base_p + 5], prm[base_p + 6]), mul64_32(uvec2(prm[base_p + 7], prm[base_p + 8]), L));
+            wgt = weight_q8(S, n, V16);
+        }
+    }
+    if (inside) Wq[i * pc.W0 * pc.H0 + qy * pc.W0 + qx] = wgt;
+    bool counted = inside && i != pc.ref;
+    ssum[lid] = counted ? wgt : 0u;
+    szero[lid] = counted && wgt == 0u ? 1u : 0u;
+    barrier();
+    if (lid == 0) {
+        uint a = 0u, z = 0u;
+        for (int k = 0; k < 256; ++k) {
+            a += ssum[k];
+            z += szero[k];
+        }
+        uint g = (gl_WorkGroupID.z * gl_NumWorkGroups.y + gl_WorkGroupID.y) * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+        wst[2u * g] = a;
+        wst[2u * g + 1u] = z;
+    }
+}

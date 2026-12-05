@@ -181,6 +181,23 @@ JNIEXPORT jint JNICALL JFN(burstMerge)(JNIEnv* env, jclass, jlong b, jint slot, 
     return rc;
 }
 
+// "ok: <device>" when the GPU merge is ready for bursts of n frames of w x h, else "cpu: <why>".
+JNIEXPORT jstring JNICALL JFN(mergePrepare)(JNIEnv* env, jclass, jint w, jint h, jint n) {
+    char info[256] = {0};
+    const int rc = hsp_merge_prepare(w, h, n, info, sizeof(info));
+    return env->NewStringUTF((std::string(rc == HSP_OK ? "ok: " : "cpu: ") + info).c_str());
+}
+
+// t8: backend (0 CPU, 1 Vulkan), grey, align, global, weights, merge, gpu, gpu_io ms; returns why the CPU ran ("").
+JNIEXPORT jstring JNICALL JFN(burstMergeInfo)(JNIEnv* env, jclass, jlong b, jint slot, jdoubleArray t8) {
+    if (!t8 || env->GetArrayLength(t8) < 8) return nullptr;
+    double t[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    char why[256] = {0};
+    if (hsp_burst_merge_info(reinterpret_cast<void*>(b), slot, t, why, sizeof(why)) != HSP_OK) return nullptr;
+    env->SetDoubleArrayRegion(t8, 0, 8, t);
+    return env->NewStringUTF(why);
+}
+
 JNIEXPORT jint JNICALL JFN(burstMergedDng)(JNIEnv* env, jclass, jlong b, jint slot, jstring path, jdoubleArray num,
                                            jobjectArray str, jdouble scale, jdouble offset) {
     MetaHolder h;

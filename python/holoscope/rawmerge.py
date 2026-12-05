@@ -1,7 +1,7 @@
 """Raw noise model, photon transfer and burst merge: the twin of core/src/raw_merge.cpp.
 
-Same algorithm and parameters; the core uses float32 grey images and the twin float64, so results agree to rounding,
-not bit for bit (tests/test_raw.py compares them through the C ABI). See raw_merge.hpp for the method.
+The merge follows the core's integer definition (core/include/holoscope/raw_merge_plan.hpp), so the twin gives the
+same values as the core's CPU and Vulkan paths, bit for bit (tests/test_raw.py compares them through the C ABI).
 """
 from __future__ import annotations
 
@@ -52,9 +52,8 @@ class MergeParams:
     search: int = 4
     coarse_levels: int = 3
     coarse_search: int = 8
-    accept: float = 0.95
-    z_full: float = 3.0
-    z_zero: float = 5.0
+    # fixed by the integer definition: a tile leaves the global offset only below 0.95 of its SAD there and by more
+    # than noise explains; robustness weight 1 up to 3 sigma, falling linearly to 0 at 5 sigma
 
 
 @dataclass
@@ -149,12 +148,123 @@ def fit_noise_model(iso: list[float], slope: list[float], intercept: list[float]
     return m
 
 
-# ----------------------------------------------------------------------------- alignment
+# ----------------------------------------------------------------------------- integer merge (raw_merge_plan.hpp)
+
+WEIGHT_ONE = 256
+SAMPLE_BIAS = 1 << 20
+U64 = (1 << 64) - 1
+
+
+def llround(x: float) -> int:
+    """C's llround: nearest integer, halves away from zero."""
+    a = abs(x)
+    r = math.floor(a)
+    if a - r >= 0.5:
+        r += 1
+    return int(r) if x >= 0 else -int(r)
+
+
+def rdiv(a, d):
+    """a / d (d > 0) rounded half away from zero; ints or int64 arrays."""
+    if isinstance(a, np.ndarray):
+        d = np.asarray(d, dtype=np.int64)
+        return np.where(a >= 0, (a + d // 2) // d, -((-a + d // 2) // d))
+    return (a + d // 2) // d if a >= 0 else -((-a + d // 2) // d)
+
+
+@dataclass
+class Plan:
+    nf: int
+    w: int
+    h: int
+    W0: int
+    H0: int
+    white: int
+    clip_at: int
+    ref: int
+    tile: int
+    tx_n: int
+    ty_n: int
+    search: int
+    coarse_levels: int
+    coarse_search: int
+    align: bool
+    uniform: bool
+    default_noise: bool
+    gq: list[int]
+    bq: list[list[int]]
+    A16: list[int]
+    B16: list[int]
+    Ca: list[int]
+    Cb: list[int]
+    Sh: list[int]
+    Rd: list[int]
+    shortest: int
+    clip_out: list[int]
+
+
+def make_plan(frames: list[RawFrame], white: int, nm: NoiseModel, p: MergeParams) -> Plan:
+    nf = len(frames)
+    h, w = frames[0].data.shape
+    if nf < 1 or w < 4 or h < 4 or w % 2 or h % 2 or not 0 <= p.ref < nf or p.tile < 2 or not 4 <= white <= 65535:
+        raise ValueError("bad merge arguments")
+    default_noise = not nm.valid()
+    rf = frames[p.ref]
+    ref_e = rf.exposure_s * rf.iso
+    gq, bq, shot, read, gain = [], [], [], [], []
+    uniform = True
+    for i, f in enumerate(frames):
+        e = f.exposure_s * f.iso
+        g = 1.0 if i == p.ref or not (ref_e > 0 and e > 0) else e / ref_e
+        q = llround(g * 65536.0)
+        if q < 1024 or q > (1 << 21):
+            raise ValueError("gain outside 1/64 .. 32")
+        gq.append(q)
+        gain.append(q / 65536.0)
+        b = [llround(float(np.float32(v)) * 16.0) for v in f.black]  # the core keeps black levels as float32
+        if any(v < 0 or v > 16 * white for v in b):
+            raise ValueError("black level out of range")
+        bq.append(b)
+        shot.append(1.0 if default_noise else nm.shot(float(f.iso)))
+        read.append(4.0 if default_noise else nm.read(float(f.iso)))
+        if q != gq[0] or f.iso != frames[0].iso:
+            uniform = False
+    c_margin = 32.0 * (1.0 - 2.0 / 3.14159265358979323846)
+    r = p.ref
+    A16, B16, Ca, Cb, Sh, Rd = [], [], [], [], [], []
+    shortest = 0
+    for k in range(nf):
+        gi, gr = gain[k], gain[r]
+        a16 = llround(16.0 * 1024.0 * (read[r] / (gr * gr) + read[k] / (gi * gi)))
+        b16 = llround(16.0 * 16.0 * (shot[r] / gr + shot[k] / gi))
+        A16.append(a16)
+        B16.append(b16)
+        Ca.append(llround(c_margin * float(a16)))
+        Cb.append(llround(c_margin * float(b16)))
+        Sh.append(llround(shot[k] / gi * 4096.0))
+        Rd.append(llround(read[k] / (gi * gi) * 65536.0))
+        if gq[k] < gq[shortest]:
+            shortest = k
+    clip_out = [rdiv((16 * white - bq[shortest][ph]) * 65536, gq[shortest]) for ph in range(4)]
+    W0, H0 = w // 2, h // 2
+    return Plan(nf, w, h, W0, H0, white, white - 2, p.ref, p.tile, max(1, W0 // p.tile), max(1, H0 // p.tile),
+                p.search, p.coarse_levels, p.coarse_search, p.align, uniform, default_noise, gq, bq, A16, B16, Ca, Cb,
+                Sh, Rd, shortest, clip_out)
+
+
+def grey(pl: Plan, f: RawFrame, i: int) -> tuple[np.ndarray, np.ndarray]:
+    """G (H0, W0 int64, 1/64 DN of the quad mean in the reference exposure) and its clipped flags."""
+    d = f.data.astype(np.int64)
+    b = pl.bq[i]
+    s = (16 * d[0::2, 0::2] - b[0]) + (16 * d[0::2, 1::2] - b[1]) + (16 * d[1::2, 0::2] - b[2]) + (16 * d[1::2, 1::2] - b[3])
+    c = f.data >= pl.clip_at
+    return rdiv(s * 65536, pl.gq[i]), c[0::2, 0::2] | c[0::2, 1::2] | c[1::2, 0::2] | c[1::2, 1::2]
+
 
 def _down2(a: np.ndarray) -> np.ndarray:
     h, w = a.shape[0] // 2, a.shape[1] // 2
     a = a[: 2 * h, : 2 * w]
-    return ((a[0::2, 0::2] + a[0::2, 1::2]) + (a[1::2, 0::2] + a[1::2, 1::2])) * 0.25
+    return (a[0::2, 0::2] + a[0::2, 1::2] + a[1::2, 0::2] + a[1::2, 1::2] + 2) >> 2
 
 
 def _candidates(r: int) -> list[tuple[int, int]]:
@@ -162,22 +272,31 @@ def _candidates(r: int) -> list[tuple[int, int]]:
     return sorted(c, key=lambda d: (abs(d[0]) + abs(d[1]), d[1], d[0]))
 
 
-def _region_cost(R: np.ndarray, F: np.ndarray, dx: int, dy: int, m: int, tau: float) -> float:
+def _region_cost(R: np.ndarray, F: np.ndarray, dx: int, dy: int, m: int, tau: int) -> tuple[int, int]:
+    """(sum of min(|F(x+dx, y+dy) - R(x, y)|, tau), count) over x in [m, w-m), y in [m, h-m) where F exists."""
     h, w = R.shape
-    y0, y1 = max(m, -dy), min(h - m, F.shape[0] - dy)
-    x0, x1 = max(m, -dx), min(w - m, F.shape[1] - dx)
-    if y1 <= y0 or x1 <= x0:
-        return math.inf
-    d = np.abs(F[y0 + dy: y1 + dy, x0 + dx: x1 + dx] - R[y0:y1, x0:x1])
-    return float(np.minimum(d, tau).mean())
+    xa, xb = max(m, -dx), min(w - m, F.shape[1] - dx)
+    ya, yb = max(m, -dy), min(h - m, F.shape[0] - dy)
+    if xb <= xa or yb <= ya:
+        return 0, 0
+    d = np.abs(F[ya + dy: yb + dy, xa + dx: xb + dx] - R[ya:yb, xa:xb])
+    return int(np.minimum(d, tau).sum()), (yb - ya) * (xb - xa)
 
 
-def _level_tau(R: np.ndarray, tau0: float, level: int) -> float:
+def _less(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    if a[1] == 0:
+        return False
+    if b[1] == 0:
+        return True
+    return a[0] * b[1] < b[0] * a[1]
+
+
+def _level_tau(R: np.ndarray, tau0: float, level: int) -> int:
     flat = R.ravel()
     step = max(1, flat.size // 65536)
     smp = np.sort(flat[::step])
-    rng = float(smp[smp.size * 99 // 100] - smp[smp.size // 100]) if smp.size else 0.0
-    return max(1e-3, tau0 / (1 << level), 0.25 * rng)
+    rng = int(smp[smp.size * 99 // 100] - smp[smp.size // 100]) if smp.size else 0
+    return max(1, llround(tau0 / float(1 << level)), rng // 4)
 
 
 def _refine(Rp, Fp, taus, frm: int, sx: int, sy: int, r_from: int) -> tuple[int, int]:
@@ -187,19 +306,28 @@ def _refine(Rp, Fp, taus, frm: int, sx: int, sy: int, r_from: int) -> tuple[int,
             gx, gy = 2 * gx, 2 * gy
         r = r_from if lv == frm else 1
         m = max(abs(gx), abs(gy)) + r
-        best, bx, by = math.inf, gx, gy
+        best, bx, by = (0, 0), gx, gy
         for cx, cy in _candidates(r):
-            cost = _region_cost(Rp[lv], Fp[lv], gx + cx, gy + cy, m, taus[lv])
-            if cost < best:
-                best, bx, by = cost, gx + cx, gy + cy
+            k = _region_cost(Rp[lv], Fp[lv], gx + cx, gy + cy, m, taus[lv])
+            if _less(k, best):
+                best, bx, by = k, gx + cx, gy + cy
         gx, gy = bx, by
     return gx, gy
 
 
-def global_offset(Rp: list[np.ndarray], Fp: list[np.ndarray], coarse_search: int, tau0: float) -> tuple[int, int]:
+def global_offset(pl: Plan, Gr: np.ndarray, Gi: np.ndarray, i: int) -> tuple[int, int]:
+    Rp, Fp = [Gr], [Gi]
+    for _ in range(pl.coarse_levels):
+        if Rp[-1].shape[1] < 32 or Rp[-1].shape[0] < 32:
+            break
+        Rp.append(_down2(Rp[-1]))
+    while len(Fp) < len(Rp):
+        Fp.append(_down2(Fp[-1]))
+    Lm = max(0.0, float(int(Gr.sum())) / float(Gr.size))
+    tau0 = 6.0 * math.sqrt((float(pl.A16[i]) + float(pl.B16[i]) * Lm) / 16.0)
     top = len(Rp) - 1
     taus = [_level_tau(Rp[lv], tau0, lv) for lv in range(top + 1)]
-    r = max(1, min(coarse_search, min(Rp[top].shape) // 4))
+    r = max(1, min(pl.coarse_search, min(Rp[top].shape[1], Rp[top].shape[0]) // 4))
     a = _refine(Rp, Fp, taus, top, 0, 0, r)
     b = _refine(Rp, Fp, taus, top, 0, 0, 1)
     best = a
@@ -207,179 +335,191 @@ def global_offset(Rp: list[np.ndarray], Fp: list[np.ndarray], coarse_search: int
         m = max(abs(a[0]), abs(a[1]), abs(b[0]), abs(b[1]))
         ca = _region_cost(Rp[0], Fp[0], a[0], a[1], m, taus[0])
         cb = _region_cost(Rp[0], Fp[0], b[0], b[1], m, taus[0])
-        best = a if ca < cb else b if cb < ca else (a if abs(a[0]) + abs(a[1]) <= abs(b[0]) + abs(b[1]) else b)
-    if best != (0, 0):  # a shift is kept only if it lowers the cost by more than 2 % against no shift
+        best = a if _less(ca, cb) else b if _less(cb, ca) else (
+            a if abs(a[0]) + abs(a[1]) <= abs(b[0]) + abs(b[1]) else b)
+    if best != (0, 0):  # a shift must lower the cost by more than 2 % against no shift: 49 c0 > 50 c, exactly
         mm = max(abs(best[0]), abs(best[1]))
         c0 = _region_cost(Rp[0], Fp[0], 0, 0, mm, taus[0])
         cb_ = _region_cost(Rp[0], Fp[0], best[0], best[1], mm, taus[0])
-        if not c0 - cb_ > 0.02 * c0:
+        if not (c0[1] and cb_[1] and 50 * cb_[0] * c0[1] < 49 * c0[0] * cb_[1]):
             return (0, 0)
     return best
 
 
-# ----------------------------------------------------------------------------- merge
+def _tile_sad(F: np.ndarray, Rt: np.ndarray, x0: int, y0: int, dx: int, dy: int) -> int:
+    """SAD of the reference tile Rt (at x0, y0) against F shifted by (dx, dy); -1 when the shift leaves F."""
+    t = Rt.shape[0]
+    if x0 + dx < 0 or y0 + dy < 0 or x0 + dx + t > F.shape[1] or y0 + dy + t > F.shape[0]:
+        return -1
+    return int(np.abs(F[y0 + dy: y0 + dy + t, x0 + dx: x0 + dx + t] - Rt).sum())
+
+
+def tile_offsets(pl: Plan, Gr: np.ndarray, Cr: np.ndarray, Gi: np.ndarray, i: int, go: tuple[int, int]
+                 ) -> tuple[np.ndarray, np.ndarray]:
+    """Per-tile offsets (ty_n, tx_n) of frame i around the global offset go."""
+    tdx = np.full((pl.ty_n, pl.tx_n), go[0], dtype=np.int64)
+    tdy = np.full((pl.ty_n, pl.tx_n), go[1], dtype=np.int64)
+    for ty in range(pl.ty_n):
+        for tx in range(pl.tx_n):
+            x0, y0 = tx * pl.tile, ty * pl.tile
+            t = min(pl.tile, pl.W0 - x0, pl.H0 - y0)
+            if Cr[y0: y0 + t, x0: x0 + t].any():  # a clipped reference carries no position: keep the global offset
+                continue
+            Rt = Gr[y0: y0 + t, x0: x0 + t]
+            lsum = int(Rt.sum())
+            sg = _tile_sad(Gi, Rt, x0, y0, go[0], go[1])
+            if sg < 0:
+                continue
+            best, bx, by = -1, go[0], go[1]
+            for cx, cy in _candidates(pl.search):
+                s = _tile_sad(Gi, Rt, x0, y0, go[0] + cx, go[1] + cy)
+                if s >= 0 and (best < 0 or s < best):
+                    best, bx, by = s, go[0] + cx, go[1] + cy
+            if best < 0 or not 20 * best < 19 * sg:
+                continue
+            d = sg - best
+            lhs = (16 * d * d) & U64  # the core's uint64 arithmetic
+            rhs = ((pl.Ca[i] & U64) * (t * t) + (pl.Cb[i] & U64) * max(0, lsum)) & U64
+            if lhs > rhs:
+                tdx[ty, tx], tdy[ty, tx] = bx, by
+    return tdx, tdy
+
+
+def _weight_q8(S: np.ndarray, n: np.ndarray, V16: np.ndarray) -> np.ndarray:
+    """The core's weight_q8, vectorised, in its uint64 arithmetic."""
+    a = np.abs(S).astype(np.uint64)
+    s2 = a * a
+    nv = n.astype(np.uint64) * V16.astype(np.uint64)
+    s16 = s2 * np.uint64(16)
+    full = s16 <= nv * np.uint64(9)
+    zero = s16 >= nv * np.uint64(25)
+    rhs = s2 << np.uint64(18)
+    lo = np.full(S.shape, 384, dtype=np.uint64)
+    hi = np.full(S.shape, 639, dtype=np.uint64)
+    for _ in range(9):
+        go = lo < hi
+        mid = (lo + hi + np.uint64(1)) // np.uint64(2)
+        ok = mid * mid * nv <= rhs
+        lo = np.where(go & ok, mid, lo)
+        hi = np.where(go & ~ok, mid - np.uint64(1), hi)
+    w = np.where(full, WEIGHT_ONE, np.where(zero, 0, 640 - lo.astype(np.int64)))
+    w = np.where(V16 <= 0, np.where(s2 == 0, WEIGHT_ONE, 0), w)
+    return np.where(n == 0, 0, w).astype(np.int64)
+
+
+def weights(pl: Plan, Gr, Cr, Gi, Ci, i: int, tdx: np.ndarray, tdy: np.ndarray) -> np.ndarray:
+    """Robustness weights (H0, W0, Q8) of frame i."""
+    H0, W0 = pl.H0, pl.W0
+    if i == pl.ref:
+        return np.full((H0, W0), WEIGHT_ONE, dtype=np.int64)
+    qy, qx = np.mgrid[0:H0, 0:W0]
+    ty, tx = np.minimum(qy // pl.tile, pl.ty_n - 1), np.minimum(qx // pl.tile, pl.tx_n - 1)
+    sx, sy = qx + tdx[ty, tx], qy + tdy[ty, tx]
+    V = (sx >= 0) & (sy >= 0) & (sx < W0) & (sy < H0)
+    sxc, syc = np.clip(sx, 0, W0 - 1), np.clip(sy, 0, H0 - 1)
+    K = V & (Cr | Ci[syc, sxc])
+    D = np.where(V, Gi[syc, sxc] - Gr, 0)
+    Vp = np.pad(V, 1)
+    Kp = np.pad(K, 1)
+    Dp = np.pad(D, 1)
+    S = np.zeros((H0, W0), dtype=np.int64)
+    n = np.zeros((H0, W0), dtype=np.int64)
+    cl = np.zeros((H0, W0), dtype=bool)
+    for oy in (0, 1, 2):
+        for ox in (0, 1, 2):
+            S += Dp[oy: oy + H0, ox: ox + W0]
+            n += Vp[oy: oy + H0, ox: ox + W0]
+            cl |= Kp[oy: oy + H0, ox: ox + W0]
+    V16 = pl.A16[i] + pl.B16[i] * np.maximum(0, Gr)
+    w = _weight_q8(S, n, V16)
+    return np.where((n > 0) & cl, WEIGHT_ONE, w)
+
+
+def sample_merge(pl: Plan, frames: list[RawFrame], tdx: np.ndarray, tdy: np.ndarray, W: list[np.ndarray]
+                 ) -> tuple[np.ndarray, np.ndarray]:
+    """Merged samples (h, w int64, 1/16 DN) and the clip mask. tdx/tdy: (nf, ty_n, tx_n)."""
+    h, w = pl.h, pl.w
+    yy, xx = np.mgrid[0:h, 0:w]
+    qy, qx = yy // 2, xx // 2
+    ph = ((yy & 1) << 1) | (xx & 1)
+    ty, tx = np.minimum(qy // pl.tile, pl.ty_n - 1), np.minimum(qx // pl.tile, pl.tx_n - 1)
+    oks, Ys, wvs = [], [], []
+    anchor = np.full((h, w), -1, dtype=np.int64)
+    anchor_g = np.zeros((h, w), dtype=np.int64)
+    for i, f in enumerate(frames):
+        dx = np.zeros_like(xx) if i == pl.ref else tdx[i][ty, tx]
+        dy = np.zeros_like(yy) if i == pl.ref else tdy[i][ty, tx]
+        sx, sy = xx + 2 * dx, yy + 2 * dy
+        inside = (sx >= 0) & (sy >= 0) & (sx < w) & (sy < h)
+        r = f.data[np.clip(sy, 0, h - 1), np.clip(sx, 0, w - 1)].astype(np.int64)
+        wv = W[i][qy, qx]
+        ok = inside & (r < pl.clip_at) & (wv > 0)
+        b = np.asarray(pl.bq[i], dtype=np.int64)[ph]
+        Y = rdiv((16 * r - b) * 65536, pl.gq[i])
+        better = ok & ((anchor < 0) | (pl.gq[i] > anchor_g))
+        anchor = np.where(better, i, anchor)
+        anchor_g = np.where(better, pl.gq[i], anchor_g)
+        oks.append(ok)
+        Ys.append(Y)
+        wvs.append(np.where(ok, wv, 0))
+    has = anchor >= 0
+    if pl.uniform:
+        num = sum(wv * np.where(ok, Y, 0) for ok, Y, wv in zip(oks, Ys, wvs))
+        den = sum(wvs)
+        q = rdiv(num, np.where(has, den, 1))
+    else:
+        ya = np.zeros((h, w), dtype=np.int64)
+        for i in range(pl.nf):
+            ya = np.where(anchor == i, Ys[i], ya)
+        yh = np.maximum(0, ya).astype(np.uint64)
+        vq = [np.uint64(pl.Sh[i]) * yh + np.uint64(pl.Rd[i]) for i in range(pl.nf)]
+        vmax = np.zeros((h, w), dtype=np.uint64)
+        for ok, v in zip(oks, vq):
+            vmax = np.where(ok, np.maximum(vmax, v), vmax)
+        sh = np.zeros((h, w), dtype=np.uint64)
+        while True:
+            more = (vmax >> sh) >= np.uint64(1 << 16)
+            if not more.any():
+                break
+            sh += more.astype(np.uint64)
+        num = np.zeros((h, w), dtype=np.uint64)
+        den = np.zeros((h, w), dtype=np.uint64)
+        for ok, Y, wv, v in zip(oks, Ys, wvs, vq):
+            inv = np.uint64(1 << 27) // np.maximum(np.uint64(1), v >> sh)
+            wt = np.where(ok, wv.astype(np.uint64) * inv, np.uint64(0))
+            num += wt * np.where(ok, Y + SAMPLE_BIAS, 0).astype(np.uint64)
+            den += wt
+        den1 = np.where(has, den, np.uint64(1))
+        q = ((num + den1 // np.uint64(2)) // den1).astype(np.int64) - SAMPLE_BIAS
+    co = np.asarray(pl.clip_out, dtype=np.int64)[ph]
+    return np.where(has, q, co), ~has
+
 
 def merge_raw(frames: list[RawFrame], white: int, nm: NoiseModel, p: MergeParams | None = None
               ) -> tuple[np.ndarray, np.ndarray, MergeStats]:
-    """Merged image (h, w float64, DN above black in the reference exposure), clip mask, statistics."""
+    """Merged image (h, w float64 in steps of 1/16 DN above black in the reference exposure), clip mask, statistics:
+    the same values as the core's merge_raw (and its Vulkan path)."""
     p = p or MergeParams()
-    nf = len(frames)
-    h, w = frames[0].data.shape
-    if nf < 1 or w < 4 or h < 4 or w % 2 or h % 2 or not 0 <= p.ref < nf:
-        raise ValueError("bad merge arguments")
-    default_noise = not nm.valid()
-
-    def shot(iso: float) -> float:
-        return 1.0 if default_noise else nm.shot(iso)
-
-    def read(iso: float) -> float:
-        return 4.0 if default_noise else nm.read(iso)
-
-    rf = frames[p.ref]
-    ref_e = rf.exposure_s * rf.iso
-    gain = [(f.exposure_s * f.iso) / ref_e if ref_e > 0 and f.exposure_s * f.iso > 0 else 1.0 for f in frames]
-    W0, H0 = w // 2, h // 2
-    clip_at = white - 2
-
-    G, C = [], []
-    for f, g in zip(frames, gain):
-        d = f.data.astype(np.float64)
-        b = f.black
-        s = ((d[0::2, 0::2] - b[0]) + (d[0::2, 1::2] - b[1])) + ((d[1::2, 0::2] - b[2]) + (d[1::2, 1::2] - b[3]))
-        G.append(s * 0.25 / g)
-        c = f.data >= clip_at
-        C.append(c[0::2, 0::2] | c[0::2, 1::2] | c[1::2, 0::2] | c[1::2, 1::2])
-
-    tx_n, ty_n = max(1, W0 // p.tile), max(1, H0 // p.tile)
-    tdx = np.zeros((nf, ty_n, tx_n), dtype=np.int64)
-    tdy = np.zeros((nf, ty_n, tx_n), dtype=np.int64)
+    pl = make_plan(frames, white, nm, p)
+    nf = pl.nf
+    GC = [grey(pl, f, i) for i, f in enumerate(frames)]
+    G, C = [g for g, _ in GC], [c for _, c in GC]
+    tdx = np.zeros((nf, pl.ty_n, pl.tx_n), dtype=np.int64)
+    tdy = np.zeros((nf, pl.ty_n, pl.tx_n), dtype=np.int64)
     gdx, gdy = [0] * nf, [0] * nf
-    if p.align and nf > 1:
-        Rp = [G[p.ref]]
-        for _ in range(p.coarse_levels):
-            if Rp[-1].shape[1] < 32 or Rp[-1].shape[0] < 32:
-                break
-            Rp.append(_down2(Rp[-1]))
-        cand = _candidates(p.search)
-        R = Rp[0]
+    r = pl.ref
+    if pl.align and nf > 1:
         for i in range(nf):
-            if i == p.ref:
+            if i == r:
                 continue
-            Fp = [G[i]]
-            while len(Fp) < len(Rp):
-                Fp.append(_down2(Fp[-1]))
-            Lm = max(0.0, float(R.mean()))
-            gi, gr = gain[i], gain[p.ref]
-            s0 = math.sqrt((shot(rf.iso) * Lm * gr + read(rf.iso)) / (4 * gr * gr)
-                           + (shot(frames[i].iso) * Lm * gi + read(frames[i].iso)) / (4 * gi * gi))
-            gx, gy = global_offset(Rp, Fp, p.coarse_search, 6.0 * s0)
-            gdx[i], gdy[i] = gx, gy
-            F = Fp[0]
-            for ty in range(ty_n):
-                for tx in range(tx_n):
-                    x0, y0 = tx * p.tile, ty * p.tile
-                    t = min(p.tile, W0 - x0, H0 - y0)
-                    Rt = R[y0: y0 + t, x0: x0 + t]
-                    # a reference clipped in the tile carries no position there: the tile keeps the global offset
-                    if C[p.ref][y0: y0 + t, x0: x0 + t].any():
-                        tdx[i, ty, tx], tdy[i, ty, tx] = gx, gy
-                        continue
-
-                    def sad(dx: int, dy: int) -> float:
-                        if x0 + dx < 0 or y0 + dy < 0 or x0 + dx + t > W0 or y0 + dy + t > H0:
-                            return math.inf
-                        return float(np.abs(F[y0 + dy: y0 + dy + t, x0 + dx: x0 + dx + t] - Rt).sum())
-
-                    sg = sad(gx, gy)
-                    best, bx, by = math.inf, gx, gy
-                    for cx, cy in cand:
-                        s = sad(gx + cx, gy + cy)
-                        if s < best:
-                            best, bx, by = s, gx + cx, gy + cy
-                    L = max(0.0, float(Rt.mean()))
-                    sig = math.sqrt((shot(rf.iso) * L * gr + read(rf.iso)) / (4 * gr * gr)
-                                    + (shot(frames[i].iso) * L * gi + read(frames[i].iso)) / (4 * gi * gi))
-                    margin = 4.0 * math.sqrt(2.0) * math.sqrt(t * t * (1 - 2 / math.pi)) * sig
-                    own = math.isfinite(sg) and best < p.accept * sg and sg - best > margin
-                    tdx[i, ty, tx], tdy[i, ty, tx] = (bx, by) if own else (gx, gy)
-
-    qy, qx = np.mgrid[0:H0, 0:W0]
-    tyi, txi = np.minimum(qy // p.tile, ty_n - 1), np.minimum(qx // p.tile, tx_n - 1)
-    off = [(tdx[i][tyi, txi], tdy[i][tyi, txi]) for i in range(nf)]
-
-    # robustness weights per quad
-    GR, CR = G[p.ref], C[p.ref]
-    Wq = []
-    wsum, wn, wzero = 0.0, 0, 0
-    for i in range(nf):
-        if i == p.ref:
-            Wq.append(np.ones((H0, W0)))
-            continue
-        dx, dy = off[i]
-        sx, sy = qx + dx, qy + dy
-        inside = (sx >= 0) & (sy >= 0) & (sx < W0) & (sy < H0)
-        sxc, syc = np.clip(sx, 0, W0 - 1), np.clip(sy, 0, H0 - 1)
-        diff = np.where(inside, G[i][syc, sxc] - GR, 0.0)
-        clipq = np.where(inside, CR | C[i][syc, sxc], False)
-        s = np.zeros((H0, W0))
-        n = np.zeros((H0, W0))
-        cl = np.zeros((H0, W0), dtype=bool)
-        # 3x3 neighbourhood: each neighbour uses its own tile offset, as in the core
-        for oy in (-1, 0, 1):
-            for ox in (-1, 0, 1):
-                ys, xs = qy + oy, qx + ox
-                valid = (ys >= 0) & (ys < H0) & (xs >= 0) & (xs < W0)
-                ysc, xsc = np.clip(ys, 0, H0 - 1), np.clip(xs, 0, W0 - 1)
-                v = valid & inside[ysc, xsc]
-                s += np.where(v, diff[ysc, xsc], 0.0)
-                n += v
-                cl |= v & clipq[ysc, xsc]
-        gi, gr = gain[i], gain[p.ref]
-        L = np.maximum(0.0, GR)
-        vr = (shot(rf.iso) * L * gr + read(rf.iso)) / (4 * gr * gr)
-        vi = (shot(frames[i].iso) * L * gi + read(frames[i].iso)) / (4 * gi * gi)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            z = np.abs(s / np.maximum(n, 1)) / np.sqrt((vr + vi) / np.maximum(n, 1))
-        wgt = np.where(z <= p.z_full, 1.0, np.where(z >= p.z_zero, 0.0, (p.z_zero - z) / (p.z_zero - p.z_full)))
-        wgt = np.where(cl, 1.0, wgt)
-        wgt = np.where(n == 0, 0.0, wgt)
-        wgt = wgt.astype(np.float32).astype(np.float64)
-        Wq.append(wgt)
-        wsum += float(wgt.sum())
-        wn += wgt.size
-        wzero += int((wgt == 0).sum())
-
-    # per-sample merge
-    yy, xx = np.mgrid[0:h, 0:w]
-    sw = np.zeros((h, w))
-    sy_acc = np.zeros((h, w))
-    anchor_y = np.full((h, w), np.nan)
-    anchor_g = np.full((h, w), -np.inf)
-    samples = []
-    for i, f in enumerate(frames):
-        dx, dy = (np.zeros((H0, W0), dtype=np.int64),) * 2 if i == p.ref else off[i]
-        dxr = np.repeat(np.repeat(dx, 2, axis=0), 2, axis=1)
-        dyr = np.repeat(np.repeat(dy, 2, axis=0), 2, axis=1)
-        sx, sy = xx + 2 * dxr, yy + 2 * dyr
-        inside = (sx >= 0) & (sy >= 0) & (sx < w) & (sy < h)
-        r = f.data[np.clip(sy, 0, h - 1), np.clip(sx, 0, w - 1)]
-        wq = np.repeat(np.repeat(Wq[i], 2, axis=0), 2, axis=1)
-        ok = inside & (r < clip_at) & (wq > 0)
-        yv = (r.astype(np.float64) - black_map(f.black, h, w)) / gain[i]
-        samples.append((ok, yv, wq, gain[i], f.iso))
-        better = ok & (gain[i] > anchor_g)
-        anchor_y = np.where(better, yv, anchor_y)
-        anchor_g = np.where(better, gain[i], anchor_g)
-    has = np.isfinite(anchor_y)
-    yh = np.maximum(0.0, np.where(has, anchor_y, 0.0))
-    for ok, yv, wq, g, iso in samples:
-        v = (shot(iso) * yh * g + read(iso)) / (g * g)
-        wt = np.where(ok, wq / v, 0.0)
-        sw += wt
-        sy_acc += wt * np.where(ok, yv, 0.0)
-    shortest = int(np.argmin(gain))
-    clip_level = (white - black_map(frames[shortest].black, h, w)) / gain[shortest]
-    out = np.where(has, sy_acc / np.where(sw > 0, sw, 1), clip_level)
-    st = MergeStats(tx_n, ty_n, gdx, gdy, tdx, tdy, wsum / wn if wn else 1.0, wzero / wn if wn else 0.0,
-                    int((~has).sum()), default_noise)
-    return out, ~has, st
+            go = global_offset(pl, G[r], G[i], i)
+            gdx[i], gdy[i] = go
+            tdx[i], tdy[i] = tile_offsets(pl, G[r], C[r], G[i], i, go)
+    W = [weights(pl, G[r], C[r], G[i], C[i], i, tdx[i], tdy[i]) for i in range(nf)]
+    q, clip = sample_merge(pl, frames, tdx, tdy, W)
+    ws = sum(int(W[i].sum()) for i in range(nf) if i != r)
+    wz = sum(int((W[i] == 0).sum()) for i in range(nf) if i != r)
+    wn = (nf - 1) * pl.W0 * pl.H0
+    st = MergeStats(pl.tx_n, pl.ty_n, gdx, gdy, tdx, tdy, ws / (WEIGHT_ONE * wn) if wn else 1.0,
+                    wz / wn if wn else 0.0, int(clip.sum()), pl.default_noise)
+    return q.astype(np.float64) / 16.0, clip, st

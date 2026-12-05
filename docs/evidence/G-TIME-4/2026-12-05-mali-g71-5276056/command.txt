@@ -1,0 +1,20 @@
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw1 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw2 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw4 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw5 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id whdr1 --es ev -2,0,2 --ei copies 2 --ei exposure_us 5000 --ei iso 100 --ez torch true
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw3 --ei frames 16 --ef focus_d 0 --ei exposure_us 30000 --ei iso 200 --es groups 0-7,8-15
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start2 --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id wraw6 --ei frames 8
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end2 --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+# native, NDK arm64-v8a android-24 Release from the same commit (core/vulkan), in /data/local/tmp/hs_merge:
+adb shell 'cd /data/local/tmp/hs_merge && ./test_vk_merge'                  # vk_parity.txt
+adb shell 'cd /data/local/tmp/hs_merge && ./test_vk_merge --inject-error'   # vk_negative.txt (must fail)
+adb shell 'cd /data/local/tmp/hs_merge && ./merge_bench --vulkan --reps 3'  # bench.txt
+# laptop, after the run (frame and merged DNGs pulled, not committed; HOLOSCOPE_LIB = the core's C API, CPU only):
+python check_merge_bits.py <run dir> <run id> [--negative]   # bitcheck_*.json
+python grav_cmp.py <run dir> grav_start grav_end              # gravity at the start and end (captures not committed)
+python -m holoscope.gates.raw --dir <run dir> ...             # result.json (arguments below)
+python -m holoscope.gates.raw --dir . --raw1 wraw3 --raw2 wraw1 whdr1 wraw3 --raw3 wraw3 --hdr whdr1 --time4 wraw1 wraw2 wraw4 wraw5 wraw6 --out result.json

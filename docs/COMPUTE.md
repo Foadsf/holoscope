@@ -6,6 +6,8 @@ Which GPU APIs holoscope uses, and why. The decision rule below was written on 2
 
 One GPU path: Vulkan compute, with GLSL compiled to SPIR-V at build time (`core/vulkan/`, `compile_shaders.py`), the loader opened with `dlopen`, every kernel with a CPU twin and a parity test (lavapipe in CI, the Mali-G71 on the test phone). The CPU path is the fallback and the reference.
 
+The RAW burst merge (G-TIME-4) runs its tile search, robustness weights and sample merge on Vulkan (`merge_vk.cpp`, `merge_*.comp`): integer arithmetic with 64-bit helpers on `uvec2` (this Mali has no int64), bit-identical to the CPU merge and to the Python twin (`raw_merge_plan.hpp`, `test_vk_merge`). The grey images and the global search stay on the CPU. Its large buffers stay allocated between merges (`VkBufferArg::slot`) and are written and read in place through the mapping; read-back uses host-cached memory, which on the Mali is not coherent and is invalidated before reading. On the phone the merge of 8 full-size frames takes 1.9-2.0 s in the app, against 5.8-6.2 s for the CPU merge of build 8324622 (`docs/evidence/G-TIME-4/2026-12-05-mali-g71-8265805`).
+
 ## Candidates
 
 - **OpenCL** (Mali-G71: OpenCL 2.0, vendor ICD opened with `dlopen`; Android 12+ needs `<uses-native-library android:name="libOpenCL.so" android:required="false"/>`). Not part of the NDK and not on every phone, so it could only ever be an optional accelerator.

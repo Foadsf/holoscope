@@ -1,0 +1,139 @@
+#version 450
+// SPDX-License-Identifier: Apache-2.0
+// Burst merge stage 4 on the GPU: every raw sample, as holoscope::mq::sample_merge (core/src/raw_merge.cpp). The
+// aligned, unclipped samples of all frames with a non-zero weight, normalised to the reference exposure (1/16 DN);
+// a uniform burst takes their Q8-weighted mean, a bracket adds inverse variances from the noise model at the anchor's
+// level, all in exact integers. Output: value + 2^22 in bits 0..30, bit 31 = every input clipped.
+#extension GL_GOOGLE_include_directive : require
+layout(local_size_x = 16, local_size_y = 16) in;
+#include "merge_u64.glsl"
+
+// The raw frames, w*h uint16 each (two per uint), fpb frames per buffer: one buffer may hold at most
+// maxStorageBufferRange bytes (128 MB on Mali), less than a full burst.
+layout(std430, binding = 0) readonly buffer R0 { uint raw0[]; };
+layout(std430, binding = 1) readonly buffer R1 { uint raw1[]; };
+layout(std430, binding = 2) readonly buffer R2 { uint raw2[]; };
+layout(std430, binding = 3) readonly buffer R3 { uint raw3[]; };
+layout(std430, binding = 4) readonly buffer Pb { uint prm[]; };
+layout(std430, binding = 5) readonly buffer Tb { int T[]; };
+layout(std430, binding = 6) readonly buffer Wb { uint Wq[]; };
+layout(std430, binding = 7) writeonly buffer Ob { uint outp[]; };
+layout(push_constant) uniform P {
+    int w; int h; int W0; int H0; int nf; int ref; int tile; int tx_n; int ty_n; int ncand; int clip_at; int uniform_;
+    int co0; int co1; int co2; int co3; int inject; int fpb;
+} pc;
+
+const int PRM_STRIDE = 20;
+const int MAXF = 16;
+const int BIAS = 1 << 20;  // mq::kSampleBias
+const int OUT_BIAS = 1 << 22;
+
+uint sample_at(int i, int x, int y) {
+    int b = i / pc.fpb;
+    uint idx = uint(i - b * pc.fpb) * uint(pc.w * pc.h) + uint(y * pc.w + x);
+    uint v = b == 0 ? raw0[idx >> 1] : b == 1 ? raw1[idx >> 1] : b == 2 ? raw2[idx >> 1] : raw3[idx >> 1];
+    return (v >> ((idx & 1u) * 16u)) & 0xffffu;
+}
+
+// Frame i's sample for output (x, y): false when the aligned position leaves the frame, the sample is clipped or the
+// quad's weight is 0; else r (DN) and its weight wv (Q8).
+bool usable(int i, int x, int y, int tk, int qk, out int r, out uint wv) {
+    r = 0;
+    wv = 0u;
+    int t = i * pc.ty_n * pc.tx_n + tk;
+    int dx = i == pc.ref ? 0 : T[2 * t], dy = i == pc.ref ? 0 : T[2 * t + 1];
+    int sx = x + 2 * dx, sy = y + 2 * dy;
+    if (sx < 0 || sy < 0 || sx >= pc.w || sy >= pc.h) return false;
+    r = int(sample_at(i, sx, sy));
+    if (r >= pc.clip_at) return false;
+    wv = Wq[i * pc.W0 * pc.H0 + qk];
+    return wv != 0u;
+}
+
+// (16 r - bq) 65536 / gq rounded: 1/16 DN in the reference exposure (fits 32 bits for white <= 2047, gq >= 8192)
+int yval(int i, int r, int ph) {
+    int bp = i * PRM_STRIDE;
+    return rdiv32((16 * r - int(prm[bp + 1 + ph])) * 65536, prm[bp]);
+}
+
+uvec2 vq_of(int i, uint yh) {
+    int bp = i * PRM_STRIDE;
+    return add64(mul64_32(uvec2(prm[bp + 13], prm[bp + 14]), yh), uvec2(prm[bp + 15], prm[bp + 16]));
+}
+
+// No per-frame arrays (they spill on Mali): a uniform burst is one pass; a bracket recomputes each frame's sample in
+// three short passes (anchor, common shift, weighted mean).
+void main() {
+    int x = int(gl_GlobalInvocationID.x), y = int(gl_GlobalInvocationID.y);
+    if (x >= pc.w || y >= pc.h) return;
+    int qx = x / 2, qy = y / 2, ph = ((y & 1) << 1) | (x & 1);
+    int tk = min(qy / pc.tile, pc.ty_n - 1) * pc.tx_n + min(qx / pc.tile, pc.tx_n - 1);
+    int qk = qy * pc.W0 + qx;
+    int o = y * pc.w + x;
+    int r;
+    uint wv;
+    int v;
+    bool any = false;
+    if (pc.uniform_ != 0) {
+        int num = 0;
+        uint den = 0u;
+        for (int i = 0; i < pc.nf; ++i)
+            if (usable(i, x, y, tk, qk, r, wv)) {
+                num += int(wv) * yval(i, r, ph);
+                den += wv;
+                any = true;
+            }
+        if (any) v = rdiv32(num, den);
+    } else {
+        // the anchor: the frame of largest gain among the usable ones, the first of equals
+        int ya = 0;
+        uint ga = 0u;
+        for (int i = 0; i < pc.nf; ++i)
+            if (usable(i, x, y, tk, qk, r, wv)) {
+                uint g = prm[i * PRM_STRIDE];
+                if (!any || g > ga) {
+                    ga = g;
+                    ya = yval(i, r, ph);
+                }
+                any = true;
+            }
+        if (any) {
+            uint yh = uint(max(0, ya));
+            uvec2 vmax = uvec2(0u);
+            for (int i = 0; i < pc.nf; ++i)
+                if (usable(i, x, y, tk, qk, r, wv)) {
+                    uvec2 vq = vq_of(i, yh);
+                    if (lt64(vmax, vq)) vmax = vq;
+                }
+            uint sh = 0u;
+            while (le64(uvec2(65536u, 0u), shr64(vmax, sh))) ++sh;
+            uvec2 num = uvec2(0u), den = uvec2(0u);
+            for (int i = 0; i < pc.nf; ++i)
+                if (usable(i, x, y, tk, qk, r, wv)) {
+                    uint vs = shr64(vq_of(i, yh), sh).x;  // below 2^16
+                    uint inv = (1u << 27) / max(1u, vs);
+                    uvec2 wt = mul32(wv, inv);
+                    num = add64(num, mul64_32(wt, uint(yval(i, r, ph) + BIAS)));
+                    den = add64(den, wt);
+                }
+            // (num + den / 2) / den: the quotient is below 2^21 (restoring division)
+            uvec2 rem = add64(num, shr64(den, 1u));
+            uint q = 0u;
+            for (int b = 20; b >= 0; --b) {
+                uvec2 d = shl64(den, uint(b));
+                if (le64(d, rem)) {
+                    rem = sub64(rem, d);
+                    q |= 1u << uint(b);
+                }
+            }
+            v = int(q) - BIAS;
+        }
+    }
+    if (!any) {
+        int co = ph == 0 ? pc.co0 : ph == 1 ? pc.co1 : ph == 2 ? pc.co2 : pc.co3;
+        outp[o] = uint(co + OUT_BIAS) | 0x80000000u;
+        return;
+    }
+    if (pc.inject != 0 && x == 0 && y == 0) v += 1;  // negative control of the parity test
+    outp[o] = uint(v + OUT_BIAS);
+}

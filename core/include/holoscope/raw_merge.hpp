@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace holoscope {
@@ -58,9 +59,8 @@ struct MergeParams {
     int search = 4;         // per-tile search radius around the global offset, half-resolution pixels
     int coarse_levels = 3;  // global search on the half-resolution image downsampled 2^coarse_levels times
     int coarse_search = 8;  // global search radius at the coarsest level
-    double accept = 0.95;   // a tile keeps its own offset only if its SAD is below accept * SAD at the global offset
-    double z_full = 3.0;    // robustness: weight 1 up to z_full sigma, falling linearly to 0 at z_zero sigma
-    double z_zero = 5.0;
+    // Fixed by the integer definition (raw_merge_plan.hpp): a tile keeps its own offset only if its SAD is below 0.95
+    // of the SAD at the global offset; robustness weight 1 up to 3 sigma, falling linearly to 0 at 5 sigma.
     int threads = 0;
 };
 
@@ -72,11 +72,22 @@ struct MergeStats {
     double rejected_fraction = 0;           // non-reference quads with weight 0
     int64_t clipped_out = 0;                // output samples where every input was clipped
     bool default_noise = false;             // the model was invalid and a unit model was used
+    // wall time of each stage (ms): grey images, alignment (ms_global of it in the global search), robustness weights,
+    // sample merge
+    double ms_grey = 0, ms_align = 0, ms_global = 0, ms_weights = 0, ms_merge = 0;
+    // where the merge ran: "cpu" or "vulkan" (core/vulkan/merge_vk.hpp). On the Vulkan path the grey images and the
+    // global search run on the CPU (ms_grey, ms_global = ms_align); ms_gpu is the rest: upload, the tile, weight and
+    // sample kernels in one submission, download (ms_weights and ms_merge stay 0); ms_gpu_io is the part of it spent
+    // writing the inputs into and reading the output from mapped device memory, ms_gpu_read the reading alone.
+    std::string backend = "cpu";
+    double ms_gpu = 0, ms_gpu_io = 0, ms_gpu_read = 0;
 };
 
 // Merges the frames (same size, CFA, white level) into out (w * h floats: DN above black in the reference frame's
-// exposure units, exposure x ISO normalised). Samples within 2 DN of white are excluded; where every input is
-// clipped the output is the shortest frame's clip level and clip_mask (optional, w * h) is 1. w and h must be even.
+// exposure units, exposure x ISO normalised, in steps of 1/16 DN). Samples within 2 DN of white are excluded; where
+// every input is clipped the output is the shortest frame's clip level and clip_mask (optional, w * h) is 1. w and h
+// must be even; exposure x ISO relative to the reference must lie in 1/64 .. 32. Integer arithmetic throughout
+// (raw_merge_plan.hpp): the result is the same for every thread count and on the Vulkan path.
 bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, const NoiseModel& nm,
                const MergeParams& p, std::vector<float>& out, std::vector<uint8_t>* clip_mask, MergeStats* st);
 

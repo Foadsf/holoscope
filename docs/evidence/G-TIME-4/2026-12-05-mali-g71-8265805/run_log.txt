@@ -1,0 +1,23 @@
+--- 2026-12-05T09:57:24 rotation before: accel=1 user=0
+Filesystem      Size Used Avail Use% Mounted on
+/dev/fuse        52G  42G  8.9G  83% /storage/emulated
+2026-12-05T09:57:26 start battery 26.9 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 2.8 s
+2026-12-05T09:57:42 before bench battery 26.9 C
+2026-12-05T09:58:23 before xraw1 battery 27.3 C
+xraw1: ok warnings=[] in 15.2 s
+2026-12-05T09:58:39 before xraw2 battery 27.8 C
+xraw2: ok warnings=[] in 5.9 s
+2026-12-05T09:58:45 before xraw3 battery 27.8 C
+xraw3: ok warnings=[] in 6.0 s
+2026-12-05T09:58:52 before xraw4 battery 28 C
+xraw4: ok warnings=[] in 6.0 s
+2026-12-05T09:58:59 before xraw5 battery 28.2 C
+xraw5: ok warnings=[] in 6.0 s
+grav_end: ok warnings=[] in 1.6 s
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
+2026-12-05T09:59:14 end battery 28.4 C
