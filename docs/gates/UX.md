@@ -249,6 +249,19 @@ Setup:
 - The app's stored calibration (`shared_prefs/calibration.xml`, read with `run-as`) is hashed before and after the run.
 - Judged by `python -m holoscope.gates.ux <run> --g18`.
 
+Setup on a moved bench (added 2026-12-05, before the first run after Foad moved the phone; the parts below are unchanged). Earlier benches are training data, and this one is held out. Nothing positional from an earlier bench is used: the focus, the segments, the lengths and the screen points are found again by the steps below, which were committed before any reading on the new bench.
+
+- **Focus.** The capture first takes a photo with the app's focus search (`--es action photo --ez focus_search true`). The report's `focus_search.peak_diopters`, rounded to 0.01 D, is the manual focus, set and read back as in G-UX-14 run 4.
+- **Ruler.** That photo goes to `holoscope.calib.locate_rulers`, with the prior scale 1000 / D / f px from the photo's own metadata.
+  - The locator finds tiles whose spectrum has one grating peak near 0.5 or 1 mm at the prior scale. It refines each group's line to the band where the ticks cross it, and keeps the stretch along it where the pitch holds. It then numbers the ticks with `ruler_ticks` and its 1-D projective model. The pitch is named 0.5 or 1 mm by the prior, within 0.8–1.25 of it.
+  - The ruler used is the first, in the locator's order (most ticks first), that `g18_ruler_problems` passes: at least 30 mm usable at least 5 % of the frame from its edges, fit rms at most 0.1 of the pitch, at least 80 % of the ticks the span implies, and its shortest drag at least 300 preview px.
+- **Drags** (`holoscope.calib.plan_drags`).
+  - All three start on the tick 1 mm in from the first usable tick. S is the usable span less 2 mm. The lengths are L3 = floor(0.9 S) mm, L2 = round(8/9 L3) and L1 = round(7/9 L3). They take the place of 35, 40 and 45 mm in the parts below, and every end is on a tick.
+  - The refused check enters L2 + max(2, ceil(0.05 L2)) mm for the L2 drag, in place of 42 mm.
+  - The size hint's short drag ends min(0.5, 200 px / L1's preview px) of the way along L1.
+- **No ruler.** If no ruler passes, every part is reported as not measured, with the locator's reasons. Then, and only then, two points along a ruler's ticks may be marked by hand in that run's photo for a fresh run (`--g18-marks`). The marks say where to look and nothing more: the band, the angle, the pitch, the ticks, the fit, the limits and the drags all come from the same steps.
+- Nothing here is tuned after a reading on the new bench. A miss is reported as a FAIL with its numbers.
+
 Parts:
 
 - **Entry.** In Measure mode a node described "Calibrate scale" exists; no such node exists in Live mode.

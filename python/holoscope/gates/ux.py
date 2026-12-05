@@ -23,6 +23,8 @@ from typing import Any
 
 import numpy as np
 
+from ..calib import PRIOR_RATIO
+
 PKG = "io.github.foadsf.holoscope"
 MODES = ("Live", "Photo", "Stack", "Super-res", "Stitch", "Measure", "Surface")
 MIN_TARGET_DP = 48.0
@@ -1379,6 +1381,31 @@ G18_PANEL = ("Add drag", "Check", "Save", "Cancel")
 G18_OWN_TEXT = ("Calibrate scale", "Add drag", "Undo", "Check", "Save", "Cancel", "−5", "−1", "+1", "+5")
 G18_OWN_PREFIX = ("This drag", "Set the focus by hand", "Check passed", "Not calibrated", "Saved")
 
+# G-UX-18 on a moved bench: what makes a located ruler usable (docs/gates/UX.md), fixed before the first run there
+G18_MIN_SPAN_MM = 30.0       # usable inside the frame margin
+G18_MAX_RMS_PITCH = 0.1      # the ticks' 1-D projective fit rms, as a share of the pitch
+G18_MIN_TICK_SHARE = 0.8     # ticks found over the ticks the span implies
+G18_MIN_DRAG_PX = 300.0      # the shortest planned drag, preview px (the engine's floor)
+
+
+def g18_ruler_problems(found: dict[str, Any], plan: dict[str, Any]) -> list[str]:
+    """Why a located ruler (holoscope.calib.locate_rulers) and its drags (plan_drags) cannot serve G-UX-18; empty if
+    they can. The capture takes the first ruler, in locate_rulers' order, with none."""
+    why = []
+    if plan.get("usable_span_mm", 0.0) < G18_MIN_SPAN_MM:
+        why.append(f"usable span {plan.get('usable_span_mm', 0.0):.1f} mm < {G18_MIN_SPAN_MM:g}")
+    if found["fit"]["rms_px"] > G18_MAX_RMS_PITCH * found["pitch_px"]:
+        why.append(f"fit rms {found['fit']['rms_px']:.2f} px > {G18_MAX_RMS_PITCH:g} of the pitch")
+    want = found["span_mm"] / found["pitch_mm"] + 1
+    if found["ticks"] < G18_MIN_TICK_SHARE * want:
+        why.append(f"{found['ticks']} ticks of {want:.0f} the span implies")
+    if not PRIOR_RATIO[0] <= found["pitch_ratio_to_prior"] <= PRIOR_RATIO[1]:  # the locator's own limit
+        why.append(f"pitch {found['pitch_ratio_to_prior']:.2f} of the prior's")
+    px = plan.get("preview_px") or [0.0]
+    if min(px) < G18_MIN_DRAG_PX:
+        why.append(f"shortest drag {min(px):.0f} preview px < {G18_MIN_DRAG_PX:g}")
+    return why
+
 
 def judge_g18(run: Path) -> dict[str, Any]:
     """G-UX-18 from a g18 run (ux_audit.py --g18): the Measure mode calibration panel, dry runs only."""
@@ -1401,7 +1428,12 @@ def judge_g18(run: Path) -> dict[str, Any]:
     def labels_ok(js: dict[str, Any]) -> bool:
         return not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
 
-    res: dict[str, Any] = {}
+    g18_parts = ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels",
+             "clear_of_screen", "steady_image")
+    if info.get("not_measured"):  # the bench in view gave no usable ruler (setup on a moved bench)
+        return {"verdicts": {f"G-UX-18-{k}": "NOT MEASURED" for k in g18_parts}, "not_measured": info["not_measured"],
+                "locate": info.get("locate")}
+    res: dict[str, Any] = {"locate": info.get("locate")}
     live, measure, panel = load("live"), load("measure"), load("panel")
     entry: dict[str, Any] = {}
     if live is None or measure is None or panel is None:
@@ -1522,8 +1554,10 @@ def judge_g18(run: Path) -> dict[str, Any]:
     res["clear_of_screen"] = {"dumps": clear, "status": "PASS" if all(
         v and "overlaps" in v and not v["overlaps"] for v in clear.values()) else "FAIL"}
     # Steady image (amended after run 3): the image area (the gesture layer's box) does not move while the panel is open
+    drag_names = ("-drag1", "-drag2", "-drag3") if (run / "check-ok-drag1.xml").exists() else \
+        ("-drag35", "-drag40", "-drag45")  # runs 1-4 named the drags by their old-bench lengths
     steady_keys = ["hint-short", "hint-long"] + [f"{c}{s}" for c in ("check-ok", "check-refused")
-                                                 for s in ("-start", "-drag35", "-drag40", "-drag45", "")]
+                                                 for s in ("-start", *drag_names, "")]
     ref = load("panel")
     ref_box = next((n.bounds for n in ref[0] if n.desc == GESTURE_DESC), None) if ref else None
     boxes: dict[str, Any] = {}
@@ -1535,8 +1569,7 @@ def judge_g18(run: Path) -> dict[str, Any]:
                            "status": "PASS" if ref_box is not None and not moved else "FAIL"}
     res["reference"] = (info.get("reference") or {}).get("in_app")
     v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
-         for k in ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels",
-                   "clear_of_screen", "steady_image")}
+         for k in g18_parts}
     return {"verdicts": v, **res}
 
 
