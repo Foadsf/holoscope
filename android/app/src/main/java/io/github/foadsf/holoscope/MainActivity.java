@@ -515,7 +515,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void refreshGallery() {
         new Thread(() -> {
-            List<File> caps = GalleryActivity.captures(outDir);
+            List<File> caps = GalleryActivity.userCaptures(outDir);  // what the gallery opens on
             Bitmap thumb = caps.isEmpty() ? null : GalleryActivity.thumbnail(this, caps.get(0), 160);
             ui.post(() -> screen.setGallery(thumb, caps.size()));
         }, "thumb").start();
@@ -637,15 +637,19 @@ public final class MainActivity extends Activity implements CameraController.Lis
             return;
         }
         if (mode == Mode.SURFACE) {
+            nextRunFromUser = true;
             SurfaceMode.start(capture.host(), newRunId(), (status, runId, heightPng, message) -> {
                 setStatus(message);
                 refreshGallery();
                 if (heightPng != null) startActivity(new Intent(this, SurfaceActivity.class).putExtra("run", runId));
             });
+            nextRunFromUser = false;
             return;
         }
         if (mode == Mode.STACK) {
+            nextRunFromUser = true;
             startStack(newRunId());
+            nextRunFromUser = false;
             return;
         }
         if (mode == Mode.STITCH) {
@@ -656,7 +660,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
             return;
         }
         if (mode == Mode.PHOTO && screen.photoFormat() != PhotoFormat.PHOTO) {
+            nextRunFromUser = true;
             startRawShot(newRunId(), screen.photoFormat());
+            nextRunFromUser = false;
             return;
         }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
@@ -999,6 +1005,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private Report report;
     private String reportRun;
+    // set by the shutter just before a mode starts its run (Surface, Stack, RAW/HDR), applied by begin() to that
+    // run's report: "source" is "user" for the app's shutter (Report.SOURCE_USER), so the gallery shows it by default
+    private boolean nextRunFromUser;
 
     // Stitch mode: the run in progress, and the parameters an intent armed for the next shutter press
     private StitchSession stitchSession;
@@ -1082,6 +1091,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 || "stack".equals(action) || "raw_burst".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
+        if (nextRunFromUser) report.source(Report.SOURCE_USER);  // a mode's shutter that starts its run here
+        nextRunFromUser = false;
         try {
             report.put("camera", cameraJson());
         } catch (JSONException ignored) {

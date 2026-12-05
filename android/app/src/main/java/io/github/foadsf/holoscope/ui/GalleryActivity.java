@@ -48,6 +48,11 @@ public final class GalleryActivity extends Activity {
         }
     };
     private List<File> files = new ArrayList<>();
+    private final List<File> all = new ArrayList<>(), user = new ArrayList<>();
+    private final Adapter adapter = new Adapter();
+    private TextView title, empty;
+    private GridView grid;
+    private Chip showTest;
     private FrameLayout root;
     private View viewer;
     private OrientationFollower orientation;
@@ -114,37 +119,132 @@ public final class GalleryActivity extends Activity {
         back.setOnClickListener(v -> finish());
         int t = Style.dp(this, Style.TOUCH_DP);
         bar.addView(back, new LinearLayout.LayoutParams(t, t));
-        TextView title = new TextView(this);
+        title = new TextView(this);
         Style.text(title, Style.TEXT_TITLE_SP, Style.TEXT);
-        bar.addView(title);
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        // user captures (the shutter) by default; automated ones (intents, bench scripts) behind this toggle
+        long tc = android.os.SystemClock.elapsedRealtime();
+        for (Entry e : classify(dir(this), captures(dir(this)))) {
+            all.add(e.file);
+            if (e.user) user.add(e.file);
+        }
+        android.util.Log.i("holoscope.gallery", all.size() + " captures, " + user.size() + " user, classified in "
+                + (android.os.SystemClock.elapsedRealtime() - tc) + " ms");
+        int nTest = all.size() - user.size();
+        showTest = new Chip(this, getString(R.string.gallery_show_test, nTest), true);
+        showTest.setOnClickListener(v -> {
+            showTest.setOn(!showTest.isOn());
+            refresh();
+        });
+        showTest.setVisibility(nTest > 0 ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
+        slp.rightMargin = Style.dp(this, 8);
+        bar.addView(showTest, slp);
         bar.setPadding(Style.dp(this, 4), Style.dp(this, 4), 0, Style.dp(this, 4));
         col.addView(bar);
-        files = captures(dir(this));
-        title.setText(getString(R.string.gallery_title) + " · " + files.size());
-        if (files.isEmpty()) {
-            TextView empty = new TextView(this);
-            Style.text(empty, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
-            empty.setText(R.string.gallery_empty);
-            empty.setGravity(Gravity.CENTER);
-            col.addView(empty, new LinearLayout.LayoutParams(-1, -1));
-        } else {
-            GridView grid = new GridView(this);
-            grid.setNumColumns(GridView.AUTO_FIT);
-            grid.setColumnWidth(Style.dp(this, 112));
-            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-            int g = Style.dp(this, 4);
-            grid.setHorizontalSpacing(g);
-            grid.setVerticalSpacing(g);
-            grid.setPadding(g, g, g, g);
-            grid.setContentDescription(getString(R.string.gallery_grid_desc, files.size()));
-            grid.setAdapter(new Adapter());
-            grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
-            col.addView(grid, new LinearLayout.LayoutParams(-1, -1));
-        }
+        empty = new TextView(this);
+        Style.text(empty, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        empty.setGravity(Gravity.CENTER);
+        int ep = Style.dp(this, 24);
+        empty.setPadding(ep, ep, ep, ep);
+        col.addView(empty, new LinearLayout.LayoutParams(-1, -1));
+        grid = new GridView(this);
+        grid.setNumColumns(GridView.AUTO_FIT);
+        grid.setColumnWidth(Style.dp(this, 112));
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        int g = Style.dp(this, 4);
+        grid.setHorizontalSpacing(g);
+        grid.setVerticalSpacing(g);
+        grid.setPadding(g, g, g, g);
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((p, v, pos, id) -> open(files.get(pos)));
+        col.addView(grid, new LinearLayout.LayoutParams(-1, -1));
         root.addView(col);
         setContentView(root);
+        refresh();
     }
 
+    /** Shows the user captures, or all of them with the toggle on. Nothing is deleted either way. */
+    private void refresh() {
+        files = showTest.isOn() ? all : user;
+        title.setText(getString(R.string.gallery_title) + " · " + files.size());
+        boolean none = files.isEmpty();
+        empty.setVisibility(none ? View.VISIBLE : View.GONE);
+        grid.setVisibility(none ? View.GONE : View.VISIBLE);
+        empty.setText(all.isEmpty() ? R.string.gallery_empty : R.string.gallery_empty_user);
+        grid.setContentDescription(getString(R.string.gallery_grid_desc, files.size()));
+        adapter.notifyDataSetChanged();
+    }
+
+    /** A capture and whether the user took it (CaptureSource). */
+    public static final class Entry {
+        public final File file;
+        public final boolean user;
+
+        Entry(File file, boolean user) {
+            this.file = file;
+            this.user = user;
+        }
+    }
+
+    /**
+     * Who took each capture: the "source" in the image's holoscope metadata, else in its run's report
+     * (report_RUN.json, the longest run id its name gives), else the shutter's name pattern (CaptureSource).
+     */
+    public static List<Entry> classify(File dir, List<File> files) {
+        java.util.Map<String, String> reports = new java.util.HashMap<>();
+        List<Entry> out = new ArrayList<>();
+        for (File f : files) {
+            String img = null;
+            if (f.getName().endsWith(".png")) {
+                try {
+                    String meta = PhotoOrientation.pngText(f, "holoscope");
+                    if (meta != null) img = new org.json.JSONObject(meta).optString("source", null);
+                } catch (Exception ignored) {
+                    // unreadable metadata: the report decides
+                }
+            }
+            String rep = null;
+            if (img == null) {
+                for (String run : CaptureSource.runCandidates(f.getName())) {
+                    if (reports.containsKey(run)) {
+                        rep = reports.get(run);
+                        break;
+                    }
+                    File r = new File(dir, "report_" + run + ".json");
+                    if (!r.isFile()) continue;
+                    rep = reportSource(r);
+                    reports.put(run, rep);
+                    break;
+                }
+            }
+            out.add(new Entry(f, CaptureSource.isUser(f.getName(), img, rep)));
+        }
+        return out;
+    }
+
+    /** The report's "source", or null when it has none or cannot be read. */
+    static String reportSource(File r) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(r)) {
+            byte[] b = new byte[(int) Math.min(r.length(), 4 << 20)];
+            int off = 0;
+            while (off < b.length) {
+                int n = in.read(b, off, b.length - off);
+                if (n < 0) break;
+                off += n;
+            }
+            return new org.json.JSONObject(new String(b, 0, off, "UTF-8")).optString("source", null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The user's captures (the shutter's), newest first: what the gallery shows by default. */
+    public static List<File> userCaptures(File dir) {
+        List<File> out = new ArrayList<>();
+        for (Entry e : classify(dir, captures(dir))) if (e.user) out.add(e.file);
+        return out;
+    }
     @Override
     public void onBackPressed() {
         if (viewer != null) {

@@ -37,6 +37,8 @@
     <string name="shutter_desc_focus">Shutter, find focus and take photo</string>
     <string name="shutter_desc_raw">Shutter, take a RAW burst and merge it into one DNG</string>
     <string name="shutter_desc_hdr">Shutter, take three exposures and merge them into one HDR DNG</string>
+    <string name="gallery_show_test">Show test captures (%1$d)</string>
+    <string name="gallery_empty_user">No captures from the shutter yet. Test captures from scripts are hidden: show them with the button above.</string>
     <string name="gallery_preview_of">Preview of %1$s</string>
     <string name="photo_raw_hint">RAW: the shutter takes 8 frames at the current exposure and focus and merges them into one DNG, with less noise. The gallery shows a preview.</string>
     <string name="photo_hdr_hint">HDR: the shutter takes three exposures (−4, −2 and 0 EV) and merges them into one DNG that keeps the highlights. Hold the phone still. The gallery shows a preview.</string>

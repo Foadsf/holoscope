@@ -672,6 +672,7 @@ final class RawBurst {
                 .put("ccm_source", ccmSrc).put("white_dn", whiteDn).put("half_resolution", true)
                 .put("tone", hdr ? "extended Reinhard on luminance up to the merge's clip level" : "clip at the reference's white");
         JSONObject meta = new JSONObject().put("schema", "holoscope.preview/1").put("run_id", runId)
+                .put("source", rep.source())
                 .put("camera", host.cam().cameraId()).put("what", (hdr ? "HDR" : "RAW") + " merge of " + n
                         + " frames, rendered preview of the DNG").put("dng", dng).put("render", render);
         double[] o4 = new double[4];
