@@ -39,7 +39,8 @@ unsigned=${counts#* }
 
 # 2. order: the first death (tombstone header or media.camera died) before the failed action's start marker
 death=$(grep -n -E ">>> /system/bin/(mediaserver|cameraserver) <<<|service 'media.camera' died" "$LOG" | head -1 | cut -d: -f1)
-marker() { grep -n "holoscope-ci.*: start $1\$" "$LOG" | head -1 | cut -d: -f1; }  # threadtime or brief format
+# threadtime or brief format; API 21's toolbox log ends the message with a space
+marker() { grep -n -E "holoscope-ci.*: start $1[[:space:]]*\$" "$LOG" | head -1 | cut -d: -f1; }
 started=$(marker "$RUN")
 [ -n "$started" ] || no "no start marker for $RUN in the log"
 [ "$death" -lt "$started" ] || no "$RUN started before the camera service died (log line $started, death at $death)"

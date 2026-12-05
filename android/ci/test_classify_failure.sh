@@ -10,7 +10,9 @@ trap 'rm -rf "$T"' EXIT
 UNAV='camera unavailable: camera list: Camera service is currently unavailable'
 fails=0
 
-mark() { echo "12-04 18:11:00.000  3000  3000 I holoscope-ci: start $1"; }
+# markers as the emulators write them: API 21's toolbox log adds a trailing space (CI run 47457200167), newer
+# images do not
+mark() { if [ "$fmt" = threadtime ]; then echo "12-05 00:53:42.310  2759  2759 I holoscope-ci: start $1 "; else echo "I/holoscope-ci( 2759): start $1"; fi; }
 report() {  # run status [warning]
   w='[]'
   [ -n "${3:-}" ] && w="[\"$3\"]"
