@@ -59,6 +59,7 @@
     <string name="focus_centre_hint">Focus search scores the centre box</string>
     <string name="drag_focus_hint">Drag up or down to focus</string>
     <string name="busy">Busy, try again in a moment</string>
+    <string name="camera_lost">Camera in use by another app</string>
 
     <!-- Orientation pin -->
     <string name="orient_auto">Auto</string>

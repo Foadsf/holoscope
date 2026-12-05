@@ -386,4 +386,27 @@ public class LogicTest {
         String g = new String(Files.readAllBytes(new File("build.gradle.kts").toPath()), StandardCharsets.UTF_8);
         assertTrue(g.contains("versionName = \"" + Report.BuildConfigShim.VERSION + "\""));
     }
+
+    /** Another client taking the camera (EVICT in the camera service) disconnects the open device: that is reported. */
+    @Test
+    public void aTakenCameraIsReportedLost() {
+        final int inUse = 1, maxInUse = 2, disabled = 3, device = 4, service = 5;  // CameraDevice.StateCallback
+        assertEquals(CameraController.DeviceEvent.LOST, CameraController.disconnectEvent(true, true));
+        // onOpened is skipped when the device is disconnected while it opens.
+        assertEquals(CameraController.DeviceEvent.LOST, CameraController.disconnectEvent(true, false));
+        assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.disconnectEvent(false, true));
+        // After the device opened, an in-use or policy error is the camera being taken, not a failed lens.
+        for (int e : new int[]{inUse, maxInUse, disabled})
+            assertEquals("error " + e, CameraController.DeviceEvent.LOST, CameraController.errorEvent(true, true, e, 0));
+        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, true, device, 0));
+        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, true, service, 0));
+        // While opening, unchanged: in use is retried, then the next lens is tried.
+        assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, false, inUse, 0));
+        assertEquals(CameraController.DeviceEvent.RETRY, CameraController.errorEvent(true, false, maxInUse, 2));
+        assertEquals(CameraController.DeviceEvent.FALLBACK,
+                CameraController.errorEvent(true, false, inUse, CameraController.IN_USE_RETRIES));
+        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, false, disabled, 0));
+        assertEquals(CameraController.DeviceEvent.FALLBACK, CameraController.errorEvent(true, false, device, 0));
+        assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.errorEvent(false, true, inUse, 0));
+    }
 }

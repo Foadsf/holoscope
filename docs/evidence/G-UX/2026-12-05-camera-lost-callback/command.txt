@@ -1,0 +1,16 @@
+adb install -r app-debug.apk
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_start --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb logcat -c
+adb logcat -b events -c
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity
+# three cycles, 4 s apart:
+adb shell am start -n org.lineageos.aperture/.CameraActivity
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity
+adb shell uiautomator dump /data/local/tmp/hs_ui.xml    # runs 2 and 3: is "Camera in use by another app" on screen?
+# after the cycles:
+adb logcat -d -v threadtime            # lines matching holoscope or CameraService connect/disconnect -> logcat_main.txt
+adb logcat -d -b events -v threadtime  # wm_on_*_called lines of the app and the camera app -> logcat_events.txt
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action record --es run_id grav_end --ei frames 5 --ez imu true --es camera 0 --ef focus_d 7.77
+adb shell settings put system accelerometer_rotation 1
+adb shell settings put system user_rotation 0
+adb install -r holoscope-display.apk

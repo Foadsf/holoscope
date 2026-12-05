@@ -73,6 +73,12 @@ final class CameraController {
         void onResult(TotalCaptureResult r);
 
         void onError(String message);
+
+        /**
+         * The open camera was taken by another client, or went away while it opened. The controller has closed it and
+         * opens nothing by itself; {@link #open} opens it again. Called on the camera thread.
+         */
+        void onLost(String why);
     }
 
     interface PhotoCallback {
@@ -465,16 +471,26 @@ final class CameraController {
     /** What a camera device's state callback leads to. */
     enum DeviceEvent { IGNORE, RETRY, FALLBACK, LOST }
 
-    /** onDisconnected: the device of an open that is still current ({@code currentGen}), opened or not. */
+    /**
+     * onDisconnected: the device of an open that is still current ({@code currentGen}), opened or not. Another client
+     * took the camera (the camera service logs EVICT), or the device went away while it opened (onOpened is then
+     * skipped). Either way it is lost, not a lens that cannot stream: the listener is told and decides when to reopen.
+     */
     static DeviceEvent disconnectEvent(boolean currentGen, boolean opened) {
-        return DeviceEvent.IGNORE;
+        return currentGen ? DeviceEvent.LOST : DeviceEvent.IGNORE;
     }
 
-    /** onError: {@code opened} when the device had reached onOpened, {@code retries} in-use retries so far. */
+    /**
+     * onError: {@code opened} when the device had reached onOpened, {@code retries} in-use retries so far. After it
+     * opened, an in-use or disabled error is the camera being taken (lost); a device or service error still tries the
+     * next lens. While it opens, in use is retried and then the next lens is tried, as before.
+     */
     static DeviceEvent errorEvent(boolean currentGen, boolean opened, int error, int retries) {
         if (!currentGen) return DeviceEvent.IGNORE;
         boolean busy = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE
                 || error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE;
+        if (opened) return busy || error == CameraDevice.StateCallback.ERROR_CAMERA_DISABLED
+                ? DeviceEvent.LOST : DeviceEvent.FALLBACK;
         return busy && retries < IN_USE_RETRIES ? DeviceEvent.RETRY : DeviceEvent.FALLBACK;
     }
 
@@ -488,9 +504,23 @@ final class CameraController {
             case FALLBACK:
                 fallback(why, g, false);
                 break;
+            case LOST:
+                lost(why);
+                break;
             default:
                 break;
         }
+    }
+
+    /** The camera was taken: close what is left, end a waiting still or burst, and tell the listener. */
+    private void lost(String why) {
+        Log.w(TAG, why + "; camera lost");
+        notes.add(why);
+        gen++;  // callbacks of this open are stale from here; the listener's next open() starts afresh
+        closeDevice();
+        searchCb = null;
+        failPhoto("camera lost: " + why);
+        listener.onLost(why);
     }
 
     private void fallback(String why, int g, boolean rememberIt) {
