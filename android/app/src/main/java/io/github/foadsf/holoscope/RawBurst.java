@@ -259,6 +259,7 @@ final class RawBurst {
                 ((int) cropX[1]) & ~1, ((int) cropX[2]) & ~1, ((int) cropX[3]) & ~1};
         final int lucky = Math.max(0, (int) CaptureActions.num(it, "lucky", 0));
         preview = CaptureActions.bool(it, "preview", false);
+        if (preview) userControls = snapshot(cam.controls);
         hdr = ev != null;
         previewLabel = hdr ? "HDR" : "RAW";
         loadShakeOffset(host.outDir(), cam);
@@ -335,6 +336,7 @@ final class RawBurst {
             public void onFailed(String why) {
                 host.ui(() -> {
                     rep.warn("burst: " + why);
+                    restoreUserControls(cam);
                     cam.setRawMode(false, () -> host.ui(() -> host.finishRun("failed")));
                 });
             }
@@ -349,6 +351,36 @@ final class RawBurst {
 
     // set by the UI (Photo settings, RAW or HDR): the merged DNG gets a rendered preview photo for the gallery
     private boolean preview, hdr, previewFailed;
+    // the controls as the user had them before a UI shot: the burst holds its first frame's manual settings
+    // (CameraController.holdForBurst, AE and AF off), and a shot from the shutter hands the camera back as it was
+    private CameraController.Controls userControls;
+
+    static CameraController.Controls snapshot(CameraController.Controls c) {
+        CameraController.Controls s = new CameraController.Controls();
+        s.afAuto = c.afAuto;
+        s.focusDiopters = c.focusDiopters;
+        s.aeAuto = c.aeAuto;
+        s.exposureNs = c.exposureNs;
+        s.iso = c.iso;
+        s.torch = c.torch;
+        return s;
+    }
+
+    /** Puts back what snapshot() kept (before RAW mode ends, so the restored live view uses them). */
+    static void restore(CameraController.Controls c, CameraController.Controls s) {
+        c.afAuto = s.afAuto;
+        c.focusDiopters = s.focusDiopters;
+        c.aeAuto = s.aeAuto;
+        c.exposureNs = s.exposureNs;
+        c.iso = s.iso;
+        c.torch = s.torch;
+    }
+
+    private void restoreUserControls(CameraController cam) {
+        if (userControls == null) return;
+        restore(cam.controls, userControls);
+        host.report().param("controls_restored", true);
+    }
     private String previewLabel = "RAW";
     private Thread dngThread;
     private volatile double dngMs = Double.NaN;
@@ -630,6 +662,7 @@ final class RawBurst {
         if (cam.burstShutterNs > 0)
             rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - cam.burstShutterNs) / 1e6);
         final String fs = status;
+        restoreUserControls(cam);
         cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
     }
 
