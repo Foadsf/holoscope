@@ -1,0 +1,92 @@
+12-05 12:07:30.373  2595  2595 I holoscope-ci: start pr21 
+12-05 12:07:30.499  2609  2609 I holoscope: report_pr21.json written
+12-05 12:07:31.189  1141  2654 F libc    : Fatal signal 11 (SIGSEGV), code 2, fault addr 0xf5c10000 in tid 2654 (Binder_3)
+12-05 12:07:31.242  1137  1137 I DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-05 12:07:31.242  1137  1137 I DEBUG   : Build fingerprint: 'generic_x86_64/sdk_phone_x86_64/generic_x86_64:5.0.2/LSY66K/4174711:eng/test-keys'
+12-05 12:07:31.242  1137  1137 I DEBUG   : Revision: '0'
+12-05 12:07:31.242  1137  1137 I DEBUG   : ABI: 'x86'
+12-05 12:07:31.242  1137  1137 I DEBUG   : pid: 1141, tid: 2654, name: Binder_3  >>> /system/bin/mediaserver <<<
+12-05 12:07:31.242  1137  1137 I DEBUG   : signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0xf5c10000
+12-05 12:07:31.244  1137  1137 I DEBUG   :     eax fe844000  ebx f5c10000  ecx f5d34000  edx f5c08000
+12-05 12:07:31.244  1137  1137 E DEBUG   : AM write failure (32 / Broken pipe)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     esi f5405c00  edi f3700000
+12-05 12:07:31.244  1137  1137 I DEBUG   :     xcs 00000023  xds 0000002b  xes 0000002b  xfs 00000000  xss 0000002b
+12-05 12:07:31.244  1137  1137 I DEBUG   :     eip f7685d8f  ebp 0000003c  esp f46ffa88  flags 00010206
+12-05 12:07:31.244  1137  1137 I DEBUG   : 
+12-05 12:07:31.244  1137  1137 I DEBUG   : backtrace:
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #00 pc 00016d8f  /system/lib/libc.so (memcpy+639)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #01 pc 00002a3c  /system/lib/libOpenglSystemCommon.so (goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)+44)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #02 pc 00003823  /system/lib/libOpenglSystemCommon.so (ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)+67)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #03 pc 00005d2d  /system/lib/lib_renderControl_enc.so
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #04 pc 000031d4  /system/lib/hw/gralloc.ranchu.so
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #05 pc 00009ca1  /system/lib/libui.so (android::GraphicBufferMapper::unlock(native_handle const*)+49)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #06 pc 0001ff26  /system/lib/hw/camera.ranchu.so (android::PreviewWindow::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+806)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #07 pc 00019780  /system/lib/hw/camera.ranchu.so (android::EmulatedCamera::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+64)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #08 pc 0001e6db  /system/lib/hw/camera.ranchu.so (android::EmulatedFakeCameraDevice::inWorkerThread()+155)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #09 pc 0001b492  /system/lib/hw/camera.ranchu.so (android::EmulatedCameraDevice::WorkerThread::threadLoop()+18)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #10 pc 000169de  /system/lib/libutils.so (android::Thread::_threadLoop(void*)+398)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #11 pc 000160fa  /system/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+122)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #12 pc 00020b48  /system/lib/libc.so (__pthread_start(void*)+56)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #13 pc 0001bfa9  /system/lib/libc.so (__start_thread+25)
+12-05 12:07:31.244  1137  1137 I DEBUG   :     #14 pc 00012b96  /system/lib/libc.so (__bionic_clone+70)
+12-05 12:07:31.256  1137  1137 I DEBUG   : 
+12-05 12:07:31.256  1137  1137 I DEBUG   : Tombstone written to: /data/tombstones/tombstone_00
+12-05 12:07:31.262  1129  1129 I ServiceManager: service 'media.audio_flinger' died
+12-05 12:07:31.262  1129  1129 I ServiceManager: service 'media.player' died
+12-05 12:07:31.262  1129  1129 I ServiceManager: service 'media.camera' died
+12-05 12:07:31.262  1129  1129 I ServiceManager: service 'media.audio_policy' died
+12-05 12:07:31.262  1129  1129 I ServiceManager: service 'media.sound_trigger_hw' died
+12-05 12:07:31.319  2672  2672 I holoscope-ci: start st21 
+12-05 12:07:31.377  2609  2609 I holoscope: report_st21.json written
+12-05 12:07:31.450  2609  2635 W holoscope.cam: camera 0 error 1 (in use); retry in 250 ms
+12-05 12:07:31.618  2692  2692 I holoscope-ci: start ph21 
+12-05 12:07:31.749  2659  2721 F libc    : Fatal signal 11 (SIGSEGV), code 2, fault addr 0xf6448fc0 in tid 2721 (mediaserver)
+12-05 12:07:31.850  1137  1137 I DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-05 12:07:31.850  1137  1137 I DEBUG   : Build fingerprint: 'generic_x86_64/sdk_phone_x86_64/generic_x86_64:5.0.2/LSY66K/4174711:eng/test-keys'
+12-05 12:07:31.850  1137  1137 I DEBUG   : Revision: '0'
+12-05 12:07:31.850  1137  1137 I DEBUG   : ABI: 'x86'
+12-05 12:07:31.850  1137  1137 I DEBUG   : pid: 2659, tid: 2721, name: mediaserver  >>> /system/bin/mediaserver <<<
+12-05 12:07:31.850  1137  1137 I DEBUG   : signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0xf6448fc0
+12-05 12:07:31.851  1137  1137 I DEBUG   :     eax f44d4000  ebx f633dea8  ecx 0012c000  edx f631d000
+12-05 12:07:31.851  1137  1137 E DEBUG   : AM write failure (32 / Broken pipe)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     esi f5e0b180  edi f4600000
+12-05 12:07:31.851  1137  1137 I DEBUG   :     xcs 00000023  xds 0000002b  xes 0000002b  xfs 00000000  xss 0000002b
+12-05 12:07:31.851  1137  1137 I DEBUG   :     eip f7645cd1  ebp 0000003c  esp f4bffa88  flags 00010206
+12-05 12:07:31.851  1137  1137 I DEBUG   : 
+12-05 12:07:31.851  1137  1137 I DEBUG   : backtrace:
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #00 pc 00016cd1  /system/lib/libc.so (memcpy+449)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #01 pc 00002a3c  /system/lib/libOpenglSystemCommon.so (goldfish_dma_write(goldfish_dma_context*, void*, unsigned int)+44)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #02 pc 00003823  /system/lib/libOpenglSystemCommon.so (ExtendedRCEncoderContext::lockAndWriteDma(void*, unsigned int)+67)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #03 pc 00005d2d  /system/lib/lib_renderControl_enc.so
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #04 pc 000031d4  /system/lib/hw/gralloc.ranchu.so
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #05 pc 00009ca1  /system/lib/libui.so (android::GraphicBufferMapper::unlock(native_handle const*)+49)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #06 pc 0001ff26  /system/lib/hw/camera.ranchu.so (android::PreviewWindow::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+806)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #07 pc 00019780  /system/lib/hw/camera.ranchu.so (android::EmulatedCamera::onNextFrameAvailable(void const*, long long, android::EmulatedCameraDevice*)+64)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #08 pc 0001e6db  /system/lib/hw/camera.ranchu.so (android::EmulatedFakeCameraDevice::inWorkerThread()+155)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #09 pc 0001b492  /system/lib/hw/camera.ranchu.so (android::EmulatedCameraDevice::WorkerThread::threadLoop()+18)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #10 pc 000169de  /system/lib/libutils.so (android::Thread::_threadLoop(void*)+398)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #11 pc 000160fa  /system/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+122)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #12 pc 00020b48  /system/lib/libc.so (__pthread_start(void*)+56)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #13 pc 0001bfa9  /system/lib/libc.so (__start_thread+25)
+12-05 12:07:31.851  1137  1137 I DEBUG   :     #14 pc 00012b96  /system/lib/libc.so (__bionic_clone+70)
+12-05 12:07:31.901  1137  1137 I DEBUG   : 
+12-05 12:07:31.901  1137  1137 I DEBUG   : Tombstone written to: /data/tombstones/tombstone_01
+12-05 12:07:31.906  1129  1129 I ServiceManager: service 'media.audio_flinger' died
+12-05 12:07:31.906  1129  1129 I ServiceManager: service 'media.player' died
+12-05 12:07:31.906  1129  1129 I ServiceManager: service 'media.camera' died
+12-05 12:07:31.906  1129  1129 I ServiceManager: service 'media.audio_policy' died
+12-05 12:07:31.906  1129  1129 I ServiceManager: service 'media.sound_trigger_hw' died
+12-05 12:07:34.885  2609  2635 W holoscope.cam: camera 0 error 1 (in use); retry in 250 ms
+12-05 12:07:34.885  2609  2635 W holoscope.cam: camera 0: no valid capture results (1 results, 1 images in 3000 ms; 0 without timestamp, 1 without exposure)
+12-05 12:07:34.885  2609  2635 W holoscope.cam: camera 0: no valid capture results (1 results, 1 images in 3000 ms; 0 without timestamp, 1 without exposure)
+12-05 12:07:34.885  2609  2635 E holoscope: no camera could stream: [camera 0: no valid capture results (1 results, 1 images in 3000 ms; 0 without timestamp, 1 without exposure), camera 0: no valid capture results (1 results, 1 images in 3000 ms; 0 without timestamp, 1 without exposure)]
+12-05 12:07:34.887  2609  2609 I holoscope: report_ph21.json written
+12-05 12:07:34.963  2740  2740 I holoscope-ci: start fs21 
+12-05 12:07:35.017  2609  2635 E holoscope: camera list: Camera service is currently unavailable
+12-05 12:07:35.018  2609  2609 I holoscope: report_fs21.json written
+12-05 12:07:35.249  2758  2758 I holoscope-ci: start lv21 
+12-05 12:07:35.302  2609  2635 E holoscope: camera list: Camera service is currently unavailable
+12-05 12:07:35.303  2609  2609 I holoscope: report_lv21.json written
+12-05 12:07:35.531  2776  2776 I holoscope-ci: start ca21 
+12-05 12:07:35.584  2609  2635 E holoscope: camera list: Camera service is currently unavailable
+12-05 12:07:35.586  2609  2609 I holoscope: report_ca21.json written

@@ -96,7 +96,9 @@ jobs:
           # check passed but the camera service died; exit 4, a check failed after the crash and because of it
           # (classify_failure.sh: every camera service tombstone through goldfish_dma_write / PreviewWindow, the
           # failed action started after the death, every failed report after it says the camera service is
-          # unavailable, probe and selftest passed, no app crash or ANR). Any other failure (an app crash, a check
+          # unavailable or is a camera failure with a camera service tombstone timestamped inside that action's own
+          # window, as when the restarted mediaserver crashes again while ph21 streams and ph21 reports "no valid
+          # capture results", probe and selftest passed, no app crash or ANR). Any other failure (an app crash, a check
           # failing before the crash or for another reason, another crash stack, install or boot) fails the
           # workflow, as on every other API: minSdk 21 must keep working.
           - {api-level: 21, target: default, arch: x86_64, camera-restart-ok: true}
