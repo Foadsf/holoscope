@@ -153,6 +153,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onResume() {
         super.onResume();
         startLive();  // after a screen-off pause
+        reopenIfLost();
         refreshGallery();
         // Actions that need no camera run at once.
         String a = pendingIntent == null ? null : pendingIntent.getStringExtra("action");
@@ -186,6 +187,21 @@ public final class MainActivity extends Activity implements CameraController.Lis
         } else {
             maybeOpen();
         }
+    }
+
+    /**
+     * While the activity is paused but not stopped (split screen, a dialog, another app opening over it), another
+     * client can take the camera: the device is disconnected and the stream stops without a stop of this activity, so
+     * startLive does nothing on the way back. A stream with no result for STALE_FRAME_MS is opened again here.
+     */
+    private void reopenIfLost() {
+        // A running action may hold the preview's results back on purpose (a still or burst capture): leave it alone.
+        if (!live || !cameraReady || texture == null || runningAction != null) return;
+        long idle = SystemClock.uptimeMillis() - lastFrameMs;
+        if (idle <= STALE_FRAME_MS) return;
+        Log.i(TAG, "no camera result for " + idle + " ms at resume; opening the camera again");
+        cameraReady = false;
+        maybeOpen();
     }
 
     private void stopLive() {
@@ -324,12 +340,17 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onResult(TotalCaptureResult r) {
         long now = SystemClock.uptimeMillis();
+        lastFrameMs = now;
         if (now - lastInfoMs < 200) return;
         lastInfoMs = now;
         ui.post(() -> updateInfo(r));
     }
 
     private long lastInfoMs;
+    /** uptimeMillis of the last capture result, written on the camera thread. */
+    private volatile long lastFrameMs;
+    /** At resume, a camera that has delivered nothing for this long is taken as lost and opened again. */
+    static final long STALE_FRAME_MS = 1000;
 
     @Override
     public void onError(String message) {
