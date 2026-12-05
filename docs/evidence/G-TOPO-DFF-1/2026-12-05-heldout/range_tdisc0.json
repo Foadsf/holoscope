@@ -1,0 +1,19 @@
+{
+ "cells": 41532,
+ "ok": true,
+ "p2_d": 4.25,
+ "p50_d": 7.148311138153076,
+ "p98_d": 9.75,
+ "centred": true,
+ "lo": 5.64,
+ "hi": 8.64,
+ "slices": 51,
+ "probe_d": 7.14,
+ "z_median_mm": 139.89318325312462,
+ "stack": "tdisc0",
+ "slices_used": 25,
+ "focus_d_used": [
+  4.0,
+  10.0
+ ]
+}
