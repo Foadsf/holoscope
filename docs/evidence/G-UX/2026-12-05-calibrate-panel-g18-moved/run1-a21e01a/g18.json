@@ -1,0 +1,15 @@
+{
+ "calibration_before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+ "locate": {
+  "usable": false,
+  "marks": null,
+  "photo": "photo_g18loc.png",
+  "focus_peak_d": 6.0,
+  "preview_width": 1440,
+  "prior_mm_per_px": 0.04907214235100081,
+  "rulers": [],
+  "error": "no ruler found"
+ },
+ "not_measured": "the bench in view gives no usable ruler: no ruler found",
+ "calibration_after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)"
+}

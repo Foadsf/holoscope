@@ -97,6 +97,9 @@ public final class MicroscopeScreen extends FrameLayout {
     private int bufW, bufH, rotation;
     private int turn;
     private final Runnable hideStatus;
+    /** Stack mode settings (StackPlan), kept across launches. */
+    private int stackSlices;
+    private float stackSpanD;
 
     public MicroscopeScreen(Context c, Listener listener) {
         super(c);
@@ -134,6 +137,7 @@ public final class MicroscopeScreen extends FrameLayout {
             if (cc - a != g - e || d - b != h - f) updateGeometry();
         });
         measure = new MeasureOverlay(c);
+        measure.setPanelDock(this::dockPanel);
         measure.setVisibility(GONE);
         addView(measure, imageAreaParams());
 
@@ -232,7 +236,24 @@ public final class MicroscopeScreen extends FrameLayout {
         addView(scaleCard, new LayoutParams(Style.dp(c, 320), -2, Gravity.CENTER));
 
         // ---- dock: sheet + mode strip + shutter row
-        sheet = new ControlSheet(c, l);
+        android.content.SharedPreferences sp = stackPrefs();
+        stackSlices = StackPlan.clampSlices(sp.getInt("slices", StackPlan.DEFAULT_SLICES));
+        stackSpanD = StackPlan.clampSpan(sp.getFloat("span_d", StackPlan.DEFAULT_SPAN_D));
+        sheet = new ControlSheet(c, l, new ControlSheet.StackListener() {
+            @Override
+            public void onStackSlices(float f) {
+                stackSlices = StackPlan.slices(f);
+                stackPrefs().edit().putInt("slices", stackSlices).apply();
+                sheet.showStack(true, stackSlices, stackSpanD);
+            }
+
+            @Override
+            public void onStackRange(float f) {
+                stackSpanD = StackPlan.spanD(f);
+                stackPrefs().edit().putFloat("span_d", stackSpanD).apply();
+                sheet.showStack(true, stackSlices, stackSpanD);
+            }
+        });
         sheet.setVisibility(GONE);
         modes = new ModeStrip(c, m -> {
             updateModeUi();
@@ -278,6 +299,7 @@ public final class MicroscopeScreen extends FrameLayout {
         rotate.addOnLayoutChangeListener(reanchor);
         gestures.addOnLayoutChangeListener(reanchor);
         sheetHost.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::placeSheet));
+        dock.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::fitImageAreaToDock));
     }
 
     private static TextView readout(Context c) {
@@ -313,9 +335,23 @@ public final class MicroscopeScreen extends FrameLayout {
     private LayoutParams imageAreaParams() {
         Context c = getContext();
         LayoutParams lp = new LayoutParams(-1, -1);
-        if (landscape) lp.rightMargin = Style.dp(c, DOCK_SIDE_DP);
-        else lp.bottomMargin = Style.dp(c, DOCK_BOTTOM_DP);
+        if (landscape) lp.rightMargin = Math.max(Style.dp(c, DOCK_SIDE_DP), panelDockPx);
+        else lp.bottomMargin = Math.max(Style.dp(c, DOCK_BOTTOM_DP), panelDockPx);
         return lp;
+    }
+
+    /**
+     * The dock's size across the image area while the calibration panel is docked (0 otherwise). The panel is taller
+     * than the mode strip and shutter row it replaces, so the image area gives way to it: G-UX-18 run 2 had the dock
+     * reach up under the image area's gesture layer and scale bar.
+     */
+    private int panelDockPx;
+
+    private void fitImageAreaToDock() {
+        int want = dockedPanel == null ? 0 : (landscape ? dock.getWidth() : dock.getHeight());
+        if (want == panelDockPx) return;
+        panelDockPx = want;
+        applyImageArea();
     }
 
     /**
@@ -567,6 +603,7 @@ public final class MicroscopeScreen extends FrameLayout {
         int clear = Style.dp(c, Math.max(Style.TOUCH_DP + 40, corner != null ? cornerDp + 10 : 0));
         tp.setMargins(Style.dp(c, 10), Style.dp(c, 10), Style.dp(c, 10) + (land ? 0 : clear), 0);
         top.setLayoutParams(tp);
+        addDockedPanel();  // the calibration panel stays open across a relayout
         applyImageArea();
         requestLayout();
         placeSheet();
@@ -748,10 +785,56 @@ public final class MicroscopeScreen extends FrameLayout {
         return modes.selected();
     }
 
+    /** Stack mode: photos per stack. */
+    public int stackSlices() {
+        return stackSlices;
+    }
+
+    /** Stack mode: span of focus, diopters, centred on the current focus. */
+    public float stackSpanD() {
+        return stackSpanD;
+    }
+
+    private android.content.SharedPreferences stackPrefs() {
+        return getContext().getSharedPreferences("stack", Context.MODE_PRIVATE);
+    }
+
     /** Measure logic from the scale/measurement work; makes the Measure mode available. */
     public void setMeasureEngine(MeasureEngine e) {
         measure.setEngine(e);
         setModeAvailable(Mode.MEASURE, e != null);
+    }
+
+    /** The in-app calibration behind Measure mode's "Calibrate scale" panel (G-UX-18); null hides the control. */
+    public void setCalibrationHost(CalibrationHost h) {
+        measure.setCalibrationHost(h);
+    }
+
+    /** Measure mode's calibration panel, docked in place of the mode strip and the shutter row while it is open. */
+    private View dockedPanel;
+
+    private void dockPanel(View p, boolean open) {
+        if (open) {
+            if (p.getParent() != null) ((ViewGroup) p.getParent()).removeView(p);
+            dockedPanel = p;
+            addDockedPanel();
+        } else {
+            if (p.getParent() != null) ((ViewGroup) p.getParent()).removeView(p);
+            dockedPanel = null;
+            modes.setVisibility(VISIBLE);
+            controls.setVisibility(VISIBLE);
+            fitImageAreaToDock();
+        }
+    }
+
+    private void addDockedPanel() {
+        if (dockedPanel == null) return;
+        int g = Style.dp(getContext(), 8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(landscape ? Style.dp(getContext(), 360) : -1, -2);
+        lp.setMargins(g, g, g, g);
+        dock.addView(dockedPanel, lp);
+        modes.setVisibility(GONE);
+        controls.setVisibility(GONE);
     }
 
     /** Focus search running (white box) or focus locked (amber box, haptic). */
@@ -775,11 +858,15 @@ public final class MicroscopeScreen extends FrameLayout {
             notYetBody.setText(m.hint);
         }
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
-        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SUPER_RES);
+        if (m != Mode.MEASURE) measure.closePanel();
+        sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
+                || m == Mode.SUPER_RES);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
-                : m == Mode.PHOTO ? R.string.shutter_desc_focus
+                : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
+                : m == Mode.STACK ? R.string.shutter_desc_stack
                 : m == Mode.SUPER_RES ? R.string.shutter_desc_superres : R.string.shutter_desc));
         if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
     }

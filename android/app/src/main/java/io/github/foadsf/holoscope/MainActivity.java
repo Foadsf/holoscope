@@ -42,6 +42,8 @@ import io.github.foadsf.holoscope.ui.MicroscopeScreen;
 import io.github.foadsf.holoscope.ui.ScaleHelp;
 import io.github.foadsf.holoscope.ui.Mode;
 import io.github.foadsf.holoscope.ui.OrientationFollower;
+import io.github.foadsf.holoscope.ui.StackPlan;
+import io.github.foadsf.holoscope.ui.SurfaceActivity;
 
 /**
  * The microscope activity: owns the camera, the preview renderer and the scripted actions; the screen itself
@@ -480,6 +482,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         level = new LevelView(this);
         screen.setCornerIndicator(level, 96);
         screen.setMeasureEngine(measure);
+        screen.setCalibrationHost(calibrationHost);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -489,6 +492,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void configureControls() {
         screen.setCameraCaps(cam.manualFocus(), cam.manualSensor(), cam.hasFlash(), cam.maxZoom() > 1.01f);
+        // Surface mode: a focus stack needs manual focus and the core; without an analysis stream the run says so
+        screen.setModeAvailable(Mode.SURFACE, cam.manualFocus() && Native.LOADED);
+        // Stack: photos at set focus distances, merged natively (verified end to end on the phone, see
+        // docs/evidence/STACK); a camera without manual focus or a build without the native library cannot stack.
+        screen.setModeAvailable(Mode.STACK, cam.manualFocus() && Native.LOADED);
         refreshButtons();
     }
 
@@ -625,9 +633,86 @@ public final class MainActivity extends Activity implements CameraController.Lis
             capture.run("super_res", newRunId(), null);  // SuperRes: a RAW burst merged onto a 2x grid
             return;
         }
+        if (mode == Mode.SURFACE) {
+            SurfaceMode.start(capture.host(), newRunId(), (status, runId, heightPng, message) -> {
+                setStatus(message);
+                refreshGallery();
+                if (heightPng != null) startActivity(new Intent(this, SurfaceActivity.class).putExtra("run", runId));
+            });
+            return;
+        }
+        if (mode == Mode.STACK) {
+            startStack(newRunId());
+            return;
+        }
         boolean search = mode == Mode.PHOTO && cam.manualFocus();
         if (search) screen.focusSearching();
         startPhoto(newRunId(), null, search);
+    }
+
+    /**
+     * Stack mode's shutter: photos over the stack span around the current focus (StackPlan, the sheet's slices and
+     * range), merged into one all-in-focus photo (StackShot, core topo_dff), saved like a photo and shown in the gallery.
+     */
+    private void startStack(String runId) {
+        if (!cam.manualFocus() || !Native.LOADED) {
+            setStatus(getString(R.string.stack_no_focus));
+            return;
+        }
+        float centre = cam.controls.focusDiopters;
+        if (cam.controls.afAuto) {  // AF on: centre on where AF has put the lens
+            TotalCaptureResult lr = cam.lastResult();
+            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            centre = fd == null ? Float.NaN : fd;
+        }
+        float[] plan = StackPlan.focusDistances(centre, screen.stackSlices(), screen.stackSpanD(),
+                cam.minFocusDiopters());
+        if (plan == null) {
+            setStatus(getString(R.string.stack_no_focus));
+            return;
+        }
+        begin(runId, "stack");
+        report.param("stack_centre_d", centre).param("stack_span_d", screen.stackSpanD());
+        new StackShot(new StackShot.Host() {
+            @Override
+            public CameraController cam() {
+                return cam;
+            }
+
+            @Override
+            public Report report() {
+                return report;
+            }
+
+            @Override
+            public void save(CameraController.Photo p) throws Exception {
+                CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+                JSONObject dev = DeviceInfo.device(cm, cam.cameraId());
+                PhotoSaver.save(cam, p, outDir, runId, dev, new JSONObject(report.params.toString()), report, gravity,
+                        calibration);
+            }
+
+            @Override
+            public void progress(int done, int total, boolean merging) {
+                ui.post(() -> screen.setStatus(merging ? getString(R.string.stack_merging, total)
+                        : getString(R.string.stack_progress, done + 1, total), false));
+            }
+
+            @Override
+            public void end(String status, String warning) {
+                ui.post(() -> {
+                    if (!isRunning(runId)) return;
+                    if (warning != null) report.warn(warning);
+                    setStatus(warning == null ? getString(R.string.stack_saved) : warning);
+                    finishRun(status);
+                });
+            }
+
+            @Override
+            public boolean running() {
+                return isRunning(runId);
+            }
+        }, plan).start();
     }
 
     @Override
@@ -880,7 +965,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private void begin(String runId, String action) {
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
-        screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "super_res".equals(action));
+        screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
+                || "stack".equals(action) || "super_res".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
         try {
@@ -917,7 +1003,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
-        boolean photo = "photo".equals(runningAction) || "super_res".equals(runningAction);
+        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction)
+                || "super_res".equals(runningAction);
         report = null;
         runningAction = null;
         screen.setBusy(false);
@@ -1253,6 +1340,58 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         report.put("in_app", j);
         return r;
+    }
+
+    /**
+     * G-UX-18: Measure mode's calibration panel. The size hint uses the calibration's own threshold, and every check
+     * runs inAppCalibrate in a run of its own, so it leaves a report like a shutter photo; the panel shows the outcome
+     * in the calibration's words.
+     */
+    private final io.github.foadsf.holoscope.ui.CalibrationHost calibrationHost =
+            new io.github.foadsf.holoscope.ui.CalibrationHost() {
+                @Override
+                public double segmentPx(float x0, float y0, float x1, float y1) {
+                    InAppCalibration.Drag d = measure.drag(x0, y0, x1, y1, 1.0);
+                    return d == null ? Double.NaN : d.px;
+                }
+
+                @Override
+                public boolean longEnough(double px) {
+                    return px >= InAppCalibration.MIN_SEGMENT_PX;
+                }
+
+                @Override
+                public Outcome calibrate(float[][] segments, double[] lengthsMm, boolean save) {
+                    if (runningAction != null) return new Outcome(false, getString(R.string.busy));
+                    String runId = newRunId();
+                    begin(runId, "calibrate");
+                    try {
+                        report.param("source", "measure_ui").param("dry_run", !save);
+                        InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, !save);
+                        String id = cam.cameraId();
+                        if (id != null) report.put("calibration", calibration.get(id).put("camera", id));
+                        String text = calibrationText(r, save);
+                        if (r.accepted) {
+                            finishRun("ok");
+                        } else {
+                            report.warn("in-app calibration refused: " + r.reason);
+                            finishRun("failed");
+                        }
+                        return new Outcome(r.accepted, text);
+                    } catch (Exception e) {
+                        failRun("calibrate: " + e.getMessage());
+                        return new Outcome(false, "Not calibrated: " + e.getMessage());
+                    }
+                }
+            };
+
+    /** The panel's line for an in-app calibration result: accepted (checked or saved), or the refusal's own reason. */
+    static String calibrationText(InAppCalibration.Result r, boolean saved) {
+        if (!r.accepted) return "Not calibrated: " + r.reason;
+        if (saved) return String.format(Locale.US, "Saved: plane distance %.2f mm at %.2f D. Lengths at this focus "
+                + "are now calibrated.", r.heightMm, r.focusD);
+        return String.format(Locale.US, "Check passed: plane distance %.2f mm at %.2f D; the drags agree within "
+                + "%.2f %%. Save stores it for this focus.", r.heightMm, r.focusD, 100 * r.spread);
     }
 
     /** Runs next once a preview frame at focus wantD (any when < 0) has a plane model, or at the deadline anyway. */

@@ -1,0 +1,18 @@
+2026-12-05T12:19:11 rotation before: accel=1 user=0
+2026-12-05T12:19:12 start battery 32.6 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 3.0 s
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T12:19:28 tap Stack tab at 552,2396 ([500,2371][605,2420])
+2026-12-05T12:19:36 shutter: 'Shutter, take a focus stack and merge it into one all-in-focus photo' enabled=true
+2026-12-05T12:19:36 tap shutter at 720,2648 ([606,2534][834,2762])
+2026-12-05T12:19:53 report report_20261205-121937.json status ok in 16 s
+2026-12-05T12:20:00 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T12:20:11 tap gallery thumbnail photo_20261205-121937.png at 184,348 ([12,180][357,516])
+2026-12-05T12:20:21 gallery shows photo_20261205-121937.png: True
+grav_end: ok warnings=[] in 1.6 s
+Performing Streamed Install
+Success
+2026-12-05T12:20:30 rotation after: accel=1 user=0
+2026-12-05T12:20:31 end battery 32.5 C

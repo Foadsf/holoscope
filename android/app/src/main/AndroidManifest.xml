@@ -33,5 +33,10 @@
             android:exported="false"
             android:label="@string/gallery_title"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+        <activity
+            android:name=".ui.SurfaceActivity"
+            android:exported="false"
+            android:label="@string/surface_label"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
     </application>
 </manifest>

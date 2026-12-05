@@ -1,0 +1,187 @@
+{
+ "verdicts": {
+  "G-UX-18b-entry": "FAIL",
+  "G-UX-18b-length_entry": "FAIL",
+  "G-UX-18b-size_hint": "FAIL",
+  "G-UX-18b-refused_check": "FAIL",
+  "G-UX-18b-nothing_saved": "PASS",
+  "G-UX-18b-scale_card": "FAIL",
+  "G-UX-18b-labels": "FAIL",
+  "G-UX-18b-clear_of_screen": "FAIL",
+  "G-UX-18b-steady_image": "FAIL",
+  "G-UX-18b-rotation": "FAIL",
+  "G-UX-18b-accepted_check": "NOT MEASURED",
+  "G-UX-18b-refused_on_ruler": "NOT MEASURED"
+ },
+ "ruler_parts": "not measured: a screen run has no ruler (docs/gates/UX.md, G-UX-18b)",
+ "entry": {
+  "in_live": false,
+  "in_measure": false,
+  "length_node": null,
+  "length_steps": [],
+  "controls": {
+   "Add drag": false,
+   "Check": false,
+   "Save": false,
+   "Cancel": false
+  },
+  "panel_box": null,
+  "handles": [
+   [
+    636,
+    871,
+    804,
+    1039
+   ],
+   [
+    636,
+    1255,
+    804,
+    1423
+   ]
+  ],
+  "handles_clear_of_panel": false,
+  "status": "FAIL"
+ },
+ "refused_check": {
+  "in_app": {},
+  "lengths": null,
+  "status": "FAIL",
+  "error": "no dump or no report with in_app"
+ },
+ "size_hint": {
+  "hint-short": {
+   "px": null,
+   "add_enabled": null
+  },
+  "hint-long": {
+   "px": null,
+   "add_enabled": null
+  },
+  "status": "FAIL"
+ },
+ "nothing_saved": {
+  "before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "saved_reports": [],
+  "status": "PASS"
+ },
+ "scale_card": {
+  "how": "How to calibrate: set the focus by hand, photograph a ruler at that focus and give the app a known length on it. A calibration holds at its own focus setting. There is no button for this in the app yet: it runs from a computer (see the project's MEASURE guide).",
+  "status": "FAIL"
+ },
+ "labels": {
+  "dumps": {
+   "panel": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-short": null,
+   "hint-long": null,
+   "check-refused": null
+  },
+  "status": "FAIL"
+ },
+ "clear_of_screen": {
+  "dumps": {
+   "panel": {
+    "error": "no panel nodes"
+   },
+   "hint-short": null,
+   "hint-long": null,
+   "check-refused": null
+  },
+  "status": "FAIL"
+ },
+ "steady_image": {
+  "panel": [
+   0,
+   0,
+   1440,
+   2294
+  ],
+  "dumps": {
+   "hint-short": null,
+   "hint-long": null,
+   "check-refused-start": null,
+   "check-refused-drag35": null,
+   "check-refused-drag40": null,
+   "check-refused-drag45": null,
+   "check-refused": null
+  },
+  "moved": [
+   "hint-short",
+   "hint-long",
+   "check-refused-start",
+   "check-refused-drag35",
+   "check-refused-drag40",
+   "check-refused-drag45",
+   "check-refused"
+  ],
+  "status": "FAIL"
+ },
+ "length_entry": {
+  "opening": null,
+  "after_each_step": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "status": "FAIL"
+ },
+ "rotation": {
+  "dumps": {
+   "rot-pin90": {
+    "window_rotation": 0,
+    "clear": {
+     "error": "no panel nodes"
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": null,
+    "ok": false
+   },
+   "rot-pin180": {
+    "window_rotation": 0,
+    "clear": {
+     "error": "no panel nodes"
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": null,
+    "ok": false
+   },
+   "rot-pin270": {
+    "window_rotation": 0,
+    "clear": {
+     "error": "no panel nodes"
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": null,
+    "ok": false
+   },
+   "rot-auto": {
+    "window_rotation": 0,
+    "clear": {
+     "error": "no panel nodes"
+    },
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "length": null,
+    "ok": false
+   }
+  },
+  "status": "FAIL"
+ }
+}

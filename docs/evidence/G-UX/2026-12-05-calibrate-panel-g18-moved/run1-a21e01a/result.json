@@ -1,0 +1,24 @@
+{
+ "verdicts": {
+  "G-UX-18-entry": "NOT MEASURED",
+  "G-UX-18-accepted_check": "NOT MEASURED",
+  "G-UX-18-refused_check": "NOT MEASURED",
+  "G-UX-18-size_hint": "NOT MEASURED",
+  "G-UX-18-nothing_saved": "NOT MEASURED",
+  "G-UX-18-scale_card": "NOT MEASURED",
+  "G-UX-18-labels": "NOT MEASURED",
+  "G-UX-18-clear_of_screen": "NOT MEASURED",
+  "G-UX-18-steady_image": "NOT MEASURED"
+ },
+ "not_measured": "the bench in view gives no usable ruler: no ruler found",
+ "locate": {
+  "usable": false,
+  "marks": null,
+  "photo": "photo_g18loc.png",
+  "focus_peak_d": 6.0,
+  "preview_width": 1440,
+  "prior_mm_per_px": 0.04907214235100081,
+  "rulers": [],
+  "error": "no ruler found"
+ }
+}

@@ -60,6 +60,24 @@ final class Native {
     /** Image points (x, y interleaved) to object-plane mm; params as hsp_plane_map (Plane.params). */
     static native double[] planeMap(double[] params, double[] xy);
 
+    /** Depth from focus (hsp_dff_*): a handle, 0 on failure. Used through DepthFromFocus. */
+    static native long dffCreate(int w, int h, int stride, int windowR, int aifR, int fitHalf, double threshold,
+                                 double relNoise, double minRatio, double minZ);
+
+    static native int dffAddSlice(long h, byte[] y, int yStride, double focusD, double scale, double tx, double ty);
+
+    /** A slice with colour: an NV21 frame of width w (luma rows of w bytes, then interleaved VU rows of w bytes). */
+    static native int dffAddSliceNv21(long h, byte[] nv21, int w, int height, double focusD, double scale, double tx,
+                                      double ty);
+
+    static native int[] dffGridSize(long h);
+
+    /** aifVu (NV21 VU of the all-in-focus image) is written only when the slices had colour. */
+    static native int dffFinish(long h, float[] depthD, float[] sigmaD, float[] peak, byte[] flags, byte[] aif,
+                                byte[] aifVu, byte[] index, double[] noise);
+
+    static native void dffFree(long h);
+
     /** Gravity direction in the camera frame from an accelerometer reading (device frame). */
     static native double[] cameraDown(int sensorOrientation, boolean back, double[] accel);
 }

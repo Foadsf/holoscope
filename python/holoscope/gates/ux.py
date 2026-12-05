@@ -23,6 +23,8 @@ from typing import Any
 
 import numpy as np
 
+from ..calib import PRIOR_RATIO
+
 PKG = "io.github.foadsf.holoscope"
 MODES = ("Live", "Photo", "Stack", "Super-res", "Stitch", "Measure", "Surface")
 MIN_TARGET_DP = 48.0
@@ -1373,7 +1375,253 @@ def judge_g17(run: Path) -> dict[str, Any]:
     v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
          for k in ("intents", "background", "screen_off", "labels", "taken_while_paused",
                                                                  "camera_refused")}
+
+
+G18_PANEL = ("Add drag", "Check", "Save", "Cancel")
+G18_OWN_TEXT = ("Calibrate scale", "Add drag", "Undo", "Check", "Save", "Cancel", "−5", "−1", "+1", "+5")
+G18_OWN_PREFIX = ("This drag", "Set the focus by hand", "Check passed", "Not calibrated", "Saved")
+
+# G-UX-18 on a moved bench: what makes a located ruler usable (docs/gates/UX.md), fixed before the first run there
+G18_MIN_SPAN_MM = 30.0       # usable inside the frame margin
+G18_MAX_RMS_PITCH = 0.1      # the ticks' 1-D projective fit rms, as a share of the pitch
+G18_MIN_TICK_SHARE = 0.8     # ticks found over the ticks the span implies
+G18_MIN_DRAG_PX = 300.0      # the shortest planned drag, preview px (the engine's floor)
+
+
+def g18_ruler_problems(found: dict[str, Any], plan: dict[str, Any]) -> list[str]:
+    """Why a located ruler (holoscope.calib.locate_rulers) and its drags (plan_drags) cannot serve G-UX-18; empty if
+    they can. The capture takes the first ruler, in locate_rulers' order, with none."""
+    why = []
+    if plan.get("usable_span_mm", 0.0) < G18_MIN_SPAN_MM:
+        why.append(f"usable span {plan.get('usable_span_mm', 0.0):.1f} mm < {G18_MIN_SPAN_MM:g}")
+    if found["fit"]["rms_px"] > G18_MAX_RMS_PITCH * found["pitch_px"]:
+        why.append(f"fit rms {found['fit']['rms_px']:.2f} px > {G18_MAX_RMS_PITCH:g} of the pitch")
+    want = found["span_mm"] / found["pitch_mm"] + 1
+    if found["ticks"] < G18_MIN_TICK_SHARE * want:
+        why.append(f"{found['ticks']} ticks of {want:.0f} the span implies")
+    if not PRIOR_RATIO[0] <= found["pitch_ratio_to_prior"] <= PRIOR_RATIO[1]:  # the locator's own limit
+        why.append(f"pitch {found['pitch_ratio_to_prior']:.2f} of the prior's")
+    px = plan.get("preview_px") or [0.0]
+    if min(px) < G18_MIN_DRAG_PX:
+        why.append(f"shortest drag {min(px):.0f} preview px < {G18_MIN_DRAG_PX:g}")
+    return why
+
+
+def _g18_own(n: Node) -> bool:
+    return (n.desc in G18_PANEL or n.desc == "Undo" or n.desc.startswith("Length ") or n.text in G18_OWN_TEXT
+            or n.text.startswith(G18_OWN_PREFIX) or n.desc.startswith("Measure ")
+            or bool(re.match(r"\d+ mm$", n.text)))
+
+
+def g18_panel_clear(nodes: list[Node]) -> dict[str, Any]:
+    """G-UX-18's "clear of the screen" in one dump: the panel's box (the union of its own nodes) and every other
+    visible node of the app that overlaps it, except the handles' line."""
+    mine = [n for n in nodes if _g18_own(n) and not n.desc.startswith("Measure ")]
+    if not mine:
+        return {"error": "no panel nodes"}
+    box = (min(n.bounds[0] for n in mine), min(n.bounds[1] for n in mine),
+           max(n.bounds[2] for n in mine), max(n.bounds[3] for n in mine))
+    hits = [n.label() for n in nodes if not _g18_own(n) and (n.text.strip() or n.desc.strip() or n.interactive)
+            and not _inside(box, n.bounds) and _overlap(n.bounds, box)]
+    return {"panel_box": box, "overlaps": hits}
+
+
+def judge_g18(run: Path, screen_only: bool = False) -> dict[str, Any]:
+    """G-UX-18 from a g18 run (ux_audit.py --g18): the Measure mode calibration panel, dry runs only. With
+    ``screen_only`` (a G-UX-18b screen run, ux_audit.py --g18b-screen) there is no ruler: the accepted check is not
+    measured, and no dump of it is looked for."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
+
+    def load(key: str) -> tuple[list[Node], tuple[int, int, int, int], dict[str, Any]] | None:
+        p = run / f"{key}.xml"
+        t = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not t.startswith("<?xml"):
+            return None
+        nodes, screen = parse_dump(t)
+        png = run / f"{key}.png"
+        return nodes, screen, judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+
+    def desc(nodes: list[Node], d: str) -> Node | None:
+        return next((n for n in nodes if n.desc == d), None)
+
+    def labels_ok(js: dict[str, Any]) -> bool:
+        return not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+
+    g18_parts = ("entry", "accepted_check", "refused_check", "size_hint", "nothing_saved", "scale_card", "labels",
+             "clear_of_screen", "steady_image")
+    if info.get("not_measured"):  # the bench in view gave no usable ruler (setup on a moved bench)
+        return {"verdicts": {f"G-UX-18-{k}": "NOT MEASURED" for k in g18_parts}, "not_measured": info["not_measured"],
+                "locate": info.get("locate")}
+    res: dict[str, Any] = {"locate": info.get("locate")}
+    live, measure, panel = load("live"), load("measure"), load("panel")
+    entry: dict[str, Any] = {}
+    if live is None or measure is None or panel is None:
+        entry["status"] = "FAIL"
+        entry["error"] = "a dump is missing"
+    else:
+        pn = panel[0]
+        length = next((n.desc for n in pn if re.match(r"Length \d+ mm$", n.desc)), None)
+        steps = [d for d in ("Length 1 mm shorter", "Length 1 mm longer") if desc(pn, d) is not None]
+        controls = {c: desc(pn, c) is not None for c in G18_PANEL}
+        box = next((n for n in pn if n.text == "Calibrate scale" and not n.interactive), None)
+        handles = [desc(pn, d) for d in ("Measure start point", "Measure end point")]
+        # the panel's box: the smallest box holding its title and its controls
+        parts = [n for n in pn if n.desc in G18_PANEL or (box is not None and n is box)]
+        if parts:
+            pb = (min(n.bounds[0] for n in parts), min(n.bounds[1] for n in parts),
+                  max(n.bounds[2] for n in parts), max(n.bounds[3] for n in parts))
+        else:
+            pb = None
+        clear = pb is not None and all(h is not None and not _overlap(h.bounds, pb) for h in handles)
+        entry.update({"in_live": desc(live[0], "Calibrate scale") is not None,
+                      "in_measure": desc(measure[0], "Calibrate scale") is not None,
+                      "length_node": length, "length_steps": steps, "controls": controls,
+                      "panel_box": pb, "handles": [h.bounds if h else None for h in handles],
+                      "handles_clear_of_panel": clear})
+        ok = (entry["in_measure"] and not entry["in_live"] and length is not None and len(steps) == 2
+              and all(controls.values()) and clear)
+        entry["status"] = "PASS" if ok else "FAIL"
+    res["entry"] = entry
+
+    def check(key: str, accepted: bool) -> dict[str, Any]:
+        st = load(key)
+        rep = (info.get(key) or {}).get("report") or {}
+        ia = rep.get("in_app") or {}
+        out: dict[str, Any] = {"in_app": ia, "lengths": (info.get(key) or {}).get("lengths")}
+        if st is None or not ia:
+            out["status"] = "FAIL"
+            out["error"] = "no dump or no report with in_app"
+            return out
+        line = next((n.text for n in st[0] if n.text.startswith(("Check passed", "Not calibrated", "Saved"))), None)
+        out["panel_line"] = line
+        common = (rep.get("action") == "calibrate" and ia.get("dry_run") is True and ia.get("saved") is False
+                  and ia.get("drags") == 3)
+        if accepted:
+            if not ia.get("accepted"):
+                out["status"] = "not measured"
+                out["reason"] = ia.get("reason")
+                return out
+            m = re.search(r"plane distance ([\d.]+) mm", line or "")
+            shown = m.group(1) if m else None
+            same = shown is not None and f"{float(ia.get('height_mm', float('nan'))):.{len(shown.split('.')[-1])}f}" \
+                == shown
+            out.update({"shown_mm": shown, "same_as_report": same})
+            out["status"] = "PASS" if common and line is not None and line.startswith("Check passed") and same \
+                else "FAIL"
+        else:
+            want = "Not calibrated: " + str(ia.get("reason"))
+            out["status"] = "PASS" if common and ia.get("accepted") is False and line == want else "FAIL"
+        return out
+
+    res["accepted_check"] = {"status": "not measured", "reason": "no ruler in a G-UX-18b screen run"} \
+        if screen_only else check("check-ok", True)
+    res["refused_check"] = check("check-refused", False)
+
+    hint: dict[str, Any] = {}
+    for k in ("hint-short", "hint-long"):
+        st = load(k)
+        add = desc(st[0], "Add drag") if st else None
+        px = next((int(m.group(1)) for n in (st[0] if st else []) for m in [re.match(r"This drag: (\d+) px", n.text)]
+                   if m), None)
+        hint[k] = {"px": px, "add_enabled": add.enabled if add else None}
+    s, lg = hint["hint-short"], hint["hint-long"]
+    hint["status"] = ("PASS" if s["px"] is not None and s["px"] < 300 and s["add_enabled"] is False
+                      and lg["px"] is not None and lg["px"] >= 300 and lg["add_enabled"] is True else "FAIL")
+    res["size_hint"] = hint
+
+    before, after = info.get("calibration_before"), info.get("calibration_after")
+    saved = [k for k in ("reference", "check-ok", "check-refused")
+             if (((info.get(k) or {}).get("report") if k != "reference" else info.get(k)) or {}).get("in_app", {})
+             .get("saved")]
+    res["nothing_saved"] = {"before": before, "after": after, "saved_reports": saved,
+                            "status": "PASS" if before and before == after and not saved else "FAIL"}
+
+    card = load("card")
+    how = next((n.text for n in card[0] if n.text.startswith("How to calibrate")), None) if card else None
+    res["scale_card"] = {"how": how, "status": "PASS" if how and "Measure" in how and "Calibrate scale" in how
+                         and "computer" not in how else "FAIL"}
+
+    checks = ("check-refused",) if screen_only else ("check-ok", "check-refused")
+    panel_dumps = ["panel", "hint-short", "hint-long", *checks]
+    lab = {}
+    for k in panel_dumps:
+        st = load(k)
+        lab[k] = None if st is None else {"small": st[2]["small_targets"], "unlabeled": st[2]["unlabeled"],
+                                          "low_contrast": st[2]["low_contrast"], "ok": labels_ok(st[2])}
+    res["labels"] = {"dumps": lab, "status": "PASS" if all(v and v["ok"] for v in lab.values()) else "FAIL"}
+
+    # Clear of the screen (amended after run 1): the panel's box overlaps no other visible node of the app
+    clear: dict[str, Any] = {}
+    for k in panel_dumps:
+        st = load(k)
+        clear[k] = None if st is None else g18_panel_clear(st[0])
+    res["clear_of_screen"] = {"dumps": clear, "status": "PASS" if all(
+        v and "overlaps" in v and not v["overlaps"] for v in clear.values()) else "FAIL"}
+    # Steady image (amended after run 3): the image area (the gesture layer's box) does not move while the panel is open
+    drag_names = ("-drag1", "-drag2", "-drag3") if (run / f"{checks[0]}-drag1.xml").exists() else \
+        ("-drag35", "-drag40", "-drag45")  # runs 1-4 named the drags by their old-bench lengths
+    steady_keys = ["hint-short", "hint-long"] + [f"{c}{s}" for c in checks
+                                                 for s in ("-start", *drag_names, "")]
+    ref = load("panel")
+    ref_box = next((n.bounds for n in ref[0] if n.desc == GESTURE_DESC), None) if ref else None
+    boxes: dict[str, Any] = {}
+    for k in steady_keys:
+        st = load(k)
+        boxes[k] = next((n.bounds for n in st[0] if n.desc == GESTURE_DESC), None) if st else None
+    moved = [k for k, b in boxes.items() if b != ref_box]
+    res["steady_image"] = {"panel": ref_box, "dumps": boxes, "moved": moved,
+                           "status": "PASS" if ref_box is not None and not moved else "FAIL"}
+    res["reference"] = (info.get("reference") or {}).get("in_app")
+    v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
+         for k in g18_parts}
     return {"verdicts": v, **res}
+
+
+G18B_LENGTHS = ["Length 15 mm", "Length 16 mm", "Length 15 mm", "Length 10 mm", "Length 5 mm", "Length 1 mm",
+                "Length 1 mm"]  # +5, +1, -1, -5, -5, -5, -5 from 10 mm (docs/gates/UX.md)
+
+
+def judge_g18b(run: Path) -> dict[str, Any]:
+    """G-UX-18b's screen parts from a screen run (ux_audit.py --g18b-screen): G-UX-18's judge with no ruler, plus the
+    length entry and the panel at pins 90/180/270 and back to Auto. The ruler parts are not measured in such a run."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
+    base = judge_g18(run, screen_only=True)
+    res: dict[str, Any] = {k: base[k] for k in ("entry", "refused_check", "size_hint", "nothing_saved", "scale_card",
+                                               "labels", "clear_of_screen", "steady_image")}
+    steps = info.get("length_steps") or []
+    seen = [s[1] for s in steps]
+    res["length_entry"] = {"opening": base["entry"].get("length_node"), "after_each_step": seen,
+                           "status": "PASS" if base["entry"].get("length_node") == "Length 10 mm"
+                           and seen == G18B_LENGTHS else "FAIL"}
+    rot: dict[str, Any] = {}
+    for key, pin in (("rot-pin90", "pin90_set"), ("rot-pin180", "pin180_set"), ("rot-pin270", "pin270_set"),
+                     ("rot-auto", "pin_auto_set")):
+        p = run / f"{key}.xml"
+        text = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not text.startswith("<?xml") or not info.get(pin):
+            rot[key] = {"error": "no dump" if not text.startswith("<?xml") else "pin not set"}
+            continue
+        nodes, screen = parse_dump(text)
+        png = run / f"{key}.png"
+        js = judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+        cl = g18_panel_clear(nodes)
+        length = next((n.desc for n in nodes if re.match(r"Length \d+ mm$", n.desc)), None)
+        ok = (dump_rotation(text) == 0 and "overlaps" in cl and not cl["overlaps"] and not js["small_targets"]
+              and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+              and length == "Length 16 mm")
+        rot[key] = {"window_rotation": dump_rotation(text), "clear": cl, "small": js["small_targets"],
+                    "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"], "length": length, "ok": ok}
+    res["rotation"] = {"dumps": rot, "status": "PASS" if all(v.get("ok") for v in rot.values()) else "FAIL"}
+    parts = ("entry", "length_entry", "size_hint", "refused_check", "nothing_saved", "scale_card", "labels",
+             "clear_of_screen", "steady_image", "rotation")
+    v = {f"G-UX-18b-{k}": res[k]["status"].upper() for k in parts}
+    v.update({"G-UX-18b-accepted_check": "NOT MEASURED", "G-UX-18b-refused_on_ruler": "NOT MEASURED"})
+    return {"verdicts": v, "ruler_parts": "not measured: a screen run has no ruler (docs/gates/UX.md, G-UX-18b)",
+            **res}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1391,8 +1639,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
     ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
     ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
+    ap.add_argument("--g18", action="store_true", help="judge G-UX-18 (a g18 run directory)")
+    ap.add_argument("--g18b", action="store_true", help="judge G-UX-18b's screen parts (a g18b-screen run)")
     a = ap.parse_args(argv)
-    if a.g16:
+    if a.g18b:
+        res = judge_g18b(a.run)
+    elif a.g18:
+        res = judge_g18(a.run)
+    elif a.g16:
         res = judge_g16(a.run)
     elif a.g17:
         res = judge_g17(a.run)

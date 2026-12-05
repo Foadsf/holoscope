@@ -12,18 +12,28 @@
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
     <string name="gallery_grid_desc">Captures, %1$d photos</string>
     <string name="scale_help_title">Scale</string>
-    <string name="scale_help_how">How to calibrate: set the focus by hand, photograph a ruler at that focus and give the app a known length on it. A calibration holds at its own focus setting. There is no button for this in the app yet: it runs from a computer (see the project\'s MEASURE guide).</string>
+    <string name="scale_help_how">How to calibrate: set the focus by hand and lay a ruler in view. In Measure mode, tap Calibrate scale, drag the two points onto ruler marks and enter the length between them, three times or more with at least two different lengths, then Check and Save. A calibration holds at its own focus setting.</string>
     <string name="scale_help_ok">Got it</string>
     <string name="scale_readout_hint">%1$s. Tap for what the scale means</string>
 
     <!-- Modes: what each one does, or why it is not available yet. -->
     <string name="mode_live_hint">Live view. The shutter saves a full-resolution photo at the current focus.</string>
     <string name="mode_photo_hint">Sharpest photo: the shutter first searches focus, then saves a full-resolution photo.</string>
-    <string name="mode_stack_hint">Focus stacking is not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_stack_hint">All in focus: the shutter takes photos over a range of focus around the current one and merges their sharpest parts. Hold the phone still. Slices and range are in the settings.</string>
     <string name="mode_superres_hint">Super-resolution: a burst of RAW frames merged onto a 2× grid. Needs slight hand motion; on a stand it reports no gain.</string>
     <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_measure_hint">Measuring is not built yet: calibrated lengths come with the scale work. Nothing is measured in this mode.</string>
-    <string name="mode_surface_hint">Surface height and roughness are not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_surface_hint">Surface: the shutter takes a focus stack around the current focus and maps the height. Hold the phone still.</string>
+    <string name="shutter_desc_surface">Shutter, take a focus stack and map the surface height</string>
+    <string name="shutter_desc_stack">Shutter, take a focus stack and merge it into one all-in-focus photo</string>
+    <string name="surface_title">Surface %1$s</string>
+    <string name="surface_label">Surface</string>
+    <string name="surface_aif">All in focus</string>
+    <string name="surface_map_desc">Height map: drag a box on it to measure roughness there</string>
+    <string name="surface_pick_hint">Drag a box on the map for Ra and Rq there.</string>
+    <string name="surface_unreadable">This surface result cannot be read: %1$s</string>
+    <string name="surface_whole">Whole map</string>
+    <string name="surface_region">Region</string>
     <string name="not_yet">Not yet</string>
     <string name="not_yet_desc">%1$s mode, not yet available</string>
     <string name="mode_desc">%1$s mode</string>
@@ -41,6 +51,12 @@
     <string name="exposure">Exposure</string>
     <string name="iso">ISO</string>
     <string name="zoom">Zoom</string>
+    <string name="stack_slices">Slices</string>
+    <string name="stack_range">Range</string>
+    <string name="stack_progress">Stack: photo %1$d of %2$d</string>
+    <string name="stack_merging">Stack: merging %1$d photos…</string>
+    <string name="stack_saved">Saved all-in-focus photo</string>
+    <string name="stack_no_focus">Stack needs manual focus, which this camera does not have</string>
     <string name="af">AF</string>
     <string name="mf">MF</string>
     <string name="ae">AE</string>
@@ -78,4 +94,27 @@
     <string name="measure_handle_a">Measure start point</string>
     <string name="measure_handle_b">Measure end point</string>
     <string name="measure_readout_desc">Length: %1$s</string>
+    <!-- Calibration from Measure mode (G-UX-18) -->
+    <string name="cal_open">Calibrate scale</string>
+    <string name="cal_title">Calibrate scale</string>
+    <string name="cal_help">Set the focus by hand. Drag the two points onto ruler marks, set the length between them and tap Add drag: three drags or more, at least two different lengths.</string>
+    <string name="cal_length">%1$d mm</string>
+    <string name="cal_length_desc">Length %1$d mm</string>
+    <string name="cal_down5">−5</string>
+    <string name="cal_down1">−1</string>
+    <string name="cal_up1">+1</string>
+    <string name="cal_up5">+5</string>
+    <string name="cal_down5_desc">Length 5 mm shorter</string>
+    <string name="cal_down1_desc">Length 1 mm shorter</string>
+    <string name="cal_up1_desc">Length 1 mm longer</string>
+    <string name="cal_up5_desc">Length 5 mm longer</string>
+    <string name="cal_px">This drag: %1$d px</string>
+    <string name="cal_px_none">This drag: no preview frame</string>
+    <string name="cal_none">Drags: none yet</string>
+    <string name="cal_drags">Drags: %1$s</string>
+    <string name="cal_add">Add drag</string>
+    <string name="cal_undo">Undo</string>
+    <string name="cal_check">Check</string>
+    <string name="cal_save">Save</string>
+    <string name="cal_cancel">Cancel</string>
 </resources>
