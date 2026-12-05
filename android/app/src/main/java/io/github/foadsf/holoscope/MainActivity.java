@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.Range;
@@ -71,7 +72,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private final PlaneMeasureEngine measure = new PlaneMeasureEngine();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SurfaceTexture texture;
-    private boolean cameraReady, resumed;
+    private boolean cameraReady, live;
     private OrientationFollower orientation;
     private MicroscopeScreen screen;
     private ScaleBarView scaleBar;
@@ -125,27 +126,34 @@ public final class MainActivity extends Activity implements CameraController.Lis
         super.onNewIntent(intent);
         setIntent(intent);
         pendingIntent = intent;
+        // The camera now stays open across the intent's pause and resume, so a request for another lens reopens here;
+        // the action then runs when that lens is ready (onOpened).
+        String prefer = intent.getStringExtra("camera");
+        if (cameraReady && prefer != null && !prefer.equals(cam.cameraId())) {
+            cameraReady = false;
+            maybeOpen();
+        }
         if (cameraReady || "probe".equals(intent.getStringExtra("action"))
                 || "selftest".equals(intent.getStringExtra("action")))
             handleIntent();
     }
 
+    // The camera, the preview's GL thread and the sensors run from onStart to onStop, not from onResume to onPause: an
+    // intent delivered to the running activity (the bench's and the CI's `am start --es action ...`) pauses and resumes
+    // it, and closing the camera there reopened it for every intent (G-UX-17). A pause with the screen off closes them
+    // too: shown over the lock screen, the activity may be paused without being stopped.
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        startLive();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        resumed = true;
-        gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
-        orientation.start();
-        gravity.start((SensorManager) getSystemService(SENSOR_SERVICE));
-        glView.onResume();
-        watchDisplay(true);
+        startLive();  // after a screen-off pause
         refreshGallery();
-        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-        } else {
-            maybeOpen();
-        }
         // Actions that need no camera run at once.
         String a = pendingIntent == null ? null : pendingIntent.getStringExtra("action");
         if ("probe".equals(a) || "selftest".equals(a)) handleIntent();
@@ -153,7 +161,36 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     protected void onPause() {
-        resumed = false;
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) stopLive();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        stopLive();
+        super.onStop();
+    }
+
+    private void startLive() {
+        if (live) return;
+        live = true;
+        gyro.start((SensorManager) getSystemService(SENSOR_SERVICE));
+        orientation.start();
+        gravity.start((SensorManager) getSystemService(SENSOR_SERVICE));
+        glView.onResume();
+        watchDisplay(true);
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+        } else {
+            maybeOpen();
+        }
+    }
+
+    private void stopLive() {
+        if (!live) return;
+        live = false;
         cameraReady = false;
         watchDisplay(false);
         cam.close();
@@ -161,7 +198,6 @@ public final class MainActivity extends Activity implements CameraController.Lis
         gyro.stop();
         orientation.stop();
         gravity.stop();
-        super.onPause();
     }
 
     @Override
@@ -185,7 +221,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     }
 
     private void maybeOpen() {
-        if (texture == null || !resumed) return;
+        if (texture == null || !live) return;
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) return;
         String prefer = pendingIntent != null ? pendingIntent.getStringExtra("camera") : null;
