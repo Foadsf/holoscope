@@ -1,0 +1,39 @@
+{
+ "photos": 102,
+ "settle_s": 1.0,
+ "level": 40.0,
+ "name": "photo_20261205-114814.png",
+ "clear_cache": true,
+ "trials": [
+  {
+   "first_pixel_s": 1.426,
+   "polls": [
+    [
+     1.426,
+     156.5
+    ]
+   ],
+   "poll_interval_s": null
+  },
+  {
+   "first_pixel_s": 1.333,
+   "polls": [
+    [
+     1.333,
+     156.5
+    ]
+   ],
+   "poll_interval_s": null
+  },
+  {
+   "first_pixel_s": 1.307,
+   "polls": [
+    [
+     1.307,
+     156.5
+    ]
+   ],
+   "poll_interval_s": null
+  }
+ ]
+}

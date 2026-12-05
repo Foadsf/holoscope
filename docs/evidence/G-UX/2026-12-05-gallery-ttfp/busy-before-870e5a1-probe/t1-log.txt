@@ -1,0 +1,36 @@
+--------- beginning of main
+12-05 12:38:00.062 I/holoscope.ui( 3667): orient g=0.22,6.34,7.48 angle=2.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:01.111 I/holoscope.ui( 3667): orient g=0.22,6.33,7.48 angle=2.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:02.115 I/holoscope.ui( 3667): orient g=0.21,6.34,7.48 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:02.171 I/holoscope.ui( 3667): gallery open photo_20261205-114814.png
+12-05 12:38:03.116 I/holoscope.ui( 3667): orient g=0.21,6.34,7.48 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:04.166 I/holoscope.ui( 3667): orient g=0.21,6.33,7.48 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:05.215 I/holoscope.ui( 3667): orient g=0.21,6.33,7.48 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:06.265 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:07.267 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:08.317 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:09.324 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:10.326 I/holoscope.ui( 3667): orient g=0.22,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:11.376 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:12.426 I/holoscope.ui( 3667): orient g=0.20,6.33,7.48 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:13.428 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:14.478 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:15.480 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:16.529 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:17.531 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:18.581 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:19.582 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:20.583 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:21.632 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:22.682 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:23.683 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:24.733 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:25.784 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:26.785 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:27.787 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:28.790 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:29.793 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:30.795 I/holoscope.ui( 3667): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:30.971 I/holoscope.ui( 3667): gallery shown full photo_20261205-114814.png 28800 ms
+12-05 12:38:31.800 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:38:32.803 I/holoscope.ui( 3667): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
