@@ -42,6 +42,21 @@ final class ScaleGate {
      */
     static Verdict decide(double focusD, boolean afManual, Integer afState, double[] calibratedD, double minFocusD,
                           boolean focusUncalibrated) {
+        return decide(focusD, afManual, afState, calibratedD, minFocusD, focusUncalibrated, null);
+    }
+
+    /**
+     * As above, with G-SCALE-3: poseStale (Plane.poseStale), when not null, says the stored plane pose no longer
+     * applies; the calibrated plane distance belongs to that pose, so the scale is at most APPROX, with that reason.
+     */
+    static Verdict decide(double focusD, boolean afManual, Integer afState, double[] calibratedD, double minFocusD,
+                          boolean focusUncalibrated, String poseStale) {
+        Verdict v = decideFocus(focusD, afManual, afState, calibratedD, minFocusD, focusUncalibrated);
+        return v.tier == Tier.CALIBRATED && poseStale != null ? approx("approximate only: " + poseStale) : v;
+    }
+
+    private static Verdict decideFocus(double focusD, boolean afManual, Integer afState, double[] calibratedD,
+                                       double minFocusD, boolean focusUncalibrated) {
         if (!(focusD > 0) || Double.isInfinite(focusD)) return unknown("focus at infinity or unknown");
         if (!afManual && (afState == null || (afState != CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
                 && afState != CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED)))

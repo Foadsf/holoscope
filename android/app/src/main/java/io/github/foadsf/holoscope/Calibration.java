@@ -74,11 +74,6 @@ final class Calibration {
         put(cameraId, j);
     }
 
-    /**
-     * Applies the stored lens; the stored plane normal, turned by however gravity has turned in the camera frame
-     * since its calibration photo (the phone may have moved; the plane is taken to have stayed); and, if one matches
-     * the focus setting, the stored plane distance. Without a stored normal the plane stays gravity-normal.
-     */
     /** The focus settings (diopters) with a calibrated plane distance for this camera; empty when none. */
     double[] heightsD(String cameraId) throws JSONException {
         JSONArray hs = get(cameraId).optJSONArray("heights");
@@ -87,6 +82,11 @@ final class Calibration {
         return d;
     }
 
+    /**
+     * Applies the stored lens; the stored plane normal, turned by however gravity has turned in the camera frame
+     * since its calibration photo, unless the phone has tilted beyond POSE_STALE_DEG (applyPose); and, if one matches
+     * the focus setting, the stored plane distance. Without a stored or a valid normal the plane stays gravity-normal.
+     */
     void apply(String cameraId, Plane p, int width, double focusDiopters) throws JSONException {
         JSONObject j = get(cameraId);
         JSONObject lens = j.optJSONObject("lens");
@@ -96,13 +96,7 @@ final class Calibration {
             p.k2 = lens.getDouble("k2");
         }
         JSONObject pose = j.optJSONObject("pose");
-        if (pose != null && p.gravityDown != null) {
-            double[] n = vec(pose.getJSONArray("normal")), g0 = vec(pose.getJSONArray("gravity_ref"));
-            double[] g1 = unit(p.gravityDown);
-            p.down = rotateLike(g0, g1, n);
-            p.poseMovedDeg = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot(g0, g1)))));
-            p.fromImage = true;
-        }
+        if (pose != null) applyPose(p, vec(pose.getJSONArray("normal")), vec(pose.getJSONArray("gravity_ref")));
         JSONArray hs = j.optJSONArray("heights");
         if (hs != null)
             for (int i = 0; i < hs.length(); i++) {
@@ -112,6 +106,34 @@ final class Calibration {
                     p.source = p.fromImage ? "image_calibration" : "ruler_calibration";
                 }
             }
+    }
+
+    /**
+     * G-SCALE-3 (docs/GATES.md): beyond this angle between the current gravity and the gravity a stored pose was
+     * fitted with, degrees, the phone has tilted and the pose no longer describes the card: it is stale.
+     */
+    static final double POSE_STALE_DEG = 0.5;
+
+    /** The reason a stored pose is stale after gravity turned by movedDeg, or null while it still applies. */
+    static String poseStale(double movedDeg) {
+        return movedDeg > POSE_STALE_DEG
+                ? String.format(java.util.Locale.US, "pose stale: moved %.2f°", movedDeg) : null;
+    }
+
+    /**
+     * A stored plane normal n (camera frame) fitted with gravity g0: unless stale (poseStale), the plane takes n turned
+     * as gravity turned since. A stale pose leaves the plane gravity-normal and records why. Without gravity at
+     * capture nothing is checked and the pose is not applied.
+     */
+    static void applyPose(Plane p, double[] n, double[] g0) {
+        if (p.gravityDown == null) return;
+        double[] g1 = unit(p.gravityDown);
+        g0 = unit(g0);
+        p.poseMovedDeg = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot(g0, g1)))));
+        p.poseStale = poseStale(p.poseMovedDeg);
+        if (p.poseStale != null) return;
+        p.down = rotateLike(g0, g1, unit(n));
+        p.fromImage = true;
     }
 
     /** n turned by the smallest rotation that takes unit vector a to unit vector b (Rodrigues). */

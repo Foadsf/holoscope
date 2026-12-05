@@ -139,6 +139,50 @@ public class LogicTest {
     }
 
     @Test
+    public void storedPoseGoesStaleBeyondHalfADegreeOfTilt() {
+        double[] g0 = {0, 0, 1}, n = Calibration.unit(new double[]{0.25, 0.0, 1.0});
+        // gravity turned by 0.49 degrees since the pose's photo: the pose applies, turned as gravity turned
+        Plane fresh = new Plane();
+        double a = Math.toRadians(0.49);
+        fresh.down = fresh.gravityDown = new double[]{Math.sin(a), 0, Math.cos(a)};
+        Calibration.applyPose(fresh, n, g0);
+        assertEquals(0.49, fresh.poseMovedDeg, 1e-9);
+        assertEquals(null, fresh.poseStale);
+        assertEquals(true, fresh.fromImage);
+        assertArrayEquals(Calibration.rotateLike(g0, fresh.gravityDown, n), fresh.down, 1e-12);
+        // 0.51 degrees: stale; the plane stays gravity-normal and says why
+        Plane stale = new Plane();
+        double b = Math.toRadians(0.51);
+        double[] g1 = {Math.sin(b), 0, Math.cos(b)};
+        stale.down = stale.gravityDown = g1;
+        Calibration.applyPose(stale, n, g0);
+        assertEquals(0.51, stale.poseMovedDeg, 1e-9);
+        assertEquals("pose stale: moved 0.51°", stale.poseStale);
+        assertEquals(false, stale.fromImage);
+        assertArrayEquals(g1, stale.down, 0);
+        // the bench as left on 2026-12-05: 0.72 degrees against the stored pose
+        assertEquals("pose stale: moved 0.72°", Calibration.poseStale(0.72));
+        assertEquals(null, Calibration.poseStale(Calibration.POSE_STALE_DEG));
+        // no gravity at capture: nothing checked, the pose not applied
+        Plane none = new Plane();
+        Calibration.applyPose(none, n, g0);
+        assertEquals(null, none.poseStale);
+        assertEquals(false, none.fromImage);
+        assertEquals(true, Double.isNaN(none.poseMovedDeg));
+        assertArrayEquals(new double[]{0, 0, 1}, none.down, 0);
+        // the tiers: a stale pose takes a calibrated setting down to APPROX with the reason; it changes nothing else
+        double[] cal = {8.5};
+        assertEquals(ScaleGate.Tier.CALIBRATED, ScaleGate.decide(8.5, true, null, cal, 10, false, null).tier);
+        assertEquals(ScaleGate.Tier.CALIBRATED, ScaleGate.decide(8.5, true, null, cal, 10, false, fresh.poseStale).tier);
+        ScaleGate.Verdict v = ScaleGate.decide(8.5, true, null, cal, 10, false, stale.poseStale);
+        assertEquals(ScaleGate.Tier.APPROX, v.tier);
+        assertEquals("approximate only: pose stale: moved 0.51°", v.reason);
+        assertEquals("approximate only: no calibration at 8.00 D",
+                ScaleGate.decide(8.0, true, null, cal, 10, false, stale.poseStale).reason);
+        assertEquals(ScaleGate.Tier.UNKNOWN, ScaleGate.decide(0, true, null, cal, 10, false, stale.poseStale).tier);
+    }
+
+    @Test
     public void chooserPrefersCalibratedCloseFocusAndKeepsFallbacks() {
         List<CameraChooser.Lens> l = new ArrayList<>();
         // A bridged camera that claims tiny pixels but has no manual sensor and an uncalibrated focuser.

@@ -57,6 +57,15 @@ def test_scale_gate_mirrors_the_app():
     assert g(8.5, True, None, [], 10, True)[0] == "UNKNOWN"
     assert g(11, True, None, [], 10, False)[0] == "UNKNOWN"
     assert focus_matches(8.5, 8.52) and not focus_matches(8.5, 8.53)
+    # G-SCALE-3, as LogicTest.storedPoseGoesStaleBeyondHalfADegreeOfTilt
+    from holoscope.twin_app import pose_stale
+    assert pose_stale(0.49) is None and pose_stale(0.5) is None
+    assert pose_stale(0.51) == "pose stale: moved 0.51°" and pose_stale(0.72) == "pose stale: moved 0.72°"
+    assert g(8.5, True, None, cal, 10, False, None) == ("CALIBRATED", None)
+    stale = pose_stale(0.51)
+    assert g(8.5, True, None, cal, 10, False, stale) == ("APPROX", "approximate only: pose stale: moved 0.51°")
+    assert g(8.0, True, None, cal, 10, False, stale) == ("APPROX", "approximate only: no calibration at 8.00 D")
+    assert g(0.0, True, None, cal, 10, False, stale)[0] == "UNKNOWN"
 
 
 def test_parabola_peak_finds_vertex():
@@ -149,8 +158,10 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # Keys the app and the twin added together after some fixtures were recorded on the phone. A fixture that predates the
 # key may lack it; a fixture that has it must match exactly. FRESH lists the fixtures recorded with the key, which
 # prove the app writes it.
-ADDED_SINCE_FIXTURE = {"camera": {"choice"}}
-FRESH = {"choice": ("probe",)}
+ADDED_SINCE_FIXTURE = {"camera": {"choice"}, "image": {"pose_stale_reason"}}
+FRESH = {"choice": ("probe",), "pose_stale_reason": ("photo",)}
+# pose_stale_reason (G-SCALE-3): phone_report_calibrate is not recaptured, because it comes from a length calibration,
+# which overwrites the phone's stored calibration; that waits for the owner's go-ahead.
 
 
 @pytest.mark.parametrize("action", ["probe", "selftest", "photo", "live_bench", "calibrate_len", "record",
@@ -175,8 +186,9 @@ def test_report_keys_match_phone(reports, action):
 
 def test_fresh_fixtures_carry_the_added_keys():
     for key, actions in FRESH.items():
+        block = next(b for b, keys in ADDED_SINCE_FIXTURE.items() if key in keys)
         for action in actions:
-            assert key in phone(action)["camera"], (action, key)
+            assert key in phone(action)[block], (action, key)
 
 
 @pytest.mark.parametrize("action", ["photo", "live_bench"])
@@ -278,6 +290,23 @@ def test_image_pose_calibration_sets_the_plane(tmp_path):
     far = run("p4", action="photo", focus_d=7.0)["image"]
     assert far["scale_source"] == "none" and far["um_per_px"] is None and far["plane_model"]["height_mm"] is None
     assert "outside the calibrated" in far["scale_unknown_reason"]
+    assert img["pose_stale_reason"] is None
+    # G-SCALE-3: the same pose fitted with gravity 0.49 degrees away from the twin's level gravity still applies ...
+    a = math.radians(0.49)
+    run("p5", action="calibrate", nx=n[0], ny=n[1], nz=n[2], gx=math.sin(a), gy=0.0, gz=math.cos(a), height_mm=107.4,
+        focus_d=fd)
+    fresh = run("p6", action="photo", focus_d=9.0)["image"]
+    assert fresh["plane_from"] == "image" and fresh["scale_source"] == "image_calibration"
+    assert fresh["pose_moved_deg"] == pytest.approx(0.49, abs=1e-6) and fresh["pose_stale_reason"] is None
+    # ... and at 0.51 degrees it is stale: gravity-normal plane, the reason, APPROX with no number
+    b = math.radians(0.51)
+    run("p7", action="calibrate", nx=n[0], ny=n[1], nz=n[2], gx=math.sin(b), gy=0.0, gz=math.cos(b), height_mm=107.4,
+        focus_d=fd)
+    stale = run("p8", action="photo", focus_d=9.0)["image"]
+    assert stale["plane_from"] == "gravity" and stale["pose_stale_reason"] == "pose stale: moved 0.51°"
+    assert stale["scale_source"] == "approx_thin_lens" and stale["scale_approximate"] and stale["um_per_px"] is None
+    assert stale["scale_unknown_reason"] == "approximate only: pose stale: moved 0.51°"
+    assert angle_deg(stale["plane_model"]["down"], stale["gravity_down"]) < 1e-9
 
 
 def test_photo_files_are_readable(reports):
