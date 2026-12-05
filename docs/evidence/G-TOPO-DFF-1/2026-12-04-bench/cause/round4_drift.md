@@ -20,3 +20,16 @@ Written before anything below is computed. The data are the baseline stacks of h
 - **Otherwise mixed or inconclusive,** reported as it comes.
 
 A null or mixed result is reported as such. Nothing here changes a gate or a capture rule; the bench still has to be stable before the DFF set is taken.
+
+## Results (computed after the criterion above was committed in 0870c2b)
+
+`topo_dff_cause.py --drift`, output in `round4_drift.json`. The lag between the two captures of a slice is 295–297 s.
+
+| Quantity | First slice → last | Spearman ρ with time | R², ln fit | Residual lag-1 autocorrelation | Verdict under the criterion |
+|---|---|---|---|---|---|
+| Lateral shift magnitude | 2.72 → 1.08 px | −0.81 | 0.62 | −0.04 | **Settling,** τ ≈ 485 s (8 min) |
+| Scale change | 5.1e-4 → 5.9e-4 | −0.21 | 0.03 | 0.84 | **"Random walk"** (\|ρ\| < 0.3) |
+
+- **The lateral drift is settling.** It shrinks smoothly over the hold with an e-folding time of about 8 minutes, and the decay leaves no structure in the residuals. The hold began about 8 minutes after the phone was placed (01:28).
+- **The scale change does not trend, but that does not make it a random walk.** It stays at 5–6e-4 at every slice and its residuals are strongly autocorrelated (0.84). The criterion files every case with no trend under "random walk", and it should not have: a constant displacement over a fixed lag is what a steady creep gives (here about 0.07 mm nearer the card every 5 minutes), and so is a fixed lens-landing offset between the stacks. These frames cannot tell those apart, and the label is reported as the criterion gives it.
+- **Extrapolation (a hypothesis, not a measurement).** If the lateral decay kept τ = 8 min, the 5-minute lateral drift would fall below 0.1 px about 35 minutes after the hold. The scale term shows no decay, so it would not settle on that evidence. The geometry check on a fresh pair is still what decides.
