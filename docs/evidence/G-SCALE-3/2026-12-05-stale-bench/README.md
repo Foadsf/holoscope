@@ -18,6 +18,20 @@ At the calibrated 8.50 D the stale pose takes the scale down from CALIBRATED to 
 
 `pose_moved_deg` drifted from 0.72° to 0.80–0.85° over about 40 minutes with the phone at rest, while the battery cooled from 38.4 °C to 31.4 °C. That 0.1° change at rest is above the 0.07° in the gate's justification, and still well below 0.5°.
 
+## Not a blind positive
+
+The threshold was fixed after `report_pstale1_before.json` (0.72°) had been read. The STALE photos above therefore show that the code acts on the moved bench. They do not test the threshold blind.
+
+## Negative control: the phone unmoved
+
+`at-rest/`: 20 photos taken 10 s apart (02:13:04–02:16:15, manual focus 8.50 D, gravity from 500 ms windows of 50 samples), with nothing touched. They were taken with the build then installed (the display build); its gravity code is the one this PR leaves unchanged. Every reading in turn is taken as the reference, as a pose fitted at that moment would hold it (`python at-rest/rest_angles.py at-rest`):
+
+- largest angle between two readings 0.144°, median 0.053°;
+- **0 of 190 pairs beyond 0.5°: no false STALE from noise**;
+- between consecutive readings, largest 0.141° (one step, between r09 and r10), median 0.019°.
+
+Longer term: against the old pose, the reading went from 0.72° to 0.80–0.89° over about 45 minutes while the phone cooled, with no handling known to this run (other sessions may have used the phone between holds). That slow drift of about 0.15° is the largest change at rest seen so far, at 30 % of the threshold.
+
 ## Commands
 
 ```
