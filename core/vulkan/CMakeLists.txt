@@ -53,4 +53,7 @@ if(HOLOSCOPE_BUILD_TESTS)
   # NN latency tool for the phone (docs/gates/NN.md, G-NN-LAT); not a ctest.
   add_executable(nn_bench nn_bench.cpp)
   target_link_libraries(nn_bench PRIVATE holoscope_vk)
+  # Burst merge timing for G-TIME-4 (docs/gates/CAPTURE.md); not a ctest.
+  add_executable(merge_bench merge_bench.cpp)
+  target_link_libraries(merge_bench PRIVATE holoscope_vk)
 endif()

@@ -1,26 +1,32 @@
-// holoscope: raw noise model, photon transfer and burst merge (see raw_merge.hpp).
+// holoscope: raw noise model, photon transfer and burst merge (see raw_merge.hpp; the merge's integer arithmetic is
+// defined in raw_merge_plan.hpp).
 //
 // Merge outline (a spatial-domain relative of HDR+'s robust temporal merge):
-//  1. Each frame becomes a half-resolution grey image G (mean of each 2x2 Bayer quad above black, divided by the
-//     frame's exposure x ISO gain relative to the reference), plus a per-quad clipped flag.
+//  1. Each frame becomes a half-resolution grey image G (the sum of each 2x2 Bayer quad above black, normalised to the
+//     reference's exposure x ISO), plus a per-quad clipped flag.
 //  2. Alignment: a global translation by exhaustive search on a coarse pyramid level, refined level by level, then a
 //     per-tile search around it on G (sum of absolute differences). Offsets are whole quads, so every shifted sample
 //     keeps its CFA colour.
-//  3. Robustness: per quad, the 3x3-quad mean of (aligned G - reference G) against its standard deviation predicted by
-//     the noise model; weight 1 up to z_full sigma, 0 beyond z_zero sigma.
-//  4. Per raw sample: inverse-variance weighted mean of the unclipped aligned samples (exposure-normalised), the
-//     variances from the noise model at the level of the longest unclipped exposure.
+//  3. Robustness: per quad, the 3x3-quad sum of (aligned G - reference G) against its standard deviation predicted by
+//     the noise model; weight 1 up to 3 sigma, 0 beyond 5 sigma.
+//  4. Per raw sample: the weighted mean of the unclipped aligned samples (exposure-normalised); in a bracket the
+//     weights are also inverse variances from the noise model at the level of the longest unclipped exposure.
+// Every stage is integer arithmetic, so the result does not depend on the thread count, and the Vulkan path
+// (core/vulkan/merge_vk.cpp) gives the same bits.
 // SPDX-License-Identifier: Apache-2.0
 #include "holoscope/raw_merge.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <map>
-#include <tuple>
 #include <numeric>
+#include <tuple>
 
 #include "holoscope/parallel.hpp"
+#include "holoscope/raw_merge_plan.hpp"
 
 namespace holoscope {
 
@@ -35,207 +41,7 @@ double median_of(std::vector<double> v) {
     return n & 1 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
 }
 
-struct Img {
-    int w = 0, h = 0;
-    std::vector<float> v;
-    float at(int x, int y) const { return v[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)]; }
-};
-
-Img down2(const Img& s) {
-    Img d;
-    d.w = s.w / 2;
-    d.h = s.h / 2;
-    d.v.resize(static_cast<size_t>(d.w) * static_cast<size_t>(d.h));
-    for (int y = 0; y < d.h; ++y)
-        for (int x = 0; x < d.w; ++x)
-            d.v[static_cast<size_t>(y) * d.w + x] =
-                ((s.at(2 * x, 2 * y) + s.at(2 * x + 1, 2 * y)) + (s.at(2 * x, 2 * y + 1) + s.at(2 * x + 1, 2 * y + 1))) *
-                0.25f;
-    return d;
-}
-
-// Candidate offsets in [-r, r]^2 ordered by (|dx| + |dy|, dy, dx): the zero shift first, ties to the smaller shift.
-std::vector<std::pair<int, int>> candidates(int r) {
-    std::vector<std::pair<int, int>> c;
-    for (int dy = -r; dy <= r; ++dy)
-        for (int dx = -r; dx <= r; ++dx) c.emplace_back(dx, dy);
-    std::stable_sort(c.begin(), c.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b) {
-        const int ma = std::abs(a.first) + std::abs(a.second), mb = std::abs(b.first) + std::abs(b.second);
-        if (ma != mb) return ma < mb;
-        if (a.second != b.second) return a.second < b.second;
-        return a.first < b.first;
-    });
-    return c;
-}
-
-// Mean min(|F(x+dx, y+dy) - R(x, y)|, tau) over x in [m, w-m), y in [m, h-m): truncated so that a moving object
-// (a ghost) cannot outweigh the scene.
-// Rows are summed in parallel bands of 16 and the band sums added in band order, so the result does not depend on the
-// number of threads.
-double region_cost(const Img& R, const Img& F, int dx, int dy, int m, double tau) {
-    const int rows = std::max(0, R.h - 2 * m);
-    const int bands = (rows + 15) / 16;
-    std::vector<double> bs(static_cast<size_t>(bands), 0.0);
-    std::vector<int64_t> bn(static_cast<size_t>(bands), 0);
-    // threads only where they pay: the coarse search calls this hundreds of times on small images
-    const int threads = static_cast<int64_t>(R.w) * R.h > (1 << 19) ? 0 : 1;
-    parallel_tasks(bands, threads, [&](int b) {
-        double s = 0;
-        int64_t n = 0;
-        const int y1 = std::min(R.h - m, m + (b + 1) * 16);
-        // the x range where F(x + dx) exists, once per call: the same samples in the same order as a per-pixel test
-        const int xa = std::max(m, -dx), xb = std::min(R.w - m, F.w - dx);
-        for (int y = m + b * 16; y < y1; ++y) {
-            const int yy = y + dy;
-            if (yy < 0 || yy >= F.h || xb <= xa) continue;
-            const float* fr = F.v.data() + static_cast<size_t>(yy) * F.w;
-            const float* rr = R.v.data() + static_cast<size_t>(y) * R.w;
-            for (int x = xa; x < xb; ++x)
-                s += std::min(tau, std::fabs(static_cast<double>(fr[x + dx]) - static_cast<double>(rr[x])));
-            n += xb - xa;
-        }
-        bs[static_cast<size_t>(b)] = s;
-        bn[static_cast<size_t>(b)] = n;
-    });
-    double s = 0;
-    int64_t n = 0;
-    for (int b = 0; b < bands; ++b) {
-        s += bs[static_cast<size_t>(b)];
-        n += bn[static_cast<size_t>(b)];
-    }
-    return n ? s / static_cast<double>(n) : std::numeric_limits<double>::infinity();
-}
-
-// Truncation of the global cost at level l: above noise (6 sigma; tau0 at the half-resolution level, halved per level
-// as the noise of a 4^l-pixel mean) and above a quarter of the scene's 1-99 % range, so that sub-pixel residuals of
-// the true offset and the scene's own contrast count in full and only outliers (a moving object) are capped.
-double level_tau(const Img& Rl, double tau0, int l) {
-    std::vector<float> smp;
-    const size_t step = std::max<size_t>(1, Rl.v.size() / 65536);
-    for (size_t k = 0; k < Rl.v.size(); k += step) smp.push_back(Rl.v[k]);
-    std::sort(smp.begin(), smp.end());
-    const double range = smp.empty() ? 0.0 : smp[smp.size() * 99 / 100] - smp[smp.size() / 100];
-    return std::max({1e-3, tau0 / static_cast<double>(1 << l), 0.25 * range});
-}
-
-// region_cost results of one global search by (level, dx, dy, margin): the two refinements of global_offset often
-// walk the same path, and a cost is a pure function of these (the images and taus fixed).
-using CostCache = std::map<std::tuple<int, int, int, int>, double>;
-
-double cached_cost(CostCache& cache, const std::vector<Img>& Rp, const std::vector<Img>& Fp,
-                   const std::vector<double>& taus, int l, int dx, int dy, int m) {
-    const auto key = std::make_tuple(l, dx, dy, m);
-    const auto it = cache.find(key);
-    if (it != cache.end()) return it->second;
-    const double c = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], dx, dy, m,
-                                 taus[static_cast<size_t>(l)]);
-    cache.emplace(key, c);
-    return c;
-}
-
-// Search +-r at level `from` around (sx, sy) (that level's units), then +-1 at each finer level.
-std::pair<int, int> refine(const std::vector<Img>& Rp, const std::vector<Img>& Fp, const std::vector<double>& taus,
-                           int from, int sx, int sy, int r_from, CostCache& cache) {
-    int gx = sx, gy = sy;
-    for (int l = from; l >= 0; --l) {
-        if (l != from) {
-            gx *= 2;
-            gy *= 2;
-        }
-        const int r = l == from ? r_from : 1;
-        const int m = std::max(std::abs(gx), std::abs(gy)) + r;
-        double best = std::numeric_limits<double>::infinity();
-        int bx = gx, by = gy;
-        const auto cand = candidates(r);
-        // candidates in parallel when each cost is small (region_cost then runs on one thread), the choice in order
-        std::vector<double> cost(cand.size());
-        std::vector<int> todo;
-        for (size_t k = 0; k < cand.size(); ++k) {
-            const auto it = cache.find(std::make_tuple(l, gx + cand[k].first, gy + cand[k].second, m));
-            if (it != cache.end()) cost[k] = it->second;
-            else todo.push_back(static_cast<int>(k));
-        }
-        const bool small = static_cast<int64_t>(Rp[static_cast<size_t>(l)].w) * Rp[static_cast<size_t>(l)].h <= (1 << 19);
-        parallel_tasks(static_cast<int>(todo.size()), small ? 0 : 1, [&](int j) {
-            const size_t k = static_cast<size_t>(todo[static_cast<size_t>(j)]);
-            cost[k] = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], gx + cand[k].first,
-                                  gy + cand[k].second, m, taus[static_cast<size_t>(l)]);
-        });
-        for (int k : todo)
-            cache.emplace(std::make_tuple(l, gx + cand[static_cast<size_t>(k)].first, gy + cand[static_cast<size_t>(k)].second, m),
-                          cost[static_cast<size_t>(k)]);
-        for (size_t k = 0; k < cand.size(); ++k) {
-            if (cost[k] < best) {
-                best = cost[k];
-                bx = gx + cand[k].first;
-                by = gy + cand[k].second;
-            }
-        }
-        gx = bx;
-        gy = by;
-    }
-    return {gx, gy};
-}
-
-// Global translation: a wide search at the coarsest level refined down, and the zero shift refined down (a true
-// shift below one coarse pixel, or a periodic scene such as a grid or a ruler, can make the coarse winner an alias).
-// The two candidates are compared at full (half-resolution) detail; ties go to the smaller shift.
-std::pair<int, int> global_offset(const std::vector<Img>& Rp, const std::vector<Img>& Fp, int coarse_search,
-                                  double tau0) {
-    const int top = static_cast<int>(Rp.size()) - 1;
-    std::vector<double> taus;
-    for (int l = 0; l <= top; ++l) taus.push_back(level_tau(Rp[static_cast<size_t>(l)], tau0, l));
-    const Img& Rt = Rp[static_cast<size_t>(top)];
-    // the search may not use more than a quarter of the level's size, so the compared region stays large
-    const int r = std::max(1, std::min(coarse_search, std::min(Rt.w, Rt.h) / 4));
-    CostCache cache;
-    const auto a = refine(Rp, Fp, taus, top, 0, 0, r, cache);
-    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1, cache);
-    std::pair<int, int> best = a;
-    const int m = std::max(std::max(std::abs(a.first), std::abs(a.second)), std::max(std::abs(b.first), std::abs(b.second)));
-    if (a != b) {
-        const double ca = cached_cost(cache, Rp, Fp, taus, 0, a.first, a.second, m);
-        const double cb = cached_cost(cache, Rp, Fp, taus, 0, b.first, b.second, m);
-        best = ca < cb ? a : cb < ca ? b
-               : (std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b);
-    }
-    // A shift must earn its place: it is kept only if it lowers the cost by more than 2 % against no shift. Along a
-    // direction without texture (a flat field, a scene varying in one axis) noise alone picks a random shift that
-    // would only push samples off the frame.
-    if (best.first != 0 || best.second != 0) {
-        const int mm = std::max(std::abs(best.first), std::abs(best.second));
-        const double c0 = cached_cost(cache, Rp, Fp, taus, 0, 0, 0, mm);
-        const double cbest = cached_cost(cache, Rp, Fp, taus, 0, best.first, best.second, mm);
-        if (!(c0 - cbest > 0.02 * c0)) return {0, 0};
-    }
-    return best;
-}
-// SAD of the tile [x0, x0+t) x [y0, y0+t) of R against F shifted by (dx, dy); +inf if the shift leaves F.
-double tile_sad(const Img& R, const Img& F, int x0, int y0, int t, int dx, int dy) {
-    if (x0 + dx < 0 || y0 + dy < 0 || x0 + dx + t > F.w || y0 + dy + t > F.h) return std::numeric_limits<double>::infinity();
-    double s = 0;
-    for (int y = y0; y < y0 + t; ++y)
-        for (int x = x0; x < x0 + t; ++x)
-            s += std::fabs(static_cast<double>(F.at(x + dx, y + dy)) - static_cast<double>(R.at(x, y)));
-    return s;
-}
-
-// tile_sad, but it stops once the running sum reaches `bound` (the result is then >= bound and only that is known).
-// The terms are non-negative and summed in the same order, so a sum below the bound equals tile_sad exactly: a search
-// that keeps strictly smaller sums picks the same candidate as one without the bound.
-double tile_sad_bounded(const Img& R, const Img& F, int x0, int y0, int t, int dx, int dy, double bound) {
-    if (x0 + dx < 0 || y0 + dy < 0 || x0 + dx + t > F.w || y0 + dy + t > F.h) return std::numeric_limits<double>::infinity();
-    double s = 0;
-    for (int y = y0; y < y0 + t; ++y) {
-        for (int x = x0; x < x0 + t; ++x)
-            s += std::fabs(static_cast<double>(F.at(x + dx, y + dy)) - static_cast<double>(R.at(x, y)));
-        if (s >= bound) return s;
-    }
-    return s;
-}
-
 }  // namespace
-
 int ptc_pair(const RawFrame& a, const RawFrame& b, int w, int h, int white, int tile, std::vector<double>& mean,
              std::vector<double>& var) {
     mean.clear();
@@ -365,299 +171,582 @@ NoiseModel fit_noise_model(const std::vector<double>& iso, const std::vector<dou
     return m;
 }
 
-bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, const NoiseModel& nm_in,
-               const MergeParams& p, std::vector<float>& out, std::vector<uint8_t>* clip_mask, MergeStats* st) {
+
+namespace mq {
+
+namespace {
+
+struct IImg {
+    int w = 0, h = 0;
+    std::vector<int32_t> v;
+    int32_t at(int x, int y) const { return v[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)]; }
+};
+
+IImg down2(const IImg& s) {
+    IImg d;
+    d.w = s.w / 2;
+    d.h = s.h / 2;
+    d.v.resize(static_cast<size_t>(d.w) * static_cast<size_t>(d.h));
+    for (int y = 0; y < d.h; ++y)
+        for (int x = 0; x < d.w; ++x)
+            d.v[static_cast<size_t>(y) * d.w + x] =
+                (s.at(2 * x, 2 * y) + s.at(2 * x + 1, 2 * y) + s.at(2 * x, 2 * y + 1) + s.at(2 * x + 1, 2 * y + 1) + 2) >> 2;
+    return d;
+}
+
+// Candidate offsets in [-r, r]^2 ordered by (|dx| + |dy|, dy, dx): the zero shift first, ties to the smaller shift.
+std::vector<std::pair<int, int>> candidates(int r) {
+    std::vector<std::pair<int, int>> c;
+    for (int dy = -r; dy <= r; ++dy)
+        for (int dx = -r; dx <= r; ++dx) c.emplace_back(dx, dy);
+    std::stable_sort(c.begin(), c.end(), [](const std::pair<int, int>& a, const std::pair<int, int>& b) {
+        const int ma = std::abs(a.first) + std::abs(a.second), mb = std::abs(b.first) + std::abs(b.second);
+        if (ma != mb) return ma < mb;
+        if (a.second != b.second) return a.second < b.second;
+        return a.first < b.first;
+    });
+    return c;
+}
+
+// a * b as a 128-bit (hi, lo) pair.
+void mul_u64(uint64_t a, uint64_t b, uint64_t& hi, uint64_t& lo) {
+    const uint64_t a0 = a & 0xffffffffu, a1 = a >> 32, b0 = b & 0xffffffffu, b1 = b >> 32;
+    const uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const uint64_t mid = (p00 >> 32) + (p01 & 0xffffffffu) + (p10 & 0xffffffffu);
+    lo = (p00 & 0xffffffffu) | (mid << 32);
+    hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+}
+
+// a * b < c * d, exactly.
+bool prod_less(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+    uint64_t h1, l1, h2, l2;
+    mul_u64(a, b, h1, l1);
+    mul_u64(c, d, h2, l2);
+    return h1 < h2 || (h1 == h2 && l1 < l2);
+}
+
+// A region cost: sum / n, +inf when n == 0.
+struct Cost {
+    uint64_t s = 0;
+    uint64_t n = 0;
+};
+bool less(const Cost& a, const Cost& b) {
+    if (a.n == 0) return false;
+    if (b.n == 0) return true;
+    return prod_less(a.s, b.n, b.s, a.n);
+}
+
+// Sum of min(|F(x+dx, y+dy) - R(x, y)|, tau) over x in [m, w-m), y in [m, h-m) where F exists: truncated so that a
+// moving object (a ghost) cannot outweigh the scene. Integer sums: the band split does not change the result.
+Cost region_cost(const IImg& R, const IImg& F, int dx, int dy, int m, int64_t tau) {
+    const int rows = std::max(0, R.h - 2 * m);
+    const int bands = (rows + 15) / 16;
+    std::vector<uint64_t> bs(static_cast<size_t>(bands), 0), bn(static_cast<size_t>(bands), 0);
+    const int threads = static_cast<int64_t>(R.w) * R.h > (1 << 19) ? 0 : 1;
+    const int xa = std::max(m, -dx), xb = std::min(R.w - m, F.w - dx);
+    parallel_tasks(bands, threads, [&](int b) {
+        uint64_t s = 0, n = 0;
+        const int y1 = std::min(R.h - m, m + (b + 1) * 16);
+        for (int y = m + b * 16; y < y1; ++y) {
+            const int yy = y + dy;
+            if (yy < 0 || yy >= F.h || xb <= xa) continue;
+            const int32_t* fr = F.v.data() + static_cast<size_t>(yy) * F.w;
+            const int32_t* rr = R.v.data() + static_cast<size_t>(y) * R.w;
+            for (int x = xa; x < xb; ++x) {
+                const int64_t d = std::llabs(static_cast<int64_t>(fr[x + dx]) - rr[x]);
+                s += static_cast<uint64_t>(std::min(d, tau));
+            }
+            n += static_cast<uint64_t>(xb - xa);
+        }
+        bs[static_cast<size_t>(b)] = s;
+        bn[static_cast<size_t>(b)] = n;
+    });
+    Cost c;
+    for (int b = 0; b < bands; ++b) {
+        c.s += bs[static_cast<size_t>(b)];
+        c.n += bn[static_cast<size_t>(b)];
+    }
+    return c;
+}
+
+// Truncation of the global cost at level l: above noise (6 sigma at the half-resolution level, halved per level as the
+// noise of a 4^l-pixel mean) and above a quarter of the level's 1-99 % range, so that sub-pixel residuals of the true
+// offset and the scene's own contrast count in full and only outliers (a moving object) are capped.
+int64_t level_tau(const IImg& Rl, double tau0, int l) {
+    std::vector<int32_t> smp;
+    const size_t step = std::max<size_t>(1, Rl.v.size() / 65536);
+    for (size_t k = 0; k < Rl.v.size(); k += step) smp.push_back(Rl.v[k]);
+    std::sort(smp.begin(), smp.end());
+    const int64_t range = smp.empty() ? 0 : static_cast<int64_t>(smp[smp.size() * 99 / 100]) - smp[smp.size() / 100];
+    return std::max<int64_t>({1, std::llround(tau0 / static_cast<double>(int64_t(1) << l)), range / 4});
+}
+
+using CostCache = std::map<std::tuple<int, int, int, int>, Cost>;
+
+Cost cached_cost(CostCache& cache, const std::vector<IImg>& Rp, const std::vector<IImg>& Fp,
+                 const std::vector<int64_t>& taus, int l, int dx, int dy, int m) {
+    const auto key = std::make_tuple(l, dx, dy, m);
+    const auto it = cache.find(key);
+    if (it != cache.end()) return it->second;
+    const Cost c = region_cost(Rp[static_cast<size_t>(l)], Fp[static_cast<size_t>(l)], dx, dy, m,
+                               taus[static_cast<size_t>(l)]);
+    cache.emplace(key, c);
+    return c;
+}
+
+// Search +-r at level `from` around (sx, sy) (that level's units), then +-1 at each finer level.
+std::pair<int, int> refine(const std::vector<IImg>& Rp, const std::vector<IImg>& Fp, const std::vector<int64_t>& taus,
+                           int from, int sx, int sy, int r_from, CostCache& cache) {
+    int gx = sx, gy = sy;
+    for (int l = from; l >= 0; --l) {
+        if (l != from) {
+            gx *= 2;
+            gy *= 2;
+        }
+        const int r = l == from ? r_from : 1;
+        const int m = std::max(std::abs(gx), std::abs(gy)) + r;
+        Cost best;  // +inf
+        int bx = gx, by = gy;
+        for (const auto& c : candidates(r)) {
+            const Cost k = cached_cost(cache, Rp, Fp, taus, l, gx + c.first, gy + c.second, m);
+            if (less(k, best)) {
+                best = k;
+                bx = gx + c.first;
+                by = gy + c.second;
+            }
+        }
+        gx = bx;
+        gy = by;
+    }
+    return {gx, gy};
+}
+
+int64_t tile_sad(const IImg& R, const IImg& F, int x0, int y0, int t, int dx, int dy, int64_t bound) {
+    if (x0 + dx < 0 || y0 + dy < 0 || x0 + dx + t > F.w || y0 + dy + t > F.h) return -1;
+    int64_t s = 0;
+    for (int y = y0; y < y0 + t; ++y) {
+        const int32_t* fr = F.v.data() + static_cast<size_t>(y + dy) * F.w + dx;
+        const int32_t* rr = R.v.data() + static_cast<size_t>(y) * R.w;
+        for (int x = x0; x < x0 + t; ++x) s += std::llabs(static_cast<int64_t>(fr[x]) - rr[x]);
+        // the terms are non-negative: a partial sum at or above the bound cannot win (exact)
+        if (bound >= 0 && s >= bound) return s;
+    }
+    return s;
+}
+
+IImg wrap(const Plan& pl, const std::vector<int32_t>& v) {
+    IImg g;
+    g.w = pl.W0;
+    g.h = pl.H0;
+    g.v = v;
+    return g;
+}
+
+}  // namespace
+
+bool make_plan(const std::vector<RawFrame>& frames, int w, int h, int white, const NoiseModel& nm,
+               const MergeParams& p, Plan* pl) {
     const int nf = static_cast<int>(frames.size());
-    if (nf < 1 || w < 4 || h < 4 || (w & 1) || (h & 1) || p.ref < 0 || p.ref >= nf || p.tile < 2) return false;
+    if (nf < 1 || w < 4 || h < 4 || (w & 1) || (h & 1) || p.ref < 0 || p.ref >= nf || p.tile < 2 || white < 4 ||
+        white > 65535)
+        return false;
     for (const auto& f : frames)
         if (!f.data || f.stride < w) return false;
-    NoiseModel nm = nm_in;
-    const bool default_noise = !nm.valid();
-    if (default_noise) {
-        nm.shot_per_iso = 0;
-        nm.read_per_iso2 = 0;
-        nm.read_floor = 4;
-    }
-    auto shot = [&](int iso) { return default_noise ? 1.0 : nm.shot(iso); };
-    auto read = [&](int iso) { return nm.read(iso); };
-
+    Plan& P = *pl;
+    P = Plan();
+    P.nf = nf;
+    P.w = w;
+    P.h = h;
+    P.W0 = w / 2;
+    P.H0 = h / 2;
+    P.white = white;
+    P.clip_at = white - 2;
+    P.ref = p.ref;
+    P.tile = p.tile;
+    P.tx_n = std::max(1, P.W0 / p.tile);
+    P.ty_n = std::max(1, P.H0 / p.tile);
+    P.search = p.search;
+    P.coarse_levels = p.coarse_levels;
+    P.coarse_search = p.coarse_search;
+    P.align = p.align;
+    P.default_noise = !nm.valid();
     const RawFrame& rf = frames[static_cast<size_t>(p.ref)];
     const double ref_e = rf.exposure_s * rf.iso;
-    std::vector<double> gain(static_cast<size_t>(nf), 1.0);
-    for (int i = 0; i < nf; ++i) {
-        const double e = frames[static_cast<size_t>(i)].exposure_s * frames[static_cast<size_t>(i)].iso;
-        if (ref_e > 0 && e > 0) gain[static_cast<size_t>(i)] = e / ref_e;
-    }
-    const int W0 = w / 2, H0 = h / 2;
-    const int clip_at = white - 2;
-
-    // 1. half-resolution grey and clipped flags
-    std::vector<Img> G(static_cast<size_t>(nf));
-    std::vector<std::vector<uint8_t>> C(static_cast<size_t>(nf));
     for (int i = 0; i < nf; ++i) {
         const RawFrame& f = frames[static_cast<size_t>(i)];
-        Img& g = G[static_cast<size_t>(i)];
-        g.w = W0;
-        g.h = H0;
-        g.v.resize(static_cast<size_t>(W0) * H0);
-        C[static_cast<size_t>(i)].assign(static_cast<size_t>(W0) * H0, 0);
-        const float inv = static_cast<float>(1.0 / gain[static_cast<size_t>(i)]);
-        parallel_rows(H0, 16, p.threads, [&](int y0, int y1) {
-            for (int y = y0; y < y1; ++y) {
-                const uint16_t* r0 = f.data + static_cast<size_t>(2 * y) * f.stride;
-                const uint16_t* r1 = r0 + f.stride;
-                for (int x = 0; x < W0; ++x) {
-                    const uint16_t a = r0[2 * x], b = r0[2 * x + 1], c = r1[2 * x], d = r1[2 * x + 1];
-                    const float s = ((a - f.black[0]) + (b - f.black[1])) + ((c - f.black[2]) + (d - f.black[3]));
-                    g.v[static_cast<size_t>(y) * W0 + x] = s * 0.25f * inv;
-                    C[static_cast<size_t>(i)][static_cast<size_t>(y) * W0 + x] =
-                        (a >= clip_at || b >= clip_at || c >= clip_at || d >= clip_at) ? 1 : 0;
-                }
-            }
-        });
-    }
-
-    // 2. alignment
-    const int tx_n = std::max(1, W0 / p.tile), ty_n = std::max(1, H0 / p.tile);
-    std::vector<int> gdx(static_cast<size_t>(nf), 0), gdy(static_cast<size_t>(nf), 0);
-    std::vector<int> tdx(static_cast<size_t>(nf) * tx_n * ty_n, 0), tdy(static_cast<size_t>(nf) * tx_n * ty_n, 0);
-    if (p.align && nf > 1) {
-        std::vector<Img> Rp{G[static_cast<size_t>(p.ref)]};
-        for (int l = 0; l < p.coarse_levels && Rp.back().w >= 32 && Rp.back().h >= 32; ++l) Rp.push_back(down2(Rp.back()));
-        const auto cand = candidates(p.search);
-        const std::vector<uint8_t>& CRa = C[static_cast<size_t>(p.ref)];
-        for (int i = 0; i < nf; ++i) {
-            if (i == p.ref) continue;
-            std::vector<Img> Fp{G[static_cast<size_t>(i)]};
-            while (Fp.size() < Rp.size()) Fp.push_back(down2(Fp.back()));
-            double Lm = 0;
-            for (float v : Rp[0].v) Lm += v;
-            Lm = std::max(0.0, Lm / static_cast<double>(Rp[0].v.size()));
-            const double g_i = gain[static_cast<size_t>(i)], g_r = gain[static_cast<size_t>(p.ref)];
-            const double s0 = std::sqrt((shot(rf.iso) * Lm * g_r + read(rf.iso)) / (4.0 * g_r * g_r) +
-                                        (shot(frames[static_cast<size_t>(i)].iso) * Lm * g_i + read(frames[static_cast<size_t>(i)].iso)) / (4.0 * g_i * g_i));
-            const auto go = global_offset(Rp, Fp, p.coarse_search, 6.0 * s0);
-            gdx[static_cast<size_t>(i)] = go.first;
-            gdy[static_cast<size_t>(i)] = go.second;
-            const Img& R = Rp[0];
-            const Img& F = Fp[0];
-            const size_t base = static_cast<size_t>(i) * tx_n * ty_n;
-            parallel_tasks(ty_n, p.threads, [&](int ty) {
-                for (int tx = 0; tx < tx_n; ++tx) {
-                    const int x0 = tx * p.tile, y0 = ty * p.tile;
-                    const int t = std::min(p.tile, std::min(W0 - x0, H0 - y0));
-                    // A reference clipped in the tile carries no position there: against a frame of another exposure
-                    // its flat clipped area matches a wrong shift (a bracket's middle frame in glare picked the short
-                    // frame's neighbouring samples). Such a tile keeps the global offset.
-                    bool ref_clipped = false;
-                    for (int y = y0; y < y0 + t && !ref_clipped; ++y)
-                        for (int x = x0; x < x0 + t; ++x)
-                            if (CRa[static_cast<size_t>(y) * W0 + x]) {
-                                ref_clipped = true;
-                                break;
-                            }
-                    if (ref_clipped) {
-                        tdx[base + static_cast<size_t>(ty) * tx_n + tx] = go.first;
-                        tdy[base + static_cast<size_t>(ty) * tx_n + tx] = go.second;
-                        continue;
-                    }
-                    const double sg = tile_sad(R, F, x0, y0, t, go.first, go.second);
-                    double best = std::numeric_limits<double>::infinity();
-                    int bx = go.first, by = go.second;
-                    for (const auto& c : cand) {
-                        const double s = tile_sad_bounded(R, F, x0, y0, t, go.first + c.first, go.second + c.second, best);
-                        if (s < best) {
-                            best = s;
-                            bx = go.first + c.first;
-                            by = go.second + c.second;
-                        }
-                    }
-                    // A tile leaves the global offset only for an improvement noise cannot explain: the SAD of a
-                    // t x t tile of differences with per-pixel sigma s has sd sqrt(t^2 (1 - 2/pi)) s; the margin is
-                    // 4 sqrt(2) of that (the best of ~80 noisy candidates stays within ~2.5 sd).
-                    double L = 0;
-                    for (int y = y0; y < y0 + t; ++y)
-                        for (int x = x0; x < x0 + t; ++x) L += R.at(x, y);
-                    L = std::max(0.0, L / (static_cast<double>(t) * t));
-                    const double gi = gain[static_cast<size_t>(i)], gr = gain[static_cast<size_t>(p.ref)];
-                    const int iso_i = frames[static_cast<size_t>(i)].iso, iso_r = rf.iso;
-                    const double sig = std::sqrt((shot(iso_r) * L * gr + read(iso_r)) / (4.0 * gr * gr) +
-                                                 (shot(iso_i) * L * gi + read(iso_i)) / (4.0 * gi * gi));
-                    const double margin = 4.0 * std::sqrt(2.0) * std::sqrt(t * t * (1.0 - 2.0 / 3.14159265358979323846)) * sig;
-                    // a tile the global offset pushes partly outside the frame keeps it: its inside samples are aligned
-                    const bool own = !std::isinf(sg) && best < p.accept * sg && sg - best > margin;
-                    tdx[base + static_cast<size_t>(ty) * tx_n + tx] = own ? bx : go.first;
-                    tdy[base + static_cast<size_t>(ty) * tx_n + tx] = own ? by : go.second;
-                }
-            });
+        const double e = f.exposure_s * f.iso;
+        const double g = i == p.ref || !(ref_e > 0 && e > 0) ? 1.0 : e / ref_e;
+        const int64_t gq = std::llround(g * 65536.0);
+        if (gq < 1024 || gq > (int64_t(1) << 21)) return false;
+        P.gq.push_back(gq);
+        P.gain.push_back(static_cast<double>(gq) / 65536.0);
+        std::array<int32_t, 4> b{};
+        for (int k = 0; k < 4; ++k) {
+            const int64_t v = std::llround(static_cast<double>(f.black[k]) * 16.0);
+            if (v < 0 || v > 16 * static_cast<int64_t>(white)) return false;
+            b[static_cast<size_t>(k)] = static_cast<int32_t>(v);
         }
+        P.bq.push_back(b);
+        P.shot.push_back(P.default_noise ? 1.0 : nm.shot(f.iso));
+        P.read.push_back(P.default_noise ? 4.0 : nm.read(f.iso));
+        if (P.gq[static_cast<size_t>(i)] != P.gq[0] || f.iso != frames[0].iso) P.uniform = false;
     }
-    auto offset = [&](int i, int qx, int qy, int& dx, int& dy) {
-        const int tx = std::min(qx / p.tile, tx_n - 1), ty = std::min(qy / p.tile, ty_n - 1);
-        const size_t k = static_cast<size_t>(i) * tx_n * ty_n + static_cast<size_t>(ty) * tx_n + tx;
-        dx = tdx[k];
-        dy = tdy[k];
-    };
-
-    // 3. robustness weights per frame and quad
-    std::vector<std::vector<float>> Wq(static_cast<size_t>(nf));
-    std::vector<double> wsum_rows(static_cast<size_t>(H0), 0.0);
-    std::vector<int64_t> wn_rows(static_cast<size_t>(H0), 0), wzero_rows(static_cast<size_t>(H0), 0);
-    const Img& GR = G[static_cast<size_t>(p.ref)];
-    const std::vector<uint8_t>& CR = C[static_cast<size_t>(p.ref)];
-    // per quad n of frame i, as the 3x3 sums below use it: its aligned difference, whether its sample exists and
-    // whether either side clipped (computed once per quad instead of once per neighbour; the same values)
-    std::vector<double> Dq(static_cast<size_t>(W0) * H0);
-    std::vector<uint8_t> Vq(static_cast<size_t>(W0) * H0), Kq(static_cast<size_t>(W0) * H0);
+    const double c_margin = 32.0 * (1.0 - 2.0 / 3.14159265358979323846);
+    const size_t r = static_cast<size_t>(p.ref);
     for (int i = 0; i < nf; ++i) {
-        std::vector<float>& wq = Wq[static_cast<size_t>(i)];
-        wq.assign(static_cast<size_t>(W0) * H0, 1.0f);
-        if (i == p.ref) continue;
-        const Img& GI = G[static_cast<size_t>(i)];
-        const std::vector<uint8_t>& CI = C[static_cast<size_t>(i)];
-        const double gi = gain[static_cast<size_t>(i)], gr = gain[static_cast<size_t>(p.ref)];
-        const int iso_i = frames[static_cast<size_t>(i)].iso, iso_r = rf.iso;
-        parallel_rows(H0, 16, p.threads, [&](int y0, int y1) {
-            for (int ny = y0; ny < y1; ++ny) {
-                for (int nx = 0; nx < W0; ++nx) {
-                    const size_t k = static_cast<size_t>(ny) * W0 + nx;
-                    int dx, dy;
-                    offset(i, nx, ny, dx, dy);
-                    const int sx = nx + dx, sy = ny + dy;
-                    Vq[k] = !(sx < 0 || sy < 0 || sx >= W0 || sy >= H0);
-                    if (!Vq[k]) continue;
-                    Kq[k] = CR[k] || CI[static_cast<size_t>(sy) * W0 + sx];
-                    Dq[k] = static_cast<double>(GI.at(sx, sy)) - static_cast<double>(GR.at(nx, ny));
-                }
-            }
-        });
-        parallel_rows(H0, 16, p.threads, [&](int y0, int y1) {
-            for (int qy = y0; qy < y1; ++qy) {
-                for (int qx = 0; qx < W0; ++qx) {
-                    double s = 0;
-                    int n = 0;
-                    bool clipped = false;
-                    for (int ny = std::max(0, qy - 1); ny <= std::min(H0 - 1, qy + 1); ++ny) {
-                        for (int nx = std::max(0, qx - 1); nx <= std::min(W0 - 1, qx + 1); ++nx) {
-                            const size_t k = static_cast<size_t>(ny) * W0 + nx;
-                            if (!Vq[k]) continue;
-                            if (Kq[k]) clipped = true;
-                            s += Dq[k];
-                            ++n;
-                        }
-                    }
-                    float wgt = 1.0f;
-                    if (n == 0) {
-                        wgt = 0.0f;
-                    } else if (!clipped) {
-                        const double L = std::max(0.0, static_cast<double>(GR.at(qx, qy)));
-                        const double vr = (shot(iso_r) * L * gr + read(iso_r)) / (4.0 * gr * gr);
-                        const double vi = (shot(iso_i) * L * gi + read(iso_i)) / (4.0 * gi * gi);
-                        const double D = s / n;
-                        const double z = std::fabs(D) / std::sqrt((vr + vi) / n);
-                        wgt = z <= p.z_full ? 1.0f
-                              : z >= p.z_zero ? 0.0f
-                                              : static_cast<float>((p.z_zero - z) / (p.z_zero - p.z_full));
-                    }
-                    wq[static_cast<size_t>(qy) * W0 + qx] = wgt;
-                    wsum_rows[static_cast<size_t>(qy)] += wgt;
-                    wn_rows[static_cast<size_t>(qy)] += 1;
-                    if (wgt == 0.0f) wzero_rows[static_cast<size_t>(qy)] += 1;
-                }
-            }
-        });
+        const size_t k = static_cast<size_t>(i);
+        const double gi = P.gain[k], gr = P.gain[r];
+        const int64_t a16 = std::llround(16.0 * 1024.0 * (P.read[r] / (gr * gr) + P.read[k] / (gi * gi)));
+        const int64_t b16 = std::llround(16.0 * 16.0 * (P.shot[r] / gr + P.shot[k] / gi));
+        P.A16.push_back(a16);
+        P.B16.push_back(b16);
+        P.Ca.push_back(std::llround(c_margin * static_cast<double>(a16)));
+        P.Cb.push_back(std::llround(c_margin * static_cast<double>(b16)));
+        P.Sh.push_back(std::llround(P.shot[k] / gi * 4096.0));
+        P.Rd.push_back(std::llround(P.read[k] / (gi * gi) * 65536.0));
+        if (P.gq[k] < P.gq[static_cast<size_t>(P.shortest)]) P.shortest = i;
     }
+    const size_t s = static_cast<size_t>(P.shortest);
+    for (int ph = 0; ph < 4; ++ph)
+        P.clip_out[static_cast<size_t>(ph)] = static_cast<int32_t>(
+            rdiv((16 * static_cast<int64_t>(white) - P.bq[s][static_cast<size_t>(ph)]) * 65536, P.gq[s]));
+    return true;
+}
 
-    // 4. per-sample weighted merge
-    out.assign(static_cast<size_t>(w) * h, 0.0f);
-    if (clip_mask) clip_mask->assign(static_cast<size_t>(w) * h, 0);
-    int shortest = 0;
-    for (int i = 1; i < nf; ++i)
-        if (gain[static_cast<size_t>(i)] < gain[static_cast<size_t>(shortest)]) shortest = i;
-    std::vector<int64_t> clip_rows(static_cast<size_t>(h), 0);
-    // per frame: shot and read terms, gain and its square; per quad column: its tile column (the same values the
-    // per-sample expressions computed)
-    std::vector<double> shot_i(static_cast<size_t>(nf)), read_i(static_cast<size_t>(nf)), g2(static_cast<size_t>(nf));
-    for (int i = 0; i < nf; ++i) {
-        shot_i[static_cast<size_t>(i)] = shot(frames[static_cast<size_t>(i)].iso);
-        read_i[static_cast<size_t>(i)] = read(frames[static_cast<size_t>(i)].iso);
-        g2[static_cast<size_t>(i)] = gain[static_cast<size_t>(i)] * gain[static_cast<size_t>(i)];
-    }
-    std::vector<int> tcol(static_cast<size_t>(W0));
-    for (int qx = 0; qx < W0; ++qx) tcol[static_cast<size_t>(qx)] = std::min(qx / p.tile, tx_n - 1);
-    const size_t per_frame = static_cast<size_t>(tx_n) * ty_n;
-    parallel_rows(h, 16, p.threads, [&](int y0, int y1) {
-        std::vector<double> yv(static_cast<size_t>(nf));
-        std::vector<char> ok(static_cast<size_t>(nf));
-        std::vector<float> wv(static_cast<size_t>(nf));
+void grey(const Plan& pl, const RawFrame& f, int i, std::vector<int32_t>& G, std::vector<uint8_t>& C, int threads) {
+    G.assign(static_cast<size_t>(pl.W0) * pl.H0, 0);
+    C.assign(static_cast<size_t>(pl.W0) * pl.H0, 0);
+    const auto& b = pl.bq[static_cast<size_t>(i)];
+    const int64_t gq = pl.gq[static_cast<size_t>(i)];
+    parallel_rows(pl.H0, 16, threads, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
-            const int qy = y / 2;
-            const size_t trow = static_cast<size_t>(std::min(qy / p.tile, ty_n - 1)) * tx_n;
-            for (int x = 0; x < w; ++x) {
-                const int qx = x / 2, ph = phase(x, y);
-                const size_t tk = trow + static_cast<size_t>(tcol[static_cast<size_t>(qx)]);
-                int anchor = -1;
-                for (int i = 0; i < nf; ++i) {
-                    int dx = 0, dy = 0;
-                    if (i != p.ref) {
-                        dx = tdx[static_cast<size_t>(i) * per_frame + tk];
-                        dy = tdy[static_cast<size_t>(i) * per_frame + tk];
-                    }
-                    const int sx = x + 2 * dx, sy = y + 2 * dy;
-                    ok[static_cast<size_t>(i)] = 0;
-                    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-                    const RawFrame& f = frames[static_cast<size_t>(i)];
-                    const uint16_t r = f.data[static_cast<size_t>(sy) * f.stride + sx];
-                    if (r >= clip_at) continue;
-                    wv[static_cast<size_t>(i)] = Wq[static_cast<size_t>(i)][static_cast<size_t>(qy) * W0 + qx];
-                    if (wv[static_cast<size_t>(i)] <= 0.0f) continue;
-                    yv[static_cast<size_t>(i)] = (r - f.black[ph]) / gain[static_cast<size_t>(i)];
-                    ok[static_cast<size_t>(i)] = 1;
-                    if (anchor < 0 || gain[static_cast<size_t>(i)] > gain[static_cast<size_t>(anchor)]) anchor = i;
-                }
-                float& o = out[static_cast<size_t>(y) * w + x];
-                if (anchor < 0) {
-                    const RawFrame& f = frames[static_cast<size_t>(shortest)];
-                    o = static_cast<float>((white - f.black[ph]) / gain[static_cast<size_t>(shortest)]);
-                    if (clip_mask) (*clip_mask)[static_cast<size_t>(y) * w + x] = 1;
-                    clip_rows[static_cast<size_t>(y)] += 1;
-                    continue;
-                }
-                const double yh = std::max(0.0, yv[static_cast<size_t>(anchor)]);
-                double sw = 0, sy = 0;
-                for (int i = 0; i < nf; ++i) {
-                    if (!ok[static_cast<size_t>(i)]) continue;
-                    const double v = (shot_i[static_cast<size_t>(i)] * yh * gain[static_cast<size_t>(i)] +
-                                      read_i[static_cast<size_t>(i)]) / g2[static_cast<size_t>(i)];
-                    const double wt = wv[static_cast<size_t>(i)] / v;
-                    sw += wt;
-                    sy += wt * yv[static_cast<size_t>(i)];
-                }
-                o = static_cast<float>(sy / sw);
+            const uint16_t* r0 = f.data + static_cast<size_t>(2 * y) * f.stride;
+            const uint16_t* r1 = r0 + f.stride;
+            for (int x = 0; x < pl.W0; ++x) {
+                const int a = r0[2 * x], bb = r0[2 * x + 1], c = r1[2 * x], d = r1[2 * x + 1];
+                const int64_t s = (16 * a - b[0]) + (16 * bb - b[1]) + (16 * c - b[2]) + (16 * d - b[3]);
+                const size_t k = static_cast<size_t>(y) * pl.W0 + x;
+                G[k] = static_cast<int32_t>(rdiv(s * 65536, gq));
+                C[k] = (a >= pl.clip_at || bb >= pl.clip_at || c >= pl.clip_at || d >= pl.clip_at) ? 1 : 0;
             }
         }
     });
+}
 
-    if (st) {
-        st->frames = nf;
-        st->tiles_x = tx_n;
-        st->tiles_y = ty_n;
-        st->global_dx = gdx;
-        st->global_dy = gdy;
-        st->tile_dx = tdx;
-        st->tile_dy = tdy;
-        double ws = 0;
-        int64_t wn = 0, wz = 0, cl = 0;
-        for (int y = 0; y < H0; ++y) {
-            ws += wsum_rows[static_cast<size_t>(y)];
-            wn += wn_rows[static_cast<size_t>(y)];
-            wz += wzero_rows[static_cast<size_t>(y)];
+std::pair<int, int> global_offset(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<int32_t>& Gi, int i) {
+    std::vector<IImg> Rp{wrap(pl, Gr)}, Fp{wrap(pl, Gi)};
+    for (int l = 0; l < pl.coarse_levels && Rp.back().w >= 32 && Rp.back().h >= 32; ++l) Rp.push_back(down2(Rp.back()));
+    while (Fp.size() < Rp.size()) Fp.push_back(down2(Fp.back()));
+    int64_t sum = 0;
+    for (int32_t v : Gr) sum += v;
+    const double Lm = std::max(0.0, static_cast<double>(sum) / static_cast<double>(Gr.size()));
+    const size_t k = static_cast<size_t>(i);
+    const double tau0 = 6.0 * std::sqrt((static_cast<double>(pl.A16[k]) + static_cast<double>(pl.B16[k]) * Lm) / 16.0);
+    const int top = static_cast<int>(Rp.size()) - 1;
+    std::vector<int64_t> taus;
+    for (int l = 0; l <= top; ++l) taus.push_back(level_tau(Rp[static_cast<size_t>(l)], tau0, l));
+    const IImg& Rt = Rp[static_cast<size_t>(top)];
+    // the search may not use more than a quarter of the level's size, so the compared region stays large
+    const int r = std::max(1, std::min(pl.coarse_search, std::min(Rt.w, Rt.h) / 4));
+    CostCache cache;
+    const auto a = refine(Rp, Fp, taus, top, 0, 0, r, cache);
+    const auto b = refine(Rp, Fp, taus, top, 0, 0, 1, cache);
+    std::pair<int, int> best = a;
+    const int m = std::max(std::max(std::abs(a.first), std::abs(a.second)), std::max(std::abs(b.first), std::abs(b.second)));
+    if (a != b) {
+        const Cost ca = cached_cost(cache, Rp, Fp, taus, 0, a.first, a.second, m);
+        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, b.first, b.second, m);
+        best = less(ca, cb) ? a : less(cb, ca) ? b
+               : (std::abs(a.first) + std::abs(a.second) <= std::abs(b.first) + std::abs(b.second) ? a : b);
+    }
+    // A shift must earn its place: it is kept only if it lowers the cost by more than 2 % against no shift
+    // (49 c0 > 50 c, exactly). Along a direction without texture noise alone picks a random shift.
+    if (best.first != 0 || best.second != 0) {
+        const int mm = std::max(std::abs(best.first), std::abs(best.second));
+        const Cost c0 = cached_cost(cache, Rp, Fp, taus, 0, 0, 0, mm);
+        const Cost cb = cached_cost(cache, Rp, Fp, taus, 0, best.first, best.second, mm);
+        const bool earns = c0.n && cb.n && prod_less(50 * cb.s, c0.n, 49 * c0.s, cb.n);
+        if (!earns) return {0, 0};
+    }
+    return best;
+}
+
+void tile_offsets(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<uint8_t>& Cr,
+                  const std::vector<int32_t>& Gi, int i, std::pair<int, int> go, int32_t* tdx, int32_t* tdy,
+                  int threads) {
+    const IImg R = wrap(pl, Gr), F = wrap(pl, Gi);
+    const auto cand = candidates(pl.search);
+    const size_t fi = static_cast<size_t>(i);
+    parallel_tasks(pl.ty_n, threads, [&](int ty) {
+        for (int tx = 0; tx < pl.tx_n; ++tx) {
+            const int x0 = tx * pl.tile, y0 = ty * pl.tile;
+            const int t = std::min(pl.tile, std::min(pl.W0 - x0, pl.H0 - y0));
+            const size_t o = static_cast<size_t>(ty) * pl.tx_n + tx;
+            tdx[o] = go.first;
+            tdy[o] = go.second;
+            // A reference clipped in the tile carries no position there (a bracket's flat clipped area matches a
+            // wrong shift): such a tile keeps the global offset.
+            bool ref_clipped = false;
+            int64_t lsum = 0;
+            for (int y = y0; y < y0 + t; ++y)
+                for (int x = x0; x < x0 + t; ++x) {
+                    ref_clipped |= Cr[static_cast<size_t>(y) * pl.W0 + x] != 0;
+                    lsum += R.at(x, y);
+                }
+            if (ref_clipped) continue;
+            const int64_t sg = tile_sad(R, F, x0, y0, t, go.first, go.second, -1);
+            if (sg < 0) continue;  // the global offset pushes the tile partly outside: its inside samples are aligned
+            int64_t best = -1;
+            int bx = go.first, by = go.second;
+            for (const auto& c : cand) {
+                const int64_t s = tile_sad(R, F, x0, y0, t, go.first + c.first, go.second + c.second, best);
+                if (s >= 0 && (best < 0 || s < best)) {
+                    best = s;
+                    bx = go.first + c.first;
+                    by = go.second + c.second;
+                }
+            }
+            // A tile leaves the global offset only for an improvement noise cannot explain (raw_merge_plan.hpp).
+            if (best < 0 || !(20 * best < 19 * sg)) continue;
+            const uint64_t d = static_cast<uint64_t>(sg - best);
+            const uint64_t lhs = 16 * d * d;
+            const uint64_t rhs = static_cast<uint64_t>(pl.Ca[fi]) * static_cast<uint64_t>(t * t) +
+                                 static_cast<uint64_t>(pl.Cb[fi]) * static_cast<uint64_t>(std::max<int64_t>(0, lsum));
+            if (lhs > rhs) {
+                tdx[o] = bx;
+                tdy[o] = by;
+            }
         }
-        for (int y = 0; y < h; ++y) cl += clip_rows[static_cast<size_t>(y)];
-        st->mean_weight = wn ? ws / static_cast<double>(wn) : 1.0;
-        st->rejected_fraction = wn ? static_cast<double>(wz) / static_cast<double>(wn) : 0.0;
-        st->clipped_out = cl;
-        st->default_noise = default_noise;
+    });
+}
+
+namespace {
+int32_t weight_q8(int64_t S, int n, int64_t V16) {
+    if (n == 0) return 0;
+    const uint64_t s2 = static_cast<uint64_t>(S < 0 ? -S : S) * static_cast<uint64_t>(S < 0 ? -S : S);
+    if (V16 <= 0) return s2 == 0 ? kWeightOne : 0;
+    const uint64_t nv = static_cast<uint64_t>(n) * static_cast<uint64_t>(V16);
+    if (16 * s2 <= 9 * nv) return kWeightOne;
+    if (16 * s2 >= 25 * nv) return 0;
+    // the largest m in [384, 640) with m^2 n V16 <= 2^18 S^2, i.e. m = floor(128 z)
+    int lo = 384, hi = 639;
+    const uint64_t rhs = s2 << 18;
+    while (lo < hi) {
+        const int mid = (lo + hi + 1) / 2;
+        if (static_cast<uint64_t>(mid) * static_cast<uint64_t>(mid) * nv <= rhs) lo = mid;
+        else hi = mid - 1;
+    }
+    return 640 - lo;
+}
+}  // namespace
+
+void weights(const Plan& pl, const std::vector<int32_t>& Gr, const std::vector<uint8_t>& Cr,
+             const std::vector<int32_t>& Gi, const std::vector<uint8_t>& Ci, int i, const int32_t* tdx,
+             const int32_t* tdy, std::vector<int32_t>& W, int threads) {
+    const int W0 = pl.W0, H0 = pl.H0;
+    W.assign(static_cast<size_t>(W0) * H0, kWeightOne);
+    if (i == pl.ref) return;
+    std::vector<int32_t> Dq(static_cast<size_t>(W0) * H0, 0);
+    std::vector<uint8_t> Vq(static_cast<size_t>(W0) * H0, 0), Kq(static_cast<size_t>(W0) * H0, 0);
+    parallel_rows(H0, 16, threads, [&](int y0, int y1) {
+        for (int ny = y0; ny < y1; ++ny) {
+            const int ty = std::min(ny / pl.tile, pl.ty_n - 1);
+            for (int nx = 0; nx < W0; ++nx) {
+                const int tx = std::min(nx / pl.tile, pl.tx_n - 1);
+                const size_t t = static_cast<size_t>(ty) * pl.tx_n + tx, k = static_cast<size_t>(ny) * W0 + nx;
+                const int sx = nx + tdx[t], sy = ny + tdy[t];
+                if (sx < 0 || sy < 0 || sx >= W0 || sy >= H0) continue;
+                const size_t ks = static_cast<size_t>(sy) * W0 + sx;
+                Vq[k] = 1;
+                Kq[k] = Cr[k] || Ci[ks];
+                Dq[k] = Gi[ks] - Gr[k];
+            }
+        }
+    });
+    const size_t fi = static_cast<size_t>(i);
+    parallel_rows(H0, 16, threads, [&](int y0, int y1) {
+        for (int qy = y0; qy < y1; ++qy)
+            for (int qx = 0; qx < W0; ++qx) {
+                int64_t s = 0;
+                int n = 0;
+                bool clipped = false;
+                for (int ny = std::max(0, qy - 1); ny <= std::min(H0 - 1, qy + 1); ++ny)
+                    for (int nx = std::max(0, qx - 1); nx <= std::min(W0 - 1, qx + 1); ++nx) {
+                        const size_t k = static_cast<size_t>(ny) * W0 + nx;
+                        if (!Vq[k]) continue;
+                        clipped |= Kq[k] != 0;
+                        s += Dq[k];
+                        ++n;
+                    }
+                const size_t q = static_cast<size_t>(qy) * W0 + qx;
+                if (n > 0 && clipped) {
+                    W[q] = kWeightOne;
+                    continue;
+                }
+                const int64_t L = std::max<int64_t>(0, Gr[q]);
+                W[q] = weight_q8(s, n, pl.A16[fi] + pl.B16[fi] * L);
+            }
+    });
+}
+
+void sample_merge(const Plan& pl, const std::vector<RawFrame>& frames, const std::vector<int32_t>& tdx,
+                  const std::vector<int32_t>& tdy, const std::vector<std::vector<int32_t>>& W,
+                  std::vector<int32_t>& out, std::vector<uint8_t>& clip, int threads) {
+    const int w = pl.w, h = pl.h, nf = pl.nf;
+    out.assign(static_cast<size_t>(w) * h, 0);
+    clip.assign(static_cast<size_t>(w) * h, 0);
+    const size_t per_frame = static_cast<size_t>(pl.tx_n) * pl.ty_n;
+    parallel_rows(h, 16, threads, [&](int y0, int y1) {
+        std::vector<int64_t> Y(static_cast<size_t>(nf));
+        std::vector<int32_t> wv(static_cast<size_t>(nf));
+        std::vector<char> ok(static_cast<size_t>(nf));
+        for (int y = y0; y < y1; ++y) {
+            const int qy = y / 2;
+            const size_t trow = static_cast<size_t>(std::min(qy / pl.tile, pl.ty_n - 1)) * pl.tx_n;
+            for (int x = 0; x < w; ++x) {
+                const int qx = x / 2, ph = phase(x, y);
+                const size_t tk = trow + static_cast<size_t>(std::min(qx / pl.tile, pl.tx_n - 1));
+                int anchor = -1;
+                for (int i = 0; i < nf; ++i) {
+                    const size_t fi = static_cast<size_t>(i);
+                    ok[fi] = 0;
+                    const int dx = i == pl.ref ? 0 : tdx[fi * per_frame + tk];
+                    const int dy = i == pl.ref ? 0 : tdy[fi * per_frame + tk];
+                    const int sx = x + 2 * dx, sy = y + 2 * dy;
+                    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                    const RawFrame& f = frames[fi];
+                    const int r = f.data[static_cast<size_t>(sy) * f.stride + sx];
+                    if (r >= pl.clip_at) continue;
+                    wv[fi] = W[fi][static_cast<size_t>(qy) * pl.W0 + qx];
+                    if (wv[fi] <= 0) continue;
+                    Y[fi] = rdiv((16 * static_cast<int64_t>(r) - pl.bq[fi][static_cast<size_t>(ph)]) * 65536, pl.gq[fi]);
+                    ok[fi] = 1;
+                    if (anchor < 0 || pl.gq[fi] > pl.gq[static_cast<size_t>(anchor)]) anchor = i;
+                }
+                const size_t o = static_cast<size_t>(y) * w + x;
+                if (anchor < 0) {
+                    out[o] = pl.clip_out[static_cast<size_t>(ph)];
+                    clip[o] = 1;
+                    continue;
+                }
+                if (pl.uniform) {
+                    int64_t num = 0, den = 0;
+                    for (int i = 0; i < nf; ++i)
+                        if (ok[static_cast<size_t>(i)]) {
+                            num += wv[static_cast<size_t>(i)] * Y[static_cast<size_t>(i)];
+                            den += wv[static_cast<size_t>(i)];
+                        }
+                    out[o] = static_cast<int32_t>(rdiv(num, den));
+                    continue;
+                }
+                const uint64_t yh = static_cast<uint64_t>(std::max<int64_t>(0, Y[static_cast<size_t>(anchor)]));
+                uint64_t vmax = 0;
+                for (int i = 0; i < nf; ++i)
+                    if (ok[static_cast<size_t>(i)])
+                        vmax = std::max(vmax, static_cast<uint64_t>(pl.Sh[static_cast<size_t>(i)]) * yh +
+                                                  static_cast<uint64_t>(pl.Rd[static_cast<size_t>(i)]));
+                int sh = 0;
+                while ((vmax >> sh) >= (uint64_t(1) << 16)) ++sh;
+                uint64_t num = 0, den = 0;
+                for (int i = 0; i < nf; ++i) {
+                    const size_t fi = static_cast<size_t>(i);
+                    if (!ok[fi]) continue;
+                    const uint64_t v = (static_cast<uint64_t>(pl.Sh[fi]) * yh + static_cast<uint64_t>(pl.Rd[fi])) >> sh;
+                    const uint64_t inv = (uint64_t(1) << 31) / std::max<uint64_t>(1, v);
+                    const uint64_t wt = static_cast<uint64_t>(wv[fi]) * inv;
+                    num += wt * static_cast<uint64_t>(Y[fi] + kSampleBias);
+                    den += wt;
+                }
+                out[o] = static_cast<int32_t>(static_cast<int64_t>((num + den / 2) / den) - kSampleBias);
+            }
+        }
+    });
+}
+
+void merge_stats(const Plan& pl, const std::vector<int>& gdx, const std::vector<int>& gdy,
+                 const std::vector<int32_t>& tdx, const std::vector<int32_t>& tdy,
+                 const std::vector<std::vector<int32_t>>& W, const std::vector<uint8_t>& clip, MergeStats* st) {
+    st->frames = pl.nf;
+    st->tiles_x = pl.tx_n;
+    st->tiles_y = pl.ty_n;
+    st->global_dx = gdx;
+    st->global_dy = gdy;
+    st->tile_dx.assign(tdx.begin(), tdx.end());
+    st->tile_dy.assign(tdy.begin(), tdy.end());
+    int64_t ws = 0, wn = 0, wz = 0, cl = 0;
+    for (int i = 0; i < pl.nf; ++i) {
+        if (i == pl.ref) continue;
+        for (int32_t v : W[static_cast<size_t>(i)]) {
+            ws += v;
+            ++wn;
+            wz += v == 0;
+        }
+    }
+    for (uint8_t c : clip) cl += c;
+    st->mean_weight = wn ? static_cast<double>(ws) / (static_cast<double>(kWeightOne) * static_cast<double>(wn)) : 1.0;
+    st->rejected_fraction = wn ? static_cast<double>(wz) / static_cast<double>(wn) : 0.0;
+    st->clipped_out = cl;
+    st->default_noise = pl.default_noise;
+}
+
+}  // namespace mq
+
+bool merge_raw(const std::vector<RawFrame>& frames, int w, int h, int white, const NoiseModel& nm,
+               const MergeParams& p, std::vector<float>& out, std::vector<uint8_t>* clip_mask, MergeStats* st) {
+    mq::Plan pl;
+    if (!mq::make_plan(frames, w, h, white, nm, p, &pl)) return false;
+    using clk = std::chrono::steady_clock;
+    auto ms_since = [](clk::time_point t) { return std::chrono::duration<double, std::milli>(clk::now() - t).count(); };
+    const int nf = pl.nf;
+    auto t_stage = clk::now();
+    std::vector<std::vector<int32_t>> G(static_cast<size_t>(nf));
+    std::vector<std::vector<uint8_t>> C(static_cast<size_t>(nf));
+    for (int i = 0; i < nf; ++i)
+        mq::grey(pl, frames[static_cast<size_t>(i)], i, G[static_cast<size_t>(i)], C[static_cast<size_t>(i)], p.threads);
+    const double ms_grey = ms_since(t_stage);
+    t_stage = clk::now();
+    const size_t per_frame = static_cast<size_t>(pl.tx_n) * pl.ty_n;
+    std::vector<int32_t> tdx(per_frame * nf, 0), tdy(per_frame * nf, 0);
+    std::vector<int> gdx(static_cast<size_t>(nf), 0), gdy(static_cast<size_t>(nf), 0);
+    double ms_global = 0;
+    const size_t r = static_cast<size_t>(pl.ref);
+    if (pl.align && nf > 1) {
+        for (int i = 0; i < nf; ++i) {
+            if (i == pl.ref) continue;
+            const size_t fi = static_cast<size_t>(i);
+            const auto t_go = clk::now();
+            const auto go = mq::global_offset(pl, G[r], G[fi], i);
+            ms_global += ms_since(t_go);
+            gdx[fi] = go.first;
+            gdy[fi] = go.second;
+            mq::tile_offsets(pl, G[r], C[r], G[fi], i, go, tdx.data() + fi * per_frame, tdy.data() + fi * per_frame,
+                             p.threads);
+        }
+    }
+    const double ms_align = ms_since(t_stage);
+    t_stage = clk::now();
+    std::vector<std::vector<int32_t>> W(static_cast<size_t>(nf));
+    for (int i = 0; i < nf; ++i) {
+        const size_t fi = static_cast<size_t>(i);
+        mq::weights(pl, G[r], C[r], G[fi], C[fi], i, tdx.data() + fi * per_frame, tdy.data() + fi * per_frame, W[fi],
+                    p.threads);
+    }
+    const double ms_weights = ms_since(t_stage);
+    t_stage = clk::now();
+    std::vector<int32_t> q;
+    std::vector<uint8_t> clip;
+    mq::sample_merge(pl, frames, tdx, tdy, W, q, clip, p.threads);
+    out.resize(q.size());
+    for (size_t k = 0; k < q.size(); ++k) out[k] = static_cast<float>(q[k]) / 16.0f;
+    if (clip_mask) *clip_mask = clip;
+    const double ms_merge = ms_since(t_stage);
+    if (st) mq::merge_stats(pl, gdx, gdy, tdx, tdy, W, clip, st);
+    if (st) {
+        st->ms_grey = ms_grey;
+        st->ms_align = ms_align;
+        st->ms_global = ms_global;
+        st->ms_weights = ms_weights;
+        st->ms_merge = ms_merge;
     }
     return true;
 }
