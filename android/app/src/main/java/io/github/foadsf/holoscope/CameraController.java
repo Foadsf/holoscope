@@ -602,7 +602,21 @@ final class CameraController {
         if (ois != null && ois.length > 1)
             b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, c.ois
                     ? CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON : CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
-        b.set(CaptureRequest.SCALER_CROP_REGION, cropRegion(c.zoom));
+        Rect crop = cropRegion(c.zoom);
+        b.set(CaptureRequest.SCALER_CROP_REGION, crop);
+        Integer maxAf = chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+        if (focusRegionSet && (c.afAuto || !manualFocus()) && crop != null && maxAf != null && maxAf > 0) {
+            // the tapped box, from analysis-buffer coordinates (which cover the crop region) to the active array
+            float half = focusSize / 2;
+            int x0 = crop.left + Math.round(Math.max(0f, focusBx - half) * crop.width());
+            int y0 = crop.top + Math.round(Math.max(0f, focusBy - half) * crop.height());
+            int x1 = crop.left + Math.round(Math.min(1f, focusBx + half) * crop.width());
+            int y1 = crop.top + Math.round(Math.min(1f, focusBy + half) * crop.height());
+            if (x1 > x0 && y1 > y0)
+                b.set(CaptureRequest.CONTROL_AF_REGIONS, new android.hardware.camera2.params.MeteringRectangle[]{
+                        new android.hardware.camera2.params.MeteringRectangle(x0, y0, x1 - x0, y1 - y0,
+                                android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX)});
+        }
         // No sharpening: edge enhancement would raise the measured MTF and draw halos on edges being measured.
         int[] edge = chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES);
         if (DeviceInfo.has(edge, CaptureRequest.EDGE_MODE_OFF)) b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF);
@@ -618,6 +632,133 @@ final class CameraController {
         int[] modes = chars == null ? null : chars.get(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES);
         return DeviceInfo.has(modes, CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE);
     }
+
+    // ---------------------------------------------------------------- shake (gyro motion blur)
+
+    private volatile float lastShakePx = Float.NaN;
+    private volatile long lastShakeTs;
+    /** Gyro clock minus camera clock (ns), measured by G-SHAKE-1 and loaded from shake_cal.json; 0 until then. */
+    volatile long gyroOffsetNs;
+    private final java.util.ArrayDeque<TotalCaptureResult> shakePending = new java.util.ArrayDeque<>();
+
+    /**
+     * The live shake value for the UI: predicted motion blur (RMS radius, sensor pixels) of the latest frame whose
+     * exposure the gyro has fully covered, over the current exposure; NaN without a gyroscope. Updated once per frame.
+     */
+    float shakePx() {
+        return lastShakePx;
+    }
+
+    /** "Still" for the UI's shake meter: live blur below 0.5 sensor px. NaN shakePx (no gyroscope, or no frame
+     *  covered by gyro samples yet) is not still. Moving but usable is 0.5 to 2 px; above 2 px is shaking. */
+    static final float STILL_PX = 0.5f, MOVING_PX = 2f;
+
+    boolean stillNow() {
+        float s = lastShakePx;
+        return !Float.isNaN(s) && s < STILL_PX;
+    }
+
+    /** True when the device has a gyroscope for shakePx(). */
+    boolean hasGyro() {
+        return gyro != null && gyro.newest() != Long.MIN_VALUE;
+    }
+
+    // ---------------------------------------------------------------- focus region (tap to focus)
+
+    private volatile float focusBx = 0.5f, focusBy = 0.5f, focusSize = 0.25f;
+    private volatile boolean focusRegionSet;
+
+    /**
+     * Scores focus on a square box centred at (bx, by), side `size`, all normalised to the preview/analysis buffer
+     * (sensor orientation, x right, y down), instead of the centre quarter; with auto focus it also sets
+     * CONTROL_AF_REGIONS on the next request. Any thread.
+     */
+    void setFocusRegion(float bx, float by, float size) {
+        focusSize = Math.max(0.05f, Math.min(1f, size));
+        float h = focusSize / 2;
+        focusBx = Math.max(h, Math.min(1 - h, bx));
+        focusBy = Math.max(h, Math.min(1 - h, by));
+        focusRegionSet = true;
+        applyControls();
+    }
+
+    /** The focus box in pixels {x0, y0, x1, y1} of a w x h analysis frame. */
+    int[] focusBox(int w, int h) {
+        float half = focusSize / 2;
+        int x0 = Math.round((focusBx - half) * w), y0 = Math.round((focusBy - half) * h);
+        int x1 = Math.round((focusBx + half) * w), y1 = Math.round((focusBy + half) * h);
+        return new int[]{Math.max(0, x0), Math.max(0, y0), Math.min(w, Math.max(x0 + 1, x1)), Math.min(h, Math.max(y0 + 1, y1))};
+    }
+
+    /** Burst progress for the shutter, called on the camera thread: frames kept so far of the burst's total. */
+    interface BurstProgress {
+        void onProgress(int done, int total);
+    }
+
+    volatile BurstProgress burstProgress;
+
+    /** Sensor timestamp of the frame shakePx() belongs to. */
+    long shakeTimestampNs() {
+        return lastShakeTs;
+    }
+
+    /** Focal length in sensor pixels (characteristics), NaN if unknown. */
+    double focalPx() {
+        if (chars == null) return Double.NaN;
+        float[] fl = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        android.util.SizeF ph = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        Size arr = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+        if (fl == null || fl.length == 0 || ph == null || arr == null || arr.getWidth() <= 0) return Double.NaN;
+        return fl[0] / (ph.getWidth() / arr.getWidth());
+    }
+
+    long gyroNewest() {
+        return gyro == null ? Long.MIN_VALUE : gyro.newest();
+    }
+
+    /** Gyro samples (gyro clock) over [t0, t1], or null without a gyroscope. */
+    GyroRing.Samples gyroWindow(long t0, long t1) {
+        return gyro == null ? null : gyro.window(t0, t1, 0);
+    }
+
+    /**
+     * Predicted blur of a frame from its result: the gyro path over the exposure of its middle row (start = sensor
+     * timestamp + skew / 2 + gyroOffsetNs). Null when the gyro does not cover that window (yet).
+     */
+    ShakeModel.Blur blurOf(TotalCaptureResult res, long offsetNs) {
+        if (gyro == null) return null;
+        Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP), e = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        Long skew = Build.VERSION.SDK_INT >= 23 ? res.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) : null;
+        if (ts == null || e == null || e <= 0) return null;
+        long t0 = ts + (skew == null ? 0 : skew / 2) + offsetNs, t1 = t0 + e;
+        if (gyro.newest() < t1) return null;
+        GyroRing.Samples s = gyro.window(t0, t1, 30_000_000L);
+        return ShakeModel.path(s.t, s.x, s.y, s.n, t0, t1, focalPx(), sensorOrientation(), 15_000_000L);
+    }
+
+    private void updateShake(TotalCaptureResult res) {
+        if (gyro == null) return;
+        shakePending.addLast(res);
+        while (shakePending.size() > 30) shakePending.removeFirst();
+        TotalCaptureResult done = null;
+        java.util.Iterator<TotalCaptureResult> it = shakePending.iterator();
+        while (it.hasNext()) {
+            TotalCaptureResult r = it.next();
+            ShakeModel.Blur b = blurOf(r, gyroOffsetNs);
+            if (b == null) break;  // later frames are not covered either
+            it.remove();
+            done = r;
+            lastShakePx = (float) b.rmsPx;
+        }
+        if (done != null) {
+            Long ts = done.get(CaptureResult.SENSOR_TIMESTAMP);
+            lastShakeTs = ts == null ? 0 : ts;
+            if (shakeLog != null) shakeLog.add(new long[]{lastShakeTs, Float.floatToIntBits(lastShakePx)});
+        }
+    }
+
+    /** While non-null, every live shake value is appended (sensor timestamp, float bits): the G-SHAKE-5 record. */
+    volatile java.util.List<long[]> shakeLog;
 
     // ---------------------------------------------------------------- LED interleave (ported from holoscan-core #18)
 
@@ -816,6 +957,7 @@ final class CameraController {
                     matchBurst();
                 }
             }
+            updateShake(res);
             if (controls.ledPeriod > 0)
                 ledTally.add(r.get(CaptureRequest.FLASH_MODE), res.get(CaptureResult.FLASH_MODE),
                         res.get(CaptureResult.FLASH_STATE));
@@ -865,7 +1007,8 @@ final class CameraController {
                 } else {
                     copy = null;
                     if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
-                    fs = Native.focusScore(buf, w, h, stride, w * 3 / 8, h * 3 / 8, w * 5 / 8, h * 5 / 8);
+                    int[] fr = focusBox(w, h);
+                fs = Native.focusScore(buf, w, h, stride, fr[0], fr[1], fr[2], fr[3]);
                     double[] st = Native.lumaStats(buf, w, h, stride);
                     mean = st[0];
                     clip = st[1];
@@ -1349,6 +1492,8 @@ final class CameraController {
             return;
         }
         if (run.delivered > 0) run.sink.onRestart(why);
+        BurstProgress bp = burstProgress;
+        if (bp != null && run.delivered > 0) bp.onProgress(0, run.n);
         run.delivered = 0;
         run.lastTs = 0;
     }
@@ -1441,6 +1586,8 @@ final class CameraController {
             }
             img.close();
             run.delivered++;
+            BurstProgress bp = burstProgress;
+            if (bp != null) bp.onProgress(run.delivered, run.n);
             run.lastTs = ts;
             Long d = res.get(CaptureResult.SENSOR_FRAME_DURATION);
             run.lastDurNs = d == null ? rawMinFrameNs() : d;

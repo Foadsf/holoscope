@@ -37,7 +37,7 @@ final class RawBurst {
     /** One captured frame: what was asked, what the result reported, and where its pixels are. */
     static final class Frame {
         int index, slot;
-        long tNs, exposureNs, frameDurationNs, requestedExposureNs, frameNumber;
+        long tNs, exposureNs, frameDurationNs, requestedExposureNs, frameNumber, skewNs;
         int iso, requestedIso, lensState = -1;
         float focusD = Float.NaN;
         boolean torchRequested, torchReported;
@@ -46,11 +46,12 @@ final class RawBurst {
         TotalCaptureResult result;
         final double[] stats = new double[8];
         String dng;
+        double shakeLivePx = Double.NaN, shakePx = Double.NaN, shakeExtentPx = Double.NaN;
 
         JSONObject json() throws JSONException {
             JSONObject j = new JSONObject().put("index", index).put("t_ns", tNs).put("frame_number", frameNumber)
                     .put("exposure_ns", exposureNs).put("requested_exposure_ns", requestedExposureNs)
-                    .put("iso", iso).put("requested_iso", requestedIso).put("frame_duration_ns", frameDurationNs)
+                    .put("iso", iso).put("requested_iso", requestedIso).put("frame_duration_ns", frameDurationNs).put("skew_ns", skewNs)
                     .put("focus_d", Float.isNaN(focusD) ? JSONObject.NULL : focusD).put("lens_state", lensState)
                     .put("torch_requested", torchRequested).put("torch_reported", torchReported)
                     .put("black", new JSONArray(new double[]{black[0], black[1], black[2], black[3]}))
@@ -58,6 +59,9 @@ final class RawBurst {
                     .put("mean_above_black", new JSONArray(new double[]{stats[0], stats[1], stats[2], stats[3]}))
                     .put("clipped_fraction", stats[4]).put("min", stats[6]).put("max", stats[7]);
             if (dng != null) j.put("dng", dng);
+            j.put("shake_live_px", Double.isNaN(shakeLivePx) ? JSONObject.NULL : shakeLivePx)
+                    .put("shake_px", Double.isNaN(shakePx) ? JSONObject.NULL : shakePx)
+                    .put("shake_extent_px", Double.isNaN(shakeExtentPx) ? JSONObject.NULL : shakeExtentPx);
             return j;
         }
     }
@@ -73,15 +77,27 @@ final class RawBurst {
      * calls back on the camera thread. The caller owns the burst handle (NativeRaw.burstFree).
      */
     static void capture(CameraController cam, List<CameraController.FrameSpec> specs, Captured cb) {
+        capture(cam, specs, null, cb);
+    }
+
+    /** crop: {x, y, w, h} in raw pixels (even, inside the frame) or null for the whole frame. */
+    static void capture(CameraController cam, List<CameraController.FrameSpec> specs, int[] crop, Captured cb) {
         if (!specs.isEmpty()) cam.holdForBurst(specs.get(0));
         // the shutter fires once the live view streams RAW (as with RAW mode switched on in the UI); the wait is in
         // configure_ms, and the frames in flight then count
-        cam.setRawMode(true, () -> cam.whenRawFlowing(() -> {
-            final Size s = cam.rawSize();
-            if (!cam.rawActive() || s == null || !NativeRaw.LOADED) {
+                cam.setRawMode(true, () -> cam.whenRawFlowing(() -> {
+            final Size full = cam.rawSize();
+            if (!cam.rawActive() || full == null || !NativeRaw.LOADED) {
                 cb.onFailed(!NativeRaw.LOADED ? "no native library" : "camera has no RAW stream (" + cam.notes() + ")");
                 return;
             }
+            final int[] c = crop == null ? new int[]{0, 0, full.getWidth(), full.getHeight()} : crop;
+            if (c[0] < 0 || c[1] < 0 || c[2] < 4 || c[3] < 4 || c[0] + c[2] > full.getWidth()
+                    || c[1] + c[3] > full.getHeight() || ((c[0] | c[1] | c[2] | c[3]) & 1) != 0) {
+                cb.onFailed("crop must be even and inside " + full);
+                return;
+            }
+            final Size s = new Size(c[2], c[3]);
             Integer wl = cam.characteristics().get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
             final long b = NativeRaw.burstNew(s.getWidth(), s.getHeight(), wl == null ? 1023 : wl);
             if (b == 0) {
@@ -117,13 +133,19 @@ final class RawBurst {
                     f.lensState = ls == null ? -1 : ls;
                     f.focusD = fd == null ? Float.NaN : fd;
                     f.frameNumber = res.getFrameNumber();
+                    Long skew = android.os.Build.VERSION.SDK_INT >= 23
+                            ? res.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW) : null;
+                    f.skewNs = skew == null ? 0 : skew;
                     CameraController.FrameSpec sp = specs.get(Math.min(index, specs.size() - 1));
                     f.requestedExposureNs = cam.appliedExposure(sp.exposureNs);
                     f.requestedIso = cam.appliedIso(sp.iso);
                     f.torchRequested = sp.torch;
                     f.torchReported = fm != null && fm == CaptureResult.FLASH_MODE_TORCH;
                     Image.Plane p = img.getPlanes()[0];
-                    f.slot = NativeRaw.burstAdd(b, p.getBuffer(), p.getRowStride(), f.black, f.exposureNs / 1e9, f.iso);
+                    f.slot = NativeRaw.burstAdd(b, p.getBuffer(), p.getRowStride(), c[0], c[1], f.black,
+                            f.exposureNs / 1e9, f.iso);
+                    ShakeModel.Blur live = cam.blurOf(res, cam.gyroOffsetNs);
+                    f.shakeLivePx = live == null ? Double.NaN : live.rmsPx;
                     if (f.slot < 0) throw new IllegalStateException("burstAdd " + f.slot);
                     frames.add(f);
                 }
@@ -232,6 +254,11 @@ final class RawBurst {
         final boolean writeDng = CaptureActions.bool(it, "dng", true);
         final boolean doMerge = CaptureActions.bool(it, "merge", true);
         final boolean align = CaptureActions.bool(it, "align", true);
+        final double[] cropX = CaptureActions.list(it, "crop", null);
+        final int[] crop = cropX == null || cropX.length != 4 ? null : new int[]{((int) cropX[0]) & ~1,
+                ((int) cropX[1]) & ~1, ((int) cropX[2]) & ~1, ((int) cropX[3]) & ~1};
+        final int lucky = Math.max(0, (int) CaptureActions.num(it, "lucky", 0));
+        loadShakeOffset(host.outDir(), cam);
         List<CameraController.FrameSpec> specs = new ArrayList<>();
         for (int k = 0; k < nFrames; k++) {
             double f = ev != null ? Math.pow(2, ev[k % ev.length]) : 1;
@@ -263,12 +290,14 @@ final class RawBurst {
                 groups.add(idx);
                 refs.add(zero);
             }
-        } else {
+        } else if (lucky == 0) {
             int[] idx = new int[nFrames];
             for (int i = 0; i < nFrames; i++) idx[i] = i;
             groups.add(idx);
             refs.add(Math.min(nFrames - 1, Math.max(0, (int) CaptureActions.num(it, "ref", 0))));
         }
+        rep.param("crop", crop == null ? null : new JSONArray(java.util.Arrays.asList(crop[0], crop[1], crop[2], crop[3])))
+                .param("lucky", lucky).param("gyro_offset_ns", cam.gyroOffsetNs);
         rep.param("frames", nFrames).param("exposure_us", expNs / 1000.0).param("iso", iso)
                 .param("exposure_source", expSource).param("focus_d", Float.isNaN(focus) ? null : focus)
                 .param("ev", ev == null ? null : new JSONArray(toList(ev))).param("copies", copies)
@@ -276,7 +305,7 @@ final class RawBurst {
                 .param("flicker_hz", cam.controls.flickerHz);
         host.setStatus("RAW burst…");
         final long t0 = SystemClock.elapsedRealtimeNanos();
-        capture(cam, specs, new Captured() {
+        capture(cam, specs, crop, new Captured() {
             @Override
             public void onCaptured(long b, Size size, List<Frame> frames, boolean settled, String note) {
                 rep.timing("burst_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
@@ -285,8 +314,10 @@ final class RawBurst {
                 rep.timing("configure_ms", (sh - t0) / 1e6)
                         .timing("shutter_to_submit_ms", (cam.burstSubmitNs - sh) / 1e6)
                         .timing("shutter_to_last_frame_ms", (cam.burstLastFrameNs - sh) / 1e6);
-                new Thread(() -> finish(b, size, frames, settled, note, groups, refs, writeDng, doMerge, align),
-                        "raw-burst").start();
+                new Thread(() -> {
+                    shake(frames, lucky, groups, refs);
+                    finish(b, size, frames, settled, note, groups, refs, writeDng, doMerge, align);
+                }, "raw-burst").start();
             }
 
             @Override
@@ -327,6 +358,79 @@ final class RawBurst {
         boolean ok = dngErrors.isEmpty();
         dngErrors.clear();
         return ok;
+    }
+
+    /** Loads the measured gyro clock offset (shake_cal_cam&lt;id&gt;.json, written from G-SHAKE-1) into the camera. */
+    static void loadShakeOffset(File dir, CameraController cam) {
+        File f = new File(dir, "shake_cal_cam" + cam.cameraId() + ".json");
+        if (!f.isFile()) return;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int off = 0;
+            while (off < b.length) {
+                int r = in.read(b, off, b.length - off);
+                if (r < 0) break;
+                off += r;
+            }
+            cam.gyroOffsetNs = new JSONObject(new String(b, 0, off, "UTF-8")).getLong("gyro_offset_ns");
+        } catch (Exception e) {
+            Log.w(TAG, "shake calibration unreadable", e);
+        }
+    }
+
+    /**
+     * After the burst: each frame's predicted blur with the gyro samples now complete, the gyro samples themselves
+     * (gyro_&lt;run&gt;.csv, for the host's offset measurement), and with lucky = k the merge group of the k frames
+     * of least predicted blur, referenced to the least.
+     */
+    private void shake(List<Frame> frames, int lucky, List<int[]> groups, List<Integer> refs) {
+        CameraController cam = host.cam();
+        Report rep = host.report();
+        if (frames.isEmpty()) return;
+        // the gyro trails the camera by tens of ms: wait until it covers the last exposure
+        long end = frames.get(frames.size() - 1).tNs + 50_000_000L + frames.get(frames.size() - 1).exposureNs;
+        for (int i = 0; i < 20 && cam.gyroNewest() < end; i++) SystemClock.sleep(25);
+        for (Frame f : frames) {
+            ShakeModel.Blur bl = cam.blurOf(f.result, cam.gyroOffsetNs);
+            if (bl != null) {
+                f.shakePx = bl.rmsPx;
+                f.shakeExtentPx = bl.extentPx;
+            }
+        }
+        try {
+            GyroRing.Samples s = cam.gyroWindow(frames.get(0).tNs - 200_000_000L, end + 200_000_000L);
+            if (s != null && s.n > 0) {
+                String name = "gyro_" + runId + ".csv";
+                StringBuilder sb = new StringBuilder("t_ns,wx,wy,wz\n");
+                for (int i = 0; i < s.n; i++)
+                    sb.append(s.t[i]).append(',').append(s.x[i]).append(',').append(s.y[i]).append(',').append(s.z[i])
+                            .append('\n');
+                Report.writeAtomic(new File(host.outDir(), name), sb.toString().getBytes("UTF-8"));
+                rep.file("gyro", name);
+            } else {
+                rep.warn("no gyroscope samples over the burst");
+            }
+            rep.put("shake_model", new JSONObject().put("focal_px", cam.focalPx())
+                    .put("sensor_orientation", cam.sensorOrientation()).put("gyro_offset_ns", cam.gyroOffsetNs)
+                    .put("blur", "RMS radius of the gyro image path over the middle row's exposure (ShakeModel)"));
+        } catch (Exception e) {
+            rep.warn("gyro dump: " + e);
+        }
+        if (lucky > 0) {
+            List<Frame> order = new ArrayList<>(frames);
+            java.util.Collections.sort(order, (a, c) -> Double.compare(
+                    Double.isNaN(a.shakePx) ? Double.MAX_VALUE : a.shakePx, Double.isNaN(c.shakePx) ? Double.MAX_VALUE : c.shakePx));
+            int k = Math.min(lucky, order.size());
+            int[] idx = new int[k];
+            for (int i = 0; i < k; i++) idx[i] = frames.indexOf(order.get(i));
+            groups.add(idx);
+            refs.add(0);
+            try {
+                rep.put("lucky", new JSONObject().put("k", k).put("picked", idx[0]).put("group", new JSONArray(idx))
+                        .put("picked_shake_px", Double.isNaN(order.get(0).shakePx) ? JSONObject.NULL : order.get(0).shakePx));
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void finish(long b, Size size, List<Frame> frames, boolean settled, String note, List<int[]> groups,

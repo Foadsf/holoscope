@@ -1,0 +1,53 @@
+{
+ "grid": "half-resolution quad mean of the RAW crop; blur in that grid = sensor px / 2",
+ "G-SHAKE-1": {
+  "offsets_ms": [
+   -3.75,
+   -14.5,
+   -9.0
+  ],
+  "r": [
+   0.7814908353576276,
+   0.7943127565026402,
+   0.8111246857726853
+  ],
+  "frames": [
+   60,
+   60,
+   60
+  ],
+  "spread_ms": 10.75,
+  "offset_ns": -9000000.0,
+  "pass": false,
+  "runs": [
+   "soff4",
+   "soff5",
+   "soff6"
+  ],
+  "detail": [
+   {
+    "offset_ns": -3750000.0,
+    "r": 0.7814908353576276,
+    "bands": 8,
+    "frames": 60
+   },
+   {
+    "offset_ns": -14500000.0,
+    "r": 0.7943127565026402,
+    "bands": 8,
+    "frames": 60
+   },
+   {
+    "offset_ns": -9000000.0,
+    "r": 0.8111246857726853,
+    "bands": 8,
+    "frames": 60
+   }
+  ],
+  "excitation": [
+   "unrecorded",
+   "unrecorded",
+   "unrecorded"
+  ]
+ }
+}

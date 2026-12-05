@@ -67,6 +67,8 @@ def lib() -> C.CDLL:
         "hsp_burst_free": (None, [vp]),
         "hsp_burst_add": (i, [vp, vp, i, vp, d, i]),
         "hsp_burst_count": (i, [vp]),
+        "hsp_burst_width": (i, [vp]),
+        "hsp_burst_height": (i, [vp]),
         "hsp_burst_drop": (i, [vp, i]),
         "hsp_burst_frame_stats": (i, [vp, i, vp]),
         "hsp_burst_frame_dng": (i, [vp, i, C.c_char_p, C.POINTER(DngMetaC)]),

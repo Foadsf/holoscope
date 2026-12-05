@@ -16,8 +16,12 @@ final class NativeRaw {
 
     static native void burstFree(long b);
 
-    /** Copies a RAW16 plane (direct buffer, rows of rowStrideBytes) into the burst; returns its index or < 0. */
-    static native int burstAdd(long b, ByteBuffer plane, int rowStrideBytes, float[] black4, double exposureS, int iso);
+    /**
+     * Copies the burst-sized window at (x0, y0) of a RAW16 plane (direct buffer, rows of rowStrideBytes) into the
+     * burst; x0 and y0 even. Returns its index or &lt; 0.
+     */
+    static native int burstAdd(long b, ByteBuffer plane, int rowStrideBytes, int x0, int y0, float[] black4,
+                               double exposureS, int iso);
 
     static native int burstDrop(long b, int i);
 

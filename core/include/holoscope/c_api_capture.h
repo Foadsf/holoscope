@@ -51,6 +51,8 @@ HSP_API void* hsp_burst_new(int w, int h, int white);
 HSP_API void hsp_burst_free(void* b);
 HSP_API int hsp_burst_add(void* b, const uint16_t* pixels, int stride, const float* black4, double exposure_s, int iso);
 HSP_API int hsp_burst_count(void* b);
+HSP_API int hsp_burst_width(void* b);
+HSP_API int hsp_burst_height(void* b);
 HSP_API const uint16_t* hsp_burst_frame(void* b, int i);
 /* Frees frame i's pixels (its slot stays; later merges must not use it). */
 HSP_API int hsp_burst_drop(void* b, int i);
