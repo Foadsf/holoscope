@@ -1759,9 +1759,11 @@ _G20_COUNT = re.compile(r"\((\d+)\)")
 
 def g20_split(listing: dict[str, list[int]], reports: dict[str, str | None]) -> tuple[list[str], list[str]]:
     """The user's captures and the test captures, each newest first, by G-UX-20's rule: the report's top-level
-    "source", else the UI shutter's name pattern. Written apart from the app's code, as the check of it."""
+    "source", else the UI shutter's name pattern. Written apart from the app's code, as the check of it. G-UX-20b:
+    Stitch mosaics (stitch_*) are captures too, and `reports` holds each capture's run report as the capture found it
+    (ux_audit.py g20_run, a derived image following its run)."""
     user, test = [], []
-    for name in sorted((n for n in listing if n.startswith("photo_") and n.endswith((".png", ".jpg"))),
+    for name in sorted((n for n in listing if n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg"))),
                        key=lambda n: -listing[n][0]):
         src = None
         try:
@@ -1795,7 +1797,7 @@ def judge_g20(run: Path) -> dict[str, Any]:
     def state(nodes: list[Node]) -> dict[str, Any]:
         title = next((n.text for n in nodes if n.text.startswith("Captures · ")), None)
         tog = next((n.desc for n in nodes if n.desc.startswith(("Show test captures", "Hide test captures"))), None)
-        cells = [n for n in nodes if n.desc.startswith("photo_") and n.cls.endswith("ImageView")]
+        cells = [n for n in nodes if n.desc.startswith(("photo_", "stitch_")) and n.cls.endswith("ImageView")]
         fb = first_grid_cell(nodes)
         first = next((n.desc for n in cells if fb and n.bounds == tuple(fb)), None)
         m = _G20_COUNT.search(tog or "")

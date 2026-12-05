@@ -448,10 +448,16 @@ def g20_run(adb: Adb, out: Path) -> None:
     before = g20_listing(adb)
     reports: dict[str, str | None] = {}
     for n in sorted(before):
-        if n.startswith("photo_") and n.endswith((".png", ".jpg")):
-            run = n[len("photo_"):n.rindex(".")]
-            r = f"report_{run}.json"
-            reports[n] = adb.sh(f"cat {d}/{r}", check=False) if r in before else None
+        if n.startswith(("photo_", "stitch_")) and n.endswith((".png", ".jpg")):
+            # G-UX-20b: the run id, then with trailing _parts removed, longest first: a derived image
+            # (photo_<run>_hdr.png) follows the report of the run that made it
+            run, r = n[n.index("_") + 1:n.rindex(".")], None
+            while run:
+                if f"report_{run}.json" in before:
+                    r = f"report_{run}.json"
+                    break
+                run = run[:run.rindex("_")] if "_" in run else ""
+            reports[n] = adb.sh(f"cat {d}/{r}", check=False) if r else None
     adb.sh(f"am force-stop {PKG}")
     adb.sh("logcat -c", check=False)
     adb.sh(f"am start -W -n {PKG}/.MainActivity")

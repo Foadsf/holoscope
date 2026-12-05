@@ -107,3 +107,14 @@ def test_thin_gallery_is_not_measured(tmp_path: Path) -> None:
     listing, reports = gallery(n_test=20)
     (tmp_path / "g20.json").write_text(json.dumps({"before": listing, "after": listing, "reports": reports}))
     assert set(judge_g20(tmp_path)["verdicts"].values()) == {"NOT MEASURED"}
+
+
+def test_g20b_counts_stitch_mosaics_and_derived_images_follow_their_run():
+    listing = {"stitch_20261205-210000.png": [300, 1], "photo_20261205-214438_hdr.png": [200, 1],
+               "photo_hdrcheck_raw.png": [100, 1], "report_20261205-214438.json": [200, 1]}
+    # the capture reads each capture's run report (ux_audit.py g20_run): the HDR preview gets its shutter run's
+    reports = {"stitch_20261205-210000.png": '{"source": "user"}',
+               "photo_20261205-214438_hdr.png": '{"source": "user"}', "photo_hdrcheck_raw.png": None}
+    user, test = g20_split(listing, reports)
+    assert user == ["stitch_20261205-210000.png", "photo_20261205-214438_hdr.png"]
+    assert test == ["photo_hdrcheck_raw.png"]  # no report, not the shutter's name

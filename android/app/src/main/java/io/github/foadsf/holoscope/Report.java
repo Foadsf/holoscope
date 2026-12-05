@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
  * The automation report, schema holoscope.report/1: report_&lt;run_id&gt;.json in the app's output folder, written
  * atomically (.tmp then rename). The twin model (python/holoscope/twin_app.py) writes the same keys.
  */
-final class Report {
+public final class Report {
     static final String SCHEMA = "holoscope.report/1";
     final JSONObject root = new JSONObject();
     final JSONObject files = new JSONObject();
@@ -80,7 +80,8 @@ final class Report {
      * Who started the capture: "user" for the shutter in the app, "automated" for an intent (adb, the bench
      * scripts), including a shutter press that an intent armed. The gallery hides automated captures by default.
      */
-    static final String SOURCE_USER = "user", SOURCE_AUTOMATED = "automated";
+    /** A report's "source": the one definition, read by the gallery (ui.GalleryActivity) too. */
+    public static final String SOURCE_USER = "user", SOURCE_AUTOMATED = "automated";
 
     Report source(String s) {
         return put("source", s);

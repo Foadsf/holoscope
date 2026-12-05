@@ -359,6 +359,20 @@ Negative control, which must fail "user captures by default": main 870e5a1's bui
 
 Not covered: captures from before the field whose names match the shutter's pattern but came from an intent. The rule counts them as the user's, which this gate accepts.
 
+**G-UX-20b, the same gate on main after #68 and #70.** Revised 2026-12-05, before its first run on the rebased build. G-UX-20's run 1 stays as it was.
+
+Why the rule changed under the gate:
+- #68 made the gallery list Stitch mosaics (`stitch_<run>.png`) as captures.
+- #70 made a shutter RAW or HDR shot save its preview as `photo_<run>_raw.png` or `_hdr.png`, and Surface saves `photo_<run>_height.png`.
+
+Under G-UX-20's rule, such a preview has no `report_<run>_hdr.json`, so it would be test output even when its run is the user's.
+
+The revised rule (app and judge):
+- Captures are `photo_*` and `stitch_*`, `.png` or `.jpg`.
+- A capture's report is `report_<id>.json`, where `<id>` is its name between the first `_` and the extension. If that report is missing, `<id>` loses its trailing `_part`, one part at a time, longest first.
+- The shutter-name fallback and the parts are unchanged.
+- The capture (`ux_audit.py --g20`) reads each capture's report this way, and the judge counts `stitch_*` cells.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.
