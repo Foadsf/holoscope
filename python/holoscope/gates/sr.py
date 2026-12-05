@@ -447,7 +447,7 @@ def motion_spread(report: dict[str, Any]) -> dict[str, Any]:
             "gain_fraction": sr["gain_fraction"], "models": [f["model"] for f in sr["registration"]]}
 
 
-def motion_check(d: Path, still: str, excited: str) -> dict[str, Any]:
+def motion_check(d: Path, still: str, excited: str, after: str | None = None) -> dict[str, Any]:
     """The motion-source check of docs/gates/SR.md: the excited run's shift spread, and its frames' sharpness
     against the still run's (median gradient energy ratio). Source exists: spread >= 0.25 px and ratio >= 0.8."""
     out: dict[str, Any] = {}
@@ -462,7 +462,35 @@ def motion_check(d: Path, still: str, excited: str) -> dict[str, Any]:
         else math.nan
     out["sharpness_ratio"] = ratio
     out["source_exists"] = bool(out[excited]["spread_px"] >= 0.25 and ratio >= 0.8)
+    if after:
+        out["geometry"] = geometry_shift(d, still, after)
+        if out["geometry"]["moved"]:
+            out["source_exists"] = None  # NOT MEASURED: the phone moved during the hold
     return out
+
+
+def geometry_shift(d: Path, before: str, after: str, limit_px: float = 1.0) -> dict[str, Any]:
+    """Registers the reference frame of run `after` against that of run `before` (both DNGs of super_res runs with
+    dng true) with the core's super_res; the shift at the crop centre in raw px, and whether it exceeds limit_px."""
+    from ..dng import read
+    from ..rawnative import Burst
+    reps = [json.loads((d / f"report_{n}.json").read_text()) for n in (before, after)]
+    paths = [d / r["raw"]["frames"][0]["dng"] for r in reps]
+    pix = [read(p)[1] for p in paths]
+    h, w = pix[0].shape
+    fr0 = reps[0]["raw"]["frames"][0]
+    with Burst(w, h, 1023) as b:
+        for px, r in zip(pix, reps):
+            f = r["raw"]["frames"][0]
+            b.add(px, tuple(f["black"]), f["exposure_ns"] / 1e9, f["iso"])
+        _, _, st = b.super_res([0, 1], 0, int(reps[0]["raw"]["cfa"]), None)
+    A = st["frames"][1]["A"]
+    cx, cy = w / 2, h / 2
+    sx, sy = A[0] * cx + A[1] * cy + A[2] - cx, A[3] * cx + A[4] * cy + A[5] - cy
+    s = math.hypot(sx, sy)
+    return {"before": before, "after": after, "shift_px": [sx, sy], "shift_norm_px": s, "limit_px": limit_px,
+            "model": st["frames"][1]["model"], "tiles_used": st["frames"][1]["tiles_used"], "moved": s > limit_px,
+            "exposure_ns": fr0["exposure_ns"]}
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="holoscope.gates.sr")
@@ -475,9 +503,10 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--dir", type=Path, required=True)
     m.add_argument("--still", required=True)
     m.add_argument("--excited", required=True)
+    m.add_argument("--after", help="the still run after the excited one (geometry check)")
     a = ap.parse_args(argv)
     if a.cmd == "motion":
-        r = motion_check(a.dir, a.still, a.excited)
+        r = motion_check(a.dir, a.still, a.excited, a.after)
         (a.dir / f"motion_{a.excited}.json").write_text(json.dumps(r, indent=1, default=_jsonable))
         print(json.dumps({k: v for k, v in r.items() if k in ("sharpness_ratio", "source_exists")}
                          | {n: {k: r[n][k] for k in ("spread_px", "verdict", "gain_fraction")}

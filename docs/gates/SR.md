@@ -49,7 +49,9 @@ A phone on its stand gives the burst no sub-pixel motion, and nobody is asked to
 - **Runs**, from action `super_res` with `--ei frames 16 --ei exposure_us 1000 --ei iso I --ez torch true --ez dng true`:
   - `sra0`: still, no vibrator.
   - `sra1`: excited, with the vibrator on from before the intent until the report is written, then cancelled. The command is `cmd vibrator_manager synced -f -B -d srmotion waveform -r 0 50 1000`.
+  - `sra2`: still again, after `sra1`.
   - I starts at 800. If `sra0`'s frames clip (clipped fraction > 1 %) or their mean above black is below 40 DN, I is changed once (halved or doubled) and `sra0` is repeated before `sra1`.
+- **Geometry**, because the vibrator could nudge the phone on its stand. `sra0`'s and `sra2`'s reference frames are registered with the same core (`holoscope.gates.sr motion --after sra2`). If they differ by more than **1.0 raw px** at the crop centre, the phone moved: the check is NOT MEASURED and the move is reported. Screencaps are taken at the start and end of the hold but stay out of git, since they show the screen.
 - **Measures** (`python -m holoscope.gates.sr motion --dir <run dir> --still sra0 --excited sra1`):
   - The spread: the RMS distance of the frames' registered shifts at the crop centre from their mean, in raw px.
   - The sharpness ratio: the median over frames of the 2×2-grey gradient energy of `sra1` over that of `sra0`.
