@@ -26,3 +26,7 @@ At the new distance (about 129 mm), 0.1 · DOF = 0.1 × z² × 0.496 D / 1000 �
 ## Next
 
 The whole set (baseline, pair A, pair B) needs a stable bench, captured in one window of about an hour, with new prefixes. The plan, the addendum's rules and the code stand as committed. `topo_stack.py` now records torch state and luma mean and p99 in every stack, and `topo_dff_cause.py --geometry` checks each pair.
+
+## Commit hashes after the rebase
+
+The branch was rebased onto main on 2026-12-05 after #44 merged. The commits keep their author times; only their hashes changed: 01fe9f2 → 6946b04 (PLAN4, 01:33), 712bd6b → 35b5112 (analysis code, 01:44), 75b7e18 → df46c32 (addendum, 01:46), aba27a9 → f249736 (this record, 01:49). The hashes above are the originals, still in #46's history.
