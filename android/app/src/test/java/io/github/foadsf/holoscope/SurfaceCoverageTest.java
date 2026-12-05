@@ -113,6 +113,16 @@ public class SurfaceCoverageTest {
     }
 
     @Test
+    public void coverageLineGivesMeasuredAndFilledApart() {
+        assertEquals("Sparse: 17.7 % measured, 3.7 % filled (filled cells dimmed: not measured, not in the limits "
+                + "or Ra/Rq).", SurfaceMode.coverageLine(134564, 28415, 762048));
+        assertEquals("Sparse: 5.1 % measured, 0.0 % filled.", SurfaceMode.coverageLine(38504, 0, 762048));
+        assertEquals("Coverage: 40.0 % measured, 5.0 % filled (filled cells dimmed: not measured, not in the limits "
+                + "or Ra/Rq).", SurfaceMode.coverageLine(40, 5, 100));
+        assertEquals(null, SurfaceMode.coverageLine(40, 0, 100));
+    }
+
+    @Test
     public void savedMapKeepsItsFilledCells() throws java.io.IOException {
         float[] h = {0f, 0.5f, Float.NaN, 1f};
         boolean[] f = {false, true, false, false};

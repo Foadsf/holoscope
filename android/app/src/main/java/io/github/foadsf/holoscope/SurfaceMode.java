@@ -98,6 +98,18 @@ public final class SurfaceMode {
 
     static final int SEARCH_STEPS = 21;
 
+    /**
+     * The map's coverage line: measured and filled shares apart, e.g. "Sparse: 17.7 % measured, 3.7 % filled (...)".
+     * "Sparse" below SPARSE measured; null when the map is not sparse and nothing was filled.
+     */
+    static String coverageLine(int validCells, int filledCells, int cells) {
+        double measured = validCells / (double) Math.max(1, cells), filled = filledCells / (double) Math.max(1, cells);
+        if (measured >= SPARSE && filledCells == 0) return null;
+        String s = String.format(Locale.US, "%s: %.1f %% measured, %.1f %% filled", measured < SPARSE ? "Sparse"
+                : "Coverage", 100 * measured, 100 * filled);
+        return filledCells > 0 ? s + " (filled cells dimmed: not measured, not in the limits or Ra/Rq)." : s + ".";
+    }
+
     /** Cells per flag bit (topo_dff.hpp): why cells have no depth. */
     static JSONObject flagCounts(byte[] flags) throws org.json.JSONException {
         int[] c = new int[4];
@@ -280,16 +292,8 @@ public final class SurfaceMode {
         g.setTextSize(text * 0.85f);
         g.setColor(0xFFFFB300);
         java.util.List<String> gate = new java.util.ArrayList<>();
-        double cover = m.validCells / (double) Math.max(1, m.gw * m.gh);
-        if (cover < SPARSE) {  // a speckled map is read as such
-            gate.addAll(wrap(String.format(Locale.US, "Sparse: only %.1f %% of cells have a measured depth. Read "
-                    + "this map as scattered points, not a surface.", 100 * cover), g, w - 2 * pad));
-        }
-        if (m.filledCells > 0) {
-            gate.addAll(wrap(String.format(Locale.US, "Dimmed: %.1f %% of cells filled from measured neighbours "
-                    + "(not measured; not in the limits or Ra/Rq).", 100.0 * m.filledCells / Math.max(1, m.gw * m.gh)),
-                    g, w - 2 * pad));
-        }
+        String cov = coverageLine(m.validCells, m.filledCells, m.gw * m.gh);
+        if (cov != null) gate.addAll(wrap(cov, g, w - 2 * pad));
         gate.addAll(wrap(GATE_NOTE, g, w - 2 * pad));
         float lh = text * 1.3f, gh = text * 0.85f * 1.3f;
         int legend = Math.round(pad + bar + pad + lh * (1 + lines.size()) + gh * gate.size() + pad);
