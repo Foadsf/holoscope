@@ -334,6 +334,7 @@ final class StitchSession implements CameraController.LumaSink {
     private JSONObject meta(CameraController cam, StitchMosaic.Image m, StitchMosaic.Layout l) throws JSONException {
         StitchMosaic.Tile t0 = tiles.get(0);
         return new JSONObject().put("schema", "holoscope.image/1").put("mode", "stitch").put("run_id", runId)
+                .put("source", host.report().source())
                 .put("camera", cam.cameraId()).put("width", m.w).put("height", m.h).put("tiles", tiles.size())
                 .put("tile_width", t0.w).put("tile_height", t0.h).put("um_per_px", JSONObject.NULL)
                 .put("scale_approximate", false)

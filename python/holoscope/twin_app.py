@@ -255,9 +255,10 @@ def stitch_spiral(cols: int, rows: int) -> list[tuple[int, int]]:
 
 
 def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
-    """The keys every report starts with (Report.java)."""
+    """The keys every report starts with (Report.java). Every twin run is started by an intent: source "automated"."""
     return {"schema": REPORT_SCHEMA, "run_id": run_id, "action": action, "status": "running",
-            "app_version": __version__, "files": {}, "params": {}, "timings_ms": {}, "warnings": []}
+            "app_version": __version__, "files": {}, "params": {}, "timings_ms": {}, "warnings": [],
+            "source": "automated"}
 
 
 def modified_laplacian_score(y: np.ndarray) -> float:
@@ -712,7 +713,8 @@ class HoloscopeApp(VirtualApp):
         t3 = self.device.boottime_s()
         run = rep["run_id"]
         png = f"stitch_{run}.png"
-        meta = {"schema": "holoscope.image/1", "mode": "stitch", "run_id": run, "camera": spec.id, "width": mw,
+        meta = {"schema": "holoscope.image/1", "mode": "stitch", "run_id": run, "source": "automated",
+                "camera": spec.id, "width": mw,
                 "height": mh, "tiles": len(tiles), "tile_width": tw, "tile_height": th, "um_per_px": None,
                 "scale_approximate": False, "scale_unknown_reason": "stitch: the mosaic carries no scale yet",
                 "seam_rms_px": 0.0, "model": self.device.profile.model, "app_version": __version__}
@@ -852,7 +854,8 @@ class HoloscopeApp(VirtualApp):
                         width=spec.width, height=spec.height, row_stride=spec.width, pixel_format=1, cfa=255,
                         lens_state=0, white_level=255, flags=flags, payload_bytes=spec.width * spec.height,
                         timestamp_source=1)
-        meta = {"schema": "holoscope.image/1", "run_id": run, "camera": spec.id, "width": spec.width,
+        meta = {"schema": "holoscope.image/1", "run_id": run, "source": "automated", "camera": spec.id,
+                "width": spec.width,
                 "height": spec.height, "um_per_px": None if math.isnan(um) else um,
                 "um_per_px_x": None if math.isnan(umx) else umx, "um_per_px_y": None if math.isnan(umy) else umy,
                 "scale_source": model.source if known else "approx_thin_lens" if tier == "APPROX" else "none",

@@ -101,7 +101,7 @@ final class PhotoSaver {
         String source = known ? pl.source : pl.scale.tier == ScaleGate.Tier.APPROX ? "approx_thin_lens" : "none";
         double umPerPx = Math.sqrt(um[0] * um[1]);
         JSONObject meta = new JSONObject();
-        meta.put("schema", "holoscope.image/1").put("run_id", runId).put("camera", cam.cameraId())
+        meta.put("schema", "holoscope.image/1").put("run_id", runId).put("source", rep.source()).put("camera", cam.cameraId())
                 .put("width", p.width).put("height", p.height)
                 .put("um_per_px", Double.isNaN(umPerPx) ? JSONObject.NULL : umPerPx)
                 .put("um_per_px_x", Double.isNaN(um[0]) ? JSONObject.NULL : um[0])
