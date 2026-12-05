@@ -1,0 +1,63 @@
+{
+ "verdicts": {
+  "G-UX-17-intents": "FAIL",
+  "G-UX-17-background": "PASS",
+  "G-UX-17-screen_off": "PASS",
+  "G-UX-17-labels": "PASS"
+ },
+ "intents": {
+  "first_open": [
+   "12-05 02:41:51.891  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "new_intents": [
+   "12-05 02:41:55.710  4703 26565 I wm_new_intent: [0,42509470,262,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:42:00.125  4703 26565 I wm_new_intent: [0,42509470,262,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:42:04.609  4703 26565 I wm_new_intent: [0,42509470,262,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:42:09.099  4703  4864 I wm_new_intent: [0,42509470,262,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]",
+   "12-05 02:42:13.594  4703  4864 I wm_new_intent: [0,42509470,262,io.github.foadsf.holoscope/.MainActivity,NULL,NULL,NULL,268435456]"
+  ],
+  "creates": [],
+  "reopens": [
+   "12-05 02:41:57.009  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]",
+   "12-05 02:42:01.292  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]",
+   "12-05 02:42:05.871  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]",
+   "12-05 02:42:10.268  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]",
+   "12-05 02:42:14.872  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "reports_written": {
+   "g17-20261205-024150-0": true,
+   "g17-20261205-024155-1": true,
+   "g17-20261205-024159-2": true,
+   "g17-20261205-024204-3": true,
+   "g17-20261205-024208-4": true
+  },
+  "report_status": {
+   "g17-20261205-024150-0": "ok",
+   "g17-20261205-024155-1": "ok",
+   "g17-20261205-024159-2": "ok",
+   "g17-20261205-024204-3": "ok",
+   "g17-20261205-024208-4": "ok"
+  },
+  "status": "FAIL"
+ },
+ "background": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 02:42:40.403  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "screen_off": {
+  "opened_while_away": [],
+  "opened_after_return": [
+   "12-05 02:42:50.556  1536  1536 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]"
+  ],
+  "status": "PASS"
+ },
+ "labels": {
+  "small": [],
+  "unlabeled": [],
+  "low_contrast": [],
+  "status": "PASS"
+ }
+}

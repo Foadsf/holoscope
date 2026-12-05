@@ -1,0 +1,135 @@
+--------- beginning of main
+12-05 07:46:36.920 11604 11604 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-05 07:46:37.445 11604 11604 I holoscope.ui: orient g=0.26,2.69,9.43 angle=5.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:38.324 11604 11604 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 07:46:38.429 11604 11604 I holoscope.ui: level turn=0 text=16.0° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 07:46:38.442 11604 11604 I holoscope.ui: scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,359,2270
+12-05 07:46:38.515 11604 11604 I holoscope.ui: orient g=0.32,2.86,9.38 angle=6.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:39.523 11604 11604 I holoscope.ui: orient g=0.33,2.88,9.37 angle=6.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:40.523 11604 11604 I holoscope.ui: orient g=0.33,2.88,9.37 angle=6.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:41.524 11604 11604 I holoscope.ui: orient g=0.33,2.88,9.37 angle=6.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:42.242 11604 11604 I holoscope: report_g17-20261205-074640-0.json written
+12-05 07:46:42.534 11604 11604 I holoscope.ui: orient g=0.33,2.89,9.37 angle=6.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:43.537 11604 11604 I holoscope.ui: orient g=0.33,2.89,9.37 angle=6.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:44.546 11604 11604 I holoscope.ui: orient g=0.33,2.89,9.37 angle=6.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:45.556 11604 11604 I holoscope.ui: orient g=0.33,2.89,9.37 angle=6.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:46.558 11604 11604 I holoscope.ui: orient g=0.34,2.88,9.37 angle=6.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:46.688 11604 11604 I holoscope: report_g17-20261205-074645-1.json written
+12-05 07:46:47.559 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:48.569 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:49.580 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:50.590 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:51.138 11604 11604 I holoscope: report_g17-20261205-074649-2.json written
+12-05 07:46:51.600 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:52.601 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:53.602 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:54.612 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:55.623 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:56.628 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:57.634 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:58.635 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:46:59.636 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:00.648 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:01.657 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:02.658 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:03.668 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:04.669 11604 11604 I holoscope.ui: orient g=0.34,2.87,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:05.670 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:06.671 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:06.875 11604 11604 I holoscope: report_g17-20261205-074654-3.json written
+12-05 07:47:06.909 11604 11604 I holoscope: report_g17-20261205-074658-4.json written
+12-05 07:47:07.672 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:08.682 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:09.684 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:10.693 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:11.694 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:12.704 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:13.706 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:14.716 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:15.716 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:16.727 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:17.728 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:18.744 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:19.750 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:20.755 11604 11604 I holoscope.ui: orient g=0.34,2.88,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:31.736 11604 11604 I holoscope.ui: orient g=0.27,2.68,9.43 angle=5.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:32.737 11604 11604 I holoscope.ui: orient g=0.33,2.85,9.38 angle=6.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:32.767 11604 11604 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 07:47:32.882 11604 11604 I holoscope.ui: scale_bar um=20000.0 px=266 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,362,2270
+12-05 07:47:33.738 11604 11604 I holoscope.ui: orient g=0.34,2.88,9.37 angle=6.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:34.739 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:35.742 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:36.749 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:37.753 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:38.760 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:39.761 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:40.761 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:41.774 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:42.783 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:43.130 11604 11604 I holoscope: report_g17-20261205-074735-cam.json written
+12-05 07:47:43.784 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:44.794 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:45.012 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2)]
+12-05 07:47:45.013 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3]
+12-05 07:47:45.013 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0 error 3, camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3]
+12-05 07:47:45.798 11604 11604 I holoscope.ui: orient g=0.35,2.89,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:46.799 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:47.476 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2)]
+12-05 07:47:47.477 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3]
+12-05 07:47:47.477 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3]
+12-05 07:47:47.477 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3, camera 2 error 3]
+12-05 07:47:47.488 11604 11604 I holoscope: report_g17-20261205-074745-ph.json written
+12-05 07:47:47.809 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:48.809 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:49.094 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2)]
+12-05 07:47:49.094 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3]
+12-05 07:47:49.094 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3]
+12-05 07:47:49.095 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3, camera 2 error 3]
+12-05 07:47:49.105 11604 11604 I holoscope: report_g17-20261205-074747-fs.json written
+12-05 07:47:49.813 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:50.722 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2)]
+12-05 07:47:50.723 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3]
+12-05 07:47:50.723 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3]
+12-05 07:47:50.723 11604 11631 E holoscope: no camera could stream: [camera 2 tried last: failed before (camera 2: no stream configuration accepted), camera 0: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "0" from background (calling UID 10147 proc state 2), camera 1: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "1" from background (calling UID 10147 proc state 2), camera 2: CAMERA_DISABLED (1): validateClientPermissionsLocked:1305: Caller "io.github.foadsf.holoscope" (PID 10147, UID 11604) cannot open camera "2" from background (calling UID 10147 proc state 2), camera 2 error 3, camera 2 error 3, camera 2 error 3]
+12-05 07:47:50.732 11604 11604 I holoscope: report_g17-20261205-074749-lv.json written
+12-05 07:47:50.819 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:51.822 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:52.826 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:53.834 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:54.836 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=7.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:55.847 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:56.855 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:57.863 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:58.253 11604 11604 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 07:47:58.348 11604 11604 I holoscope.ui: level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 07:47:58.363 11604 11604 I holoscope.ui: scale_bar um=20000.0 px=265 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,361,2270
+12-05 07:47:58.864 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:47:59.864 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:00.876 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:01.877 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:02.046 11604 11604 I holoscope.ui: level turn=0 text=15.9° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 07:48:02.886 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:03.887 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:04.565 11604 11604 I holoscope: report_g17-20261205-074756-after.json written
+12-05 07:48:04.898 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:11.079 11604 11604 I holoscope.ui: orient g=0.27,2.66,9.43 angle=5.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:11.525 11604 11604 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 07:48:11.644 11604 11604 I holoscope.ui: scale_bar um=20000.0 px=266 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,362,2270
+12-05 07:48:12.080 11604 11604 I holoscope.ui: orient g=0.33,2.83,9.38 angle=6.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:13.084 11604 11604 I holoscope.ui: orient g=0.34,2.86,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:14.091 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:15.101 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:21.204 11604 11604 I holoscope.ui: orient g=0.27,2.66,9.43 angle=5.8 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:21.787 11604 11604 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 07:48:21.909 11604 11604 I holoscope.ui: scale_bar um=20000.0 px=265 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,361,2270
+12-05 07:48:22.214 11604 11604 I holoscope.ui: orient g=0.33,2.83,9.38 angle=6.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:23.217 11604 11604 I holoscope.ui: orient g=0.34,2.86,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:24.225 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:25.226 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:26.228 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:27.238 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:28.239 11604 11604 I holoscope.ui: orient g=0.35,2.87,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:28.594 12300 12300 I holoscope.ui: capture begin live
+12-05 07:48:32.261 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 07:48:33.063 12309 12309 I holoscope.ui: capture end live
+12-05 07:48:33.272 11604 11604 I holoscope.ui: orient g=0.35,2.88,9.37 angle=6.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY

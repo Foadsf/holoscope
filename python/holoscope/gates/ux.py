@@ -1173,7 +1173,8 @@ def _g16_state(text: str, density: float, img: np.ndarray | None) -> dict[str, A
     dp = 160.0 / density
     return {"readout": ro[0].text if ro else None, "readout_h_dp": round(ro[0].h * dp, 1) if ro else None,
             "card_line": line, "card": line is not None and ok_btn,
-            "small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"]}
+            "small": js["small_targets"], "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"],
+            "contrast_measured": js["contrast_measured"]}
 
 
 def judge_g16(run: Path) -> dict[str, Any]:
@@ -1193,7 +1194,8 @@ def judge_g16(run: Path) -> dict[str, Any]:
         return bool(s["card"] and s["readout"] is not None and s["card_line"].startswith(_g16_expected(s["readout"])))
 
     def reach(s: dict[str, Any]) -> bool:
-        return not s["small"] and not s["unlabeled"] and not s["low_contrast"] and (s["readout_h_dp"] or 0) >= 48
+        return (not s["small"] and not s["unlabeled"] and not s["low_contrast"] and s["contrast_measured"]
+                and (s["readout_h_dp"] or 0) >= 48)
 
     first, gone, again = state("first"), state("dismissed"), state("restarted")
     fr: dict[str, Any] = {"first": first, "dismissed": gone, "restarted": again}
@@ -1228,6 +1230,152 @@ def judge_g16(run: Path) -> dict[str, Any]:
     return {"verdicts": v, "first_run": fr, "tiers": tiers}
 
 
+G17_SENDS = 5
+
+
+def judge_g17(run: Path) -> dict[str, Any]:
+    """G-UX-17 from a g17 run (ux_audit.py --g17): intents to the running app, Home and back, screen off and on."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    marks_p = run / "marks.json"
+    if not marks_p.exists():
+        v = {f"G-UX-17-{p}": "FAIL" for p in ("intents", "background", "screen_off", "labels", "taken_while_paused",
+                                                                 "camera_refused")}
+        return {"verdicts": v, "error": "no marks.json"}
+    marks = {m["step"]: m for m in json.loads(marks_p.read_text())}
+
+    def lines(name: str) -> list[str]:
+        p = run / name
+        return p.read_text(encoding="utf-8", errors="replace").splitlines() if p.exists() else []
+
+    app, ev = lines("logcat_app.txt"), lines("logcat_events.txt")
+
+    def cut(ls: list[str], key: str, a: str, b: str | None) -> list[str]:
+        if a not in marks or (b is not None and b not in marks):
+            return []
+        return ls[marks[a][key]:marks[b][key] if b else len(ls)]
+
+    def opened(ls: list[str]) -> list[str]:
+        return [ln.strip() for ln in ls if ": opened " in ln]
+
+    # Intents: from the first open to 15 s after the last send
+    res: dict[str, Any] = {}
+    seg_app = cut(app, "app", "first-open", "intents-end")
+    seg_ev = cut(ev, "events", "first-open", "intents-end")
+    first_open = opened(cut(app, "app", "start", "first-open"))
+    new_intents = [ln.strip() for ln in seg_ev if ("wm_new_intent" in ln or "am_new_intent" in ln) and PKG in ln]
+    creates = [ln.strip() for ln in seg_ev if "am_create_activity" in ln and PKG in ln]
+    reopen = opened(seg_app)
+    reports_p = run / "reports.json"
+    reports = json.loads(reports_p.read_text()) if reports_p.exists() else {}
+    written = {rid: any(f"report_{rid}.json written" in ln for ln in app) for rid in reports}
+    status = {}
+    for rid, txt in reports.items():
+        try:
+            status[rid] = json.loads(txt).get("status")
+        except (ValueError, AttributeError):
+            status[rid] = None
+    reports_ok = len(reports) == G17_SENDS and all(written.values()) and all(
+        s is not None and s != "failed" for s in status.values())
+    if not first_open:
+        st = "FAIL"
+    elif len(new_intents) < G17_SENDS:
+        st = "not measured"
+    else:
+        st = "PASS" if not reopen and not creates and reports_ok else "FAIL"
+    res["intents"] = {"first_open": first_open, "new_intents": new_intents, "creates": creates, "reopens": reopen,
+                      "reports_written": written, "report_status": status, "status": st}
+
+    # Background and screen off: the first open after leaving comes after coming back
+    def leave_and_back(leave: str, back: str, end: str) -> dict[str, Any]:
+        away = opened(cut(app, "app", leave, back))
+        after = opened(cut(app, "app", back, end))
+        ok = leave in marks and not away and bool(after)
+        return {"opened_while_away": away, "opened_after_return": after[:1], "status": "PASS" if ok else "FAIL"}
+
+    # Camera taken while paused (amended before its first run): an EVICT of the app's client after the camera app's
+    # start makes it measured; then no crash or ANR, an open after the return, and a bench with >= 50 drawn frames.
+    ce_p = run / "camera_events.json"
+    if "cam-start" in marks and ce_p.exists():
+        ce = json.loads(ce_p.read_text())
+        t0 = str(marks["cam-start"]["t"])[:14]
+        evict = [ln for ln in ce["events"] if "EVICT" in ln and PKG in ln and ln[:14] >= t0]
+        crashes = [ln.strip() for ln in cut(ev, "events", "cam-start", "cam-end")
+                   if ("am_crash" in ln or "am_anr" in ln) and PKG in ln]
+        reopened = opened(cut(app, "app", "cam-return", "cam-end"))
+        rc_p = run / "report_cam.json"
+        frames, bstat = None, None
+        if rc_p.exists():
+            try:
+                rep = json.loads(next(iter(json.loads(rc_p.read_text()).values())))
+                bstat, frames = rep.get("status"), (rep.get("live") or {}).get("frames")
+            except (ValueError, StopIteration, AttributeError):
+                pass
+        ok = not crashes and bool(reopened) and bstat == "ok" and (frames or 0) >= 50
+        res["taken_while_paused"] = {"camera_activity": ce.get("camera_activity"), "evict": evict,
+                                     "camera_events": [ln for ln in ce["events"] if ln[:14] >= t0][:12],
+                                     "crashes": crashes, "opened_after_return": reopened[:1],
+                                     "bench_status": bstat, "bench_frames": frames,
+                                     "status": ("not measured" if not evict else "PASS" if ok else "FAIL")}
+    else:
+        res["taken_while_paused"] = {"status": "FAIL", "error": "the step was not captured"}
+    # Camera refused (amended before its first run): each action sent while refused reports within 75 s, then a bench
+    # streams again; measured only if the refusal took (an action not "ok", or a camera error in the app's log).
+    rf_p = run / "refused.json"
+    if rf_p.exists() and "refused-start" in marks:
+        rf = json.loads(rf_p.read_text(encoding="utf-8"))
+        sends = {s["tag"]: s for s in rf.get("sends", [])}
+
+        def rep(tag: str) -> dict[str, Any]:
+            s = sends.get(tag) or {}
+            try:
+                return json.loads(s["report"]) if s.get("report") else {}
+            except ValueError:
+                return {}
+
+        refused = [sends.get(t) for t in ("ph", "fs", "lv")]
+        statuses = {t: rep(t).get("status") for t in ("ph", "fs", "lv", "after")}
+        cam_errors = [ln.strip() for ln in cut(app, "app", "refused-start", "refused-reset")
+                      if " E holoscope" in ln or "holoscope.cam" in ln]
+        took = rf.get("set_uid_state", {}).get("rc") == 0 and "nknown" not in rf.get("set_uid_state", {}).get("out", "")
+        took = took and (any(statuses[t] != "ok" for t in ("ph", "fs", "lv")) or bool(cam_errors))
+        crashes = [ln.strip() for ln in cut(ev, "events", "refused-start", "refused-end" if "refused-end" in marks
+                                            else None) if ("am_crash" in ln or "am_anr" in ln) and PKG in ln]
+        in_time = all(s is not None and s.get("report_after_s") is not None and s["report_after_s"] <= 75
+                      for s in refused)
+        after = rep("after")
+        frames = (after.get("live") or {}).get("frames")
+        back = (statuses["after"] == "ok" and (frames or 0) >= 50 and (sends.get("after") or {}).get("report_after_s")
+                is not None)
+        res["camera_refused"] = {"set_uid_state": rf.get("set_uid_state"), "reset_uid_state": rf.get("reset_uid_state"),
+                                 "report_after_s": {t: (sends.get(t) or {}).get("report_after_s")
+                                                    for t in ("ph", "fs", "lv", "after")},
+                                 "status": ("not measured" if not took else
+                                            "PASS" if in_time and back and not crashes else "FAIL"),
+                                 "report_status": statuses,
+                                 "warnings": {t: rep(t).get("warnings") for t in ("ph", "fs", "lv", "after")},
+                                 "after_frames": frames, "camera_errors": cam_errors[:8], "crashes": crashes}
+    else:
+        res["camera_refused"] = {"status": "FAIL", "error": "the step was not captured"}
+    res["background"] = leave_and_back("home", "return", "return-end")
+    res["screen_off"] = leave_and_back("sleep", "wake", "wake-end")
+    lp = run / "live.xml"
+    t = lp.read_text(encoding="utf-8") if lp.exists() else ""
+    if t.startswith("<?xml"):
+        nodes, screen = parse_dump(t)
+        png = run / "live.png"
+        js = judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+        lab_ok = not js["small_targets"] and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+        res["labels"] = {"small": js["small_targets"], "unlabeled": js["unlabeled"],
+                         "low_contrast": js["low_contrast"], "status": "PASS" if lab_ok else "FAIL"}
+    else:
+        res["labels"] = {"status": "FAIL", "error": "no live dump"}
+    v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
+         for k in ("intents", "background", "screen_off", "labels", "taken_while_paused",
+                                                                 "camera_refused")}
+    return {"verdicts": v, **res}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run", type=Path)
@@ -1242,9 +1390,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g14", action="store_true", help="judge G-UX-14 (a g14 run directory)")
     ap.add_argument("--g15", action="store_true", help="judge G-UX-15 (a g15 run directory)")
     ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
+    ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
     a = ap.parse_args(argv)
     if a.g16:
         res = judge_g16(a.run)
+    elif a.g17:
+        res = judge_g17(a.run)
     elif a.g15:
         res = judge_g15(a.run, a.extra_turn)
     elif a.g13:

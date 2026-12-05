@@ -205,6 +205,40 @@ Parts:
 
 Negative control, which must fail: the each-tier part on main 7fee8cb's build, where tapping the readout shows no card.
 
+**G-UX-17, the camera stays open when an intent reaches the running app.** Background: an intent delivered to the running activity (an `am start` with an action, as the bench and the emulator CI send) pauses and resumes it. On main 55ae10c the pause closes the camera and the resume opens it again, which is G-UX-11's no-restart failure. Closing on a real stop, going to the background or the screen going off, must stay.
+
+Setup:
+
+- The phone is on its stand, with the pin on Auto and the bench rotation settings (`accelerometer_rotation` 1, `user_rotation` 0), read before and after.
+- The app's log (tags `holoscope` and `holoscope.ui`) and the event log are streamed to files from before the start, as in G-UX-11.
+- The app is force-stopped and started. The capture waits for the first camera `opened` line, then 3 s.
+- Judged by `python -m holoscope.gates.ux <run> --g17`.
+
+Parts, all must pass:
+
+- **Intents.** Five intents are sent to the running activity, 4 s apart, with distinct `run_id`s: `--es action probe` three times, `--es action live_bench --ei seconds 10` once, then `probe` once more.
+  - The event log shows a `wm_new_intent` (or `am_new_intent`) for the app after each send. If fewer than five are seen, this part is not measured.
+  - From the first open until 15 s after the last send, the app logs no new camera `opened` line, and the event log has no `am_create_activity` for the app.
+  - Each of the five `run_id`s has its report written (the app's "report_<run_id>.json written" line), and no report's status is "failed".
+- **Background.** The Home key is sent, then after 5 s the app is brought back with `am start` and no action. The first camera `opened` line after Home must come after the return.
+  - If the return logs no `opened` line within 20 s, this part fails.
+- **Screen off.** `KEYCODE_SLEEP` is sent, then after 5 s `KEYCODE_WAKEUP`; the app shows over the lock screen. The first camera `opened` line after the sleep must come after the wake-up.
+  - If the wake-up logs no `opened` line within 20 s, this part fails.
+- **Labels.** The `live` dump after the last part passes G-UX-1, -3 and -7.
+- **Camera taken while paused** (added 2026-12-05 after run 1, before this part's first run; the parts above are unchanged). Since the camera now stays open while the app is paused, another app can take it then.
+  - Step: after the Intents part, the phone's own camera app (the activity that `android.media.action.STILL_IMAGE_CAMERA` resolves to) is started over the running app. After 5 s, `dumpsys media.camera` is saved. After 5 s more, the app is brought back with `am start` and no action, and 5 s later a `--es action live_bench --ei seconds 5` intent is sent.
+  - Measured only if the camera service's event log in the saved `dumpsys media.camera` has an `EVICT` line naming the app's package, stamped after the camera app's start: the camera was taken from the app, not closed by it first. Otherwise this part is reported as not measured, with what that log shows.
+  - Passes when, from the camera app's start to the bench report: there is no crash or ANR for the app in the event log (`am_crash`, `am_anr`), the app logs a camera `opened` line after the return, and the bench's report has status "ok" with at least 50 drawn frames (`live.frames`).
+  - Not covered by this part: an app that stays visible while it is paused, as in split screen. On the test phone (Android 13) split screen cannot be entered from the shell without changing a system setting.
+
+- **Camera refused** (added 2026-12-05 after run 2, before this part's first run, after the API 21 emulator job of e0ab521 left an action with no report). Every action must still end with a report when the camera fails.
+  - Step: after "camera taken while paused", `cmd media.camera set-uid-state io.github.foadsf.holoscope idle` is run, so the camera service refuses the app. Then `photo`, `focus_search` and `live_bench --ei seconds 5` are sent one after another. Each is sent when the previous report is written, or after 75 s. Then `cmd media.camera reset-uid-state io.github.foadsf.holoscope` is run, and 5 s later `live_bench --ei seconds 5` is sent.
+  - Measured only if the command is accepted and at least one of the three actions sent while refused does not end "ok" or the app logs a camera error; otherwise this part is reported as not measured.
+  - Passes when each of the three actions writes its report within 75 s of its send (either status), the final bench reports "ok" with at least 50 drawn frames within 75 s, and there is no `am_crash` or `am_anr` for the app.
+  - The uid state is reset in every case, also when the capture fails.
+
+Negative control: the Intents part, on main 55ae10c's build, must fail. No build at hand fails the "camera taken while paused" part; it is a regression check. For "camera refused", e0ab521's build is run as a control, and its result is reported as measured. It is not required to fail: its API 21 failure came from a dead camera service, which a refused uid may not reproduce.
+
 ## Not covered by these gates
 
 The emulator CI (G-CRASH-1 on API 21, 24, 29, 34 and 35) must stay green on every UI change; it drives the app by intent, not by touch. Ease of use for real people is not measured here: these gates are necessary, not sufficient.

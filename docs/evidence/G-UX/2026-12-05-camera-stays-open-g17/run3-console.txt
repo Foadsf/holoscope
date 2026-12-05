@@ -1,0 +1,19 @@
+acquired
+battery: 29.9 C, 100 %
+before: accel=1 user_rotation=0
+== g17-ctl3 (g17-ctl-e0ab521.apk)
+Performing Streamed Install
+Success
+installed sha256: 84d7bc9f668670fd99c83470930cdd7fee3ac408838c117fe8b7b768182b04ba
+  live: 13995 B xml
+== g17-fix3 (g17-fix-ff21173.apk)
+Performing Streamed Install
+Success
+installed sha256: 7d97fa41cecd4078801c07d73b02b36280a68f5421ea7cd7fc4dac1189cb5815
+  live: 13995 B xml
+battery after: 31.2 C
+Performing Streamed Install
+Success
+display sha256: 9472c049297966665e175debd24371ba91af07b6ae6928fbb807c007c519aec2
+after: accel=1 user_rotation=0 (display APK main-55ae10c reinstalled)
+released
