@@ -1,0 +1,69 @@
+acquired
+battery: 36.9 C, 100 %
+before: accel=1 user_rotation=0
+== g18-fix3 (g18-fix-7c194e2.apk)
+Performing Streamed Install
+Success
+installed sha256: 141ac647a54117dbb4fd8f9c48e3c21f909231309e492de82d42a8d87a603d64
+  focus-set: 13995 B xml
+  focus-set: 27299 B xml
+  focus-set: 27269 B xml
+  focus-set: 27301 B xml
+  focus-set: 27301 B xml
+  live: 13995 B xml
+  measure: 16191 B xml
+  panel: 17569 B xml
+  move: 17569 B xml
+  move: 17568 B xml
+  hint-short: 17568 B xml
+  move: 17568 B xml
+  hint-long: 17568 B xml
+  check-ok-start: 17568 B xml
+  move: 17568 B xml
+  move: 17568 B xml
+  length: 17568 B xml
+  length: 17568 B xml
+  length: 17568 B xml
+  length: 17568 B xml
+  length: 17568 B xml
+  check-ok-drag35: 17070 B xml
+  move: 17070 B xml
+  length: 17070 B xml
+  check-ok-drag40: 17092 B xml
+  move: 17092 B xml
+  length: 17092 B xml
+  check-ok-drag45: 17114 B xml
+  check-ok: 17535 B xml
+  reopen: 17535 B xml
+  reopen: 16191 B xml
+  check-refused-start: 17568 B xml
+  move: 17568 B xml
+  move: 17568 B xml
+  length: 17568 B xml
+  length: 17568 B xml
+  check-refused-drag35: 17070 B xml
+  move: 17070 B xml
+  length: 17070 B xml
+  length: 17070 B xml
+  length: 17070 B xml
+  check-refused-drag40: 17092 B xml
+  move: 17092 B xml
+  length: 17092 B xml
+  length: 17092 B xml
+  length: 17092 B xml
+  check-refused-drag45: 17114 B xml
+  check-refused: 17535 B xml
+  close: 17535 B xml
+  close: 16191 B xml
+  pre-card: 13995 B xml
+  card: 16438 B xml
+  restore-af: 13995 B xml
+  restore-af: 14400 B xml
+  restore-af: 27301 B xml
+  restore-af: 27299 B xml
+battery after: 38.3 C
+Performing Streamed Install
+Success
+display sha256: d28959e6d96d3f608b1bff088fc878dd34af5ccbb21863f5992f99434181ba18
+after: accel=1 user_rotation=0 (display APK main-44e0aae reinstalled)
+released

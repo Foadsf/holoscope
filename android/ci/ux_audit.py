@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import re
 import subprocess
@@ -818,6 +819,314 @@ def g17_run(adb: Adb, out: Path) -> None:
         ev_log.stop()
 
 
+def g18_locate(adb: Adb, out: Path, marks: tuple | None = None) -> dict[str, object]:
+    """The focus and the drags for G-UX-18, found again on the bench in view: a photo with the app's focus search, the
+    rulers in it (holoscope.calib.locate_rulers) and three drags (plan_drags) on the first ruler that meets
+    g18_ruler_problems' limits. ``usable`` says whether one did; nothing from an earlier bench is used."""
+    from holoscope.calib import locate_rulers, luma, plan_drags, prior_mm_per_px
+    from holoscope.gates.ux import g18_ruler_problems
+    from holoscope.pngio import read_png
+
+    files = f"/sdcard/Android/data/{PKG}/files"
+    res: dict[str, object] = {"usable": False}
+    adb.sh(f"rm -f {files}/report_g18loc.json", check=False)
+    adb.sh(f"am start -n {PKG}/.MainActivity --es action photo --es run_id g18loc --ez focus_search true")
+    for _ in range(90):  # a focus search takes up to about 15 s
+        if adb.sh(f"ls {files}/report_g18loc.json", check=False).endswith("report_g18loc.json"):
+            break
+        time.sleep(1)
+    time.sleep(2)
+    raw = adb.out(f"cat {files}/report_g18loc.json")
+    (out / "report_g18loc.json").write_bytes(raw)
+    try:
+        rep = json.loads(raw)
+        png = rep["files"]["png"]
+        peak = float(rep["focus_search"]["peak_diopters"])
+        preview_w = int(str(rep["camera"]["preview"]).split("x")[0])
+    except (ValueError, KeyError, TypeError) as e:
+        res["error"] = f"no photo or focus peak in the report: {e}"
+        return res
+    photo = out / png
+    photo.write_bytes(subprocess.run(adb.base + ["exec-out", f"cat {files}/{png}"], capture_output=True,
+                                     timeout=120).stdout)
+    img, _, text = read_png(photo)
+    meta = json.loads(text["holoscope"])
+    mpp = prior_mm_per_px(meta["focus_diopters"], meta["plane_model"]["f"])
+    found = locate_rulers(luma(img), mpp, marks=marks)
+    res.update({"marks": marks, "photo": png, "focus_peak_d": peak, "preview_width": preview_w, "prior_mm_per_px": mpp,
+                "rulers": [{k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in r.items() if k != "ruler"}
+                           for r in found]})
+    if not found:
+        res["error"] = "no ruler found"
+        return res
+    tried = []
+    for r in found:  # the first ruler, in locate_rulers' order, that can serve
+        plan = plan_drags(r, img.shape[1], img.shape[0], preview_w)
+        why = g18_ruler_problems(r, plan) if plan.get("lengths_mm") else ["no ticks inside the frame margin"]
+        tried.append(why)
+        if not why:
+            res.update({"plan": plan, "ruler": len(tried) - 1, "tried": tried, "usable": True})
+            return res
+    res["tried"] = tried
+    return res
+
+
+class G18Session:
+    """What the G-UX-18 and -18b captures share: the app's log, the run's g18.json, the stored calibration's hash, the
+    last report, the buffer-to-screen mapping the overlay logs, moving a Measure handle onto a buffer point, the
+    length control, and a set of drags ending in "Check"."""
+
+    def __init__(self, adb: Adb, out: Path) -> None:
+        self.adb, self.out = adb, out
+        self.files = f"/sdcard/Android/data/{PKG}/files"
+        self.app_log = LogStream(adb, ["-s", "holoscope:I", "holoscope.ui:I"], out / "logcat_app.txt")
+        self.info: dict[str, object] = {}
+
+    def save_info(self) -> None:
+        (self.out / "g18.json").write_text(json.dumps(self.info, indent=1, ensure_ascii=False) + "\n",
+                                           encoding="utf-8")
+
+    def cal_hash(self) -> str:
+        raw = subprocess.run(self.adb.base + ["exec-out", f"run-as {PKG} cat shared_prefs/calibration.xml"],
+                             capture_output=True, timeout=30).stdout
+        return hashlib.sha256(raw).hexdigest() + f" ({len(raw)} B)"
+
+    def last_report(self, after: int, action: str = "calibrate") -> dict[str, object] | None:
+        for ln in reversed(self.app_log.lines()[after:]):
+            m = re.search(r"report_(\S+)\.json written", ln)
+            if m:
+                txt = self.adb.sh(f"cat {self.files}/report_{m.group(1)}.json", check=False)
+                try:
+                    d = json.loads(txt)
+                except ValueError:
+                    return None
+                return d if d.get("action") == action else None
+        return None
+
+    def geo(self) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]] | None:
+        for ln in reversed(self.app_log.lines()):
+            m = re.search(r"measure geo o=([-\d.]+),([-\d.]+) ex=([-\d.]+),([-\d.]+) ey=([-\d.]+),([-\d.]+)", ln)
+            if m:
+                v = [float(x) for x in m.groups()]
+                return (v[0], v[1]), (v[2], v[3]), (v[4], v[5])
+        return None
+
+    @staticmethod
+    def screen(g, u: float, v: float) -> tuple[int, int]:
+        (ox, oy), (xx, xy), (yx, yy) = g
+        return round(ox + u * (xx - ox) + v * (yx - ox)), round(oy + u * (xy - oy) + v * (yy - oy))
+
+    def move(self, xml: str, desc: str, buf: tuple[float, float]) -> str:
+        hit = [n for n in parse_dump(xml)[0] if n.desc == desc] if xml.startswith("<?xml") else []
+        if not hit:
+            print(f"  no handle '{desc}'")
+            return xml
+        g = self.geo()  # the latest mapping: the image area moves if the panel's height changes (run 3)
+        if g is None:
+            print("  no geometry logged")
+            return xml
+        target = self.screen(g, *buf)
+        b = hit[0].bounds
+        self.adb.sh(f"input swipe {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2} {target[0]} {target[1]} 900")
+        time.sleep(1.2)
+        return dump(self.adb, self.out, "move", tries=10)
+
+    def set_length(self, xml: str, mm: int) -> str:
+        for _ in range(40):
+            nodes = parse_dump(xml)[0] if xml.startswith("<?xml") else []
+            cur = next((int(m.group(1)) for n in nodes for m in [re.match(r"Length (\d+) mm$", n.desc)] if m), None)
+            if cur is None or cur == mm:
+                return xml
+            d = mm - cur
+            step = ("Length 5 mm longer" if d >= 5 else "Length 1 mm longer" if d > 0 else
+                    "Length 5 mm shorter" if d <= -5 else "Length 1 mm shorter")
+            tap_desc(self.adb, xml, step)
+            xml = dump(self.adb, self.out, "length", tries=10)
+        return xml
+
+    def drags_and_check(self, key: str, start: tuple[float, float], ends: list[tuple[float, float]],
+                        entered: list[int], named: list[int]) -> None:
+        """Drags from ``start`` to each end with its entered length, then "Check"; dumps ``key``-start, -drag1.. and
+        ``key``. ``named`` are the drags' planned lengths, recorded with what was entered."""
+        if self.geo() is None:
+            self.info[key] = {"error": "no geometry logged"}
+            return
+        xml = dump(self.adb, self.out, f"{key}-start", tries=10)
+        xml = self.move(xml, "Measure start point", start)
+        for i, (end, mm) in enumerate(zip(ends, entered), 1):
+            xml = self.move(xml, "Measure end point", end)
+            xml = self.set_length(xml, mm)
+            tap_desc(self.adb, xml, "Add drag")
+            xml = dump(self.adb, self.out, f"{key}-drag{i}", tries=10)
+        n0 = len(self.app_log.lines())
+        tap_desc(self.adb, xml, "Check")
+        time.sleep(2)
+        dump(self.adb, self.out, key, tries=10)
+        self.info[key] = {"lengths": {str(L): mm for L, mm in zip(named, entered)}, "report": self.last_report(n0),
+                          "ends_logged": [ln for ln in self.app_log.lines() if "measure a=" in ln][-3:]}
+        self.save_info()
+
+    def open_panel(self) -> str:
+        """From the running app: Measure mode, then "Calibrate scale"; returns the "panel" dump."""
+        xml = dump(self.adb, self.out, "live", tries=10)
+        tap_desc(self.adb, xml, "Measure mode")
+        time.sleep(2)
+        xml = dump(self.adb, self.out, "measure", tries=10)
+        tap_desc(self.adb, xml, "Calibrate scale")
+        time.sleep(1.5)
+        return dump(self.adb, self.out, "panel", tries=10)
+
+    def close_and_card(self) -> None:
+        """Cancel, Live mode, and the scale card opened and closed by its readout."""
+        xml = dump(self.adb, self.out, "close", tries=10)
+        tap_desc(self.adb, xml, "Cancel")
+        xml = dump(self.adb, self.out, "close", tries=10)
+        tap_desc(self.adb, xml, "Live mode")
+        time.sleep(1.5)
+        xml = dump(self.adb, self.out, "pre-card", tries=10)
+        hit = [n for n in parse_dump(xml)[0] if n.desc.endswith("Tap for what the scale means")] \
+            if xml.startswith("<?xml") else []
+        if hit:
+            b = hit[0].bounds
+            self.adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(1.5)
+            dump(self.adb, self.out, "card", tries=10)
+            self.adb.sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(1)
+
+    def finish(self, restore_af: bool) -> None:
+        self.info["calibration_after"] = self.cal_hash()
+        self.save_info()
+        xml = dump(self.adb, self.out, "restore-af", tries=10)
+        tap_desc(self.adb, xml, "Live mode")
+        if restore_af:  # the manual focus turned autofocus off: switch it back on
+            xml = dump(self.adb, self.out, "restore-af", tries=10)
+            if tap_desc(self.adb, xml, SHEET_HANDLE_DESC):
+                xml = dump(self.adb, self.out, "restore-af", tries=10)
+                tap_desc(self.adb, xml, "Focus mode: manual")
+                xml = dump(self.adb, self.out, "restore-af", tries=10)
+                tap_desc(self.adb, xml, "Hide camera settings")
+        self.app_log.stop()
+
+
+def g18_run(adb: Adb, out: Path, marks: tuple | None = None) -> None:
+    """G-UX-18: Measure mode's calibration panel, dry runs only. Records the stored calibration's hash before and after,
+    the focus and drags found on the bench in view (g18_locate), a reference dry run by intent, the size hint, an
+    accepted and a refused check through the panel, and the card."""
+    s = G18Session(adb, out)
+    info = s.info
+    manual = False
+    try:
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        time.sleep(6)
+        info["calibration_before"] = s.cal_hash()
+        loc = g18_locate(adb, out, marks)
+        info["locate"] = loc
+        s.save_info()
+        if not loc["usable"]:
+            info["not_measured"] = "the bench in view gives no usable ruler: " + "; ".join(
+                [str(loc.get("error", ""))] + [str(w) for w in loc.get("tried", [])])  # type: ignore[union-attr]
+            return
+        plan: dict = loc["plan"]  # type: ignore[assignment]
+        start, ends = tuple(plan["start"]), [tuple(e) for e in plan["ends"]]
+        focus_d = round(float(loc["focus_peak_d"]), 2)  # type: ignore[arg-type]
+        manual = True
+        info["focus_set"] = set_focus_d(adb, out, focus_d)
+        s.save_info()
+        # reference: the same drags by intent, a dry run, so the bench's state is on record
+        segs = ";".join(f"{start[0]:.6f},{start[1]:.6f},{e[0]:.6f},{e[1]:.6f},{mm}"
+                        for e, mm in zip(ends, plan["lengths_mm"]))
+        n0 = len(s.app_log.lines())
+        adb.sh(f"am start -n {PKG}/.MainActivity --es action calibrate --es run_id g18ref "
+               f"--ef focus_d {focus_d} --es segments '{segs}' --ez dry_run true", check=False)  # one shell
+        time.sleep(10)
+        info["reference"] = s.last_report(n0)
+        s.save_info()
+        xml = s.open_panel()
+        g = s.geo()
+        info["geometry"] = g
+        if g is not None:  # size hint: a short drag, then the shortest planned one
+            xml = s.move(xml, "Measure start point", start)
+            xml = s.move(xml, "Measure end point", tuple(plan["short_end"]))
+            time.sleep(1)
+            dump(adb, out, "hint-short", tries=10)
+            xml = s.move(xml, "Measure end point", ends[0])
+            time.sleep(1)
+            dump(adb, out, "hint-long", tries=10)
+        s.save_info()
+        s.drags_and_check("check-ok", start, ends, list(plan["lengths_mm"]), list(plan["lengths_mm"]))
+        xml = dump(adb, out, "reopen", tries=10)
+        tap_desc(adb, xml, "Cancel")
+        xml = dump(adb, out, "reopen", tries=10)
+        tap_desc(adb, xml, "Calibrate scale")
+        time.sleep(1.5)
+        L1, _, L3 = plan["lengths_mm"]
+        s.drags_and_check("check-refused", start, ends, [L1, plan["wrong_mm"], L3], list(plan["lengths_mm"]))
+        s.close_and_card()
+    finally:
+        s.finish(manual)
+
+
+# G-UX-18b's screen parts: fixed buffer points, the same on every bench (docs/gates/UX.md)
+G18B_START = (0.30, 0.50)
+G18B_END = (0.70, 0.50)
+G18B_SHORT = ((0.45, 0.50), (0.55, 0.50))
+G18B_REFUSED_MM = [10, 10, 12]
+G18B_STEPS = ["Length 5 mm longer", "Length 1 mm longer", "Length 1 mm shorter", "Length 5 mm shorter",
+              "Length 5 mm shorter", "Length 5 mm shorter", "Length 5 mm shorter"]
+
+
+def g18b_screen_run(adb: Adb, out: Path) -> None:
+    """G-UX-18b's screen parts, dry runs only and no ruler: entry, the length control step by step, the size hint and a
+    refusal on fixed buffer points, the panel at pins 90/180/270 and back to Auto, the card, and the stored
+    calibration's hash before and after. Autofocus is left as it is."""
+    s = G18Session(adb, out)
+    info = s.info
+    try:
+        adb.sh(f"am start -W -n {PKG}/.MainActivity")
+        time.sleep(6)
+        info["calibration_before"] = s.cal_hash()
+        s.save_info()
+        xml = s.open_panel()
+        info["geometry"] = s.geo()
+        # length entry: from the opening value, one step at a time, each read back from the next dump
+        steps = []
+        for i, d in enumerate(G18B_STEPS, 1):
+            tap_desc(adb, xml, d)
+            xml = dump(adb, out, f"length{i}", tries=10)
+            nodes = parse_dump(xml)[0] if xml.startswith("<?xml") else []
+            steps.append([d, next((n.desc for n in nodes if re.match(r"Length \d+ mm$", n.desc)), None)])
+        info["length_steps"] = steps
+        s.save_info()
+        if s.geo() is not None:  # size hint: the short drag, then the long one
+            xml = s.move(xml, "Measure start point", G18B_SHORT[0])
+            xml = s.move(xml, "Measure end point", G18B_SHORT[1])
+            time.sleep(1)
+            dump(adb, out, "hint-short", tries=10)
+            xml = s.move(xml, "Measure start point", G18B_START)
+            xml = s.move(xml, "Measure end point", G18B_END)
+            time.sleep(1)
+            dump(adb, out, "hint-long", tries=10)
+        s.save_info()
+        s.drags_and_check("check-refused", G18B_START, [G18B_END] * 3, G18B_REFUSED_MM, G18B_REFUSED_MM)
+        # rotation: the panel open with 16 mm set, at pins 90, 180 and 270, then Auto
+        xml = dump(adb, out, "rot-pre", tries=10)
+        xml = s.set_length(xml, 16)
+        for pin in (90, 180, 270):
+            ok = set_pin(adb, out, f"pinned at {pin} degrees")
+            time.sleep(2)
+            dump(adb, out, f"rot-pin{pin}", tries=10)
+            info[f"pin{pin}_set"] = ok
+        info["pin_auto_set"] = set_pin(adb, out, "automatic")
+        time.sleep(2)
+        dump(adb, out, "rot-auto", tries=10)
+        s.save_info()
+        s.close_and_card()
+    finally:
+        set_pin(adb, out, "automatic")
+        s.finish(False)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out", type=Path)
@@ -837,6 +1146,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g15", action="store_true", help="G-UX-15: sheet, scale bar and level turn with the labels")
     ap.add_argument("--g16", action="store_true", help="G-UX-16: first-run scale card and the card at each tier")
     ap.add_argument("--g17", action="store_true", help="G-UX-17: the camera stays open when an intent reaches the app")
+    ap.add_argument("--g18", action="store_true", help="G-UX-18: the Measure mode calibration panel (dry runs)")
+    ap.add_argument("--g18b-screen", action="store_true",
+                    help="G-UX-18b: the calibration panel's screen parts, no ruler (dry runs)")
+    ap.add_argument("--g18-marks",
+                    help="x0,y0,x1,y1: photo px along a ruler's ticks, when the automatic locate found none")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     adb = Adb(a.serial)
@@ -877,6 +1191,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.g17:
         g17_run(adb, a.out)
+        return 0
+    if a.g18b_screen:
+        g18b_screen_run(adb, a.out)
+        return 0
+    if a.g18:
+        m =[float(v) for v in a.g18_marks.split(",")] if a.g18_marks else None
+        g18_run(adb, a.out, ((m[0], m[1]), (m[2], m[3])) if m else None)
         return 0
     if a.orientation:
         orientation_run(adb, a.out, a.bench_s)

@@ -1,0 +1,42 @@
+{
+ "calibration_before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+ "geometry": null,
+ "length_steps": [
+  [
+   "Length 5 mm longer",
+   null
+  ],
+  [
+   "Length 1 mm longer",
+   null
+  ],
+  [
+   "Length 1 mm shorter",
+   null
+  ],
+  [
+   "Length 5 mm shorter",
+   null
+  ],
+  [
+   "Length 5 mm shorter",
+   null
+  ],
+  [
+   "Length 5 mm shorter",
+   null
+  ],
+  [
+   "Length 5 mm shorter",
+   null
+  ]
+ ],
+ "check-refused": {
+  "error": "no geometry logged"
+ },
+ "pin90_set": true,
+ "pin180_set": true,
+ "pin270_set": true,
+ "pin_auto_set": true,
+ "calibration_after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)"
+}

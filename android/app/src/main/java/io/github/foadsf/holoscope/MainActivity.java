@@ -480,6 +480,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         level = new LevelView(this);
         screen.setCornerIndicator(level, 96);
         screen.setMeasureEngine(measure);
+        screen.setCalibrationHost(calibrationHost);
         setContentView(screen);
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
@@ -1259,6 +1260,58 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         report.put("in_app", j);
         return r;
+    }
+
+    /**
+     * G-UX-18: Measure mode's calibration panel. The size hint uses the calibration's own threshold, and every check
+     * runs inAppCalibrate in a run of its own, so it leaves a report like a shutter photo; the panel shows the outcome
+     * in the calibration's words.
+     */
+    private final io.github.foadsf.holoscope.ui.CalibrationHost calibrationHost =
+            new io.github.foadsf.holoscope.ui.CalibrationHost() {
+                @Override
+                public double segmentPx(float x0, float y0, float x1, float y1) {
+                    InAppCalibration.Drag d = measure.drag(x0, y0, x1, y1, 1.0);
+                    return d == null ? Double.NaN : d.px;
+                }
+
+                @Override
+                public boolean longEnough(double px) {
+                    return px >= InAppCalibration.MIN_SEGMENT_PX;
+                }
+
+                @Override
+                public Outcome calibrate(float[][] segments, double[] lengthsMm, boolean save) {
+                    if (runningAction != null) return new Outcome(false, getString(R.string.busy));
+                    String runId = newRunId();
+                    begin(runId, "calibrate");
+                    try {
+                        report.param("source", "measure_ui").param("dry_run", !save);
+                        InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, !save);
+                        String id = cam.cameraId();
+                        if (id != null) report.put("calibration", calibration.get(id).put("camera", id));
+                        String text = calibrationText(r, save);
+                        if (r.accepted) {
+                            finishRun("ok");
+                        } else {
+                            report.warn("in-app calibration refused: " + r.reason);
+                            finishRun("failed");
+                        }
+                        return new Outcome(r.accepted, text);
+                    } catch (Exception e) {
+                        failRun("calibrate: " + e.getMessage());
+                        return new Outcome(false, "Not calibrated: " + e.getMessage());
+                    }
+                }
+            };
+
+    /** The panel's line for an in-app calibration result: accepted (checked or saved), or the refusal's own reason. */
+    static String calibrationText(InAppCalibration.Result r, boolean saved) {
+        if (!r.accepted) return "Not calibrated: " + r.reason;
+        if (saved) return String.format(Locale.US, "Saved: plane distance %.2f mm at %.2f D. Lengths at this focus "
+                + "are now calibrated.", r.heightMm, r.focusD);
+        return String.format(Locale.US, "Check passed: plane distance %.2f mm at %.2f D; the drags agree within "
+                + "%.2f %%. Save stores it for this focus.", r.heightMm, r.focusD, 100 * r.spread);
     }
 
     /** Runs next once a preview frame at focus wantD (any when < 0) has a plane model, or at the deadline anyway. */

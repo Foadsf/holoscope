@@ -134,6 +134,7 @@ public final class MicroscopeScreen extends FrameLayout {
             if (cc - a != g - e || d - b != h - f) updateGeometry();
         });
         measure = new MeasureOverlay(c);
+        measure.setPanelDock(this::dockPanel);
         measure.setVisibility(GONE);
         addView(measure, imageAreaParams());
 
@@ -278,6 +279,7 @@ public final class MicroscopeScreen extends FrameLayout {
         rotate.addOnLayoutChangeListener(reanchor);
         gestures.addOnLayoutChangeListener(reanchor);
         sheetHost.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::placeSheet));
+        dock.addOnLayoutChangeListener((v, a, b, cc, d, e, f, g, h) -> post(this::fitImageAreaToDock));
     }
 
     private static TextView readout(Context c) {
@@ -313,9 +315,23 @@ public final class MicroscopeScreen extends FrameLayout {
     private LayoutParams imageAreaParams() {
         Context c = getContext();
         LayoutParams lp = new LayoutParams(-1, -1);
-        if (landscape) lp.rightMargin = Style.dp(c, DOCK_SIDE_DP);
-        else lp.bottomMargin = Style.dp(c, DOCK_BOTTOM_DP);
+        if (landscape) lp.rightMargin = Math.max(Style.dp(c, DOCK_SIDE_DP), panelDockPx);
+        else lp.bottomMargin = Math.max(Style.dp(c, DOCK_BOTTOM_DP), panelDockPx);
         return lp;
+    }
+
+    /**
+     * The dock's size across the image area while the calibration panel is docked (0 otherwise). The panel is taller
+     * than the mode strip and shutter row it replaces, so the image area gives way to it: G-UX-18 run 2 had the dock
+     * reach up under the image area's gesture layer and scale bar.
+     */
+    private int panelDockPx;
+
+    private void fitImageAreaToDock() {
+        int want = dockedPanel == null ? 0 : (landscape ? dock.getWidth() : dock.getHeight());
+        if (want == panelDockPx) return;
+        panelDockPx = want;
+        applyImageArea();
     }
 
     /**
@@ -567,6 +583,7 @@ public final class MicroscopeScreen extends FrameLayout {
         int clear = Style.dp(c, Math.max(Style.TOUCH_DP + 40, corner != null ? cornerDp + 10 : 0));
         tp.setMargins(Style.dp(c, 10), Style.dp(c, 10), Style.dp(c, 10) + (land ? 0 : clear), 0);
         top.setLayoutParams(tp);
+        addDockedPanel();  // the calibration panel stays open across a relayout
         applyImageArea();
         requestLayout();
         placeSheet();
@@ -754,6 +771,38 @@ public final class MicroscopeScreen extends FrameLayout {
         setModeAvailable(Mode.MEASURE, e != null);
     }
 
+    /** The in-app calibration behind Measure mode's "Calibrate scale" panel (G-UX-18); null hides the control. */
+    public void setCalibrationHost(CalibrationHost h) {
+        measure.setCalibrationHost(h);
+    }
+
+    /** Measure mode's calibration panel, docked in place of the mode strip and the shutter row while it is open. */
+    private View dockedPanel;
+
+    private void dockPanel(View p, boolean open) {
+        if (open) {
+            if (p.getParent() != null) ((ViewGroup) p.getParent()).removeView(p);
+            dockedPanel = p;
+            addDockedPanel();
+        } else {
+            if (p.getParent() != null) ((ViewGroup) p.getParent()).removeView(p);
+            dockedPanel = null;
+            modes.setVisibility(VISIBLE);
+            controls.setVisibility(VISIBLE);
+            fitImageAreaToDock();
+        }
+    }
+
+    private void addDockedPanel() {
+        if (dockedPanel == null) return;
+        int g = Style.dp(getContext(), 8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(landscape ? Style.dp(getContext(), 360) : -1, -2);
+        lp.setMargins(g, g, g, g);
+        dock.addView(dockedPanel, lp);
+        modes.setVisibility(GONE);
+        controls.setVisibility(GONE);
+    }
+
     /** Focus search running (white box) or focus locked (amber box, haptic). */
     public void focusSearching() {
         gestures.showReticle(false, 6000);
@@ -775,6 +824,7 @@ public final class MicroscopeScreen extends FrameLayout {
             notYetBody.setText(m.hint);
         }
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
+        if (m != Mode.MEASURE) measure.closePanel();
         boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
