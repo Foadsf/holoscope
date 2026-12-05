@@ -71,6 +71,12 @@ public final class MicroscopeScreen extends FrameLayout {
     private final TextView umPerPx, focusDist, expIso, status, notYetTitle, notYetBody;
     private final ShakeMeterView shake;
     private final LinearLayout notYet;
+    /** G-UX-16: what the scale means, by tier, and how to calibrate; shown once by itself, then from the readout. */
+    private final LinearLayout scaleCard;
+    private final TextView scaleLine;
+    private ScaleHelp.State scaleState = ScaleHelp.State.UNKNOWN;
+    private String scaleReason;
+    private boolean scaleCardAuto;
     private final ModeStrip modes;
     private final ShutterButton shutter;
     private final ImageView gallery;
@@ -143,6 +149,13 @@ public final class MicroscopeScreen extends FrameLayout {
         shake.setPadding(ph, pv, ph, pv);
         shake.setMinimumHeight(Style.dp(c, 30));
         for (View v : new View[]{umPerPx, shake, focusDist, expIso}) readouts.addView(v);
+        // the scale readout opens the scale card: a 48 dp target with an info mark (G-UX-1, G-UX-16)
+        umPerPx.setMinHeight(Style.dp(c, Style.TOUCH_DP));
+        umPerPx.setGravity(Gravity.CENTER_VERTICAL);
+        umPerPx.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_info, 0);
+        umPerPx.setCompoundDrawablePadding(Style.dp(c, 6));
+        umPerPx.setBackground(Style.pressable(c, Style.SURFACE, Style.CORNER_DP));
+        umPerPx.setOnClickListener(v -> showScaleCard(true));
         top.addView(readouts, new LinearLayout.LayoutParams(-1, -2));
         status = new TextView(c);
         Style.text(status, Style.TEXT_CAPTION_SP, Style.TEXT);
@@ -182,6 +195,36 @@ public final class MicroscopeScreen extends FrameLayout {
         notYet.setVisibility(GONE);
         LayoutParams nlp = new LayoutParams(Style.dp(c, 300), -2, Gravity.CENTER);
         addView(notYet, nlp);
+
+        scaleCard = new LinearLayout(c);
+        scaleCard.setOrientation(LinearLayout.VERTICAL);
+        scaleCard.setBackground(Style.rounded(c, Style.SURFACE_HI, 20));
+        scaleCard.setPadding(p, p, p, p);
+        scaleCard.setClickable(true);  // taps on the card do not reach the preview (tap to focus)
+        TextView st = new TextView(c);
+        Style.text(st, Style.TEXT_TITLE_SP, Style.ACCENT);
+        st.setText(R.string.scale_help_title);
+        scaleCard.addView(st);
+        scaleLine = new TextView(c);
+        Style.text(scaleLine, Style.TEXT_LABEL_SP, Style.TEXT);
+        scaleLine.setLineSpacing(0, 1.2f);
+        scaleCard.addView(scaleLine, blpOf(c, 8));
+        TextView how = new TextView(c);
+        Style.text(how, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        how.setLineSpacing(0, 1.2f);
+        how.setText(R.string.scale_help_how);
+        scaleCard.addView(how, blpOf(c, 10));
+        Chip ok = new Chip(c, c.getString(R.string.scale_help_ok), false);
+        ok.setOnClickListener(v -> {
+            scaleHelpPrefs().edit().putBoolean("scale_help_seen", true).apply();
+            scaleCard.setVisibility(GONE);
+        });
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, Style.dp(c, Style.TOUCH_DP));
+        olp.topMargin = Style.dp(c, 12);
+        olp.gravity = Gravity.END;
+        scaleCard.addView(ok, olp);
+        scaleCard.setVisibility(GONE);
+        addView(scaleCard, new LayoutParams(Style.dp(c, 320), -2, Gravity.CENTER));
 
         // ---- dock: sheet + mode strip + shutter row
         sheet = new ControlSheet(c, l);
@@ -309,7 +352,7 @@ public final class MicroscopeScreen extends FrameLayout {
         if (t == turn && getWidth() > 0) return;
         turn = t;
         // The gallery button keeps the photo as the live view shows it (a window, G-UX-12), so it does not turn.
-        for (View v : new View[]{settings, shutter, notYet}) spin(v, t);
+        for (View v : new View[]{settings, shutter, notYet, scaleCard}) spin(v, t);
         modes.setTurn(t);
         for (View v : new View[]{scaleBar, corner}) if (v instanceof Turnable) ((Turnable) v).setTurn(t);
         anchorBlocks();
@@ -602,8 +645,49 @@ public final class MicroscopeScreen extends FrameLayout {
     }
 
     /** Top readouts; null hides one. */
+    private static LinearLayout.LayoutParams blpOf(Context c, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Style.dp(c, topDp);
+        return lp;
+    }
+
+    private android.content.SharedPreferences scaleHelpPrefs() {
+        return getContext().getSharedPreferences("onboarding", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * The live scale tier and ScaleGate's reason (null at CALIBRATED). On a first run (the card never dismissed) a tier
+     * other than CALIBRATED opens the card once by itself.
+     */
+    public void setScaleState(ScaleHelp.State state, String reason) {
+        boolean changed = state != scaleState || (reason == null ? scaleReason != null : !reason.equals(scaleReason));
+        scaleState = state;
+        scaleReason = reason;
+        if (changed && scaleCard.getVisibility() == VISIBLE) scaleLine.setText(ScaleHelp.line(state, reason));
+        if (!scaleCardAuto && state != ScaleHelp.State.CALIBRATED && !scaleHelpPrefs().getBoolean("scale_help_seen", false)) {
+            scaleCardAuto = true;
+            showScaleCard(false);
+        }
+    }
+
+    /** Shows the scale card for the current tier; a tap on the readout toggles it. */
+    private void showScaleCard(boolean fromTap) {
+        if (fromTap && scaleCard.getVisibility() == VISIBLE) {
+            scaleCard.setVisibility(GONE);
+            return;
+        }
+        scaleLine.setText(ScaleHelp.line(scaleState, scaleReason));
+        scaleCard.setVisibility(VISIBLE);
+        scaleCard.bringToFront();
+    }
+
     public void setReadouts(String scale, String focus, String exposure) {
         put(umPerPx, scale);
+        if (scale != null) {  // only on a change: a per-frame rewrite would keep the accessibility tree busy
+            String d = getContext().getString(R.string.scale_readout_hint, scale);
+            if (!d.contentEquals(umPerPx.getContentDescription() == null ? "" : umPerPx.getContentDescription()))
+                umPerPx.setContentDescription(d);
+        }
         put(focusDist, focus);
         put(expIso, exposure);
     }

@@ -5,6 +5,10 @@
     <string name="gallery_back_desc">Back to the microscope</string>
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
     <string name="gallery_grid_desc">Captures, %1$d photos</string>
+    <string name="scale_help_title">Scale</string>
+    <string name="scale_help_how">How to calibrate: set the focus by hand, photograph a ruler at that focus and give the app a known length on it. A calibration holds at its own focus setting. There is no button for this in the app yet: it runs from a computer (see the project\'s MEASURE guide).</string>
+    <string name="scale_help_ok">Got it</string>
+    <string name="scale_readout_hint">%1$s. Tap for what the scale means</string>
 
     <!-- Modes: what each one does, or why it is not available yet. -->
     <string name="mode_live_hint">Live view. The shutter saves a full-resolution photo at the current focus.</string>

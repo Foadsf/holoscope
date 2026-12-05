@@ -38,6 +38,7 @@ import io.github.foadsf.holoscope.ui.GalleryActivity;
 import io.github.foadsf.holoscope.ui.Haptics;
 import io.github.foadsf.holoscope.ui.ImageGeometry;
 import io.github.foadsf.holoscope.ui.MicroscopeScreen;
+import io.github.foadsf.holoscope.ui.ScaleHelp;
 import io.github.foadsf.holoscope.ui.Mode;
 import io.github.foadsf.holoscope.ui.OrientationFollower;
 
@@ -383,6 +384,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
         // at the preview's own centre: with a zoom crop off the sensor's centre, pl.cx and pl.cy lie elsewhere
         // G-SCALE-0: live readout and bar in CALIBRATED, or in APPROX as a guide marked "≈"; nothing in UNKNOWN
         boolean known = pl != null && pl.scale.tier != ScaleGate.Tier.UNKNOWN;
+        // G-UX-16: the tier and its reason, for the scale card's one line
+        screen.setScaleState(pl == null ? ScaleHelp.State.UNKNOWN : pl.scale.tier == ScaleGate.Tier.CALIBRATED
+                ? ScaleHelp.State.CALIBRATED : pl.scale.tier == ScaleGate.Tier.APPROX ? ScaleHelp.State.APPROX
+                : ScaleHelp.State.UNKNOWN, pl == null ? "no preview frame yet" : pl.scale.reason);
         double[] um = known ? pl.umPerPx((pw - 1) / 2.0, (ph - 1) / 2.0) : new double[]{Double.NaN, Double.NaN};
         // the preview is shown turned by the buffer rotation: at 90 or 270 degrees the screen's x axis is the buffer's y
         ImageGeometry geo = screen.geometry();
