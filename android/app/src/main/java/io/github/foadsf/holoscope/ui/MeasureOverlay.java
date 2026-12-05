@@ -75,10 +75,6 @@ final class MeasureOverlay extends FrameLayout {
         Style.text(title, Style.TEXT_TITLE_SP, Style.ACCENT);
         title.setText(R.string.cal_title);
         panel.addView(title, wrap());
-        help = new TextView(c);
-        Style.text(help, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
-        help.setText(R.string.cal_help);
-        panel.addView(help, wrap());
         LinearLayout lengthRow = new LinearLayout(c);
         lengthRow.setOrientation(LinearLayout.HORIZONTAL);
         lengthRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -94,6 +90,7 @@ final class MeasureOverlay extends FrameLayout {
         panel.addView(lengthRow, wrap());
         status = new TextView(c);
         Style.text(status, Style.TEXT_LABEL_SP, Style.TEXT);
+        status.setMinLines(2);  // the live px and the drags so far, one line each
         panel.addView(status, wrap());
         WrapLayout actions = new WrapLayout(c, Style.dp(c, 8));
         add = new Chip(c, c.getString(R.string.cal_add), false);
@@ -111,9 +108,14 @@ final class MeasureOverlay extends FrameLayout {
                 LayoutParams.WRAP_CONTENT);
         alp.topMargin = Style.dp(c, 4);
         panel.addView(actions, alp);
-        outcomeText = new TextView(c);
-        Style.text(outcomeText, Style.TEXT_LABEL_SP, Style.TEXT);
-        panel.addView(outcomeText, wrap());
+        // The how-to, or the last check's outcome in its place. Three lines either way, so the panel keeps its height
+        // from one drag to the next and the image area above it does not move (G-UX-18 run 3: it moved on every
+        // "Add drag"). Never cut: a longer outcome takes another line.
+        message = new TextView(c);
+        Style.text(message, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        message.setMinLines(3);
+        message.setText(R.string.cal_help);
+        panel.addView(message, wrap());
         // The panel is not part of the image area: the screen docks it in place of the mode strip and the shutter row,
         // so it covers neither the ruler nor the readouts (G-UX-18 run 1 put it under the top readouts).
     }
@@ -138,7 +140,7 @@ final class MeasureOverlay extends FrameLayout {
 
     private final Chip openCal, add;
     private final LinearLayout panel;
-    private final TextView help, lengthText, status, outcomeText;
+    private final TextView message, lengthText, status;
     private final CalDrags drags = new CalDrags();
     private CalibrationHost host;
     private double livePx = Double.NaN;
@@ -168,7 +170,7 @@ final class MeasureOverlay extends FrameLayout {
         if (on && (host == null || panelDock == null)) return;
         if (!on) {
             drags.clear();
-            outcomeText.setText("");
+            showMessage(null);
         }
         if (panelDock != null) panelDock.dock(panel, on);
         openCal.setVisibility(!on && host != null ? VISIBLE : GONE);
@@ -194,15 +196,21 @@ final class MeasureOverlay extends FrameLayout {
     private void editDrags(boolean addOne) {
         if (addOne) drags.add(pa, pb, livePx);
         else drags.undo();
-        outcomeText.setText("");
+        showMessage(null);
         refreshPanel();
     }
 
     private void runCalibration(boolean save) {
         if (host == null) return;
         CalibrationHost.Outcome o = host.calibrate(drags.segments(), drags.lengthsMm(), save);
-        outcomeText.setText(o.text);
-        outcomeText.announceForAccessibility(o.text);
+        showMessage(o.text);
+        message.announceForAccessibility(o.text);
+    }
+
+    /** The last check's outcome, or the how-to when there is none (null). */
+    private void showMessage(String outcome) {
+        message.setText(outcome != null ? outcome : getContext().getString(R.string.cal_help));
+        message.setTextColor(outcome != null ? Style.TEXT : Style.TEXT_DIM);
     }
 
     /** The drag's live px, the length being set and the drags so far; "Add drag" is greyed under the size rule. */
@@ -217,15 +225,15 @@ final class MeasureOverlay extends FrameLayout {
         }
         StringBuilder s = new StringBuilder(Double.isNaN(livePx) ? c.getString(R.string.cal_px_none)
                 : c.getString(R.string.cal_px, Math.round(livePx)));
+        s.append('\n');
         if (drags.count() == 0) {
-            s.append('\n').append(c.getString(R.string.cal_none));
+            s.append(c.getString(R.string.cal_none));
         } else {
-            for (int i = 0; i < drags.count(); i++)
-                s.append('\n').append(c.getString(R.string.cal_drag_line, i + 1, drags.lengthAt(i),
-                        Math.round(drags.pxAt(i))));
+            StringBuilder l = new StringBuilder();
+            for (int i = 0; i < drags.count(); i++) l.append(i == 0 ? "" : ", ").append(drags.lengthAt(i));
+            s.append(c.getString(R.string.cal_drags, l.append(" mm")));
         }
         if (!s.toString().contentEquals(status.getText())) status.setText(s);
-        help.setVisibility(drags.count() == 0 ? VISIBLE : GONE);
         boolean ok = host != null && !Double.isNaN(livePx) && host.longEnough(livePx);
         if (add.isEnabled() != ok) add.setEnabled(ok);
     }

@@ -74,7 +74,7 @@
     <!-- Calibration from Measure mode (G-UX-18) -->
     <string name="cal_open">Calibrate scale</string>
     <string name="cal_title">Calibrate scale</string>
-    <string name="cal_help">Set the focus by hand. Drag the two points onto marks of a ruler, set the length between them and tap Add drag. Three drags or more, with at least two different lengths.</string>
+    <string name="cal_help">Set the focus by hand. Drag the two points onto ruler marks, set the length between them and tap Add drag: three drags or more, at least two different lengths.</string>
     <string name="cal_length">%1$d mm</string>
     <string name="cal_length_desc">Length %1$d mm</string>
     <string name="cal_down5">−5</string>
@@ -87,8 +87,8 @@
     <string name="cal_up5_desc">Length 5 mm longer</string>
     <string name="cal_px">This drag: %1$d px</string>
     <string name="cal_px_none">This drag: no preview frame</string>
-    <string name="cal_none">No drags yet.</string>
-    <string name="cal_drag_line">%1$d. %2$d mm · %3$d px</string>
+    <string name="cal_none">Drags: none yet</string>
+    <string name="cal_drags">Drags: %1$s</string>
     <string name="cal_add">Add drag</string>
     <string name="cal_undo">Undo</string>
     <string name="cal_check">Check</string>

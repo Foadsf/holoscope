@@ -863,11 +863,16 @@ def g18_run(adb: Adb, out: Path) -> None:
         (ox, oy), (xx, xy), (yx, yy) = g
         return round(ox + u * (xx - ox) + v * (yx - ox)), round(oy + u * (xy - oy) + v * (yy - oy))
 
-    def move(xml: str, desc: str, target: tuple[int, int]) -> str:
+    def move(xml: str, desc: str, buf: tuple[float, float]) -> str:
         hit = [n for n in parse_dump(xml)[0] if n.desc == desc] if xml.startswith("<?xml") else []
         if not hit:
             print(f"  no handle '{desc}'")
             return xml
+        g = geo()  # the latest mapping: the image area moves if the panel's height changes (run 3)
+        if g is None:
+            print("  no geometry logged")
+            return xml
+        target = screen(g, *buf)
         b = hit[0].bounds
         adb.sh(f"input swipe {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2} {target[0]} {target[1]} 900")
         time.sleep(1.2)
@@ -892,9 +897,9 @@ def g18_run(adb: Adb, out: Path) -> None:
             info[key] = {"error": "no geometry logged"}
             return
         xml = dump(adb, out, f"{key}-start", tries=10)
-        xml = move(xml, "Measure start point", screen(g, *G18_START))
+        xml = move(xml, "Measure start point", G18_START)
         for mark_mm, entered in lengths.items():
-            xml = move(xml, "Measure end point", screen(g, *G18_ENDS[mark_mm]))
+            xml = move(xml, "Measure end point", G18_ENDS[mark_mm])
             xml = set_length(xml, entered)
             tap_desc(adb, xml, "Add drag")
             xml = dump(adb, out, f"{key}-drag{mark_mm}", tries=10)
@@ -931,13 +936,13 @@ def g18_run(adb: Adb, out: Path) -> None:
         g = geo()
         info["geometry"] = g
         if g is not None:  # size hint: a short drag, then the 35 mm one
-            xml = move(xml, "Measure start point", screen(g, *G18_START))
+            xml = move(xml, "Measure start point", G18_START)
             mid = (G18_START[0] + 0.5 * (G18_ENDS[35][0] - G18_START[0]), G18_START[1] + 0.5 * (G18_ENDS[35][1] -
                                                                                                G18_START[1]))
-            xml = move(xml, "Measure end point", screen(g, *mid))
+            xml = move(xml, "Measure end point", mid)
             time.sleep(1)
             dump(adb, out, "hint-short", tries=10)
-            xml = move(xml, "Measure end point", screen(g, *G18_ENDS[35]))
+            xml = move(xml, "Measure end point", G18_ENDS[35])
             time.sleep(1)
             dump(adb, out, "hint-long", tries=10)
         save_info()
