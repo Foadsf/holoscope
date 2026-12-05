@@ -13,27 +13,36 @@ Written 2026-12-05, after the new-bench G-TIME-4 run (nraw2: a 66 ms gap before 
 
 ## The run
 
-Build: this branch (capture/burst-gap) at the commit that adds this file. The procedure is fixed now:
+Build: this branch (capture/burst-gap) at the commit that adds this file. The procedure is fixed now. It was revised before any reading (orchestrator, 11:28) to two lock holds, released in between so other sessions can interleave.
 
-1. Hold the lock. Take a screencap and a gravity reference (grav_start).
-2. **Cool block**, ids `gc01`-`gc15`: fifteen 8-frame full-size bursts (`raw_burst --ei frames 8`), each burst's DNGs deleted on the phone once its report is read.
-   - The battery must be **below 35.0 °C before the first burst** and below 40 °C before every burst.
-   - If the phone is at or above 35.0 °C when the lock is taken, the block does not start: release the lock and try later. No cooling wait while holding the lock beyond 3 min.
-3. **Heat**: run `merge_bench --vulkan --reps 3` (the native binary of this branch's base) until the CPU zone `mngs-thermal` reads ≥ 60 °C, at most 4 min. The battery stays below 40 °C.
-4. **Warm block**, ids `gw01`-`gw15`: fifteen bursts as in the cool block.
-   - CPU zone recorded before each burst. The battery must be below 40 °C before every burst.
+**Hold 1, the cool block.**
+1. Take the lock, install the APK, then a screencap and a gravity reference (`grav_start_c`).
+2. Ids `gc01`-`gc15`: fifteen 8-frame full-size bursts (`raw_burst --ei frames 8`). Each burst's DNGs are deleted on the phone once its report is read.
+   - The battery must be **below 35.0 °C before the first burst**.
+   - If the phone is at or above 35.0 °C when the lock is taken, the block does not start: release the lock and try later.
+3. `grav_end_c` and a screencap. Rotation 1/0, display APK reinstalled, lock released.
+
+**Hold 2, heat and the warm block**, taken no sooner than 60 s after hold 1 ends.
+4. Take the lock, install the APK, then a screencap and `grav_start_w`.
+5. Heat: run `merge_bench --vulkan --reps 3` (the native binary built from #60) until the CPU zone `mngs-thermal` reads ≥ 60 °C. Stop at 4 min or at a battery of 38.5 °C, whichever comes first.
+6. Ids `gw01`-`gw15`, as in the cool block.
+   - The CPU zone is recorded before each burst.
    - The block counts as warm only if `mngs-thermal` ≥ 55 °C before its first burst.
-5. grav_end and a screencap. Rotation 1/0, display APK reinstalled, lock released. Total under 20 min.
+7. `grav_end_w` and a screencap. Rotation 1/0, display APK reinstalled, lock released.
+
+**In both holds:**
+- The battery is read before every burst. At 40.0 °C or above, that block ends there: no further burst. The report says how many bursts the block got, and only those are judged.
+- Each hold stays under 20 min. A block that runs out of time ends the same way.
 
 Validity, as for G-TIME-4:
 
-- The phone lock is held throughout.
-- Gravity moves ≤ 0.5° between the start and end references.
+- The phone lock is held throughout each hold.
+- Gravity moves ≤ 0.5° between each hold's start and end references.
 - A block outside its temperature condition is NOT MEASURED and is not judged.
 
 ## Gates
 
-- **G-RAW-4** (docs/gates/CAPTURE.md): `--raw4` over all 30 bursts must pass. The unit test `BurstGapTest` must pass in CI.
+- **G-RAW-4** (docs/gates/CAPTURE.md): `--raw4` over every burst the two blocks got must pass. The unit test `BurstGapTest` must pass in CI.
 - **G-TIME-4** is judged as written on each block separately (`--time4`). It is reported, not changed.
 
 ## Predictions
