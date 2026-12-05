@@ -19,7 +19,8 @@ int main(int argc, char** argv) {
     int w = 4032, h = 3024, n = 8, threads = 0, reps = 3;
     bool align = true, vulkan = false, cpu = true;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--size") == 0 && i + 1 < argc && std::sscanf(argv[++i], "%dx%d", &w, &h) != 2) return 2;
+        if (std::strcmp(argv[i], "--size") == 0 && i + 1 < argc && std::sscanf(argv[++i], "%dx%d", &w, &h) != 2)
+            return 2;
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc) n = std::atoi(argv[++i]);
         if (std::strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = std::atoi(argv[++i]);
         if (std::strcmp(argv[i], "--reps") == 0 && i + 1 < argc) reps = std::atoi(argv[++i]);
@@ -69,9 +70,10 @@ int main(int argc, char** argv) {
             for (size_t k = 0; k < out_cpu.size(); ++k) mm += out_cpu[k] != out_vk[k] || clip_cpu[k] != clip_vk[k];
         }
         std::printf("{\"merge\":\"vulkan\",\"device\":\"%s\",\"size\":\"%dx%d\",\"frames\":%d,\"align\":%s,\"ms\":%.1f,"
-                    "\"grey_ms\":%.1f,\"global_ms\":%.1f,\"gpu_ms\":%.1f,\"gpu_io_ms\":%.1f,\"mismatches_vs_cpu\":%lld}\n",
+                    "\"grey_ms\":%.1f,\"global_ms\":%.1f,\"gpu_ms\":%.1f,\"gpu_io_ms\":%.1f,\"gpu_read_ms\":%.1f,"
+                    "\"mismatches_vs_cpu\":%lld}\n",
                     vk->device_name().c_str(), w, h, n, align ? "true" : "false", ms, st.ms_grey, st.ms_global,
-                    st.ms_gpu, st.ms_gpu_io, mm);
+                    st.ms_gpu, st.ms_gpu_io, st.ms_gpu_read, mm);
         if (mm > 0) return 4;
     }
     return 0;

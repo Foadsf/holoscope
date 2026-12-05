@@ -352,6 +352,8 @@ final class RawBurst {
 
     private void startMergePrepare(int w, int h, int n) {
         prepThread = new Thread(() -> {
+            // below the camera's threads: it allocates and touches ~0.5 GB while RAW mode switches on
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             long t = SystemClock.elapsedRealtimeNanos();
             prepResult = NativeRaw.mergePrepare(w, h, n);
             prepEndNs = SystemClock.elapsedRealtimeNanos();

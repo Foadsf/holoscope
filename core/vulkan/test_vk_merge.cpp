@@ -156,7 +156,8 @@ int main(int argc, char** argv) {
         long long mm = 0;
         for (size_t k = 0; k < co.size(); ++k) mm += co[k] != go[k] || cc[k] != gc[k];
         long long tm = 0;
-        for (size_t k = 0; k < cs.tile_dx.size(); ++k) tm += cs.tile_dx[k] != gs.tile_dx[k] || cs.tile_dy[k] != gs.tile_dy[k];
+        for (size_t k = 0; k < cs.tile_dx.size(); ++k)
+            tm += cs.tile_dx[k] != gs.tile_dx[k] || cs.tile_dy[k] != gs.tile_dy[k];
         const bool glob = cs.global_dx == gs.global_dx && cs.global_dy == gs.global_dy;
         const bool stats = cs.mean_weight == gs.mean_weight && cs.rejected_fraction == gs.rejected_fraction &&
                            cs.clipped_out == gs.clipped_out && cs.tile_dx.size() == gs.tile_dx.size();

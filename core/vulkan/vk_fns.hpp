@@ -19,7 +19,8 @@
   X(vkCreateCommandPool) X(vkDestroyCommandPool) X(vkAllocateCommandBuffers)                        \
   X(vkBeginCommandBuffer) X(vkEndCommandBuffer) X(vkCmdBindPipeline) X(vkCmdBindDescriptorSets)     \
   X(vkCmdPushConstants) X(vkCmdDispatch) X(vkCreateFence) X(vkDestroyFence) X(vkWaitForFences)      \
-  X(vkQueueSubmit) X(vkCmdPipelineBarrier) X(vkCmdFillBuffer) X(vkResetFences) X(vkResetCommandBuffer)
+  X(vkQueueSubmit) X(vkCmdPipelineBarrier) X(vkCmdFillBuffer) X(vkResetFences) X(vkResetCommandBuffer) \
+  X(vkFlushMappedMemoryRanges) X(vkInvalidateMappedMemoryRanges)
 
 namespace holoscope {
 

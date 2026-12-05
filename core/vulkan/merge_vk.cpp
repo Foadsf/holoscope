@@ -94,8 +94,10 @@ VkMergeResult vk_merge_raw(VkCompute& vk, const std::vector<RawFrame>& frames, i
     auto t_stage = clk::now();
     std::vector<std::vector<int32_t>> G(static_cast<size_t>(nf));
     std::vector<std::vector<uint8_t>> C(static_cast<size_t>(nf));
-    for (int i = 0; i < nf; ++i)
-        mq::grey(pl, frames[static_cast<size_t>(i)], i, G[static_cast<size_t>(i)], C[static_cast<size_t>(i)], p.threads);
+    for (int i = 0; i < nf; ++i) {
+        const size_t k = static_cast<size_t>(i);
+        mq::grey(pl, frames[k], i, G[k], C[k], p.threads);
+    }
     const double ms_grey = ms_since(t_stage);
 
     // stage 2a (CPU): global offsets, one single-threaded search per frame, all frames at once
@@ -118,7 +120,7 @@ VkMergeResult vk_merge_raw(VkCompute& vk, const std::vector<RawFrame>& frames, i
 
     // stages 2b, 3, 4 (GPU)
     t_stage = clk::now();
-    double ms_io = 0;
+    double ms_io = 0, ms_read = 0;
     const int nraw = (nf + fpb - 1) / fpb;
     std::vector<uint32_t> prm(static_cast<size_t>(kPrmStride) * nf, 0);
     for (int i = 0; i < nf; ++i) {
@@ -215,7 +217,8 @@ VkMergeResult vk_merge_raw(VkCompute& vk, const std::vector<RawFrame>& frames, i
             clip[k] = static_cast<uint8_t>(v >> 31);
             clipped += clip[k];
         }
-        ms_io += ms_since(t);
+        ms_read = ms_since(t);
+        ms_io += ms_read;
     };
     bufs[11] = host_arg(wst.data(), wst.size() * 4, false, true);
 
@@ -316,6 +319,7 @@ VkMergeResult vk_merge_raw(VkCompute& vk, const std::vector<RawFrame>& frames, i
         st->ms_merge = 0;
         st->ms_gpu = ms_gpu;
         st->ms_gpu_io = ms_io;
+        st->ms_gpu_read = ms_read;
         st->backend = "vulkan";
     }
     return VkMergeResult::Done;
