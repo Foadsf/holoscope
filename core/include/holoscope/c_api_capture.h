@@ -112,6 +112,17 @@ HSP_API int hsp_burst_sr_get(void* b, float* sr, float* base);
  * "holoscope" (nullable). gain_out (nullable): the gain used. */
 HSP_API int hsp_burst_sr_png(void* b, const char* sr_path, const char* base_path, const double* wb3, const double* ccm9,
                              double ppm, const char* text, double* gain_out);
+/* Half-resolution sRGB rendering of a linear CFA image (raw_render.hpp): in is w x h floats (w, h even), rgb gets
+ * (w/2) x (h/2) x 3 bytes. cfa as Camera2 (0 RGGB .. 3 BGGR); gains4 as COLOR_CORRECTION_GAINS (R, G even rows,
+ * G odd rows, B); ccm9 as COLOR_CORRECTION_TRANSFORM, row-major; white: the input value that is display white;
+ * compress > 1 maps compress x white to display white (highlights compressed), else values above white clip. */
+HSP_API int hsp_render_cfa(const float* in, int w, int h, int cfa, const double* gains4, const double* ccm9,
+                           double white, double compress, uint8_t* rgb);
+/* hsp_render_cfa of merged slot. white: the reference exposure's clip in merged units (DN above black). hdr != 0
+ * compresses so that the merge's clip level (as in hsp_burst_merged_dng) maps to display white; *compress (nullable)
+ * gets the factor used (0 without hdr). */
+HSP_API int hsp_burst_merged_render(void* b, int slot, int cfa, const double* gains4, const double* ccm9,
+                                    double white, int hdr, uint8_t* rgb, double* compress);
 
 #ifdef __cplusplus
 }

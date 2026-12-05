@@ -1,0 +1,33 @@
+2026-12-05T13:18:42 rotation before: accel=1 user=0
+2026-12-05T13:18:43 start battery 35.7 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 4.1 s
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T13:18:57 tap Photo tab at 339,2396 ([283,2371][395,2420])
+2026-12-05T13:19:05 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:19:10 tap format HDR at 610,1226 ([514,1154][706,1298])
+2026-12-05T13:19:14 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:19:20 hdr1 readout before: 20.0 ms · ISO 80
+2026-12-05T13:19:22 tap shutter (hdr1) at 720,2648 ([606,2534][834,2762])
+2026-12-05T13:19:35 hdr1 report report_20261205-131923.json status ok exposure_us 20000 iso 80 controls_restored True; readout 3 s after: 20.0 ms · ISO 80
+2026-12-05T13:19:38 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:19:46 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:19:51 hdr2 readout before: 20.0 ms · ISO 80
+2026-12-05T13:19:55 tap shutter (hdr2) at 720,2648 ([606,2534][834,2762])
+2026-12-05T13:20:08 hdr2 report report_20261205-131956.json status ok exposure_us 20000 iso 80 controls_restored True; readout 3 s after: 20.0 ms · ISO 80
+2026-12-05T13:20:11 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:20:16 tap format RAW at 394,1226 ([298,1154][490,1298])
+2026-12-05T13:20:22 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:20:27 raw3 readout before: 20.0 ms · ISO 80
+2026-12-05T13:20:30 tap shutter (raw3) at 720,2648 ([606,2534][834,2762])
+2026-12-05T13:20:46 raw3 report report_20261205-132032.json status ok exposure_us 20000 iso 80 controls_restored True; readout 3 s after: 20.0 ms · ISO 80
+2026-12-05T13:20:49 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T13:20:54 tap format Photo at 170,1226 ([66,1154][274,1298])
+2026-12-05T13:20:59 restored: 'Save as Photo, on'
+2026-12-05T13:20:59 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+grav_end: ok warnings=[] in 1.9 s
+Performing Streamed Install
+Success
+2026-12-05T13:21:07 rotation after: accel=1 user=0
+2026-12-05T13:21:08 end battery 36 C

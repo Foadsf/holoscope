@@ -1,4 +1,4 @@
-foreach(t test_capture test_focus test_topo_dff test_measure test_raw test_raw_sr)
+foreach(t test_capture test_focus test_topo_dff test_measure test_raw test_raw_render test_raw_sr)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_static)
   add_test(NAME ${t} COMMAND ${t} ${CMAKE_CURRENT_BINARY_DIR})
@@ -45,3 +45,7 @@ set_tests_properties(test_raw_negative PROPERTIES WILL_FAIL TRUE)
 # Super-resolution: a burst without motion fed to the checks that expect resolution gain must fail.
 add_test(NAME test_raw_sr_negative COMMAND test_raw_sr --still)
 set_tests_properties(test_raw_sr_negative PROPERTIES WILL_FAIL TRUE)
+
+# RAW preview: rendering every CFA layout as RGGB must fail.
+add_test(NAME test_raw_render_negative COMMAND test_raw_render --wrong-cfa)
+set_tests_properties(test_raw_render_negative PROPERTIES WILL_FAIL TRUE)

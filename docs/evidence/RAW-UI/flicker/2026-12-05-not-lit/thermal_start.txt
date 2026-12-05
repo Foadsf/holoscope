@@ -1,0 +1,6 @@
+mngs-thermal 49000
+APOLLO 50000
+GPU 47000
+ISP 49000
+ac 37600
+battery 32200

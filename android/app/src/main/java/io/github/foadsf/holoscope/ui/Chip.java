@@ -36,6 +36,10 @@ public final class Chip extends FrameLayout {
         refresh();
     }
 
+    public String label() {
+        return label.getText().toString();
+    }
+
     public void setText(CharSequence t) {
         label.setText(t);
     }

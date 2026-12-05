@@ -281,6 +281,12 @@ public final class GalleryActivity extends Activity {
         }
         viewIo.execute(() -> {
             if (token != viewerToken) return;
+            String dng = previewOf(f);  // a RAW or HDR preview says which DNG it shows
+            if (dng != null) ui.post(() -> {
+                if (token != viewerToken) return;
+                name.setText(name.getText() + "\n" + getString(R.string.gallery_preview_of, dng));
+                iv.setContentDescription(f.getName() + ", " + getString(R.string.gallery_preview_of, dng));
+            });
             int turn = PhotoOrientation.naturalTurn(this, f);
             Bitmap preview;
             try {
@@ -373,6 +379,20 @@ public final class GalleryActivity extends Activity {
         Log.i("holoscope.ui", String.format(Locale.US, "gallery shown %s %s %.0f ms", what, f.getName(),
                 (System.nanoTime() - t0) / 1e6));
     }
+
+    /** The DNG a rendered RAW or HDR preview shows (its PNG metadata, RawBurst.preview), or null for a photo. */
+    static String previewOf(File f) {
+        if (!f.getName().endsWith(".png")) return null;
+        try {
+            String meta = PhotoOrientation.pngText(f, "holoscope");
+            if (meta == null) return null;
+            org.json.JSONObject j = new org.json.JSONObject(meta);
+            return "holoscope.preview/1".equals(j.optString("schema")) ? j.optString("dng", null) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * Sizes a grid cell without replacing its layout params. GridView measures the first cell, marks its params
      * forceAdd and hands the view back to the adapter; new params would drop that mark, and the cell would be attached

@@ -1,0 +1,23 @@
+2026-12-05T21:34:22 rotation before: accel=1 user=0
+2026-12-05T21:34:23 start battery 28.8 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 4.0 s
+2026-12-05T21:34:36 tap Photo tab at 339,2396
+2026-12-05T21:34:43 tap settings at 1026,2648
+2026-12-05T21:34:48 tap format HDR at 610,1226
+2026-12-05T21:34:52 tap Exposure slider at 90 % at 455,1394
+2026-12-05T21:34:58 exposure slider: 'Exposure mode: auto. Tap to switch'
+2026-12-05T21:35:01 tap settings (close) at 1026,2648
+2026-12-05T21:35:07 readout before: 30.0 ms · ISO 320 · clip 1%
+2026-12-05T21:35:10 tap shutter (HDR) at 720,2648
+2026-12-05T21:35:14 status line: 'HDR (exposure capped, ISO raised): merging 3 frames…'
+2026-12-05T21:35:29 report report_20261205-213510.json status ok capped True requested 30006 us ISO 320 -> applied 30000 us ISO 320 cap 30000 flicker 50 ev_lost 0.000288510158123553 restored True; readout 3 s after: 30.0 ms · ISO 250 · clip 1%
+2026-12-05T21:35:31 tap settings at 1026,2648
+2026-12-05T21:35:37 tap format Photo at 170,1226
+2026-12-05T21:35:41 tap settings (close) at 1026,2648
+grav_end: ok warnings=[] in 1.7 s
+Performing Streamed Install
+Success
+2026-12-05T21:35:51 rotation after: accel=1 user=0
+2026-12-05T21:35:51 end battery 30 C

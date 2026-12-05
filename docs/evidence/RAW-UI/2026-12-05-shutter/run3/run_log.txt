@@ -1,0 +1,38 @@
+2026-12-05T12:52:18 rotation before: accel=1 user=0
+2026-12-05T12:52:19 start battery 36.5 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 2.9 s
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+2026-12-05T12:52:32 tap Photo tab at 339,2396 ([283,2371][395,2420])
+2026-12-05T12:52:38 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:52:44 tap format RAW at 394,1226 ([298,1154][490,1298])
+2026-12-05T12:52:49 format chip: 'Save as RAW, on'
+2026-12-05T12:52:49 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:52:54 shutter: 'Shutter, take a RAW burst and merge it into one DNG' enabled=true
+2026-12-05T12:52:54 tap shutter (RAW) at 720,2648 ([606,2534][834,2762])
+2026-12-05T12:53:04 RAW report report_20261205-125255.json status ok in 10 s
+2026-12-05T12:53:08 pulled merged_20261205-125255_g0.dng
+2026-12-05T12:53:10 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T12:53:21 tap gallery thumbnail photo_20261205-125255_raw.png at 184,348 ([12,180][357,516])
+2026-12-05T12:53:32 gallery shows photo_20261205-125255_raw.png as a preview: photo_20261205-125255_raw.png, Preview of merged_20261205-125255_g0.dng
+2026-12-05T12:53:39 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:53:44 tap format HDR at 610,1226 ([514,1154][706,1298])
+2026-12-05T12:53:49 format chip: 'Save as HDR, on'
+2026-12-05T12:53:49 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:53:54 shutter: 'Shutter, take three exposures and merge them into one HDR DNG' enabled=true
+2026-12-05T12:53:54 tap shutter (HDR) at 720,2648 ([606,2534][834,2762])
+2026-12-05T12:54:05 HDR report report_20261205-125355.json status ok in 10 s
+2026-12-05T12:54:08 pulled merged_20261205-125355_g0.dng
+2026-12-05T12:54:11 tap gallery button at 414,2648 ([330,2564][498,2732])
+2026-12-05T12:54:21 tap gallery thumbnail photo_20261205-125355_hdr.png at 184,348 ([12,180][357,516])
+2026-12-05T12:54:32 gallery shows photo_20261205-125355_hdr.png as a preview: photo_20261205-125355_hdr.png, Preview of merged_20261205-125355_g0.dng
+2026-12-05T12:54:39 tap settings at 1026,2648 ([942,2564][1110,2732])
+2026-12-05T12:54:44 tap format Photo at 170,1226 ([66,1154][274,1298])
+2026-12-05T12:54:48 format restored: 'Save as Photo, on'
+2026-12-05T12:54:48 tap settings (close) at 1026,2648 ([942,2564][1110,2732])
+grav_end: ok warnings=[] in 1.6 s
+Performing Streamed Install
+Success
+2026-12-05T12:54:54 rotation after: accel=1 user=0
+2026-12-05T12:54:55 end battery 36.5 C
