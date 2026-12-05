@@ -503,7 +503,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void refreshGallery() {
         new Thread(() -> {
-            List<File> caps = GalleryActivity.captures(outDir);
+            List<File> caps = GalleryActivity.userCaptures(outDir);  // the button shows the user's own, as the gallery does
             Bitmap thumb = caps.isEmpty() ? null : GalleryActivity.thumbnail(this, caps.get(0), 160);
             ui.post(() -> screen.setGallery(thumb, caps.size()));
         }, "thumb").start();
