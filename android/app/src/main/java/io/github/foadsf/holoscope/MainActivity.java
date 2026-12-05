@@ -402,6 +402,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 screen.setStatus(null, false);
             }
             configureControls();
+            screen.setModeAvailable(Mode.SUPER_RES, SuperRes.available(cam));
             Log.i(TAG, "opened " + c);
             handleIntent();
         });
@@ -626,6 +627,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         if (runningAction != null) {
             setStatus(getString(R.string.busy));
+            return;
+        }
+        if (mode == Mode.SUPER_RES) {
+            capture.run("super_res", newRunId(), null);  // SuperRes: a RAW burst merged onto a 2x grid
             return;
         }
         if (mode == Mode.SURFACE) {
@@ -961,7 +966,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         runningAction = action;
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
         screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
-                || "stack".equals(action));
+                || "stack".equals(action) || "super_res".equals(action));
         report = new Report(runId, action);
         reportRun = runId;
         try {
@@ -998,7 +1003,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         if (report == null) return;
         report.status(status);
         writeReport(report, reportRun);
-        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction);
+        boolean photo = "photo".equals(runningAction) || "stack".equals(runningAction)
+                || "super_res".equals(runningAction);
         report = null;
         runningAction = null;
         screen.setBusy(false);

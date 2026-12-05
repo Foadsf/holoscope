@@ -1,0 +1,6 @@
+{
+ "commit": "6938a19e54302815a327a8c863a2581a2050cd17",
+ "cpus": 8,
+ "python": "3.13.18",
+ "runtime": "colab runtime hs-nn-gsr1 (Colab Pro+, CPU high-memory)"
+}

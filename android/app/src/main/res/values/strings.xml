@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">Holoscope</string>
     <string name="gallery_title">Captures</string>
+    <string name="gallery_superres">Super-res 2×</string>
+    <string name="gallery_single">Single frame 2×</string>
+    <string name="gallery_show_single">Show single frame</string>
+    <string name="gallery_show_superres">Show super-res</string>
+    <string name="gallery_show_single_desc">Compare: show the same view from one frame, upscaled 2×</string>
+    <string name="gallery_show_superres_desc">Compare: show the super-resolution result</string>
     <string name="gallery_back_desc">Back to the microscope</string>
     <string name="gallery_empty">No captures yet. Photos you take appear here.</string>
     <string name="gallery_grid_desc">Captures, %1$d photos</string>
@@ -14,7 +20,7 @@
     <string name="mode_live_hint">Live view. The shutter saves a full-resolution photo at the current focus.</string>
     <string name="mode_photo_hint">Sharpest photo: the shutter first searches focus, then saves a full-resolution photo.</string>
     <string name="mode_stack_hint">All in focus: the shutter takes photos over a range of focus around the current one and merges their sharpest parts. Hold the phone still. Slices and range are in the settings.</string>
-    <string name="mode_superres_hint">Super-resolution is not built yet. Nothing is captured in this mode.</string>
+    <string name="mode_superres_hint">Super-resolution: a burst of RAW frames merged onto a 2× grid. Needs slight hand motion; on a stand it reports no gain.</string>
     <string name="mode_stitch_hint">Stitching is not built yet. Nothing is captured in this mode.</string>
     <string name="mode_measure_hint">Measuring is not built yet: calibrated lengths come with the scale work. Nothing is measured in this mode.</string>
     <string name="mode_surface_hint">Surface: the shutter takes a focus stack around the current focus and maps the height. Hold the phone still.</string>
@@ -35,6 +41,7 @@
     <!-- Controls -->
     <string name="shutter_desc">Shutter, take photo</string>
     <string name="shutter_desc_focus">Shutter, find focus and take photo</string>
+    <string name="shutter_desc_superres">Shutter, capture a burst for super-resolution</string>
     <string name="shutter_desc_disabled">Shutter, not available in this mode</string>
     <string name="settings_desc">Camera settings, show focus, exposure, ISO, zoom and light</string>
     <string name="settings_hide_desc">Hide camera settings</string>

@@ -4,7 +4,7 @@ A feature is done only when its gate passes on a real phone, with the evidence c
 
 **Phase 1 is a proof of concept on one phone.** Every gate here is evaluated on the SM-N950F (LineageOS 20, Android 13, Exynos 8895, Mali-G71) with its own quirks built in: the camshim telephoto bridge, the black level of 0, `adb root`, the big cores, Mali-tuned Vulkan. Phase-1 gates are therefore N950F gates; a pass says nothing yet about other phones. Phase 2 makes the app independent of hardware, vendor, OS and architecture. To keep that a refactor and not a rewrite, the device-specific parts sit behind a thin per-device profile with its calibration data in a file, and the core algorithms stay portable.
 
-Area gates written by the parallel workers live beside this file and follow the same rules: [gates/CAPTURE.md](gates/CAPTURE.md) (RAW, HDR, LED, tremor, multi-camera), [gates/TOPO.md](gates/TOPO.md) (depth from focus, multi-view, surface, roughness), [gates/NN.md](gates/NN.md) (learned models), [gates/UX.md](gates/UX.md) (interface). Where a gate ID appears both here and there, the area file's text is the one evaluated, and its truth comes from the table below.
+Area gates written by the parallel workers live beside this file and follow the same rules: [gates/CAPTURE.md](gates/CAPTURE.md) (RAW, HDR, LED, tremor, multi-camera), [gates/TOPO.md](gates/TOPO.md) (depth from focus, multi-view, surface, roughness), [gates/NN.md](gates/NN.md) (learned models), [gates/SR.md](gates/SR.md) (classical multi-frame super-resolution), [gates/UX.md](gates/UX.md) (interface). Where a gate ID appears both here and there, the area file's text is the one evaluated, and its truth comes from the table below.
 
 ## The physics, stated first
 

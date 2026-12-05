@@ -860,12 +860,14 @@ public final class MicroscopeScreen extends FrameLayout {
         measure.setVisibility(m == Mode.MEASURE && measure.hasEngine() ? VISIBLE : GONE);
         if (m != Mode.MEASURE) measure.closePanel();
         sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
-        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK);
+        boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
+                || m == Mode.SUPER_RES);
         shutter.setEnabled(canShoot);
         shutter.setFocusFirst(m == Mode.PHOTO);
         shutter.setContentDescription(c.getString(!canShoot ? R.string.shutter_desc_disabled
                 : m == Mode.PHOTO ? R.string.shutter_desc_focus : m == Mode.SURFACE ? R.string.shutter_desc_surface
-                : m == Mode.STACK ? R.string.shutter_desc_stack : R.string.shutter_desc));
+                : m == Mode.STACK ? R.string.shutter_desc_stack
+                : m == Mode.SUPER_RES ? R.string.shutter_desc_superres : R.string.shutter_desc));
         if (canShoot && cameraReady) setStatus(c.getString(m.hint), true);
     }
 
