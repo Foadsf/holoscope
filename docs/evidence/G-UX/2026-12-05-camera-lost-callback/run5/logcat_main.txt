@@ -1,0 +1,70 @@
+12-05 08:19:42.184  4703  8065 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-05 08:19:50.781  4703 11836 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-05 08:19:51.029  4517  4991 I Camera2ClientBase: Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 18389, UID 10147)
+12-05 08:19:51.033  4703  4727 W ziparchive: Unable to open '/data/app/~~C4sfCsimpFpMG7rvr2LVCQ==/io.github.foadsf.holoscope-UIGtxkHU5Ag2bYnI7XAbJA==/base.dm': No such file or directory
+12-05 08:19:51.162 18389 18389 I holoscope.ui: orient g=0.28,2.67,9.43 angle=6.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:51.599  4517  6042 I CameraService: disconnect: Disconnected client for camera 0 for PID 5986
+12-05 08:19:51.599  4517  6042 I Camera2ClientBase: Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 18389, UID 10147)
+12-05 08:19:51.719 18389 18656 W oadsf.holoscope: Long monitor contention with owner camera (18417) at android.hardware.camera2.CameraDevice android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(java.lang.String, android.hardware.camera2.CameraDevice$StateCallback, java.util.concurrent.Executor, int, int)(CameraManager.java:793) waiters=0 in android.hardware.camera2.CameraCharacteristics android.hardware.camera2.CameraManager.getCameraCharacteristics(java.lang.String) for 342ms
+12-05 08:19:52.170 18389 18389 I holoscope.ui: orient g=0.35,2.85,9.38 angle=7.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:52.192 18389 18415 I holoscope.gl: tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-05 08:19:52.193 18389 18389 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 08:19:53.171 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:53.822 18389 18389 I holoscope.ui: level turn=0 text=15.9° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-05 08:19:54.181 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:55.182 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:56.183 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:57.194 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:58.204 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:59.216 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:19:59.343  4517  4868 I CameraService: CameraService::connect call (PID 5986 "org.lineageos.aperture", camera ID 0) and Camera API version 2
+12-05 08:19:59.348  4517  4868 E CameraService: CameraService::connect evicting conflicting client for camera ID 0
+12-05 08:19:59.467 18389 18415 E BufferQueueProducer: [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#3(BLAST Consumer)3](id:47d500000006,api:0,p:-1,c:18389) disconnect: not connected (req=1)
+12-05 08:19:59.932  4517  4868 I CameraService: disconnect: Disconnected client for camera 0 for PID 18389
+12-05 08:19:59.944 18389 18405 W oadsf.holoscope: Long monitor contention with owner camera (18417) at void android.hardware.camera2.impl.CameraDeviceImpl.stopRepeating()(CameraDeviceImpl.java:1367) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 573ms
+12-05 08:19:59.948 18389 18417 W holoscope.cam: camera 0 disconnected; camera lost
+12-05 08:19:59.949 18389 18417 W holoscope: camera lost: camera 0 disconnected
+12-05 08:20:03.062  4703 29841 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-05 08:20:03.297  4517  4868 I CameraService: CameraService::connect call (PID 18389 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-05 08:20:03.298  4517  4868 E CameraService: CameraService::connect evicting conflicting client for camera ID 0
+12-05 08:20:03.313 18389 18415 E BufferQueueProducer: [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#5(BLAST Consumer)5](id:47d50000000a,api:0,p:-1,c:18389) disconnect: not connected (req=1)
+12-05 08:20:03.340  4703  4727 W ziparchive: Unable to open '/data/app/~~C4sfCsimpFpMG7rvr2LVCQ==/io.github.foadsf.holoscope-UIGtxkHU5Ag2bYnI7XAbJA==/base.dm': No such file or directory
+12-05 08:20:03.455 18389 18389 I holoscope.ui: orient g=0.28,2.67,9.43 angle=5.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:03.913  4517  4868 I CameraService: disconnect: Disconnected client for camera 0 for PID 5986
+12-05 08:20:03.914  4517  4868 I Camera2ClientBase: Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 18389, UID 10147)
+12-05 08:20:04.036 18389 18814 W oadsf.holoscope: Long monitor contention with owner camera (18417) at android.hardware.camera2.CameraDevice android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(java.lang.String, android.hardware.camera2.CameraDevice$StateCallback, java.util.concurrent.Executor, int, int)(CameraManager.java:793) waiters=0 in android.hardware.camera2.CameraCharacteristics android.hardware.camera2.CameraManager.getCameraCharacteristics(java.lang.String) for 352ms
+12-05 08:20:04.464 18389 18389 I holoscope.ui: orient g=0.35,2.85,9.38 angle=7.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:04.495 18389 18415 I holoscope.gl: tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-05 08:20:04.498 18389 18389 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 08:20:05.465 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:06.466 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:07.467 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:08.478 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:09.487 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:10.488 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:11.277  4517  6103 I CameraService: CameraService::connect call (PID 5986 "org.lineageos.aperture", camera ID 0) and Camera API version 2
+12-05 08:20:11.280  4517  6103 E CameraService: CameraService::connect evicting conflicting client for camera ID 0
+12-05 08:20:11.495 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:11.744 18389 18415 E BufferQueueProducer: [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#5(BLAST Consumer)5](id:47d50000000a,api:0,p:-1,c:18389) disconnect: not connected (req=1)
+12-05 08:20:11.884  4517  6103 I CameraService: disconnect: Disconnected client for camera 0 for PID 18389
+12-05 08:20:11.885 18389 18417 W holoscope.cam: camera 0 disconnected; camera lost
+12-05 08:20:11.886 18389 18406 W oadsf.holoscope: Long monitor contention with owner camera (18417) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1441) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 588ms
+12-05 08:20:11.886 18389 18417 W holoscope: camera lost: camera 0 disconnected
+12-05 08:20:15.399  4703  4722 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-05 08:20:15.642  4517  6042 I CameraService: CameraService::connect call (PID 18389 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-05 08:20:15.643  4517  6042 E CameraService: CameraService::connect evicting conflicting client for camera ID 0
+12-05 08:20:15.657 18389 18415 E BufferQueueProducer: [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#7(BLAST Consumer)7](id:47d50000000e,api:0,p:-1,c:18389) disconnect: not connected (req=1)
+12-05 08:20:15.678  4703  4727 W ziparchive: Unable to open '/data/app/~~C4sfCsimpFpMG7rvr2LVCQ==/io.github.foadsf.holoscope-UIGtxkHU5Ag2bYnI7XAbJA==/base.dm': No such file or directory
+12-05 08:20:15.813 18389 18389 I holoscope.ui: orient g=0.28,2.68,9.43 angle=6.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:16.209  4517  6042 I CameraService: disconnect: Disconnected client for camera 0 for PID 5986
+12-05 08:20:16.210  4517  6042 I Camera2ClientBase: Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 18389, UID 10147)
+12-05 08:20:16.312 18389 18955 W oadsf.holoscope: Long monitor contention with owner camera (18417) at android.hardware.camera2.CameraDevice android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(java.lang.String, android.hardware.camera2.CameraDevice$StateCallback, java.util.concurrent.Executor, int, int)(CameraManager.java:793) waiters=0 in android.hardware.camera2.CameraCharacteristics android.hardware.camera2.CameraManager.getCameraCharacteristics(java.lang.String) for 292ms
+12-05 08:20:16.760 18389 18389 I holoscope: opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-05 08:20:16.761 18389 18415 I holoscope.gl: tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-05 08:20:16.823 18389 18389 I holoscope.ui: orient g=0.36,2.85,9.38 angle=7.1 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:17.824 18389 18389 I holoscope.ui: orient g=0.37,2.88,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:18.825 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.36 angle=7.3 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:19.835 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:20.836 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.36 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:21.847 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 08:20:22.858 18389 18389 I holoscope.ui: orient g=0.37,2.89,9.37 angle=7.2 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY

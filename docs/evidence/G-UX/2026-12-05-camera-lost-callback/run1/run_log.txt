@@ -1,0 +1,21 @@
+--- lost hold 2026-12-05T07:34:31 rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+ref start 2026-12-05T07:34:37 temperature: 240
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 1 other 2026-12-05T07:34:42.7571008+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 1 back 2026-12-05T07:34:47.0272796+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 2 other 2026-12-05T07:34:51.3096047+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 2 back 2026-12-05T07:34:55.5687663+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 3 other 2026-12-05T07:34:59.8290147+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 3 back 2026-12-05T07:35:04.1345266+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+ref end 2026-12-05T07:35:15 temperature: 244
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0

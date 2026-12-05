@@ -190,6 +190,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     protected void onResume() {
         super.onResume();
         startLive();  // after a screen-off pause
+        reopenAfterLoss("resume");
         reopenIfLost();
         refreshGallery();
         // Actions that need no camera run at once.
@@ -240,12 +241,32 @@ public final class MainActivity extends Activity implements CameraController.Lis
         maybeOpen();
     }
 
+    /**
+     * The camera was taken while this activity was in the background or not focused (CameraController.onLost): it is
+     * opened again when the activity is resumed or, in multi-window, gets the top focus back. Not at once: the client
+     * that took it has the higher priority until then, and taking it straight back would fail or take turns with it.
+     */
+    private void reopenAfterLoss(String when) {
+        // an open already on its way (onStart's, just before this resume) ends in onOpened or onError
+        if (!cameraLost || cameraOpening || !live || texture == null) return;
+        Log.i(TAG, "camera lost (" + cameraLostWhy + "); opening it again at " + when);
+        cameraReady = false;
+        maybeOpen();
+    }
+
+    @Override
+    public void onTopResumedActivityChanged(boolean top) {  // API 29; not called on earlier versions
+        super.onTopResumedActivityChanged(top);
+        if (top) reopenAfterLoss("top focus");
+    }
+
     private void stopLive() {
         if (!live) return;
         live = false;
         cameraReady = false;
         watchDisplay(false);
         cam.close();
+        cameraOpening = false;
         glView.onPause();
         gyro.stop();
         orientation.stop();
@@ -280,6 +301,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         // stream_size WxH: the single-stream set's size (a bridged camera accepts only its own size)
         String ss = pendingIntent != null ? pendingIntent.getStringExtra("stream_size") : null;
         cam.setStreamSize(ss == null ? null : CameraController.parseSize(ss));
+        cameraOpening = true;
         cam.open(texture, prefer);
     }
 
@@ -371,6 +393,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
             cameraReady = true;
             applyRotation();
             cameraUnavailable = null;
+            cameraOpening = false;
+            cameraLost = false;  // only a reopen that worked: a failed one is tried again at the next resume
+            if (lostStatusShown) {
+                lostStatusShown = false;
+                screen.setStatus(null, false);
+            }
             configureControls();
             Log.i(TAG, "opened " + c);
             handleIntent();
@@ -396,6 +424,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     public void onError(String message) {
         Log.e(TAG, message);
         ui.post(() -> {
+            cameraOpening = false;
             screen.setStatus(message, false);
             lastCameraError = message;
             if (runningAction != null) failRun(message);
@@ -406,6 +435,29 @@ public final class MainActivity extends Activity implements CameraController.Lis
             }
         });
     }
+
+    @Override
+    public void onLost(String why) {
+        Log.w(TAG, "camera lost: " + why);
+        ui.post(() -> {
+            cameraReady = false;
+            cameraOpening = false;
+            cameraLost = true;
+            cameraLostWhy = why;
+            lastCameraError = "camera lost: " + why;  // for the report of an action that then waits in vain
+            lostStatusShown = true;
+            screen.setStatus(getString(R.string.camera_lost), false);
+            if (runningAction != null) failRun("camera lost: " + why);
+        });
+    }
+
+    /** Set by onLost, cleared when the camera has opened again (onOpened; UI thread). */
+    private boolean cameraLost;
+    private String cameraLostWhy;
+    /** cam.open was called and neither onOpened, onError nor onLost has answered yet (UI thread). */
+    private boolean cameraOpening;
+    /** onLost's status is on screen; the next onOpened takes it down. */
+    private boolean lostStatusShown;
 
     // ---------------------------------------------------------------- UI
 

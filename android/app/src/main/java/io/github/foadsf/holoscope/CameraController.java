@@ -73,6 +73,12 @@ final class CameraController {
         void onResult(TotalCaptureResult r);
 
         void onError(String message);
+
+        /**
+         * The open camera was taken by another client, or went away while it opened. The controller has closed it and
+         * opens nothing by itself; {@link #open} opens it again. Called on the camera thread.
+         */
+        void onLost(String why);
     }
 
     interface PhotoCallback {
@@ -436,23 +442,19 @@ final class CameraController {
 
                 @Override
                 public void onDisconnected(CameraDevice d) {
+                    boolean opened = device == d;
                     d.close();
-                    if (device == d) device = null;
+                    if (opened) device = null;
+                    onDeviceEvent(disconnectEvent(g == gen, opened), "camera " + cameraId + " disconnected", g);
                 }
 
                 @Override
                 public void onError(CameraDevice d, int error) {
+                    boolean opened = device == d;
                     d.close();
-                    if (device == d) device = null;
-                    if (g != gen) return;
-                    boolean busy = error == ERROR_CAMERA_IN_USE || error == ERROR_MAX_CAMERAS_IN_USE;
-                    if (busy && inUseRetries < IN_USE_RETRIES) {
-                        long wait = 250L << inUseRetries++;
-                        Log.w(TAG, "camera " + cameraId + " in use (error " + error + "); retry in " + wait + " ms");
-                        handler.postDelayed(() -> openLens(g), wait);
-                        return;
-                    }
-                    fallback("camera " + cameraId + " error " + error, g, false);
+                    if (opened) device = null;
+                    onDeviceEvent(errorEvent(g == gen, opened, error, inUseRetries),
+                            "camera " + cameraId + " error " + error, g);
                 }
 
                 @Override
@@ -464,6 +466,60 @@ final class CameraController {
             deviceClosed();
             fallback("camera " + cameraId + ": " + e.getMessage(), g, false);
         }
+    }
+
+    /** What a camera device's state callback leads to. */
+    enum DeviceEvent { IGNORE, RETRY, FALLBACK, LOST }
+
+    /**
+     * onDisconnected: the device of an open that is still current ({@code currentGen}), opened or not. Another client
+     * took the camera (the camera service logs EVICT), or the device went away while it opened (onOpened is then
+     * skipped). Either way it is lost, not a lens that cannot stream: the listener is told and decides when to reopen.
+     */
+    static DeviceEvent disconnectEvent(boolean currentGen, boolean opened) {
+        return currentGen ? DeviceEvent.LOST : DeviceEvent.IGNORE;
+    }
+
+    /**
+     * onError, {@code retries} in-use retries so far: in use is retried, then the next lens is tried; any other error
+     * tries the next lens. The same whether or not the device had opened: an error is not a taken camera (another
+     * client takes it through onDisconnected), and the API 21 legacy shim reports the camera service dying under an
+     * open device as error 1 (in use), which a retry answers at once where a wait for the next resume would not.
+     */
+    static DeviceEvent errorEvent(boolean currentGen, boolean opened, int error, int retries) {
+        if (!currentGen) return DeviceEvent.IGNORE;
+        boolean busy = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE
+                || error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE;
+        return busy && retries < IN_USE_RETRIES ? DeviceEvent.RETRY : DeviceEvent.FALLBACK;
+    }
+
+    private void onDeviceEvent(DeviceEvent e, String why, int g) {
+        switch (e) {
+            case RETRY:
+                long wait = 250L << inUseRetries++;
+                Log.w(TAG, why + " (in use); retry in " + wait + " ms");
+                handler.postDelayed(() -> openLens(g), wait);
+                break;
+            case FALLBACK:
+                fallback(why, g, false);
+                break;
+            case LOST:
+                lost(why);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The camera was taken: close what is left, end a waiting still or burst, and tell the listener. */
+    private void lost(String why) {
+        Log.w(TAG, why + "; camera lost");
+        notes.add(why);
+        gen++;  // callbacks of this open are stale from here; the listener's next open() starts afresh
+        closeDevice();
+        searchCb = null;
+        failPhoto("camera lost: " + why);
+        listener.onLost(why);
     }
 
     private void fallback(String why, int g, boolean rememberIt) {

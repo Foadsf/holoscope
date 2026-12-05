@@ -1,0 +1,24 @@
+--- lost hold 2026-12-05T08:16:58 rotation before: accel=1 user=0
+Performing Streamed Install
+Success
+ref start 2026-12-05T08:17:04 temperature: 352
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 1 other 2026-12-05T08:17:09.5084013+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 1 back 2026-12-05T08:17:13.7625069+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 1 after return: lost status on screen = False, dump has app nodes = True
+cycle 2 other 2026-12-05T08:17:21.1636839+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 2 back 2026-12-05T08:17:25.4738587+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 2 after return: lost status on screen = False, dump has app nodes = True
+cycle 3 other 2026-12-05T08:17:33.5147099+01:00
+Starting: Intent { cmp=org.lineageos.aperture/.CameraActivity }
+cycle 3 back 2026-12-05T08:17:37.7858567+01:00
+Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity }
+cycle 3 after return: lost status on screen = False, dump has app nodes = True
+ref end 2026-12-05T08:17:52 temperature: 351
+Performing Streamed Install
+Success
+rotation after: accel=1 user=0
