@@ -1407,8 +1407,29 @@ def g18_ruler_problems(found: dict[str, Any], plan: dict[str, Any]) -> list[str]
     return why
 
 
-def judge_g18(run: Path) -> dict[str, Any]:
-    """G-UX-18 from a g18 run (ux_audit.py --g18): the Measure mode calibration panel, dry runs only."""
+def _g18_own(n: Node) -> bool:
+    return (n.desc in G18_PANEL or n.desc == "Undo" or n.desc.startswith("Length ") or n.text in G18_OWN_TEXT
+            or n.text.startswith(G18_OWN_PREFIX) or n.desc.startswith("Measure ")
+            or bool(re.match(r"\d+ mm$", n.text)))
+
+
+def g18_panel_clear(nodes: list[Node]) -> dict[str, Any]:
+    """G-UX-18's "clear of the screen" in one dump: the panel's box (the union of its own nodes) and every other
+    visible node of the app that overlaps it, except the handles' line."""
+    mine = [n for n in nodes if _g18_own(n) and not n.desc.startswith("Measure ")]
+    if not mine:
+        return {"error": "no panel nodes"}
+    box = (min(n.bounds[0] for n in mine), min(n.bounds[1] for n in mine),
+           max(n.bounds[2] for n in mine), max(n.bounds[3] for n in mine))
+    hits = [n.label() for n in nodes if not _g18_own(n) and (n.text.strip() or n.desc.strip() or n.interactive)
+            and not _inside(box, n.bounds) and _overlap(n.bounds, box)]
+    return {"panel_box": box, "overlaps": hits}
+
+
+def judge_g18(run: Path, screen_only: bool = False) -> dict[str, Any]:
+    """G-UX-18 from a g18 run (ux_audit.py --g18): the Measure mode calibration panel, dry runs only. With
+    ``screen_only`` (a G-UX-18b screen run, ux_audit.py --g18b-screen) there is no ruler: the accepted check is not
+    measured, and no dump of it is looked for."""
     meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
     density = float(meta.get("density", 480))
     info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
@@ -1494,7 +1515,8 @@ def judge_g18(run: Path) -> dict[str, Any]:
             out["status"] = "PASS" if common and ia.get("accepted") is False and line == want else "FAIL"
         return out
 
-    res["accepted_check"] = check("check-ok", True)
+    res["accepted_check"] = {"status": "not measured", "reason": "no ruler in a G-UX-18b screen run"} \
+        if screen_only else check("check-ok", True)
     res["refused_check"] = check("check-refused", False)
 
     hint: dict[str, Any] = {}
@@ -1521,7 +1543,8 @@ def judge_g18(run: Path) -> dict[str, Any]:
     res["scale_card"] = {"how": how, "status": "PASS" if how and "Measure" in how and "Calibrate scale" in how
                          and "computer" not in how else "FAIL"}
 
-    panel_dumps = [k for k in ("panel", "hint-short", "hint-long", "check-ok", "check-refused")]
+    checks = ("check-refused",) if screen_only else ("check-ok", "check-refused")
+    panel_dumps = ["panel", "hint-short", "hint-long", *checks]
     lab = {}
     for k in panel_dumps:
         st = load(k)
@@ -1530,33 +1553,16 @@ def judge_g18(run: Path) -> dict[str, Any]:
     res["labels"] = {"dumps": lab, "status": "PASS" if all(v and v["ok"] for v in lab.values()) else "FAIL"}
 
     # Clear of the screen (amended after run 1): the panel's box overlaps no other visible node of the app
-    def own(n: Node) -> bool:
-        return (n.desc in G18_PANEL or n.desc == "Undo" or n.desc.startswith("Length ") or n.text in G18_OWN_TEXT
-                or n.text.startswith(G18_OWN_PREFIX) or n.desc.startswith("Measure ")
-                or bool(re.match(r"\d+ mm$", n.text)))
-
     clear: dict[str, Any] = {}
     for k in panel_dumps:
         st = load(k)
-        if st is None:
-            clear[k] = None
-            continue
-        nodes = st[0]
-        mine = [n for n in nodes if own(n) and not n.desc.startswith("Measure ")]
-        if not mine:
-            clear[k] = {"error": "no panel nodes"}
-            continue
-        box = (min(n.bounds[0] for n in mine), min(n.bounds[1] for n in mine),
-               max(n.bounds[2] for n in mine), max(n.bounds[3] for n in mine))
-        hits = [n.label() for n in nodes if not own(n) and (n.text.strip() or n.desc.strip() or n.interactive)
-                and not _inside(box, n.bounds) and _overlap(n.bounds, box)]
-        clear[k] = {"panel_box": box, "overlaps": hits}
+        clear[k] = None if st is None else g18_panel_clear(st[0])
     res["clear_of_screen"] = {"dumps": clear, "status": "PASS" if all(
         v and "overlaps" in v and not v["overlaps"] for v in clear.values()) else "FAIL"}
     # Steady image (amended after run 3): the image area (the gesture layer's box) does not move while the panel is open
-    drag_names = ("-drag1", "-drag2", "-drag3") if (run / "check-ok-drag1.xml").exists() else \
+    drag_names = ("-drag1", "-drag2", "-drag3") if (run / f"{checks[0]}-drag1.xml").exists() else \
         ("-drag35", "-drag40", "-drag45")  # runs 1-4 named the drags by their old-bench lengths
-    steady_keys = ["hint-short", "hint-long"] + [f"{c}{s}" for c in ("check-ok", "check-refused")
+    steady_keys = ["hint-short", "hint-long"] + [f"{c}{s}" for c in checks
                                                  for s in ("-start", *drag_names, "")]
     ref = load("panel")
     ref_box = next((n.bounds for n in ref[0] if n.desc == GESTURE_DESC), None) if ref else None
@@ -1571,6 +1577,51 @@ def judge_g18(run: Path) -> dict[str, Any]:
     v = {f"G-UX-18-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
          for k in g18_parts}
     return {"verdicts": v, **res}
+
+
+G18B_LENGTHS = ["Length 15 mm", "Length 16 mm", "Length 15 mm", "Length 10 mm", "Length 5 mm", "Length 1 mm",
+                "Length 1 mm"]  # +5, +1, -1, -5, -5, -5, -5 from 10 mm (docs/gates/UX.md)
+
+
+def judge_g18b(run: Path) -> dict[str, Any]:
+    """G-UX-18b's screen parts from a screen run (ux_audit.py --g18b-screen): G-UX-18's judge with no ruler, plus the
+    length entry and the panel at pins 90/180/270 and back to Auto. The ruler parts are not measured in such a run."""
+    meta = json.loads((run / "meta.json").read_text()) if (run / "meta.json").exists() else {}
+    density = float(meta.get("density", 480))
+    info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
+    base = judge_g18(run, screen_only=True)
+    res: dict[str, Any] = {k: base[k] for k in ("entry", "refused_check", "size_hint", "nothing_saved", "scale_card",
+                                               "labels", "clear_of_screen", "steady_image")}
+    steps = info.get("length_steps") or []
+    seen = [s[1] for s in steps]
+    res["length_entry"] = {"opening": base["entry"].get("length_node"), "after_each_step": seen,
+                           "status": "PASS" if base["entry"].get("length_node") == "Length 10 mm"
+                           and seen == G18B_LENGTHS else "FAIL"}
+    rot: dict[str, Any] = {}
+    for key, pin in (("rot-pin90", "pin90_set"), ("rot-pin180", "pin180_set"), ("rot-pin270", "pin270_set"),
+                     ("rot-auto", "pin_auto_set")):
+        p = run / f"{key}.xml"
+        text = p.read_text(encoding="utf-8") if p.exists() else ""
+        if not text.startswith("<?xml") or not info.get(pin):
+            rot[key] = {"error": "no dump" if not text.startswith("<?xml") else "pin not set"}
+            continue
+        nodes, screen = parse_dump(text)
+        png = run / f"{key}.png"
+        js = judge_state(nodes, screen, density, read_screencap(png) if png.exists() else None)
+        cl = g18_panel_clear(nodes)
+        length = next((n.desc for n in nodes if re.match(r"Length \d+ mm$", n.desc)), None)
+        ok = (dump_rotation(text) == 0 and "overlaps" in cl and not cl["overlaps"] and not js["small_targets"]
+              and not js["unlabeled"] and not js["low_contrast"] and js["contrast_measured"]
+              and length == "Length 16 mm")
+        rot[key] = {"window_rotation": dump_rotation(text), "clear": cl, "small": js["small_targets"],
+                    "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"], "length": length, "ok": ok}
+    res["rotation"] = {"dumps": rot, "status": "PASS" if all(v.get("ok") for v in rot.values()) else "FAIL"}
+    parts = ("entry", "length_entry", "size_hint", "refused_check", "nothing_saved", "scale_card", "labels",
+             "clear_of_screen", "steady_image", "rotation")
+    v = {f"G-UX-18b-{k}": res[k]["status"].upper() for k in parts}
+    v.update({"G-UX-18b-accepted_check": "NOT MEASURED", "G-UX-18b-refused_on_ruler": "NOT MEASURED"})
+    return {"verdicts": v, "ruler_parts": "not measured: a screen run has no ruler (docs/gates/UX.md, G-UX-18b)",
+            **res}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1589,8 +1640,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--g16", action="store_true", help="judge G-UX-16 (a g16 run directory)")
     ap.add_argument("--g17", action="store_true", help="judge G-UX-17 (a g17 run directory)")
     ap.add_argument("--g18", action="store_true", help="judge G-UX-18 (a g18 run directory)")
+    ap.add_argument("--g18b", action="store_true", help="judge G-UX-18b's screen parts (a g18b-screen run)")
     a = ap.parse_args(argv)
-    if a.g18:
+    if a.g18b:
+        res = judge_g18b(a.run)
+    elif a.g18:
         res = judge_g18(a.run)
     elif a.g16:
         res = judge_g16(a.run)
