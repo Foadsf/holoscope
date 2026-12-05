@@ -1,0 +1,32 @@
+--- a/android/app/src/main/java/io/github/foadsf/holoscope/ui/GalleryActivity.java
++++ b/android/app/src/main/java/io/github/foadsf/holoscope/ui/GalleryActivity.java
+@@ -9,6 +9,7 @@ import android.graphics.RectF;
+ import android.os.Bundle;
+ import android.os.Handler;
+ import android.os.Looper;
++import android.util.Log;
+ import android.util.LruCache;
+ import android.view.Gravity;
+ import android.view.MotionEvent;
+@@ -173,6 +174,8 @@ public final class GalleryActivity extends Activity {
+     }
+ 
+     private void open(File f) {
++        final long t0 = System.nanoTime();
++        Log.i("holoscope.ui", "gallery open " + f.getName());
+         ZoomImageView iv = new ZoomImageView(this);
+         iv.setContentDescription(f.getName());
+         iv.setBackgroundColor(0xFF000000);
+@@ -193,7 +196,11 @@ public final class GalleryActivity extends Activity {
+         int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+         io.execute(() -> {
+             Bitmap bm = thumbnail(this, f, px);
+-            ui.post(() -> iv.setImageBitmap(bm));
++            ui.post(() -> {
++                iv.setImageBitmap(bm);
++                Log.i("holoscope.ui", String.format(Locale.US, "gallery shown full %s %.0f ms", f.getName(),
++                        (System.nanoTime() - t0) / 1e6));
++            });
+         });
+     }
+ 

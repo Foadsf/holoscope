@@ -1,0 +1,8 @@
+--------- beginning of main
+12-05 12:42:27.233 I/holoscope.ui( 6567): orient g=0.21,6.33,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:42:28.266 I/holoscope.ui( 6567): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:42:29.145 I/holoscope.ui( 6567): gallery open photo_20261205-114814.png
+12-05 12:42:29.154 I/holoscope.ui( 6567): gallery shown thumbnail photo_20261205-114814.png 9 ms
+12-05 12:42:29.315 I/holoscope.ui( 6567): orient g=0.21,6.32,7.49 angle=1.9 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-05 12:42:29.508 I/holoscope.ui( 6567): gallery shown preview photo_20261205-114814.png 363 ms
+12-05 12:42:29.840 I/holoscope.ui( 6567): gallery shown full photo_20261205-114814.png 695 ms

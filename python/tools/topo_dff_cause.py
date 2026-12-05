@@ -489,6 +489,51 @@ def round4_light(pa: list[Path], pb: list[Path], res: dict, pair_out: Path) -> d
     return out
 
 
+def contrast_and_dominance(paths: list[Path], res: dict, tag: str, flags: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per valid cell: ln(peak / min) of the focus curve, and whether it has one dominant peak."""
+    c = focus_curves(paths, res, tag).astype(np.float64)
+    dom, _ = dominant(c)
+    con = np.log(np.maximum(c.max(0), 1e-9) / np.maximum(c.min(0), 1e-9))
+    return con[flags == 1], dom[flags == 1]
+
+
+def light_vs_baseline(base: list[tuple[np.ndarray, np.ndarray]], arm: list[tuple[np.ndarray, np.ndarray]]) -> dict:
+    """PLAN4.md addendum and 2026-12-05-heldout/PLAN.md, pair B: the arm's single-peak share predicted from its own
+    contrast with the baseline's deciles (pooled over its two stacks) and the baseline's within-bin shares (mean of its
+    two stacks). Each element is one stack's (contrast, dominant) over its valid cells."""
+    edges = np.percentile(np.concatenate([c for c, _ in base]), np.arange(0, 100, 10))
+
+    def bins(c: np.ndarray) -> np.ndarray:
+        return np.clip(np.searchsorted(edges, c, side="right") - 1, 0, 9)
+
+    per = []
+    for c, d in base:
+        b = bins(c)
+        per.append([float(d[b == k].mean()) if (b == k).any() else float("nan") for k in range(10)])
+    share_bin = np.nanmean(np.array(per), 0)
+    base_share = float(np.mean([d.mean() for _, d in base]))
+    base_med = float(np.median(np.concatenate([c for c, _ in base])))
+    out, shares, preds, meds = {}, [], [], []
+    for tag, (c, d) in zip(("s1", "s2"), arm):
+        b = bins(c)
+        pred = float(np.mean(share_bin[b]))
+        out[tag] = {"median_contrast": float(np.median(c)), "share": float(d.mean()), "predicted_share": pred,
+                    "occupancy": np.bincount(b, minlength=10).tolist()}
+        shares.append(float(d.mean())), preds.append(pred), meds.append(float(np.median(c)))
+    share, pred = float(np.mean(shares)), float(np.mean(preds))
+    up = all(m > base_med for m in meds)
+    if up and abs(share - pred) <= 0.05:
+        verdict = "link holds"
+    elif (up and share <= base_share + 0.02) or abs(share - pred) > 0.10:
+        verdict = "link fails"
+    else:
+        verdict = "inconclusive"
+    out.update({"baseline_edges": edges.tolist(), "baseline_share_per_bin": share_bin.tolist(),
+                "baseline_share": base_share, "baseline_median_contrast": base_med, "share": share,
+                "predicted_share": pred, "median_contrast_above_baseline_both": up, "verdict": verdict})
+    return out
+
+
 def geometry_check(stacks: list[Path], max_deg: float = 0.5, max_px: float = 1.0) -> dict:
     """PLAN4.md addendum: the pair's geometry must hold. Gravity (the photo reports' accelerometer mean) of the first
     slice of the first stack against the last slice of the last stack, and each stack's middle slice registered to the
@@ -563,6 +608,8 @@ def main() -> int:
     ap.add_argument("--geometry", nargs="+", type=Path, metavar="STACK",
                     help="PLAN4.md geometry check over a pair's stacks in capture order (positional arguments ignored)")
     ap.add_argument("--drift", action="store_true", help="round4_drift.md: settling against random walk")
+    ap.add_argument("--light-vs-baseline", nargs=3, type=Path, metavar=("BASE_A", "BASE_B", "BASE_PAIR_OUT"),
+                    help="pair B (the positional stacks) against the baseline's contrast deciles")
     a = ap.parse_args()
     if a.drift:
         r = drift(a.stack_a, a.stack_b)
@@ -599,6 +646,18 @@ def main() -> int:
         r = score_dff1b(pa, pb, res, a.pair_out)
         np.save(a.out / "reported_both.npy", r.pop("_reported_both"))
         (a.out / "dff1b.json").write_text(json.dumps(r, indent=1) + "\n")
+        print(json.dumps(r, indent=1))
+        return 0
+    if a.light_vs_baseline:
+        ba, bb, bo = a.light_vs_baseline
+        bres = json.loads((bo / "results.json").read_text())
+        base = [contrast_and_dominance(load_stack(s)[0], bres, t, np.load(bo / f"flags_{t}.npy"))
+                for s, t in ((ba, "s1"), (bb, "s2"))]
+        arm = [contrast_and_dominance(p, res, t, np.load(a.pair_out / f"flags_{t}.npy"))
+               for p, t in ((pa, "s1"), (pb, "s2"))]
+        r = light_vs_baseline(base, arm)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "light.json").write_text(json.dumps(r, indent=1) + "\n")
         print(json.dumps(r, indent=1))
         return 0
     if a.round4_light:

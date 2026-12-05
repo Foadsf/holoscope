@@ -6,9 +6,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -23,6 +25,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,7 +46,11 @@ import io.github.foadsf.holoscope.R;
  * nothing is deleted or shared from here.
  */
 public final class GalleryActivity extends Activity {
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** Grid thumbnails. The viewer has its own thread, so a tapped photo never waits behind the grid's queue. */
+    private final ExecutorService gridIo = Executors.newFixedThreadPool(2);
+    private final ExecutorService viewIo = Executors.newSingleThreadExecutor();
+    /** Bumped on every open and close, so a load for a viewer that is gone is dropped. */
+    private int viewerToken;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final LruCache<String, Bitmap> thumbs = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
         @Override
@@ -84,26 +93,54 @@ public final class GalleryActivity extends Activity {
      * Thumbnail of about {@code px} pixels on its short side (subsampled decode), turned upright in the device's
      * natural frame. Photos are stored as the sensor delivers them (raw buffer, as the scale work expects), so the
      * picture is turned by the sensor orientation of the camera that took it, the turn the live preview uses at the
-     * natural orientation (G-UX-12).
+     * natural orientation (G-UX-12). Kept on disk in the app's cache, keyed by the photo's name, time, size and px,
+     * so the grid does not inflate every photo again on each visit.
      */
     public static Bitmap thumbnail(Context c, File f, int px) {
+        File cached = new File(new File(c.getCacheDir(), "thumbs"),
+                f.getName() + "_" + f.lastModified() + "_" + f.length() + "_" + px + ".jpg");
+        if (cached.isFile()) {
+            Bitmap bm = BitmapFactory.decodeFile(cached.getPath());
+            if (bm != null) return bm;
+        }
+        Bitmap bm = decodeSampled(f, sampleFor(f, px));
+        if (bm == null) return null;
+        int turn = PhotoOrientation.naturalTurn(c, f);
+        if (turn != 0) {
+            Matrix m = new Matrix();
+            m.postRotate(turn);
+            Bitmap r = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+            if (r != bm) bm.recycle();
+            bm = r;
+        }
+        File d = cached.getParentFile();
+        if (d != null && (d.isDirectory() || d.mkdirs())) {
+            File tmp = new File(d, cached.getName() + ".tmp");
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                bm.compress(Bitmap.CompressFormat.JPEG, 90, o);
+            } catch (IOException e) {
+                Log.w("holoscope.ui", "thumbnail cache not written: " + e);
+            }
+            if (!tmp.renameTo(cached)) tmp.delete();
+        }
+        return bm;
+    }
+
+    /** The largest power-of-two subsampling that keeps the short side at {@code px} or more. */
+    static int sampleFor(File f, int px) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(f.getPath(), o);
         int s = 1;
         while (Math.min(o.outWidth, o.outHeight) / (s * 2) >= px) s *= 2;
-        o = new BitmapFactory.Options();
-        o.inSampleSize = s;
-        Bitmap bm = BitmapFactory.decodeFile(f.getPath(), o);
-        int turn = bm == null ? 0 : PhotoOrientation.naturalTurn(c, f);
-        if (turn == 0) return bm;
-        Matrix m = new Matrix();
-        m.postRotate(turn);
-        Bitmap r = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
-        if (r != bm) bm.recycle();
-        return r;
+        return s;
     }
 
+    static Bitmap decodeSampled(File f, int sample) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = sample;
+        return BitmapFactory.decodeFile(f.getPath(), o);
+    }
     static File dir(Context c) {
         File d = c.getExternalFilesDir(null);
         return d != null ? d : c.getFilesDir();
@@ -162,6 +199,7 @@ public final class GalleryActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (viewer != null) {
+            viewerToken++;
             root.removeView(viewer);
             viewer = null;
             return;
@@ -183,10 +221,19 @@ public final class GalleryActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        io.shutdownNow();
+        gridIo.shutdownNow();
+        viewIo.shutdownNow();
         super.onDestroy();
     }
 
+    /** Preview subsampling: a 4032 x 3024 photo shows at 1008 x 756 first, then at full size for zoom. */
+    static final int PREVIEW_SAMPLE = 4;
+
+    /**
+     * Opens a photo full screen at once: the grid's thumbnail if it is in memory, then a subsampled preview, then the
+     * full picture for zoom, each turned upright by the view's matrix (no rotated copy). Until the first of them shows,
+     * the viewer says it is opening the photo; if the photo cannot be decoded, it says so.
+     */
     private void open(File f) {
         // a Surface height map opens in its viewer, where a region gives Ra/Rq
         String n = f.getName();
@@ -197,11 +244,21 @@ public final class GalleryActivity extends Activity {
                 return;
             }
         }
+        final int token = ++viewerToken;
+        final long t0 = System.nanoTime();
+        Log.i("holoscope.ui", "gallery open " + f.getName());
         ZoomImageView iv = new ZoomImageView(this);
         iv.setContentDescription(f.getName());
-        iv.setBackgroundColor(0xFF000000);
         FrameLayout box = new FrameLayout(this);
+        box.setBackgroundColor(Style.BG);
         box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        TextView state = new TextView(this);
+        Style.text(state, Style.TEXT_LABEL_SP, Style.TEXT_DIM);
+        state.setText(R.string.gallery_opening);
+        state.setGravity(Gravity.CENTER);
+        int sp = Style.dp(this, 24);
+        state.setPadding(sp, sp, sp, sp);
+        box.addView(state, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         TextView name = new TextView(this);
         Style.text(name, Style.TEXT_CAPTION_SP, Style.TEXT);
         name.setBackground(Style.rounded(this, Style.SURFACE, Style.CORNER_DP));
@@ -214,50 +271,108 @@ public final class GalleryActivity extends Activity {
         box.addView(name, nlp);
         viewer = box;
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
-        int px = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
         File other = comparison(f);
-        if (other != null) {
-            name.setText(getString(R.string.gallery_superres) + "  ·  " + name.getText());
-            TextView swap = new TextView(this);
-            Style.text(swap, Style.TEXT_LABEL_SP, Style.TEXT);
-            swap.setBackground(Style.pressable(this, Style.SURFACE, Style.CORNER_DP));
-            swap.setPadding(2 * p, p, 2 * p, p);
-            swap.setMinHeight(Style.dp(this, Style.TOUCH_DP));
-            swap.setGravity(Gravity.CENTER);
-            swap.setText(R.string.gallery_show_single);
-            swap.setContentDescription(getString(R.string.gallery_show_single_desc));
-            FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-            slp.topMargin = Style.dp(this, 16);
-            slp.rightMargin = Style.dp(this, 16);
-            box.addView(swap, slp);
-            final Bitmap[] pics = new Bitmap[2];
-            final boolean[] single = {false};
-            swap.setOnClickListener(v -> {
-                if (pics[0] == null || pics[1] == null) return;
-                single[0] = !single[0];
-                iv.swapBitmap(pics[single[0] ? 1 : 0]);
-                swap.setText(single[0] ? R.string.gallery_show_superres : R.string.gallery_show_single);
-                swap.setContentDescription(getString(single[0] ? R.string.gallery_show_superres_desc
-                        : R.string.gallery_show_single_desc));
-                name.setText(getString(single[0] ? R.string.gallery_single : R.string.gallery_superres) + "  ·  "
-                        + f.getName());
-            });
-            io.execute(() -> {
-                Bitmap a = thumbnail(this, f, px), c = thumbnail(this, other, px);
-                ui.post(() -> {
-                    pics[0] = a;
-                    pics[1] = c;
-                    iv.setImageBitmap(a);
-                });
-            });
-            return;
+        if (other != null) addCompare(box, iv, name, f, other, token, p);
+        Bitmap grid = thumbs.get(f.getPath());
+        if (grid != null) {  // already upright
+            iv.show(grid, 0, false);
+            state.setVisibility(View.GONE);
+            shown(f, "thumbnail", t0);
         }
-        io.execute(() -> {
-            Bitmap bm = thumbnail(this, f, px);
-            ui.post(() -> iv.setImageBitmap(bm));
+        viewIo.execute(() -> {
+            if (token != viewerToken) return;
+            int turn = PhotoOrientation.naturalTurn(this, f);
+            Bitmap preview;
+            try {
+                preview = decodeSampled(f, PREVIEW_SAMPLE);
+            } catch (Throwable e) {  // OutOfMemoryError included: the viewer must say so, not stay blank
+                preview = null;
+                Log.w("holoscope.ui", "gallery preview failed: " + e);
+            }
+            final Bitmap pv = preview;
+            ui.post(() -> {
+                if (token != viewerToken) return;
+                if (pv == null) {
+                    if (grid == null) {
+                        state.setText(getString(R.string.gallery_open_failed, f.getName()));
+                        state.setTextColor(Style.TEXT);
+                    }
+                    return;
+                }
+                iv.show(pv, turn, grid != null);
+                state.setVisibility(View.GONE);
+                shown(f, "preview", t0);
+            });
+            if (pv == null || token != viewerToken) return;
+            Bitmap full;
+            try {
+                full = decodeSampled(f, 1);
+            } catch (Throwable e) {  // too large for this phone's memory: the preview stays
+                full = null;
+                Log.w("holoscope.ui", "gallery full size failed: " + e);
+            }
+            final Bitmap fl = full;
+            if (fl == null) return;
+            ui.post(() -> {
+                if (token != viewerToken) return;
+                iv.show(fl, turn, true);
+                shown(f, "full", t0);
+            });
         });
     }
 
+    /**
+     * A super-res result's switch to its single-frame comparison (and back) at the same zoom and position; each picture
+     * is decoded at full size once, on the viewer's thread.
+     */
+    private void addCompare(FrameLayout box, ZoomImageView iv, TextView name, File f, File other, int token, int p) {
+        name.setText(getString(R.string.gallery_superres) + "  ·  " + name.getText());
+        TextView swap = new TextView(this);
+        Style.text(swap, Style.TEXT_LABEL_SP, Style.TEXT);
+        swap.setBackground(Style.pressable(this, Style.SURFACE, Style.CORNER_DP));
+        swap.setPadding(2 * p, p, 2 * p, p);
+        swap.setMinHeight(Style.dp(this, Style.TOUCH_DP));
+        swap.setGravity(Gravity.CENTER);
+        swap.setText(R.string.gallery_show_single);
+        swap.setContentDescription(getString(R.string.gallery_show_single_desc));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        slp.topMargin = Style.dp(this, 16);
+        slp.rightMargin = Style.dp(this, 16);
+        box.addView(swap, slp);
+        final Bitmap[] pics = new Bitmap[2];
+        final boolean[] single = {false};
+        swap.setOnClickListener(v -> {
+            final boolean toSingle = !single[0];
+            final int k = toSingle ? 1 : 0;
+            viewIo.execute(() -> {
+                if (token != viewerToken) return;
+                if (pics[k] == null) {
+                    try {
+                        pics[k] = decodeSampled(toSingle ? other : f, 1);
+                    } catch (Throwable e) {  // OutOfMemoryError included: the switch then does nothing
+                        Log.w("holoscope.ui", "gallery comparison failed: " + e);
+                    }
+                }
+                final Bitmap bm = pics[k];
+                final int turn = PhotoOrientation.naturalTurn(this, f);
+                ui.post(() -> {
+                    if (token != viewerToken || bm == null) return;
+                    single[0] = toSingle;
+                    iv.show(bm, turn, true);
+                    swap.setText(toSingle ? R.string.gallery_show_superres : R.string.gallery_show_single);
+                    swap.setContentDescription(getString(toSingle ? R.string.gallery_show_superres_desc
+                            : R.string.gallery_show_single_desc));
+                    name.setText(getString(toSingle ? R.string.gallery_single : R.string.gallery_superres) + "  ·  "
+                            + f.getName());
+                });
+            });
+        });
+    }
+
+    private static void shown(File f, String what, long t0) {
+        Log.i("holoscope.ui", String.format(Locale.US, "gallery shown %s %s %.0f ms", what, f.getName(),
+                (System.nanoTime() - t0) / 1e6));
+    }
     /**
      * Sizes a grid cell without replacing its layout params. GridView measures the first cell, marks its params
      * forceAdd and hands the view back to the adapter; new params would drop that mark, and the cell would be attached
@@ -303,7 +418,8 @@ public final class GalleryActivity extends Activity {
             Bitmap cached = thumbs.get(f.getPath());
             iv.setImageBitmap(cached);
             if (cached == null) {
-                io.execute(() -> {
+                gridIo.execute(() -> {
+                    if (!f.getPath().equals(iv.getTag())) return;  // the cell scrolled on to another photo
                     Bitmap bm = thumbnail(GalleryActivity.this, f, w);
                     if (bm == null) return;
                     ui.post(() -> {
@@ -316,11 +432,15 @@ public final class GalleryActivity extends Activity {
         }
     }
 
-    /** An ImageView that fits its picture and zooms with two fingers (1× to 8×) and pans with one. */
+    /**
+     * An ImageView that fits its picture, turned by its matrix (no rotated copy), and zooms with two fingers (1× to
+     * 8×) and pans with one. A sharper copy of the same picture replaces the shown one without moving the view.
+     */
     static final class ZoomImageView extends ImageView {
         private final Matrix m = new Matrix();
         private final ScaleGestureDetector sg;
         private float lastX, lastY, zoom = 1f;
+        private int turn;
 
         ZoomImageView(Context c) {
             super(c);
@@ -337,16 +457,23 @@ public final class GalleryActivity extends Activity {
             });
         }
 
-        @Override
-        public void setImageBitmap(Bitmap bm) {
+        /**
+         * Shows {@code bm} turned by {@code turnDeg}. With {@code keep}, the view stays where it is: the new picture
+         * is the same one at another resolution, so the matrix is rescaled by the ratio of their widths.
+         */
+        void show(Bitmap bm, int turnDeg, boolean keep) {
+            Drawable old = getDrawable();
+            int oldW = old == null ? 0 : old.getIntrinsicWidth();
+            boolean sameTurn = turnDeg == turn;
+            turn = turnDeg;
             super.setImageBitmap(bm);
-            fit();
-        }
-
-        /** Shows another picture of the same size at the current zoom and position. */
-        void swapBitmap(Bitmap bm) {
-            super.setImageBitmap(bm);
-            setImageMatrix(m);
+            if (keep && oldW > 0 && sameTurn && getWidth() > 0) {
+                float k = (float) oldW / getDrawable().getIntrinsicWidth();  // both in the drawables' own units
+                m.preScale(k, k);
+                setImageMatrix(m);
+            } else {
+                fit();
+            }
         }
 
         @Override
@@ -357,12 +484,18 @@ public final class GalleryActivity extends Activity {
 
         private void fit() {
             if (getDrawable() == null || getWidth() == 0) return;
-            RectF src = new RectF(0, 0, getDrawable().getIntrinsicWidth(), getDrawable().getIntrinsicHeight());
-            m.setRectToRect(src, new RectF(0, 0, getWidth(), getHeight()), Matrix.ScaleToFit.CENTER);
+            m.reset();
+            m.postRotate(turn);
+            RectF r = new RectF(0, 0, getDrawable().getIntrinsicWidth(), getDrawable().getIntrinsicHeight());
+            m.mapRect(r);
+            m.postTranslate(-r.left, -r.top);
+            Matrix fit = new Matrix();
+            fit.setRectToRect(new RectF(0, 0, r.width(), r.height()), new RectF(0, 0, getWidth(), getHeight()),
+                    Matrix.ScaleToFit.CENTER);
+            m.postConcat(fit);
             zoom = 1f;
             setImageMatrix(m);
         }
-
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             sg.onTouchEvent(e);
