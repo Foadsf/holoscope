@@ -1,0 +1,308 @@
+{
+ "calibration_before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+ "focus_set": {
+  "ok": true,
+  "target_d": 8.62,
+  "tol_d": 0.02,
+  "steps": [
+   [
+    720,
+    5.0
+   ],
+   [
+    1011,
+    9.11
+   ],
+   [
+    976,
+    8.62
+   ]
+  ]
+ },
+ "reference": {
+  "schema": "holoscope.report/1",
+  "run_id": "g18ref",
+  "action": "calibrate",
+  "status": "ok",
+  "app_version": "0.1.0",
+  "files": {},
+  "params": {
+   "segments": "0.402204,0.423657,0.658466,0.396562,35;0.402204,0.423657,0.699405,0.392233,40;0.402204,0.423657,0.741571,0.387775,45",
+   "dry_run": true
+  },
+  "timings_ms": {},
+  "warnings": [],
+  "camera": {
+   "id": "0",
+   "preview": "1440x1080",
+   "photo": "4032x3024",
+   "photo_jpeg": false,
+   "config_level": 0,
+   "notes": [
+    "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+   ],
+   "choice": {
+    "source": "characteristics",
+    "object_pixel_um": 31.159241944396747,
+    "evidence": null,
+    "rank": 0
+   }
+  },
+  "in_app": {
+   "accepted": true,
+   "dry_run": true,
+   "reason": null,
+   "height_mm": 108.05875893086592,
+   "spread": 0.0028653311848368533,
+   "focus_d": 8.619999885559082,
+   "thin_height_mm": 111.56280176330476,
+   "heights_mm": [
+    108.20823182471347,
+    108.05875893086592,
+    107.89860769295409
+   ],
+   "segment_px": [
+    370.17566781642296,
+    429.31297712921474,
+    490.2225966174551
+   ],
+   "drags": 3,
+   "saved": false
+  },
+  "calibration": {
+   "lens": {
+    "f_px": 3396.360107421875,
+    "width": 4032,
+    "k1": -0.029312999919056892,
+    "k2": 0.07693800330162048,
+    "run_id": "posC"
+   },
+   "heights": [
+    {
+     "focus_d": 8.5,
+     "height_mm": 107.5250015258789,
+     "run_id": "sgrest"
+    }
+   ],
+   "pose": {
+    "normal": [
+     0.2781270213391246,
+     0.013530399976382437,
+     0.9604490034757209
+    ],
+    "gravity_ref": [
+     0.27285081586190646,
+     0.041610230428431795,
+     0.9611560856630857
+    ],
+    "run_id": "posC"
+   },
+   "camera": "0"
+  }
+ },
+ "geometry": [
+  [
+   1440.0,
+   62.5
+  ],
+  [
+   1440.0,
+   1982.5
+  ],
+  [
+   0.0,
+   62.5
+  ]
+ ],
+ "check-ok": {
+  "lengths": {
+   "35": 35,
+   "40": 40,
+   "45": 45
+  },
+  "report": {
+   "schema": "holoscope.report/1",
+   "run_id": "20261205-083751",
+   "action": "calibrate",
+   "status": "failed",
+   "app_version": "0.1.0",
+   "files": {},
+   "params": {
+    "source": "measure_ui",
+    "dry_run": true
+   },
+   "timings_ms": {},
+   "warnings": [
+    "in-app calibration refused: the drags disagree by 12.30 % (at most 1.0 %): check the lengths entered"
+   ],
+   "camera": {
+    "id": "0",
+    "preview": "1440x1080",
+    "photo": "4032x3024",
+    "photo_jpeg": false,
+    "config_level": 0,
+    "notes": [
+     "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+    ],
+    "choice": {
+     "source": "characteristics",
+     "object_pixel_um": 31.159241944396747,
+     "evidence": null,
+     "rank": 0
+    }
+   },
+   "in_app": {
+    "accepted": false,
+    "dry_run": true,
+    "reason": "the drags disagree by 12.30 % (at most 1.0 %): check the lengths entered",
+    "height_mm": 115.93788704369055,
+    "spread": 0.12299266620554214,
+    "focus_d": 8.619999885559082,
+    "thin_height_mm": 111.56172447974537,
+    "heights_mm": [
+     108.35932140253618,
+     122.61883124427666,
+     115.93788704369055
+    ],
+    "segment_px": [
+     369.70149067215124,
+     373.83295480403586,
+     452.6503495747318
+    ],
+    "drags": 3,
+    "saved": false
+   },
+   "calibration": {
+    "lens": {
+     "f_px": 3396.360107421875,
+     "width": 4032,
+     "k1": -0.029312999919056892,
+     "k2": 0.07693800330162048,
+     "run_id": "posC"
+    },
+    "heights": [
+     {
+      "focus_d": 8.5,
+      "height_mm": 107.5250015258789,
+      "run_id": "sgrest"
+     }
+    ],
+    "pose": {
+     "normal": [
+      0.2781270213391246,
+      0.013530399976382437,
+      0.9604490034757209
+     ],
+     "gravity_ref": [
+      0.27285081586190646,
+      0.041610230428431795,
+      0.9611560856630857
+     ],
+     "run_id": "posC"
+    },
+    "camera": "0"
+   }
+  },
+  "ends_logged": [
+   "12-05 08:36:00.113 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.658504,0.396406",
+   "12-05 08:37:00.121 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.661114,0.392230",
+   "12-05 08:37:26.417 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.715741,0.387374"
+  ]
+ },
+ "check-refused": {
+  "lengths": {
+   "35": 35,
+   "40": 42,
+   "45": 45
+  },
+  "report": {
+   "schema": "holoscope.report/1",
+   "run_id": "20261205-084040",
+   "action": "calibrate",
+   "status": "failed",
+   "app_version": "0.1.0",
+   "files": {},
+   "params": {
+    "source": "measure_ui",
+    "dry_run": true
+   },
+   "timings_ms": {},
+   "warnings": [
+    "in-app calibration refused: the drags disagree by 17.77 % (at most 1.0 %): check the lengths entered"
+   ],
+   "camera": {
+    "id": "0",
+    "preview": "1440x1080",
+    "photo": "4032x3024",
+    "photo_jpeg": false,
+    "config_level": 0,
+    "notes": [
+     "camera 2 tried last: failed before (camera 2: no stream configuration accepted)"
+    ],
+    "choice": {
+     "source": "characteristics",
+     "object_pixel_um": 31.159241944396747,
+     "evidence": null,
+     "rank": 0
+    }
+   },
+   "in_app": {
+    "accepted": false,
+    "dry_run": true,
+    "reason": "the drags disagree by 17.77 % (at most 1.0 %): check the lengths entered",
+    "height_mm": 115.95840924070296,
+    "spread": 0.17772869031061606,
+    "focus_d": 8.619999885559082,
+    "thin_height_mm": 111.54971438648658,
+    "heights_mm": [
+     108.23786667811271,
+     128.84700288296528,
+     115.95840924070296
+    ],
+    "segment_px": [
+     370.0845810671917,
+     373.4565008300396,
+     452.4883688383991
+    ],
+    "drags": 3,
+    "saved": false
+   },
+   "calibration": {
+    "lens": {
+     "f_px": 3396.360107421875,
+     "width": 4032,
+     "k1": -0.029312999919056892,
+     "k2": 0.07693800330162048,
+     "run_id": "posC"
+    },
+    "heights": [
+     {
+      "focus_d": 8.5,
+      "height_mm": 107.5250015258789,
+      "run_id": "sgrest"
+     }
+    ],
+    "pose": {
+     "normal": [
+      0.2781270213391246,
+      0.013530399976382437,
+      0.9604490034757209
+     ],
+     "gravity_ref": [
+      0.27285081586190646,
+      0.041610230428431795,
+      0.9611560856630857
+     ],
+     "run_id": "posC"
+    },
+    "camera": "0"
+   }
+  },
+  "ends_logged": [
+   "12-05 08:38:38.838 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.658768,0.396352",
+   "12-05 08:39:13.785 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.660849,0.392190",
+   "12-05 08:39:57.496 22695 22695 I holoscope.ui: measure a=0.402594,0.423866 b=0.715628,0.387366"
+  ]
+ },
+ "calibration_after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)"
+}

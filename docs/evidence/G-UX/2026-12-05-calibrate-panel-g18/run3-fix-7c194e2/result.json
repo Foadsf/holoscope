@@ -1,0 +1,329 @@
+{
+ "verdicts": {
+  "G-UX-18-entry": "PASS",
+  "G-UX-18-accepted_check": "NOT MEASURED",
+  "G-UX-18-refused_check": "PASS",
+  "G-UX-18-size_hint": "PASS",
+  "G-UX-18-nothing_saved": "PASS",
+  "G-UX-18-scale_card": "PASS",
+  "G-UX-18-labels": "PASS",
+  "G-UX-18-clear_of_screen": "PASS",
+  "G-UX-18-steady_image": "FAIL"
+ },
+ "entry": {
+  "in_live": false,
+  "in_measure": true,
+  "length_node": "Length 10 mm",
+  "length_steps": [
+   "Length 1 mm shorter",
+   "Length 1 mm longer"
+  ],
+  "controls": {
+   "Add drag": true,
+   "Check": true,
+   "Save": true,
+   "Cancel": true
+  },
+  "panel_box": [
+   60,
+   2105,
+   1242,
+   2707
+  ],
+  "handles": [
+   [
+    636,
+    747,
+    804,
+    915
+   ],
+   [
+    636,
+    1131,
+    804,
+    1299
+   ]
+  ],
+  "handles_clear_of_panel": true,
+  "status": "PASS"
+ },
+ "accepted_check": {
+  "in_app": {
+   "accepted": false,
+   "dry_run": true,
+   "reason": "the drags disagree by 12.30 % (at most 1.0 %): check the lengths entered",
+   "height_mm": 115.93788704369055,
+   "spread": 0.12299266620554214,
+   "focus_d": 8.619999885559082,
+   "thin_height_mm": 111.56172447974537,
+   "heights_mm": [
+    108.35932140253618,
+    122.61883124427666,
+    115.93788704369055
+   ],
+   "segment_px": [
+    369.70149067215124,
+    373.83295480403586,
+    452.6503495747318
+   ],
+   "drags": 3,
+   "saved": false
+  },
+  "lengths": {
+   "35": 35,
+   "40": 40,
+   "45": 45
+  },
+  "panel_line": "Not calibrated: the drags disagree by 12.30 % (at most 1.0 %): check the lengths entered",
+  "status": "not measured",
+  "reason": "the drags disagree by 12.30 % (at most 1.0 %): check the lengths entered"
+ },
+ "refused_check": {
+  "in_app": {
+   "accepted": false,
+   "dry_run": true,
+   "reason": "the drags disagree by 17.77 % (at most 1.0 %): check the lengths entered",
+   "height_mm": 115.95840924070296,
+   "spread": 0.17772869031061606,
+   "focus_d": 8.619999885559082,
+   "thin_height_mm": 111.54971438648658,
+   "heights_mm": [
+    108.23786667811271,
+    128.84700288296528,
+    115.95840924070296
+   ],
+   "segment_px": [
+    370.0845810671917,
+    373.4565008300396,
+    452.4883688383991
+   ],
+   "drags": 3,
+   "saved": false
+  },
+  "lengths": {
+   "35": 35,
+   "40": 42,
+   "45": 45
+  },
+  "panel_line": "Not calibrated: the drags disagree by 17.77 % (at most 1.0 %): check the lengths entered",
+  "status": "PASS"
+ },
+ "size_hint": {
+  "hint-short": {
+   "px": 185,
+   "add_enabled": false
+  },
+  "hint-long": {
+   "px": 370,
+   "add_enabled": true
+  },
+  "status": "PASS"
+ },
+ "nothing_saved": {
+  "before": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "after": "cc40538069e8b858b869fc309227f94dcb9ff934fc9bb92cc8b2e4e03ac1c053 (634 B)",
+  "saved_reports": [],
+  "status": "PASS"
+ },
+ "scale_card": {
+  "how": "How to calibrate: set the focus by hand and lay a ruler in view. In Measure mode, tap Calibrate scale, drag the two points onto ruler marks and enter the length between them, three times or more with at least two different lengths, then Check and Save. A calibration holds at its own focus setting.",
+  "status": "PASS"
+ },
+ "labels": {
+  "dumps": {
+   "panel": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-short": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "hint-long": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "check-ok": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   },
+   "check-refused": {
+    "small": [],
+    "unlabeled": [],
+    "low_contrast": [],
+    "ok": true
+   }
+  },
+  "status": "PASS"
+ },
+ "clear_of_screen": {
+  "dumps": {
+   "panel": {
+    "panel_box": [
+     60,
+     2105,
+     1380,
+     2707
+    ],
+    "overlaps": []
+   },
+   "hint-short": {
+    "panel_box": [
+     60,
+     2105,
+     1380,
+     2707
+    ],
+    "overlaps": []
+   },
+   "hint-long": {
+    "panel_box": [
+     60,
+     2105,
+     1380,
+     2707
+    ],
+    "overlaps": []
+   },
+   "check-ok": {
+    "panel_box": [
+     60,
+     2105,
+     1380,
+     2756
+    ],
+    "overlaps": []
+   },
+   "check-refused": {
+    "panel_box": [
+     60,
+     2105,
+     1380,
+     2756
+    ],
+    "overlaps": []
+   }
+  },
+  "status": "PASS"
+ },
+ "steady_image": {
+  "panel": [
+   0,
+   0,
+   1440,
+   2045
+  ],
+  "dumps": {
+   "hint-short": [
+    0,
+    0,
+    1440,
+    2045
+   ],
+   "hint-long": [
+    0,
+    0,
+    1440,
+    2045
+   ],
+   "check-ok-start": [
+    0,
+    0,
+    1440,
+    2045
+   ],
+   "check-ok-drag35": [
+    0,
+    0,
+    1440,
+    2192
+   ],
+   "check-ok-drag40": [
+    0,
+    0,
+    1440,
+    2143
+   ],
+   "check-ok-drag45": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-ok": [
+    0,
+    0,
+    1440,
+    2045
+   ],
+   "check-refused-start": [
+    0,
+    0,
+    1440,
+    2045
+   ],
+   "check-refused-drag35": [
+    0,
+    0,
+    1440,
+    2192
+   ],
+   "check-refused-drag40": [
+    0,
+    0,
+    1440,
+    2143
+   ],
+   "check-refused-drag45": [
+    0,
+    0,
+    1440,
+    2094
+   ],
+   "check-refused": [
+    0,
+    0,
+    1440,
+    2045
+   ]
+  },
+  "moved": [
+   "check-ok-drag35",
+   "check-ok-drag40",
+   "check-ok-drag45",
+   "check-refused-drag35",
+   "check-refused-drag40",
+   "check-refused-drag45"
+  ],
+  "status": "FAIL"
+ },
+ "reference": {
+  "accepted": true,
+  "dry_run": true,
+  "reason": null,
+  "height_mm": 108.05875893086592,
+  "spread": 0.0028653311848368533,
+  "focus_d": 8.619999885559082,
+  "thin_height_mm": 111.56280176330476,
+  "heights_mm": [
+   108.20823182471347,
+   108.05875893086592,
+   107.89860769295409
+  ],
+  "segment_px": [
+   370.17566781642296,
+   429.31297712921474,
+   490.2225966174551
+  ],
+  "drags": 3,
+  "saved": false
+ }
+}

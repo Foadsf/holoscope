@@ -6,7 +6,9 @@
   "G-UX-18-size_hint": "PASS",
   "G-UX-18-nothing_saved": "PASS",
   "G-UX-18-scale_card": "PASS",
-  "G-UX-18-labels": "PASS"
+  "G-UX-18-labels": "PASS",
+  "G-UX-18-clear_of_screen": "FAIL",
+  "G-UX-18-steady_image": "PASS"
  },
  "entry": {
   "in_live": false,
@@ -161,6 +163,167 @@
     "ok": true
    }
   },
+  "status": "PASS"
+ },
+ "clear_of_screen": {
+  "dumps": {
+   "panel": {
+    "panel_box": [
+     60,
+     1583,
+     1380,
+     2185
+    ],
+    "overlaps": []
+   },
+   "hint-short": {
+    "panel_box": [
+     60,
+     1583,
+     1380,
+     2185
+    ],
+    "overlaps": []
+   },
+   "hint-long": {
+    "panel_box": [
+     60,
+     60,
+     1380,
+     662
+    ],
+    "overlaps": [
+     "Length: no measurement: approximate only: no calibration at 8.62 D",
+     "\u2248 35.5 \u00d7 34.2 \u00b5m/px. Tap for what the scale means",
+     "Shake: Steady",
+     "Steady",
+     "116 mm \u00b7 8.62 D",
+     "30.0 ms \u00b7 ISO 160",
+     "Screen orientation: automatic. Tap to pin it",
+     "Auto"
+    ]
+   },
+   "check-ok": {
+    "panel_box": [
+     60,
+     60,
+     1380,
+     711
+    ],
+    "overlaps": [
+     "Length: no measurement: approximate only: no calibration at 8.62 D",
+     "\u2248 35.5 \u00d7 34.2 \u00b5m/px. Tap for what the scale means",
+     "Shake: Steady",
+     "Steady",
+     "116 mm \u00b7 8.62 D",
+     "30.0 ms \u00b7 ISO 160",
+     "Screen orientation: automatic. Tap to pin it",
+     "Auto"
+    ]
+   },
+   "check-refused": {
+    "panel_box": [
+     60,
+     60,
+     1380,
+     711
+    ],
+    "overlaps": [
+     "Length: no measurement: approximate only: no calibration at 8.62 D",
+     "\u2248 35.5 \u00d7 34.2 \u00b5m/px. Tap for what the scale means",
+     "Shake: Steady",
+     "Steady",
+     "116 mm \u00b7 8.62 D",
+     "30.0 ms \u00b7 ISO 160",
+     "Screen orientation: automatic. Tap to pin it",
+     "Auto"
+    ]
+   }
+  },
+  "status": "FAIL"
+ },
+ "steady_image": {
+  "panel": [
+   0,
+   0,
+   1440,
+   2294
+  ],
+  "dumps": {
+   "hint-short": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "hint-long": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-ok-start": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-ok-drag35": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-ok-drag40": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-ok-drag45": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-ok": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-refused-start": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-refused-drag35": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-refused-drag40": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-refused-drag45": [
+    0,
+    0,
+    1440,
+    2294
+   ],
+   "check-refused": [
+    0,
+    0,
+    1440,
+    2294
+   ]
+  },
+  "moved": [],
   "status": "PASS"
  },
  "reference": {
