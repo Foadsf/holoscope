@@ -19,7 +19,7 @@ One run of the debug build of this branch's head (473b263) on the test phone, ca
 
 ## What it shows, and what it does not
 
-- **Units:** the camera reports its focus distance as CALIBRATED. Heights are therefore shown in µm, or in mm from 1 mm on, above the plane fitted to the cells with a depth. Without that calibration they would read "relative".
+- **Units:** the camera reports its focus distance as CALIBRATED. In this build (473b263) heights were therefore shown in µm, or in mm from 1 mm on, above the plane fitted to the cells with a depth. Without that flag they would read "relative". Since bdbaa24 they read as approximate; see the label check below.
 - **The scene:** the phone looks obliquely at a desk about 300 mm away, from the temporary position after the morning's move.
 - **Coverage:** 5.1 % of cells have a depth (38,504 of 762,048), scattered.
 - **Map limits:** −148 to +104 mm, the 2nd–98th percentile. These are not surface heights. The core's VALID flag passes many cells without a single focus peak, and G-TOPO-DFF-1b's dominance rule is not applied on the phone. The on-screen note says so.
