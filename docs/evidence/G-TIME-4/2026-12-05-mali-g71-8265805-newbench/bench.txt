@@ -1,0 +1,7 @@
+{"merge":"cpu","size":"4032x3024","frames":8,"align":true,"ms":4264.7,"grey_ms":287.8,"align_ms":1942.9,"global_ms":1385.5,"weights_ms":683.5,"sample_ms":1290.6}
+{"merge":"cpu","size":"4032x3024","frames":8,"align":true,"ms":4362.2,"grey_ms":248.4,"align_ms":1944.1,"global_ms":1404.7,"weights_ms":763.7,"sample_ms":1345.7}
+{"merge":"cpu","size":"4032x3024","frames":8,"align":true,"ms":4026.0,"grey_ms":240.4,"align_ms":1905.2,"global_ms":1379.5,"weights_ms":722.0,"sample_ms":1098.0}
+{"merge":"vulkan","device":"Mali-G71","size":"4032x3024","frames":8,"align":true,"ms":2648.1,"grey_ms":242.7,"global_ms":763.9,"gpu_ms":1626.9,"gpu_io_ms":378.2,"gpu_read_ms":197.3,"mismatches_vs_cpu":0}
+{"merge":"vulkan","device":"Mali-G71","size":"4032x3024","frames":8,"align":true,"ms":1984.8,"grey_ms":249.9,"global_ms":776.6,"gpu_ms":942.8,"gpu_io_ms":305.8,"gpu_read_ms":203.7,"mismatches_vs_cpu":0}
+{"merge":"vulkan","device":"Mali-G71","size":"4032x3024","frames":8,"align":true,"ms":1991.4,"grey_ms":262.7,"global_ms":737.6,"gpu_ms":972.6,"gpu_io_ms":333.3,"gpu_read_ms":214.1,"mismatches_vs_cpu":0}
+exit=0
