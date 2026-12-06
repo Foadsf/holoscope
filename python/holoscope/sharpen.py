@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import ndimage, optimize, special
 
 PSF_EDGE, HELD_OUT_EDGE = "right", "bottom"  # revision 2: the two sides with no printed scale beside them
 FIT_HALF_WIDTH = 24.0  # px either side of the edge for the Gaussian (erf) fit
@@ -30,6 +29,8 @@ Y_W = (0.2126, 0.7152, 0.0722)  # luminance of (white-balanced) RGB, as the app'
 
 def mhc_demosaic(cfa: np.ndarray, pattern: str) -> np.ndarray:
     """Malvar-He-Cutler (2004) linear demosaic of a CFA image (pattern e.g. 'RGGB'): H x W x 3 float."""
+    from scipy import ndimage  # the measuring tools need scipy; the kernel design (the core's reference) does not
+
     k_g = np.array([[0, 0, -1, 0, 0], [0, 0, 2, 0, 0], [-1, 2, 4, 2, -1], [0, 0, 2, 0, 0], [0, 0, -1, 0, 0]]) / 8
     k_rb_row = np.array([[0, 0, .5, 0, 0], [0, -1, 0, -1, 0], [-1, 4, 5, 4, -1], [0, -1, 0, -1, 0], [0, 0, .5, 0, 0]]) / 8
     k_rb_col = k_rb_row.T
@@ -101,6 +102,8 @@ def load_luma(path: Path) -> tuple[np.ndarray, dict[str, Any]]:
 def find_dark_square(y: np.ndarray) -> dict[str, Any]:
     """The card's dark square: the largest dark component, about square, mostly filling its box, inside bright
     surroundings. Thresholds come from the image (its bright card level), not from positions."""
+    from scipy import ndimage
+
     s = 8
     small = y[: y.shape[0] // s * s, : y.shape[1] // s * s].reshape(y.shape[0] // s, s, y.shape[1] // s, s).mean((1, 3))
     small = ndimage.uniform_filter(small, 3)
@@ -164,6 +167,8 @@ def slanted_edge(roi: np.ndarray, oversample: int = 4) -> dict[str, Any]:
     """ISO 12233-style: per row the edge's position (centroid of the row's derivative), a straight-line fit, every
     pixel's distance to that line binned at 1/oversample px (the ESF), its derivative (the LSF, Hamming window), the
     MTF; plus a Gaussian (erf) fit of the ESF and the overshoot past the bright plateau."""
+    from scipy import ndimage, optimize, special
+
     rows, cols = roi.shape
     x = np.arange(cols)
     # revision 3: each row's edge is its sub-pixel 50 % crossing on rows smoothed over 9 lines (the dark square's
@@ -280,8 +285,12 @@ def prior_amplitude(pobs: np.ndarray, pn: float, sigma: float) -> float:
     """A of the image's signal spectrum Ps = A / f^2: the median over PRIOR_BAND of (Pobs - Pn) / H^2 * f^2."""
     nb = len(pobs)
     fc = (np.arange(nb) + 0.5) / nb * 0.5
-    sel = (fc >= PRIOR_BAND[0]) & (fc <= PRIOR_BAND[1])
-    v = np.clip(pobs[sel] - pn, 1e-30, None) / gaussian_otf(fc[sel], sigma) ** 2 * fc[sel] ** 2
+    h2 = gaussian_otf(fc, sigma) ** 2
+    # a bin whose H^2 underflows to 0 says nothing about the signal (and x/0 = inf): left out, as in the core
+    sel = (fc >= PRIOR_BAND[0]) & (fc <= PRIOR_BAND[1]) & (h2 > 0)
+    if not sel.any():
+        return 0.0
+    v = np.clip(pobs[sel] - pn, 1e-30, None) / h2[sel] * fc[sel] ** 2
     v = np.sort(v)
     m = len(v)
     return float(v[m // 2] if m % 2 else 0.5 * (v[m // 2 - 1] + v[m // 2]))
@@ -293,7 +302,9 @@ def design_kernel(sigma: float, c: float) -> np.ndarray:
     fy, fx = np.meshgrid(np.fft.fftfreq(GRID), np.fft.fftfreq(GRID), indexing="ij")
     f = np.hypot(fx, fy)
     h = gaussian_otf(f, sigma)
-    w = gaussian_otf(f, TARGET * sigma) * h / (h ** 2 + c * f ** 2)
+    den = h ** 2 + c * f ** 2
+    # where H^2 underflows to 0 with c = 0 the quotient is 0/0 or x/0: the signal is gone, pass nothing (as the core)
+    w = np.divide(gaussian_otf(f, TARGET * sigma) * h, den, out=np.zeros_like(den), where=den > 0)
     w[0, 0] = 1.0
     k = np.fft.fftshift(np.real(np.fft.ifft2(w)))
     q = KSIZE // 2
@@ -321,6 +332,8 @@ def sharpen_filter(y: np.ndarray, sigma: float) -> dict[str, Any]:
 
 
 def apply_terms(y: np.ndarray, terms: list[tuple[float, np.ndarray]]) -> np.ndarray:
+    from scipy import ndimage
+
     out = np.zeros_like(y, dtype=np.float64)
     for lv, v in terms:
         t = ndimage.correlate1d(y, v, axis=1, mode="mirror")

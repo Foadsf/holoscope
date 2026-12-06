@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
+#include <thread>
 #include <vector>
 
 #include "holoscope/sharpen.hpp"
@@ -155,11 +157,58 @@ static void test_demosaic_flat() {
     }
 }
 
+// rgb_to_srgb8: non-finite values encode to the ends instead of indexing outside the table (issue #78), and the
+// table's first build is safe from several threads at once. Runs first, so these really are the first calls.
+static void test_srgb8_edges() {
+    const float nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    const double id[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    std::vector<std::thread> ts;
+    std::vector<uint8_t> outs(8 * 3);
+    for (int t = 0; t < 8; ++t)
+        ts.emplace_back([&, t] {
+            const float px[3] = {0.5f, 0.5f, 0.5f};
+            rgb_to_srgb8(px, 1, 1, id, &outs[3 * t], 1);
+        });
+    for (auto& t : ts) t.join();
+    for (int t = 0; t < 8; ++t) CHECK(outs[3 * t] == outs[0] && outs[0] > 100 && outs[0] < 255, "thread %d", t);
+    // through the matrix 0 * inf is NaN, so an infinite pixel may come out black; it must come out defined
+    const float px[12] = {nan, nan, nan, inf, inf, inf, -inf, -inf, -inf, 0.0f, 1.0f, 2.0f};
+    uint8_t out[12] = {7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7};
+    CHECK(rgb_to_srgb8(px, 4, 1, id, out, 1), "non-finite");
+    CHECK(out[0] == 0 && out[1] == 0 && out[2] == 0, "NaN -> %d %d %d", out[0], out[1], out[2]);
+    for (int i = 3; i < 9; ++i) CHECK(out[i] == 0 || out[i] == 255, "inf channel %d -> %d", i, out[i]);
+    CHECK(out[9] == 0 && out[10] == 255 && out[11] == 255, "0, 1, 2 -> %d %d %d", out[9], out[10], out[11]);
+    const double nan_ccm[9] = {std::nan(""), 0, 0, 0, 1, 0, 0, 0, 1};
+    const float grey[3] = {0.5f, 0.5f, 0.5f};
+    CHECK(rgb_to_srgb8(grey, 1, 1, nan_ccm, out, 1) && out[0] == 0 && out[1] == outs[1], "NaN in the matrix");
+}
+
+// design_kernel without regularisation (c = 0, a noise-free spectrum) and a wide PSF, where H^2 underflows to 0 at
+// the grid's corners: a finite kernel, not NaN (issue #78). The Python reference gives the same.
+static void test_kernel_underflow() {
+    std::vector<double> k(kSharpenKsize * kSharpenKsize);
+    CHECK(design_kernel(6.5, 0.0, k.data()), "design(6.5, 0)");
+    bool finite = true;
+    double s = 0;
+    for (double v : k) finite = finite && std::isfinite(v), s += v;
+    CHECK(finite && near(s, 1.0, 1e-9), "kernel finite %d, sum %g", finite, s);
+    std::vector<double> pobs(kSharpenBins, 1.0);
+    CHECK(std::isfinite(prior_amplitude(pobs.data(), kSharpenBins, 0.5, 120.0)), "prior_amplitude(sigma 120) finite");
+}
+
+static void test_demosaic_null_gains() {
+    std::vector<float> in(16, 1.0f), rgb(48);
+    CHECK(!demosaic_mhc(in.data(), 4, 4, 0, nullptr, 1000, rgb.data()), "null gains rejected");
+}
+
 int main(int argc, char** argv) {
     const bool no_sharpen = argc > 1 && std::strcmp(argv[1], "--no-sharpen") == 0;
     if (no_sharpen) {
         test_edge(false);
     } else {
+        test_srgb8_edges();
+        test_kernel_underflow();
+        test_demosaic_null_gains();
         test_matches_python();
         test_spectrum_of_white_noise();
         test_demosaic_flat();
