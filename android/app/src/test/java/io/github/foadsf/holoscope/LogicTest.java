@@ -637,5 +637,13 @@ public class LogicTest {
         assertEquals(9, FocusSearch.COARSE_STEPS);
         assertEquals(9, FocusSearch.FINE_STEPS);
         assertEquals(5, FocusSearch.LOCAL_STEPS);
+        // the quick pass's curve near the peak is nearly flat (phone run focus4: 11.5 11.7 11.7 11.6 11.3 over 8.0-8.75 D):
+        // a full pass calls it flat, the quick pass takes its interior peak
+        float[] near = {8.0f, 8.19f, 8.38f, 8.56f, 8.75f};
+        double[] flat = {11.5, 11.7, 11.7, 11.6, 11.3};
+        assertTrue(Double.isNaN(FocusSearch.peak(near, flat)));
+        double lp = FocusSearch.peak(near, flat, FocusSearch.LOCAL_FLAT_RATIO);
+        assertTrue(lp > 8.19 && lp < 8.56);
+        assertTrue(Double.isNaN(FocusSearch.peak(near, new double[]{11.7, 11.6, 11.5, 11.4, 11.3}, FocusSearch.LOCAL_FLAT_RATIO)));
     }
 }

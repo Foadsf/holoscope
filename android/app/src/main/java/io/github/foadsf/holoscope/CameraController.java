@@ -1347,7 +1347,7 @@ final class CameraController {
                     if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
                     int[] fr = focusBox(w, h);
                 fs = Native.focusScore(buf, w, h, stride, fr[0], fr[1], fr[2], fr[3]);
-                    if (searching) {
+                    if (searching && searchWantsTiles) {
                         tiles = new double[TILES * TILES];
                         for (int ty = 0; ty < TILES; ty++)
                             for (int tx = 0; tx < TILES; tx++)
@@ -1389,7 +1389,18 @@ final class CameraController {
      * The callback gets the reported focus of each kept step, its mean score and the peak.
      */
     void focusSearch(float lo, float hi, int n, FocusSearchCallback cb) {
+        focusSearch(lo, hi, n, FocusSearch.FLAT_RATIO, true, cb);
+    }
+
+    /**
+     * focusSearch with the flat-curve ratio its peak uses, and whether to score the TILES x TILES grid per step (only
+     * Surface uses it; the whole-frame tiles slow the analysis of every frame while a search runs).
+     */
+    void focusSearch(float lo, float hi, int n, double flatRatio, boolean tiles, FocusSearchCallback cb) {
         handler.post(() -> {
+            searchFlatRatio = flatRatio;
+            searchWantsTiles = tiles;
+            parking = false;
             if (!manualFocus() || analysisReader == null) {
                 cb.onDone(Double.NaN, new float[0], new double[0]);
                 return;
@@ -1464,7 +1475,7 @@ final class CameraController {
             x[k] = searchX.get(k);
             y[k] = searchY.get(k);
         }
-        double peak = FocusSearch.peak(x, y);
+        double peak = FocusSearch.peak(x, y, searchFlatRatio);
         searching = false;
         lastSearchTiles = searchT.toArray(new double[0][]);
         parkPeak = peak;
@@ -1483,6 +1494,8 @@ final class CameraController {
     }
 
     private boolean parking;
+    private double searchFlatRatio = FocusSearch.FLAT_RATIO;
+    private volatile boolean searchWantsTiles = true;
     private double parkPeak;
     private float[] parkX;
     private double[] parkY;

@@ -270,14 +270,14 @@ def modified_laplacian_score(y: np.ndarray) -> float:
     return float(ml.mean())
 
 
-def parabola_peak(steps: list[float], scores: list[float]) -> float:
+def parabola_peak(steps: list[float], scores: list[float], flat_ratio: float = 1.05) -> float:
     """FocusSearch.peak: vertex of the parabola through the best score and its neighbours; NaN if the curve is flat or
     the best score is at either end of the sweep (an end of the sweep is not a peak)."""
     if len(scores) < 3:
         return math.nan
     i = int(np.argmax(scores))
     lo = min(scores)
-    if lo <= 0 or scores[i] < 1.05 * lo:
+    if lo <= 0 or scores[i] < flat_ratio * lo:
         return math.nan
     if i == 0 or i == len(scores) - 1:
         return math.nan
@@ -292,7 +292,7 @@ def parabola_peak(steps: list[float], scores: list[float]) -> float:
 
 
 COARSE_STEPS, FINE_STEPS, FINE_HALF_RANGE_D = 9, 9, 0.75  # FocusSearch
-LOCAL_STEPS, LOCAL_HALF_RANGE_D = 5, 0.4
+LOCAL_STEPS, LOCAL_HALF_RANGE_D, LOCAL_FLAT_RATIO = 5, 0.4, 1.0
 
 
 def fine_range(coarse_peak: float, min_focus_d: float) -> tuple[float, float]:
@@ -931,7 +931,8 @@ class HoloscopeApp(VirtualApp):
         rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": steps, "scores": scores}
         return peak
 
-    def sweep(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int) -> tuple[float, list, list]:
+    def sweep(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int,
+              flat_ratio: float = 1.05) -> tuple[float, list, list]:
         """One pass of CameraController.focusSearch. The twin's lens does not move, so every step is settled."""
         steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
         dist_mm = float(self.world["distance_m"]) * 1000.0
@@ -942,7 +943,7 @@ class HoloscopeApp(VirtualApp):
             exp_ns, iso = self.expose(cam, c, t)
             xs.append(float(reported_d))
             scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
-        return parabola_peak(xs, scores), xs, scores
+        return parabola_peak(xs, scores, flat_ratio), xs, scores
 
     def reference_search(self, cam: Any, c: dict[str, Any], hi: float, rep: dict[str, Any]) -> float:
         """MainActivity.referenceSearch: LOCAL_STEPS around the last good focus; without a peak there, COARSE_STEPS over
@@ -952,7 +953,7 @@ class HoloscopeApp(VirtualApp):
         peak, coarse = math.nan, None
         if not math.isnan(last):  # the quick search from the last good focus
             lo2, hi2 = local_range(last, hi)
-            peak, xs, scores = self.sweep(cam, c, lo2, hi2, LOCAL_STEPS)
+            peak, xs, scores = self.sweep(cam, c, lo2, hi2, LOCAL_STEPS, LOCAL_FLAT_RATIO)
             at_end, passed = False, "local"
         if math.isnan(peak):  # the full search: coarse over the lens's range, then fine around the best coarse step
             cp, cx, cs = self.sweep(cam, c, 0.0, hi, COARSE_STEPS)

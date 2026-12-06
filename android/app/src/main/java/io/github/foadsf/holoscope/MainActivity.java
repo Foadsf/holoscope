@@ -1620,7 +1620,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         };
         if (!Double.isNaN(lastGoodFocusD)) {
             float[] r = FocusSearch.localRange(lastGoodFocusD, hi);
-            cam.focusSearch(r[0], r[1], FocusSearch.LOCAL_STEPS, (lp, ls, lv) -> {
+            cam.focusSearch(r[0], r[1], FocusSearch.LOCAL_STEPS, FocusSearch.LOCAL_FLAT_RATIO, false, (lp, ls, lv) -> {
                 if (!Double.isNaN(lp)) {
                     lastSearchPass = "local";
                     timed.run(lp, ls, lv, null, null, false);
@@ -1635,13 +1635,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void fullSearch(float hi, ReferenceSearchDone done) {
         lastSearchPass = "full";
-        cam.focusSearch(0, hi, FocusSearch.COARSE_STEPS, (cp, cs, cv) -> {
+        cam.focusSearch(0, hi, FocusSearch.COARSE_STEPS, FocusSearch.FLAT_RATIO, false, (cp, cs, cv) -> {
             if (cs.length == 0) {
                 done.run(cp, cs, cv, cs, cv, false);
                 return;
             }
             float[] r = FocusSearch.fineRange(FocusSearch.bestStep(cs, cv), hi);
-            cam.focusSearch(r[0], r[1], FocusSearch.FINE_STEPS, (fp, fs, fv) -> done.run(fp, fs, fv, cs, cv,
+            cam.focusSearch(r[0], r[1], FocusSearch.FINE_STEPS, FocusSearch.FLAT_RATIO, false, (fp, fs, fv) -> done.run(fp, fs, fv, cs, cv,
                     FocusSearch.atRangeEnd(fs, fv, r[0], r[1], hi)));
         });
     }

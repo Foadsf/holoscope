@@ -82,6 +82,20 @@ final class FocusSearch {
      * best sample at either end of the sweep (G-SCALE-0 (d): an end of the sweep is not a peak).
      */
     static double peak(float[] d, double[] score) {
+        return peak(d, score, FLAT_RATIO);
+    }
+
+    /** A curve whose best score is below this many times its lowest is flat: no peak (a full pass). */
+    static final double FLAT_RATIO = 1.05;
+    /**
+     * The quick pass from the last good focus spans only +-LOCAL_HALF_RANGE_D, where the curve is nearly flat (on the
+     * SM-N950F at 8.3 D the scores across +-0.4 D differ by under 5 %), so any interior best counts there; its error
+     * is bounded by that window around a focus already found.
+     */
+    static final double LOCAL_FLAT_RATIO = 1.0;
+
+    /** peak() with a given flat-curve ratio. */
+    static double peak(float[] d, double[] score, double flatRatio) {
         int n = Math.min(d.length, score.length);
         if (n < 3) return Double.NaN;
         int best = 0;
@@ -90,7 +104,7 @@ final class FocusSearch {
             if (score[i] > score[best]) best = i;
             mn = Math.min(mn, score[i]);
         }
-        if (!(score[best] > 0) || score[best] < 1.05 * mn) return Double.NaN;
+        if (!(score[best] > 0) || score[best] < flatRatio * mn) return Double.NaN;
         if (best == 0 || best == n - 1) return Double.NaN;
         double x0 = d[best - 1], x1 = d[best], x2 = d[best + 1];
         double y0 = score[best - 1], y1 = score[best], y2 = score[best + 1];
