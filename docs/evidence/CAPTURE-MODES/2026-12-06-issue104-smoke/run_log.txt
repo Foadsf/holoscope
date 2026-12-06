@@ -1,0 +1,14 @@
+2026-12-06T19:42:42 rotation before: accel=1 user=0
+2026-12-06T19:42:43 start battery 26 C
+Success
+2026-12-06T19:42:49   i104_photo1 status=ok warnings=
+2026-12-06T19:42:54   i104_photo2 status=ok warnings=
+2026-12-06T19:43:01   i104_raw status=ok warnings=
+2026-12-06T19:43:03   i104_rec status=ok warnings=
+2026-12-06T19:43:08   i104_photo3 status=ok warnings=
+2026-12-06T19:43:08 battery 26 C
+2026-12-06T19:43:08 restore
+2026-12-06T19:43:15 deleted 23 new files; left 0
+Success
+2026-12-06T19:43:17 rotation after: accel=1 user=0
+2026-12-06T19:43:17 end battery 26.1 C, hold 35 s
