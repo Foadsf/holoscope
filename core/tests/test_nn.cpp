@@ -2,6 +2,7 @@
 // (G-NN-DET-1), plus file round trip and loader rejection tests. --perturb changes one output value before the
 // comparison: the negative control, which must fail.
 // SPDX-License-Identifier: Apache-2.0
+#include <climits>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -94,6 +95,22 @@ static void test_format() {
     m = models[0];
     m.layers[1].cin = 15;
     CHECK(!nn::validate_model(m, &err));
+    // Add multipliers: |m| <= 16384, INT32_MIN included (std::abs on it is undefined and passed the check, #79).
+    for (const nn::Model& base : models)
+        for (size_t li = 0; li < base.layers.size(); ++li) {
+            if (base.layers[li].type != nn::LayerType::Add) continue;
+            for (int32_t v : {INT32_MIN, INT32_MAX, -16385, 16385}) {
+                m = base;
+                m.layers[li].m0 = v;
+                CHECK(!nn::validate_model(m, &err));
+                m = base;
+                m.layers[li].m1 = v;
+                CHECK(!nn::validate_model(m, &err));
+            }
+            m = base;
+            m.layers[li].m0 = -16384, m.layers[li].m1 = 16384;
+            CHECK(nn::validate_model(m, &err));
+        }
     // Radius: three 3x3 convolutions on the deepest path.
     CHECK(models[0].radius() == 3);
     CHECK(models[1].radius() == 2);

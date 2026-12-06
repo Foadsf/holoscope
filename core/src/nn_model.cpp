@@ -135,7 +135,9 @@ bool validate_model(const Model& m, std::string* err) {
             const int c = ch[static_cast<size_t>(l.src0)];
             if (ch[static_cast<size_t>(l.src1)] != c || l.cin != c || l.cout != c)
                 return fail(err, at + "add inputs must have equal channel counts");
-            if (std::abs(l.m0) > 16384 || std::abs(l.m1) > 16384) return fail(err, at + "add multiplier out of range");
+            // a range test, not std::abs: |INT32_MIN| is undefined and slipped through (issue #79)
+            if (l.m0 < -16384 || l.m0 > 16384 || l.m1 < -16384 || l.m1 > 16384)
+                return fail(err, at + "add multiplier out of range");
             if (l.add_shift < 0 || l.add_shift > 30) return fail(err, at + "add shift out of [0, 30]");
             ch[static_cast<size_t>(l.dst)] = c;
         } else {
