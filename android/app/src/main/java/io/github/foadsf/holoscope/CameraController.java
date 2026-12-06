@@ -1403,10 +1403,10 @@ final class CameraController {
             searchIdx = 0;
             searchDropped = 0;
             searchCb = cb;
-            // the start offset: reported minus requested focus at a manual setting, 0 from autofocus
-            TotalCaptureResult lr = lastResult;
-            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
-            searchOffset = !controls.afAuto && fd != null ? fd - controls.focusDiopters : 0;
+            // No start offset: one read from the last result is stale when a pass starts right after another (the
+            // fine pass after the coarse one parks the lens), and it pushed every step outside SAMPLE_TOL (phone run
+            // focus1, 2026-12-06). This phone reports the focus it was asked for.
+            searchOffset = 0;
             controls.afAuto = false;
             requestStep();
         });
