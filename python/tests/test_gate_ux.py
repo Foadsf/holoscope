@@ -241,3 +241,11 @@ def test_g18b_not_measured_run(tmp_path):
     assert res["not_measured"] == "no ruler in view"
     assert res["verdicts"] and set(res["verdicts"].values()) == {"NOT MEASURED"}
     assert "G-UX-18b-entry" in res["verdicts"] and "G-UX-18b-rotation" in res["verdicts"]
+
+
+def test_upright4_with_an_empty_crop_or_reference_fails_without_raising():
+    """judge_g15 raised ZeroDivisionError when the pin-0 reference crop was empty (its box off the screenshot)."""
+    full = np.ones((20, 30))
+    for crop, ref in ((full, np.zeros((0, 30))), (np.zeros((0, 30)), full), (full, np.zeros((20, 0)))):
+        r = ux.upright4(crop, ref, 90)
+        assert r["pass"] is False and r["best"] is None and "error" in r
