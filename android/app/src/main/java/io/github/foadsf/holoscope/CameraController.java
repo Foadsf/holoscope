@@ -1430,6 +1430,10 @@ final class CameraController {
 
     private void stepSearch() {
         if (searchCb == null) return;
+        if (parking) {
+            stepPark();
+            return;
+        }
         int i = resultIndex(lastFocusTs);
         boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
                 ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
@@ -1439,7 +1443,7 @@ final class CameraController {
             double[] lt = lastTileScores;
             for (int k = 0; k < TILES * TILES; k++) searchTileSum[k] += lt == null ? Double.NaN : lt[k];
             searchFocusSum += ringFocus[i];
-            if (++searchSamples < 2) return;
+            if (++searchSamples < FocusSearch.SAMPLES_PER_STEP) return;
             searchX.add((float) (searchFocusSum / searchSamples));
             searchY.add(searchScoreSum / searchSamples);
             double[] tm = new double[TILES * TILES];
@@ -1461,13 +1465,42 @@ final class CameraController {
             y[k] = searchY.get(k);
         }
         double peak = FocusSearch.peak(x, y);
-        FocusSearchCallback cb = searchCb;
-        searchCb = null;
         searching = false;
         lastSearchTiles = searchT.toArray(new double[0][]);
-        if (!Double.isNaN(peak)) controls.focusDiopters = (float) peak;
+        parkPeak = peak;
+        parkX = x;
+        parkY = y;
+        if (Double.isNaN(peak)) {
+            finishSearch();
+            return;
+        }
+        // park the lens at the peak and answer once a frame shows it settled there (no fixed wait)
+        parking = true;
+        controls.focusDiopters = (float) peak;
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
         applyControlsNow();
-        cb.onDone(peak, x, y);
+    }
+
+    private boolean parking;
+    private double parkPeak;
+    private float[] parkX;
+    private double[] parkY;
+
+    /** While parking: done once a frame's own result shows the lens STATIONARY at the peak, or after STEP_TIMEOUT_MS. */
+    private void stepPark() {
+        int i = resultIndex(lastFocusTs);
+        boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
+                ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
+                (float) parkPeak);
+        if (ok || SystemClock.elapsedRealtime() - searchStepT0 > FocusSearch.STEP_TIMEOUT_MS) finishSearch();
+    }
+
+    private void finishSearch() {
+        parking = false;
+        FocusSearchCallback cb = searchCb;
+        searchCb = null;
+        if (cb != null) cb.onDone(parkPeak, parkX, parkY);
     }
 
     /** One full-resolution frame with the live controls. */

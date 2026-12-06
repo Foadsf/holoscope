@@ -27,12 +27,22 @@ final class FocusSearch {
         return reportedD != null && Math.abs((double) reportedD - stepD) <= SAMPLE_TOL + 1e-6;  // float rounding
     }
 
-    /** The coarse pass of the reference search over the lens's own range [0, minFocusD] (G-SCALE-0 (d)). */
-    static final int COARSE_STEPS = 21;
-    /** The fine pass: this many steps across ±FINE_HALF_RANGE_D around the coarse peak, inside the lens's range. */
-    static final int FINE_STEPS = 11;
-    static final double FINE_HALF_RANGE_D = 0.5;
+    /** The full search's coarse pass: this many steps over the lens's own range [0, minFocusD]. */
+    static final int COARSE_STEPS = 9;
+    /** The fine pass: this many steps across ±FINE_HALF_RANGE_D around the best coarse step, inside the lens's range. */
+    static final int FINE_STEPS = 9;
+    static final double FINE_HALF_RANGE_D = 0.75;
+    /** The quick search from the last good focus: this many steps across ±LOCAL_HALF_RANGE_D around it. */
+    static final int LOCAL_STEPS = 5;
+    static final double LOCAL_HALF_RANGE_D = 0.4;
+    /** Settled frames scored per step: one; the wait is for the lens to settle, not a fixed number of frames. */
+    static final int SAMPLES_PER_STEP = 1;
 
+    /** The quick search's [lo, hi] around the last good focus, kept inside [0, minFocusD]. */
+    static float[] localRange(double lastGoodD, double minFocusD) {
+        double lo = Math.max(0, lastGoodD - LOCAL_HALF_RANGE_D), hi = Math.min(minFocusD, lastGoodD + LOCAL_HALF_RANGE_D);
+        return new float[]{(float) lo, (float) hi};
+    }
     /** The fine pass's [lo, hi] around the coarse peak, kept inside [0, minFocusD]. */
     static float[] fineRange(double coarsePeak, double minFocusD) {
         double lo = Math.max(0, coarsePeak - FINE_HALF_RANGE_D), hi = Math.min(minFocusD, coarsePeak + FINE_HALF_RANGE_D);

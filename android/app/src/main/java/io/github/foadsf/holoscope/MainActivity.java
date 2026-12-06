@@ -1597,17 +1597,47 @@ public final class MainActivity extends Activity implements CameraController.Lis
                  boolean atRangeEnd);
     }
 
+    /** The last search's peak (diopters), where the next search starts; NaN before the first. */
+    private double lastGoodFocusD = Double.NaN;
+    /** The last search's pass ("local" or "full") and its duration, for the report. */
+    private String lastSearchPass = "full";
+    private double lastSearchMs;
+
     /**
-     * The focus search a shot uses (from #62's G-SCALE-0 (d) fix): a coarse pass of COARSE_STEPS over the lens's own
-     * range [0, minFocus], then FINE_STEPS across ±0.5 D around its best step (FocusSearch.fineRange); the peak is the
-     * fine pass's. Samples count only from frames whose own result shows the lens STATIONARY at the step, and a best
-     * sample at an end of a pass is no peak. With no coarse peak, done gets the coarse pass as the result.
+     * The focus search a shot uses (from #62's G-SCALE-0 (d) fix, made quick): from the last good focus, LOCAL_STEPS
+     * across ±LOCAL_HALF_RANGE_D around it; a peak inside them is the answer. Otherwise (no last focus, or the peak is
+     * at an end) the full search: COARSE_STEPS over the lens's own range [0, minFocus], then FINE_STEPS across
+     * ±FINE_HALF_RANGE_D around the best coarse step. A sample counts only from a frame whose own result shows the lens
+     * STATIONARY at the step (one per step, no fixed waits), and a best sample at an end of a pass is no peak.
      */
     private void referenceSearch(ReferenceSearchDone done) {
         final float hi = cam.minFocusDiopters();
+        final long t0 = SystemClock.elapsedRealtimeNanos();
+        ReferenceSearchDone timed = (p, s, v, cs, cv, end) -> {
+            lastSearchMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6;
+            if (!Double.isNaN(p)) lastGoodFocusD = p;
+            done.run(p, s, v, cs, cv, end);
+        };
+        if (!Double.isNaN(lastGoodFocusD)) {
+            float[] r = FocusSearch.localRange(lastGoodFocusD, hi);
+            cam.focusSearch(r[0], r[1], FocusSearch.LOCAL_STEPS, (lp, ls, lv) -> {
+                if (!Double.isNaN(lp)) {
+                    lastSearchPass = "local";
+                    timed.run(lp, ls, lv, null, null, false);
+                } else {
+                    fullSearch(hi, timed);
+                }
+            });
+        } else {
+            fullSearch(hi, timed);
+        }
+    }
+
+    private void fullSearch(float hi, ReferenceSearchDone done) {
+        lastSearchPass = "full";
         cam.focusSearch(0, hi, FocusSearch.COARSE_STEPS, (cp, cs, cv) -> {
-            if (Double.isNaN(cp)) {
-                done.run(cp, cs, cv, cs, cv, FocusSearch.atRangeEnd(cs, cv, 0, hi, hi));
+            if (cs.length == 0) {
+                done.run(cp, cs, cv, cs, cv, false);
                 return;
             }
             float[] r = FocusSearch.fineRange(FocusSearch.bestStep(cs, cv), hi);
@@ -1615,8 +1645,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                     FocusSearch.atRangeEnd(fs, fv, r[0], r[1], hi)));
         });
     }
-
-    private static JSONObject searchJson(double peak, float[] steps, double[] scores, float[] cSteps, double[] cScores,
+    private JSONObject searchJson(double peak, float[] steps, double[] scores, float[] cSteps, double[] cScores,
                                          boolean atRangeEnd, int dropped) throws JSONException {
         JSONArray s = new JSONArray(), v = new JSONArray(), cs = new JSONArray(), cv = new JSONArray();
         for (int i = 0; i < steps.length; i++) {
@@ -1625,6 +1654,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
         JSONObject o = new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL : peak)
                 .put("steps", s).put("scores", v).put("dropped_steps", dropped).put("at_range_end", atRangeEnd);
+        o.put("pass", lastSearchPass).put("elapsed_ms", lastSearchMs);
         if (cSteps != null) {
             for (int i = 0; i < cSteps.length; i++) {
                 cs.put(cSteps[i]);
@@ -1656,7 +1686,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 if (report != null) failRun("no focus peak found: set the focus by hand");
                 return;
             }
-            ui.postDelayed(next, 300);
+            ui.post(next);  // no fixed wait: the search parked the lens at the peak and waited for it
         }));
     }
 

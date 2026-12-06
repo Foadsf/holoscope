@@ -605,16 +605,25 @@ public class LogicTest {
         assertTrue(!FocusSearch.settled(12, 10, 0, 8.031f, step));
         assertTrue(!FocusSearch.settled(12, 10, 0, 7.969f, step));
         assertTrue(!FocusSearch.settled(12, 10, 0, null, step));
-        // the fine pass: +-0.5 D around the coarse peak, inside the lens's range
+        // the fine pass: +-0.75 D around the best coarse step, inside the lens's range
         float[] r = FocusSearch.fineRange(7.2, 10);
-        assertEquals(6.7, r[0], 1e-6);
-        assertEquals(7.7, r[1], 1e-6);
+        assertEquals(6.45, r[0], 1e-6);
+        assertEquals(7.95, r[1], 1e-6);
         r = FocusSearch.fineRange(0.2, 10);
         assertEquals(0, r[0], 0);
-        assertEquals(0.7, r[1], 1e-6);
+        assertEquals(0.95, r[1], 1e-6);
         r = FocusSearch.fineRange(9.8, 10);
-        assertEquals(9.3, r[0], 1e-6);
+        assertEquals(9.05, r[0], 1e-6);
         assertEquals(10, r[1], 0);
+        // the quick search: +-0.4 D around the last good focus, inside the lens's range
+        r = FocusSearch.localRange(8.4, 10);
+        assertEquals(8.0, r[0], 1e-6);
+        assertEquals(8.8, r[1], 1e-6);
+        r = FocusSearch.localRange(9.9, 10);
+        assertEquals(9.5, r[0], 1e-6);
+        assertEquals(10, r[1], 0);
+        // coarse steps 1.25 D apart: the best coarse step is within 0.625 D of the peak, inside the fine pass's 0.75
+        assertTrue(10.0 / (FocusSearch.COARSE_STEPS - 1) / 2 < FocusSearch.FINE_HALF_RANGE_D);
         // the fine pass centres on the best coarse step; a best step at 0 D or the lens's nearest focus is flagged
         float[] c = {0, 0.5f, 1, 1.5f};
         assertEquals(1, FocusSearch.bestStep(c, new double[]{1, 2, 5, 3}), 0);
@@ -625,7 +634,8 @@ public class LogicTest {
         assertTrue(!FocusSearch.atRangeEnd(f, new double[]{1, 3, 2, 1}, 9.5f, 10, 10));
         assertTrue(FocusSearch.atRangeEnd(c, new double[]{5, 3, 2, 1}, 0, 1.5f, 10));
         assertTrue(!FocusSearch.atRangeEnd(new float[0], new double[0], 0, 1.5f, 10));
-        assertEquals(21, FocusSearch.COARSE_STEPS);
-        assertEquals(11, FocusSearch.FINE_STEPS);
+        assertEquals(9, FocusSearch.COARSE_STEPS);
+        assertEquals(9, FocusSearch.FINE_STEPS);
+        assertEquals(5, FocusSearch.LOCAL_STEPS);
     }
 }

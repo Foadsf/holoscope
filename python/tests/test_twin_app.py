@@ -86,7 +86,7 @@ def test_parabola_peak_at_a_sweep_end_is_no_peak():
     rising = [1.0 + s for s in steps]
     assert math.isnan(parabola_peak(steps, rising)) and math.isnan(parabola_peak(steps, rising[::-1]))
     assert at_range_end(steps, rising, 6.0, 10.0, 10.0) and not at_range_end(steps, rising[::-1], 6.0, 10.0, 10.0)
-    assert fine_range(7.2, 10.0) == pytest.approx((6.7, 7.7)) and fine_range(9.8, 10.0) == pytest.approx((9.3, 10.0))
+    assert fine_range(7.2, 10.0) == pytest.approx((6.45, 7.95)) and fine_range(9.8, 10.0) == pytest.approx((9.05, 10.0))
 
 def test_png_gray_round_trip(tmp_path):
     y = (np.arange(48 * 64) % 251).astype(np.uint8).reshape(48, 64)
