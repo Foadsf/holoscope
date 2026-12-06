@@ -54,7 +54,7 @@ import io.github.foadsf.holoscope.ui.SurfaceActivity;
  * adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action photo --es run_id r1 [--ef focus_d 10]
  *     [--el exposure_us 10000] [--ei iso 100] [--ez torch true] [--ef zoom 2] [--ez focus_search true]
  * --es action probe | live_bench [--ei seconds 60] [--ez peaking true] [--ez fit_surface true] | focus_search [--ef lo 6] [--ef hi 10]
- *     [--ei n 17] | selftest
+ *     [--ei n 17] [--ef roi_x 0.5 --ef roi_y 0.5 --ef roi_size 0.25] | selftest
  * </pre>
  * Each run writes report_&lt;run_id&gt;.json (holoscope.report/1) into the app's files folder.
  */
@@ -916,11 +916,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onTapFocus(float bx, float by) {
         if (!cameraReady || !cam.manualFocus()) return;  // continuous AF (or fixed focus) needs no tap
+        if (runningAction != null || preShotSearch) {  // as onFindFocus: the window of a running search stays put
+            setStatus(getString(R.string.busy));
+            return;
+        }
+        // The search scores the tapped box (#113), and later searches and shots keep it until the next tap.
+        cam.setFocusRegion(bx, by, CameraController.DEFAULT_FOCUS_REGION[2]);
         onFindFocus();
-        // The focus score covers the centre quarter of the image (CameraController has no focus-region API yet):
-        // a tap elsewhere still searches on the centre, and the screen says so instead of pretending.
-        if (runningAction != null && (Math.abs(bx - 0.5f) > 0.125f || Math.abs(by - 0.5f) > 0.125f))
-            setStatus(getString(R.string.focus_centre_hint));
     }
 
     @Override
@@ -1710,7 +1712,16 @@ public final class MainActivity extends Activity implements CameraController.Lis
         float hi = fromIntent ? (float) num(it, "hi", cam.minFocusDiopters()) : cam.minFocusDiopters();
         float lo = fromIntent ? (float) num(it, "lo", Math.max(0, hi - 4f)) : Math.max(0, hi - 4f);
         int n = fromIntent ? (int) num(it, "n", 21) : 21;
-        report.param("lo", lo).param("hi", hi).param("n", n);
+        if (fromIntent) {  // the window (G-SCALE-2 prerequisite 1): given, or the centre box
+            float[] d = CameraController.DEFAULT_FOCUS_REGION;
+            if (it.hasExtra("roi_x") || it.hasExtra("roi_y") || it.hasExtra("roi_size"))
+                cam.setFocusRegion((float) num(it, "roi_x", d[0]), (float) num(it, "roi_y", d[1]),
+                        (float) num(it, "roi_size", d[2]));
+            else cam.clearFocusRegion();
+        }
+        float[] roi = cam.focusRegion();
+        report.param("lo", lo).param("hi", hi).param("n", n).param("roi_x", roi[0]).param("roi_y", roi[1])
+                .param("roi_size", roi[2]);
         setStatus("searching focus…");
         final long t0 = SystemClock.elapsedRealtimeNanos();
         cam.focusSearch(lo, hi, n, (peak, steps, scores) -> ui.post(() -> {

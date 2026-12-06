@@ -931,28 +931,55 @@ final class CameraController {
 
     // ---------------------------------------------------------------- focus region (tap to focus)
 
-    private volatile float focusBx = 0.5f, focusBy = 0.5f, focusSize = 0.25f;
+    /** The focus window when none is chosen: {bx, by, size}, the centre box a quarter of the frame wide. */
+    static final float[] DEFAULT_FOCUS_REGION = {0.5f, 0.5f, 0.25f};
+    private volatile float focusBx = DEFAULT_FOCUS_REGION[0], focusBy = DEFAULT_FOCUS_REGION[1],
+            focusSize = DEFAULT_FOCUS_REGION[2];
     private volatile boolean focusRegionSet;
 
     /**
      * Scores focus on a square box centred at (bx, by), side `size`, all normalised to the preview/analysis buffer
-     * (sensor orientation, x right, y down), instead of the centre quarter; with auto focus it also sets
+     * (sensor orientation, x right, y down), instead of the centre box; with auto focus it also sets
      * CONTROL_AF_REGIONS on the next request. Any thread.
      */
     void setFocusRegion(float bx, float by, float size) {
-        focusSize = Math.max(0.05f, Math.min(1f, size));
-        float h = focusSize / 2;
-        focusBx = Math.max(h, Math.min(1 - h, bx));
-        focusBy = Math.max(h, Math.min(1 - h, by));
+        float[] r = clampRegion(bx, by, size);
+        focusSize = r[2];
+        focusBx = r[0];
+        focusBy = r[1];
         focusRegionSet = true;
         applyControls();
     }
 
+    /** Back to the centre box, and no CONTROL_AF_REGIONS. Any thread. */
+    void clearFocusRegion() {
+        focusSize = DEFAULT_FOCUS_REGION[2];
+        focusBx = DEFAULT_FOCUS_REGION[0];
+        focusBy = DEFAULT_FOCUS_REGION[1];
+        focusRegionSet = false;
+        applyControls();
+    }
+
+    /** The focus window in use, {bx, by, size}, normalised to the analysis buffer. */
+    float[] focusRegion() {
+        return new float[]{focusBx, focusBy, focusSize};
+    }
+
+    /** The size clamped to [0.05, 1] and the centre moved so the whole box lies inside the frame: {bx, by, size}. */
+    static float[] clampRegion(float bx, float by, float size) {
+        float s = Math.max(0.05f, Math.min(1f, size)), h = s / 2;
+        return new float[]{Math.max(h, Math.min(1 - h, bx)), Math.max(h, Math.min(1 - h, by)), s};
+    }
+
     /** The focus box in pixels {x0, y0, x1, y1} of a w x h analysis frame. */
     int[] focusBox(int w, int h) {
-        float half = focusSize / 2;
-        int x0 = Math.round((focusBx - half) * w), y0 = Math.round((focusBy - half) * h);
-        int x1 = Math.round((focusBx + half) * w), y1 = Math.round((focusBy + half) * h);
+        return focusBox(focusBx, focusBy, focusSize, w, h);
+    }
+
+    static int[] focusBox(float bx, float by, float size, int w, int h) {
+        float half = size / 2;
+        int x0 = Math.round((bx - half) * w), y0 = Math.round((by - half) * h);
+        int x1 = Math.round((bx + half) * w), y1 = Math.round((by + half) * h);
         return new int[]{Math.max(0, x0), Math.max(0, y0), Math.min(w, Math.max(x0 + 1, x1)), Math.min(h, Math.max(y0 + 1, y1))};
     }
 
