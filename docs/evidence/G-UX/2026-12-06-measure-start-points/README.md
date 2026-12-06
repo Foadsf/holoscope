@@ -18,3 +18,18 @@ Geometry from the diagnosis hold: portrait, rotation 90, image 1440 x 1920 view 
 | End point dragged by (0, +250) from its centre | length grows by about 188 px | length grows by about 188 px |
 
 A is the display build (main f5851bc; `git diff f5851bc 773765a -- android` is empty, so its app code is main's). B is this branch. The scale stays uncalibrated on this bench, so neither build shows a length in µm or mm.
+
+## Phone A/B (2026-12-06, SM-N950F, portrait, rotation 1/0 before and after, battery 26.5–27.4 °C, 100 s)
+
+Run in `run1-ab-7ceb713/`: A then B, each installed with `install -r`, force-stopped, started, Measure tapped after 7 s. Readings from UI dumps (`ui_*.txt`, `run_log.txt`); the B point drag also from the app's `measure a=… b=…` log line.
+
+| Step | Main (A) | Fix (B) | Prediction |
+|---|---|---|---|
+| Measure tab: end point bounds | [636,1255][804,1423], centre (720, 1339) | [420,1351][588,1519], centre (504, 1435) | met both |
+| Measure tab: length | 288 px | 432 px | met both |
+| Focus drag (719, 1400) → (719, 1100): length | 66 px (end point moved to [636,959][804,1127]) | 432 px (end point did not move) | met both |
+| Focus drag: focus readout | 0.27 D → 0.27 D | 0.59 D → 1.24 D | met both |
+| Focus drag: reason | "autofocus not locked" → "autofocus not locked" | "autofocus not locked" → "focus 1.24 D is outside the calibrated 8.50–8.50 D" | met both |
+| End point dragged by (0, +250) from its centre | 66 → 254 px (+188) | 432 → 617 px (+185) | met both |
+
+The autofocus value at the start differs run to run on this dark bench (0.03 D in the diagnosis hold, 0.27 D and 0.59 D here); only the change matters. Two earlier attempts of this hold stopped after the A part on bugs in the hold script (29 s each, phone restored each time); both A parts read 288 → 64 px with the focus unchanged, the same as above. No files were created; rotation and the display build were restored after each.
