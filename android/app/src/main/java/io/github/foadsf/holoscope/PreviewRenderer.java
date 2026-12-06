@@ -309,6 +309,11 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         }
     }
 
+    /** Stops the frame thread (the activity is gone). Frames posted after it are dropped by its Handler. */
+    void quit() {
+        frameThread.quitSafely();
+    }
+
     void release() {
         if (st != null) {
             st.release();

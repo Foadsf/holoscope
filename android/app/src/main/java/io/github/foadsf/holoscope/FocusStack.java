@@ -192,6 +192,7 @@ final class FocusStack {
         }
         int[] st = rec.close("\"dropped\":" + cam.recordDropped());
         c.ois = savedOis;
+        cam.applyControls();  // settleAt applied OIS off: put it back on the camera too (issue #104)
         String status = ok && st[3] == 0 && st[0] >= n * perSlice ? "ok" : "failed";
         try {
             rep.put("stack", new JSONObject().put("focus_d_requested", req).put("focus_d_result", got)

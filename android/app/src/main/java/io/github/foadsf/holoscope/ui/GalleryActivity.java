@@ -131,6 +131,16 @@ public final class GalleryActivity extends Activity {
      * _parts removed, longest first, so a derived image (photo_&lt;run&gt;_hdr.png, _height.png, ...) follows the
      * run that made it. Null when there is none.
      */
+    /**
+     * The run of a Surface height map, photo_&lt;run&gt;_height.png; null for any other name. Only the suffix was checked,
+     * so a short name such as sr_height.png threw StringIndexOutOfBoundsException (issue #104).
+     */
+    static String heightRun(String name) {
+        final String pre = "photo_", suf = "_height.png";
+        if (!name.startsWith(pre) || !name.endsWith(suf) || name.length() <= pre.length() + suf.length()) return null;
+        return name.substring(pre.length(), name.length() - suf.length());
+    }
+
     static File reportOf(File f) {
         String run = runId(f.getName());
         while (run != null && !run.isEmpty()) {
@@ -344,8 +354,8 @@ public final class GalleryActivity extends Activity {
     private void open(File f) {
         // a Surface height map opens in its viewer, where a region gives Ra/Rq
         String n = f.getName();
-        if (n.endsWith("_height.png")) {
-            String run = n.substring("photo_".length(), n.length() - "_height.png".length());
+        String run = heightRun(n);
+        if (run != null) {
             if (new File(f.getParentFile(), "surface_" + run + ".bin").isFile()) {
                 startActivity(new android.content.Intent(this, SurfaceActivity.class).putExtra("run", run));
                 return;
