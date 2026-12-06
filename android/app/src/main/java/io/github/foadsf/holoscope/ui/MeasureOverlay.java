@@ -30,8 +30,14 @@ final class MeasureOverlay extends FrameLayout {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private MeasureEngine engine;
     private ImageGeometry geo;
+    /**
+     * Where the end points start, in normalised buffer coordinates: off the image's middle in both directions, so in
+     * any orientation neither handle sits on the screen's centre column, where the vertical focus drag starts (a drag
+     * that starts on a handle moves the handle, not the focus).
+     */
+    static final float[] START_A = {0.35f, 0.65f}, START_B = {0.65f, 0.65f};
     /** End points in normalised buffer coordinates. */
-    private final float[] pa = {0.4f, 0.5f}, pb = {0.6f, 0.5f};
+    private final float[] pa = START_A.clone(), pb = START_B.clone();
     private long lastMeasure;
 
     MeasureOverlay(Context c) {
