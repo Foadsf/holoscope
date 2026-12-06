@@ -55,17 +55,31 @@ class PlaneModel:
         r2 = (d ** 2).sum(1, keepdims=True) / (self.norm * self.norm)
         return np.array((self.cx, self.cy)) + d * (1.0 + self.k1 * r2 + self.k2 * r2 * r2)
 
-    def axes(self) -> tuple[np.ndarray, np.ndarray]:
+    def unit_down(self) -> np.ndarray:
+        """down as a unit vector (measure.cpp to_plane); NaN for a zero or non-finite one."""
         d = np.asarray(self.down, dtype=np.float64)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            n = math.sqrt(d @ d)
+            return d / n if n > 0 and math.isfinite(n) else np.full(3, np.nan)
+
+    def axes(self) -> tuple[np.ndarray, np.ndarray]:
+        """e1 = camera x without its gravity part, e2 = down x e1; with gravity along x (camera on its side), e2 =
+        camera y without its gravity part and e1 = e2 x down (measure.cpp plane_axes)."""
+        d = self.unit_down()
         e1 = np.array([1.0 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2]])
-        e1 /= np.sqrt(e1 @ e1)
-        return e1, np.cross(d, e1)
+        n = math.sqrt(e1 @ e1)
+        if n > 1e-6:
+            e1 /= n
+            return e1, np.array([d[1] * e1[2] - d[2] * e1[1], d[2] * e1[0] - d[0] * e1[2], d[0] * e1[1] - d[1] * e1[0]])
+        e2 = np.array([-d[1] * d[0], 1.0 - d[1] * d[1], -d[1] * d[2]])
+        e2 /= math.sqrt(e2 @ e2)
+        return np.array([e2[1] * d[2] - e2[2] * d[1], e2[2] * d[0] - e2[0] * d[2], e2[0] * d[1] - e2[1] * d[0]]), e2
 
     def to_plane(self, pts) -> np.ndarray:
         """N x 2 plane coordinates in mm; NaN where the ray misses the plane."""
         u = self.undistort(pts)
         r = np.stack([(u[:, 0] - self.cx) / self.f, (u[:, 1] - self.cy) / self.f, np.ones(len(u))], 1)
-        rd = r @ np.asarray(self.down, dtype=np.float64)
+        rd = r @ self.unit_down()
         e1, e2 = self.axes()
         with np.errstate(divide="ignore", invalid="ignore"):
             t = np.where(rd > 1e-9, self.height_mm / rd, np.nan)

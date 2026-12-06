@@ -54,6 +54,26 @@ def test_round_trip_and_level_case():
     assert lvl.distance((lvl.cx, lvl.cy), (lvl.cx + 100, lvl.cy)) == pytest.approx(10.0, abs=1e-12)
 
 
+def test_sideways_and_non_unit_down():
+    """Gravity along the camera x axis (the phone on its side) gave NaN plane coordinates for a hit, and a non-unit
+    down scaled every distance (issue #91). Truth without plane axes: h d + a u + b v with u, v normal to d."""
+    near = [[math.cos(e), math.sin(e), 0.0] for e in (1e-7, 1e-5)]  # either side of the switch to camera y
+    for d in ([1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], *near):
+        m = PlaneModel.for_image(W, H, 1000.0, d, 100.0)
+        dd = np.asarray(d)
+        u, v = np.array([-dd[1], dd[0], 0.0]), np.array([0.0, 0.0, 1.0])
+        Wp = [100.0 * dd + a * u + b * v for a, b in ((5.0, 300.0), (-7.0, 340.0))]
+        px = [(m.cx + m.f * w[0] / w[2], m.cy + m.f * w[1] / w[2]) for w in Wp]
+        assert np.isfinite(m.to_plane(px)).all()
+        assert m.distance(*px) == pytest.approx(math.hypot(12.0, 40.0), abs=1e-9)
+        e1, e2 = m.axes()
+        assert np.abs(np.array([e1 @ e1, e2 @ e2, e1 @ e2, e1 @ dd, e2 @ dd]) - [1, 1, 0, 0, 0]).max() < 1e-12
+    t = tilted()
+    pts = np.array([[900.0, 700.0], [3000.0, 2500.0]])
+    assert np.abs(replace(t, down=[2.5 * x for x in t.down]).to_plane(pts) - t.to_plane(pts)).max() < 1e-9
+    assert np.isnan(replace(t, down=[0.0, 0.0, 0.0]).to_plane(pts)).all()
+
+
 def test_python_matches_c_abi():
     try:
         from holoscope import native
@@ -63,14 +83,18 @@ def test_python_matches_c_abi():
             raise
         pytest.skip(f"native library unavailable: {e}")
     import ctypes as C
-    m = tilted()
     pts = np.array([[100.5, 200.25], [2015.5, 1511.5], [3900.0, 2900.0], [10.0, 3000.0]])
-    params = (C.c_double * 10)(*m.params())
-    xin = (C.c_double * 8)(*pts.ravel())
-    xout = (C.c_double * 8)()
     lib.hsp_plane_map.argtypes = [C.POINTER(C.c_double), C.c_int, C.POINTER(C.c_double), C.POINTER(C.c_double)]
-    assert lib.hsp_plane_map(params, 4, xin, xout) == 0
-    assert np.abs(np.array(list(xout)).reshape(4, 2) - m.to_plane(pts)).max() < 1e-9
+    m = tilted()
+    # the test phone's pose, the phone on its side (issue #91) and a non-unit down
+    for mm in (m, replace(m, down=[1.0, 0.0, 0.0]), replace(m, down=[2.5 * x for x in m.down])):
+        params = (C.c_double * 10)(*mm.params())
+        xin = (C.c_double * 8)(*pts.ravel())
+        xout = (C.c_double * 8)()
+        assert lib.hsp_plane_map(params, 4, xin, xout) == 0
+        c_out, py_out = np.array(list(xout)).reshape(4, 2), mm.to_plane(pts)
+        assert (np.isnan(c_out) == np.isnan(py_out)).all() and np.isfinite(py_out).any()
+        assert np.nanmax(np.abs(c_out - py_out)) < 1e-9
     down = (C.c_double * 3)()
     lib.hsp_camera_down.argtypes = [C.c_int, C.c_int, C.POINTER(C.c_double), C.POINTER(C.c_double)]
     assert lib.hsp_camera_down(90, 1, (C.c_double * 3)(*ACCEL), down) == 0
