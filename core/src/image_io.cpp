@@ -2,6 +2,7 @@
 #include "holoscope/image_io.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -89,7 +90,7 @@ bool write_png(const std::string& path, const void* pixels, int w, int h, int ch
     std::vector<std::vector<uint8_t>> out(static_cast<size_t>(bands));
     std::vector<uint32_t> adl(static_cast<size_t>(bands));
     std::vector<size_t> raw_len(static_cast<size_t>(bands));
-    bool ok = true;
+    std::atomic<bool> bands_ok{true};  // cleared from several bands' threads (issue #92)
     parallel_tasks(bands, opt.threads, [&](int bi) {
         const int y0 = bi * kBandRows, y1 = std::min(h, y0 + kBandRows);
         // Filter "Up" on every row (row 0 has a zero prior row), samples big-endian for 16 bits.
@@ -125,7 +126,7 @@ bool write_png(const std::string& path, const void* pixels, int w, int h, int ch
             z_stream zs;
             std::memset(&zs, 0, sizeof zs);
             if (deflateInit2(&zs, std::min(9, opt.level), Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
-                ok = false;
+                bands_ok.store(false);
                 return;
             }
             dst.resize(deflateBound(&zs, static_cast<uLong>(filt.size())) + 16);
@@ -134,7 +135,7 @@ bool write_png(const std::string& path, const void* pixels, int w, int h, int ch
             zs.next_out = dst.data();
             zs.avail_out = static_cast<uInt>(dst.size());
             const int rc = deflate(&zs, last ? Z_FINISH : Z_SYNC_FLUSH);
-            if ((last && rc != Z_STREAM_END) || (!last && rc != Z_OK)) ok = false;
+            if ((last && rc != Z_STREAM_END) || (!last && rc != Z_OK)) bands_ok.store(false);
             dst.resize(dst.size() - zs.avail_out);
             deflateEnd(&zs);
             return;
@@ -155,7 +156,7 @@ bool write_png(const std::string& path, const void* pixels, int w, int h, int ch
             pos += n;
         } while (pos < filt.size());
     });
-    if (!ok) return false;
+    if (!bands_ok.load()) return false;
     // Adler-32 of the whole stream: combine band checksums in order (same as zlib's adler32_combine).
     uint32_t adler = 1;
     for (int bi = 0; bi < bands; ++bi) {
@@ -171,7 +172,7 @@ bool write_png(const std::string& path, const void* pixels, int w, int h, int ch
     std::FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return false;
     static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    ok = std::fwrite(sig, 1, 8, f) == 8;
+    bool ok = std::fwrite(sig, 1, 8, f) == 8;
     std::vector<uint8_t> ihdr;
     be32(ihdr, static_cast<uint32_t>(w));
     be32(ihdr, static_cast<uint32_t>(h));
