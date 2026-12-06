@@ -12,17 +12,30 @@ constexpr double kPi = 3.14159265358979323846;
 
 double dot(const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-// Plane axes: e1 = the camera x axis with its gravity component removed, e2 = down x e1. Level camera: e1 = x,
-// e2 = y, so plane and image axes agree.
+// Plane axes (d a unit vector): e1 = the camera x axis with its gravity component removed, e2 = down x e1. Level
+// camera: e1 = x, e2 = y, so plane and image axes agree. With gravity along x (the camera on its side) x has nothing
+// left (it divided by 0: NaN coordinates for a hit; issue #91): e2 is then the camera y axis with its gravity
+// component removed, and e1 = e2 x down, so that e2 = down x e1 still holds.
 void plane_axes(const double d[3], double e1[3], double e2[3]) {
   e1[0] = 1.0 - d[0] * d[0];
   e1[1] = -d[0] * d[1];
   e1[2] = -d[0] * d[2];
-  double n = std::sqrt(dot(e1, e1));
-  for (int i = 0; i < 3; ++i) e1[i] /= n;
-  e2[0] = d[1] * e1[2] - d[2] * e1[1];
-  e2[1] = d[2] * e1[0] - d[0] * e1[2];
-  e2[2] = d[0] * e1[1] - d[1] * e1[0];
+  const double n = std::sqrt(dot(e1, e1));
+  if (n > 1e-6) {
+    for (int i = 0; i < 3; ++i) e1[i] /= n;
+    e2[0] = d[1] * e1[2] - d[2] * e1[1];
+    e2[1] = d[2] * e1[0] - d[0] * e1[2];
+    e2[2] = d[0] * e1[1] - d[1] * e1[0];
+    return;
+  }
+  e2[0] = -d[1] * d[0];
+  e2[1] = 1.0 - d[1] * d[1];
+  e2[2] = -d[1] * d[2];
+  const double m = std::sqrt(dot(e2, e2));  // ~1: d is within 1e-6 of the x axis
+  for (int i = 0; i < 3; ++i) e2[i] /= m;
+  e1[0] = e2[1] * d[2] - e2[2] * d[1];
+  e1[1] = e2[2] * d[0] - e2[0] * d[2];
+  e1[2] = e2[0] * d[1] - e2[1] * d[0];
 }
 
 }  // namespace
@@ -39,13 +52,16 @@ bool to_plane(const PlaneModel& m, double x, double y, double* X, double* Y) {
   double xu, yu;
   undistort(m, x, y, &xu, &yu);
   const double r[3] = {(xu - m.cx) / m.f, (yu - m.cy) / m.f, 1.0};
-  const double rd = dot(r, m.down);
-  if (!(rd > 1e-9)) {
+  // down as a unit vector: a longer one scaled every distance by 1 / |down| (issue #91); zero or NaN is a miss.
+  const double dn = std::sqrt(dot(m.down, m.down));
+  const double d[3] = {m.down[0] / dn, m.down[1] / dn, m.down[2] / dn};
+  const double rd = dot(r, d);
+  if (!(dn > 0) || !std::isfinite(dn) || !(rd > 1e-9)) {
     *X = *Y = kNaN;
     return false;
   }
   double e1[3], e2[3];
-  plane_axes(m.down, e1, e2);
+  plane_axes(d, e1, e2);
   const double t = m.height_mm / rd;
   *X = t * dot(r, e1);
   *Y = t * dot(r, e2);

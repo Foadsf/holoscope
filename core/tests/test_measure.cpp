@@ -102,5 +102,43 @@ int main(int argc, char** argv) {
     double sx, sy;
     holoscope::local_mm_per_px(m, 2015.5, 1511.5, &sx, &sy);
     CHECK(sx > 0.02 && sx < 0.05 && sy > 0.02 && sy < 0.05);
+
+    // Gravity along the camera x axis (the phone on its side) gave NaN plane coordinates for a hit (issue #91); also
+    // just off it, on both sides of the switch to the camera y axis. Truth without plane axes: the plane points
+    // h d + a u + b v, with u = (-d1, d0, 0) and v = z both normal to d, are hypot(12, 40) mm apart.
+    const double eps[4] = {0.0, 0.0, 1e-7, 1e-5};
+    for (int k = 0; k < 4; ++k) {
+        const double sgn = k == 1 ? -1.0 : 1.0;
+        PlaneModel s = lvl;
+        s.down[0] = sgn * std::cos(eps[k]);
+        s.down[1] = std::sin(eps[k]);
+        s.down[2] = 0.0;
+        const double u[3] = {-s.down[1], s.down[0], 0.0};
+        double px[2][2];
+        const double ab[2][2] = {{5.0, 300.0}, {-7.0, 340.0}};
+        for (int p = 0; p < 2; ++p) {
+            double Wp[3];
+            for (int i = 0; i < 3; ++i) Wp[i] = s.height_mm * s.down[i] + ab[p][0] * u[i] + (i == 2 ? ab[p][1] : 0.0);
+            px[p][0] = s.cx + s.f * Wp[0] / Wp[2];
+            px[p][1] = s.cy + s.f * Wp[1] / Wp[2];
+        }
+        double sX, sY;
+        CHECK(holoscope::to_plane(s, px[0][0], px[0][1], &sX, &sY) && std::isfinite(sX) && std::isfinite(sY));
+        const double len = holoscope::plane_distance(s, px[0][0], px[0][1], px[1][0], px[1][1]);
+        CHECK(std::fabs(len - std::hypot(12.0, 40.0)) < 1e-9);
+        std::printf("sideways down (%g, %g, 0): %.12f mm\n", s.down[0], s.down[1], len);
+    }
+
+    // down need not be a unit vector: 2.5 x down gives the same plane points (it scaled every distance by 0.4); a zero
+    // down is a miss.
+    PlaneModel longer = m, none = m;
+    for (int i = 0; i < 3; ++i) {
+        longer.down[i] = 2.5 * m.down[i];
+        none.down[i] = 0.0;
+    }
+    double aX, aY, bX, bY;
+    CHECK(holoscope::to_plane(m, 900.0, 700.0, &aX, &aY) && holoscope::to_plane(longer, 900.0, 700.0, &bX, &bY));
+    CHECK(std::fabs(aX - bX) < 1e-9 && std::fabs(aY - bY) < 1e-9);
+    CHECK(!holoscope::to_plane(none, 900.0, 700.0, &bX, &bY) && std::isnan(bX));
     return check::finish("test_measure");
 }
