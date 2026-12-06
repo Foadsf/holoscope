@@ -675,10 +675,14 @@ def _centre_square(img: np.ndarray, cx: float, cy: float, side: float) -> np.nda
     return img[max(int(cy - h), 0):int(cy + h), max(int(cx - h), 0):int(cx + h)]
 
 
+# Name prefixes of the captures a gallery grid shows (GalleryActivity): every kind is a cell.
+GRID_CAPTURES = ("photo_", "stitch_", "sr_")
+
+
 def first_grid_cell(nodes: list[Node]) -> tuple[int, int, int, int] | None:
     """Bounds of a gallery grid's first (newest) cell. GridView leaves that cell out of the accessibility tree on the
     test phone, so it is placed from the other cells: the leftmost column's x and the top row's y."""
-    cells = [n.bounds for n in nodes if n.desc.startswith("photo_") and n.cls.endswith("ImageView")]
+    cells = [n.bounds for n in nodes if n.desc.startswith(GRID_CAPTURES) and n.cls.endswith("ImageView")]
     if len(cells) < 2:
         return None
     w = max(b[2] - b[0] for b in cells)
@@ -955,7 +959,7 @@ def judge_g14(run: Path, tol: float = 0.10, min_zoom_ratio: float = 1.5) -> dict
 
 G15_PINS = (0, 90, 180, 270)
 G15_MIN_NCC, G15_MARGIN = 0.70, 0.2
-_SCALE_LOG = re.compile(r"scale_bar .*view=(\d+)x(\d+) turn=(\d+) view_at=(-?\d+),(-?\d+) "
+_SCALE_G15_LOG = re.compile(r"scale_bar .*view=(\d+)x(\d+) turn=(\d+) view_at=(-?\d+),(-?\d+) "
                         r"pill=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)")
 _LEVEL_LOG = re.compile(r"level turn=(\d+) text=(\S+) text_rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+) "
                         r"view=(-?\d+),(-?\d+),(-?\d+),(-?\d+)")
@@ -1006,7 +1010,7 @@ def _crop(img: np.ndarray, r: tuple[float, ...]) -> np.ndarray:
 def _last(pattern: re.Pattern[str], text: str, turn: int) -> re.Match[str] | None:
     hit = None
     for m in pattern.finditer(text):
-        if int(m.group(3) if pattern is _SCALE_LOG else m.group(1)) == turn:
+        if int(m.group(3) if pattern is _SCALE_G15_LOG else m.group(1)) == turn:
             hit = m
     return hit
 
@@ -1047,7 +1051,7 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
         logt = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         nodes = parse_dump(live.read_text(encoding="utf-8"))[0] if live.exists() else []
         # ---- scale bar
-        m = _last(_SCALE_LOG, logt, pin)
+        m = _last(_SCALE_G15_LOG, logt, pin)
         if m is None:
             st["scale_bar"] = {"status": "not measured", "error": "no scale_bar line at this turn"}
         else:
@@ -1083,7 +1087,7 @@ def judge_g15(run: Path, extra_turn: int = 0) -> dict[str, Any]:
             tr = tuple(float(m.group(i)) for i in range(3, 7))
             box = tuple(float(m.group(i)) for i in range(7, 11))
             ar = next(((int(x.group(4)), int(x.group(5)), int(x.group(4)) + int(x.group(1)), int(x.group(5)) + int(x.group(2)))
-                       for x in [_last(_SCALE_LOG, logt, pin)] if x), None)
+                       for x in [_last(_SCALE_G15_LOG, logt, pin)] if x), None)
             res = {"text": text, "text_source": src, "box": box}
             if ar is None:
                 res.update(status="not measured", error="image area unknown (no scale_bar line)")
@@ -1580,6 +1584,8 @@ def judge_g18(run: Path, screen_only: bool = False) -> dict[str, Any]:
     return {"verdicts": v, **res}
 
 
+G18B_PARTS = ("entry", "length_entry", "size_hint", "refused_check", "nothing_saved", "scale_card", "labels",
+              "clear_of_screen", "steady_image", "rotation")
 G18B_LENGTHS = ["Length 15 mm", "Length 16 mm", "Length 15 mm", "Length 10 mm", "Length 5 mm", "Length 1 mm",
                 "Length 1 mm"]  # +5, +1, -1, -5, -5, -5, -5 from 10 mm (docs/gates/UX.md)
 
@@ -1591,6 +1597,10 @@ def judge_g18b(run: Path) -> dict[str, Any]:
     density = float(meta.get("density", 480))
     info = json.loads((run / "g18.json").read_text(encoding="utf-8")) if (run / "g18.json").exists() else {}
     base = judge_g18(run, screen_only=True)
+    if "not_measured" in base:
+        return {"verdicts": {f"G-UX-18b-{k}": "NOT MEASURED" for k in G18B_PARTS + ("accepted_check",
+                                                                                   "refused_on_ruler")},
+                "not_measured": base["not_measured"], "locate": base.get("locate")}
     res: dict[str, Any] = {k: base[k] for k in ("entry", "refused_check", "size_hint", "nothing_saved", "scale_card",
                                                "labels", "clear_of_screen", "steady_image")}
     steps = info.get("length_steps") or []
@@ -1617,9 +1627,7 @@ def judge_g18b(run: Path) -> dict[str, Any]:
         rot[key] = {"window_rotation": dump_rotation(text), "clear": cl, "small": js["small_targets"],
                     "unlabeled": js["unlabeled"], "low_contrast": js["low_contrast"], "length": length, "ok": ok}
     res["rotation"] = {"dumps": rot, "status": "PASS" if all(v.get("ok") for v in rot.values()) else "FAIL"}
-    parts = ("entry", "length_entry", "size_hint", "refused_check", "nothing_saved", "scale_card", "labels",
-             "clear_of_screen", "steady_image", "rotation")
-    v = {f"G-UX-18b-{k}": res[k]["status"].upper() for k in parts}
+    v = {f"G-UX-18b-{k}": res[k]["status"].upper() for k in G18B_PARTS}
     v.update({"G-UX-18b-accepted_check": "NOT MEASURED", "G-UX-18b-refused_on_ruler": "NOT MEASURED"})
     return {"verdicts": v, "ruler_parts": "not measured: a screen run has no ruler (docs/gates/UX.md, G-UX-18b)",
             **res}
@@ -1799,7 +1807,7 @@ def judge_g20(run: Path) -> dict[str, Any]:
     def state(nodes: list[Node]) -> dict[str, Any]:
         title = next((n.text for n in nodes if n.text.startswith("Captures · ")), None)
         tog = next((n.desc for n in nodes if n.desc.startswith(("Show test captures", "Hide test captures"))), None)
-        cells = [n for n in nodes if n.desc.startswith(("photo_", "stitch_", "sr_")) and n.cls.endswith("ImageView")]
+        cells = [n for n in nodes if n.desc.startswith(GRID_CAPTURES) and n.cls.endswith("ImageView")]
         fb = first_grid_cell(nodes)
         first = next((n.desc for n in cells if fb and n.bounds == tuple(fb)), None)
         m = _G20_COUNT.search(tog or "")

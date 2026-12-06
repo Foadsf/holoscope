@@ -202,3 +202,42 @@ def test_g17_returns_its_verdicts(tmp_path):
     assert set(res["verdicts"]) == {f"G-UX-17-{p}" for p in parts}
     assert all(res["verdicts"][f"G-UX-17-{p}"] in ("FAIL", "NOT MEASURED") for p in parts)
     assert all(p in res for p in parts)
+
+
+SCALE_LINE = ("scale_bar um=1000.0 px=200.0 image_long_px=4000 view=1080x2220 turn=0 view_at=0,0 "
+              "pill=1.0,2.0,3.0,4.0")
+
+
+def test_scale_log_reads_the_field_of_view():
+    """G-UX-15's regex rebound _SCALE_LOG at import (issue #97), so G-UX-9/11 read view_w / view_h * turn (0 at
+    turn 0) as the field of view, or nothing from an older line."""
+    m = ux._SCALE_LOG.search(SCALE_LINE)
+    assert m and float(m.group(1)) / float(m.group(2)) * float(m.group(3)) == 20000.0
+    old = ux._SCALE_LOG.search("scale_bar um=500.0 px=100.0 image_long_px=4032")
+    assert old and old.group(3) == "4032"
+    g = ux._SCALE_G15_LOG.search(SCALE_LINE)
+    assert g and g.group(1, 2, 3) == ("1080", "2220", "0")
+
+
+def _cell(desc: str, b: tuple[int, int, int, int]) -> ux.Node:
+    return ux.Node("android.widget.ImageView", "", desc, "", b, True, False, True)
+
+
+def test_first_grid_cell_counts_every_capture_kind():
+    """first_grid_cell placed the newest cell from photo_ cells only (issue #97), so a stitch_ or sr_ capture there
+    gave no cell, or the next one."""
+    nodes = [_cell("stitch_a", (0, 100, 300, 400)), _cell("photo_b", (310, 100, 610, 400))]
+    assert ux.first_grid_cell(nodes) == (0, 100, 300, 400)
+    nodes = [_cell("sr_c", (0, 100, 300, 400)), _cell("photo_d", (310, 100, 610, 400)),
+             _cell("photo_e", (620, 100, 920, 400))]
+    assert ux.first_grid_cell(nodes) == (0, 100, 300, 400)
+
+
+def test_g18b_not_measured_run(tmp_path):
+    """judge_g18 answers a run without a usable ruler with NOT MEASURED and no part results; judge_g18b then read
+    base["entry"] and raised KeyError (issue #97). Every G-UX-18b part is NOT MEASURED, with the reason."""
+    (tmp_path / "g18.json").write_text(json.dumps({"not_measured": "no ruler in view"}), encoding="utf-8")
+    res = ux.judge_g18b(tmp_path)
+    assert res["not_measured"] == "no ruler in view"
+    assert res["verdicts"] and set(res["verdicts"].values()) == {"NOT MEASURED"}
+    assert "G-UX-18b-entry" in res["verdicts"] and "G-UX-18b-rotation" in res["verdicts"]
