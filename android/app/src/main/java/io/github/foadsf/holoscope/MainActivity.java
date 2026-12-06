@@ -489,6 +489,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         screen.setCalibrationHost(calibrationHost);
         screen.setModeAvailable(Mode.STITCH, true);
         setContentView(screen);
+        io.github.foadsf.holoscope.ui.SafeInsets.pad(screen);  // edge to edge on Android 15 (#122)
         screen.setLandscape(getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
         screen.setOrientationPin(orientation.pin());
         screen.setTurn(Math.max(orientation.turn(), 0));

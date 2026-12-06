@@ -287,6 +287,7 @@ public final class GalleryActivity extends Activity {
         refreshList();
         root.addView(col);
         setContentView(root);
+        SafeInsets.pad(root);  // edge to edge on Android 15 (#122)
     }
 
     private TextView title, empty;

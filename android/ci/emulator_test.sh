@@ -124,6 +124,23 @@ fi
 run_action probe "pr2$API"
 check "$OUT/report_pr2$API.json" 'd["status"] == "ok"'
 
+# Edge to edge (#122): Android 15 (targetSdk 35) lays the window out under the system bars. No clickable control of
+# the main screen may lie on a visible navigation bar (insets_check.py; the status bar is hidden by the full-screen
+# theme). uiautomator needs an idle UI, which the live preview may never give, so the view hierarchy of
+# `dumpsys activity top` stands in when its dump is empty.
+for t in 1 2 3; do
+  adb shell uiautomator dump /sdcard/hs_ui.xml >> "$OUT/uiautomator$API.log" 2>&1 || true
+  adb shell cat /sdcard/hs_ui.xml 2>/dev/null | tr -d '\r' > "$OUT/ui_main$API.xml" || true
+  adb shell rm -f /sdcard/hs_ui.xml > /dev/null 2>&1 || true
+  grep -q "$PKG" "$OUT/ui_main$API.xml" && break
+  sleep 2
+done
+adb shell dumpsys activity top 2>/dev/null | tr -d '\r' > "$OUT/activity_top$API.txt" || true
+adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$OUT/window$API.txt" || true
+if ! python3 "$(dirname "$0")/insets_check.py" "$OUT/ui_main$API.xml" "$OUT/activity_top$API.txt" \
+     "$OUT/window$API.txt" "$PKG"; then
+  echo "G-UX-INSETS FAIL on API $API: a control of the main screen lies on the navigation bar"; exit 1
+fi
 adb logcat -d > "$OUT/logcat.txt" || true
 # FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
