@@ -50,11 +50,11 @@ final class NoiseCal {
 
     void start() {
         host.begin(runId, "noise_cal");
-        Report rep = host.report();
+        Report rep = host.report(runId);
         CameraController cam = host.cam();
         if (!cam.supportsRaw()) {
             rep.warn("camera " + cam.cameraId() + " has no RAW capability with manual sensor control");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         TotalCaptureResult last = cam.lastResult();
@@ -62,7 +62,7 @@ final class NoiseCal {
         Integer s = last == null ? null : last.get(CaptureResult.SENSOR_SENSITIVITY);
         if (e == null || s == null) {
             rep.warn("no auto exposure result to scale the flat exposures");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         aeProduct = e * s;
@@ -122,7 +122,7 @@ final class NoiseCal {
                         analyse(b, size, iso, frames, settled, note);
                     } catch (Exception ex) {
                         Log.e(TAG, "noise cal", ex);
-                        host.report().warn("iso " + iso + ": " + ex);
+                        host.report(runId).warn("iso " + iso + ": " + ex);
                     } finally {
                         NativeRaw.burstFree(b);
                     }
@@ -133,7 +133,7 @@ final class NoiseCal {
             @Override
             public void onFailed(String why) {
                 host.ui(() -> {
-                    host.report().warn("iso " + iso + " burst: " + why);
+                    host.report(runId).warn("iso " + iso + " burst: " + why);
                     next(isos, k + 1, factors, focus, t0);
                 });
             }
@@ -187,7 +187,7 @@ final class NoiseCal {
     }
 
     private void finish(long t0) {
-        Report rep = host.report();
+        Report rep = host.report(runId);
         CameraController cam = host.cam();
         String status = "ok";
         try {
@@ -224,6 +224,6 @@ final class NoiseCal {
         }
         rep.timing("total_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         final String fs = status;
-        cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
+        cam.setRawMode(false, () -> host.ui(() -> host.finishRun(runId, fs)));
     }
 }

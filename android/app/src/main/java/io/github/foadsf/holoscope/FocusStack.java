@@ -46,12 +46,12 @@ final class FocusStack {
 
     void start() {
         host.begin(runId, "focus_stack");
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         final CameraController.Controls c = cam.controls;
         if (!cam.manualFocus()) {
             rep.warn("this camera has no manual focus");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         final int n = Math.max(2, (int) CaptureActions.num(it, "n", 16));
@@ -89,7 +89,7 @@ final class FocusStack {
         if (s == null) {
             rep.warn("no analysis stream to record");
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         final String name = "capture_" + runId + ".mcap";
@@ -105,13 +105,13 @@ final class FocusStack {
         } catch (Exception e) {
             rep.warn("recorder: " + e);
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         if (!rec.isOpen()) {
             rep.warn("capture file could not be opened");
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         if (imu) rec.startImu((SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE));
@@ -162,7 +162,7 @@ final class FocusStack {
     private void run(Recorder rec, String name, int n, int perSlice, float lo, float hi, boolean savedOis) {
         final CameraController cam = host.cam();
         final CameraController.Controls c = cam.controls;
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final long t0 = SystemClock.elapsedRealtimeNanos();
         JSONArray req = new JSONArray(), got = new JSONArray(), state = new JSONArray(), settled = new JSONArray(),
                 settleMs = new JSONArray();
@@ -204,6 +204,6 @@ final class FocusStack {
         }
         rep.timing("stack_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         final String fs = status;
-        host.ui(() -> host.finishRun(fs));
+        host.ui(() -> host.finishRun(runId, fs));
     }
 }

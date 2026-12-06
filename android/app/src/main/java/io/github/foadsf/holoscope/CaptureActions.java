@@ -19,10 +19,11 @@ final class CaptureActions {
         /** Starts a run: a new Report for (runId, action) becomes current. */
         void begin(String runId, String action);
 
-        Report report();
+        /** runId's report while it runs; afterwards a detached one (Report.of), never null (issue #85). */
+        Report report(String runId);
 
-        /** Ends the current run with this status and writes its report (call on the UI thread). */
-        void finishRun(String status);
+        /** Ends run runId with this status and writes its report (call on the UI thread); ignored once it has ended. */
+        void finishRun(String runId, String status);
 
         void setStatus(String s);
 

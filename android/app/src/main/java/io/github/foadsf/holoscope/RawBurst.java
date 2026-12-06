@@ -218,11 +218,11 @@ final class RawBurst {
 
     void start() {
         host.begin(runId, "raw_burst");
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         if (!cam.supportsRaw()) {
             rep.warn("camera " + cam.cameraId() + " has no RAW capability with manual sensor control");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         TotalCaptureResult last = cam.lastResult();
@@ -243,7 +243,7 @@ final class RawBurst {
             expSource = "auto_exposure_held";
         } else {
             rep.warn("no exposure given and none reported by auto exposure");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         double fdX = CaptureActions.num(it, "focus_d", -1);
@@ -360,7 +360,7 @@ final class RawBurst {
                 host.ui(() -> {
                     rep.warn("burst: " + why);
                     restoreUserControls(cam);
-                    cam.setRawMode(false, () -> host.ui(() -> host.finishRun("failed")));
+                    cam.setRawMode(false, () -> host.ui(() -> host.finishRun(runId, "failed")));
                 });
             }
         });
@@ -402,7 +402,7 @@ final class RawBurst {
     private void restoreUserControls(CameraController cam) {
         if (userControls == null) return;
         restore(cam.controls, userControls);
-        host.report().param("controls_restored", true);
+        host.report(runId).param("controls_restored", true);
     }
     private String previewLabel = "RAW";
     private Thread dngThread;
@@ -448,12 +448,12 @@ final class RawBurst {
                 t.join();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                host.report().warn("interrupted while writing DNGs");
+                host.report(runId).warn("interrupted while writing DNGs");
                 return false;
             }
         }
-        if (!Double.isNaN(dngMs)) host.report().timing("dng_ms", dngMs);
-        for (String w : dngErrors) host.report().warn(w);
+        if (!Double.isNaN(dngMs)) host.report(runId).timing("dng_ms", dngMs);
+        for (String w : dngErrors) host.report(runId).warn(w);
         boolean ok = dngErrors.isEmpty();
         dngErrors.clear();
         return ok;
@@ -484,7 +484,7 @@ final class RawBurst {
      */
     private void shake(List<Frame> frames, int lucky, List<int[]> groups, List<Integer> refs) {
         CameraController cam = host.cam();
-        Report rep = host.report();
+        Report rep = host.report(runId);
         if (frames.isEmpty()) return;
         // the gyro trails the camera by tens of ms: wait until it covers the last exposure
         long end = frames.get(frames.size() - 1).tNs + 50_000_000L + frames.get(frames.size() - 1).exposureNs;
@@ -534,7 +534,7 @@ final class RawBurst {
 
     private void finish(long b, Size size, List<Frame> frames, boolean settled, String note, List<int[]> groups,
                         List<Integer> refs, boolean writeDng, boolean doMerge, boolean align) {
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         String status = "ok";
         JSONObject raw = new JSONObject();
@@ -686,7 +686,7 @@ final class RawBurst {
             rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - cam.burstShutterNs) / 1e6);
         final String fs = status;
         restoreUserControls(cam);
-        cam.setRawMode(false, () -> host.ui(() -> host.finishRun(fs)));
+        cam.setRawMode(false, () -> host.ui(() -> host.finishRun(runId, fs)));
     }
 
     /**
@@ -696,7 +696,7 @@ final class RawBurst {
      */
     private JSONObject preview(long b, int slot, CameraCharacteristics cc, Frame ref, int white, String dng, int n)
             throws JSONException {
-        Report rep = host.report();
+        Report rep = host.report(runId);
         Integer cfa = cc.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
         double[] gains = null, ccm = null;
         String gainsSrc = "none", ccmSrc = "identity";
@@ -751,7 +751,7 @@ final class RawBurst {
      */
     private JSONObject photo(long b, int slot, Frame ref, Integer cfa, double[] gains, String gainsSrc, double[] ccm,
                              String ccmSrc, double whiteDn, String dng, int n) throws JSONException {
-        Report rep = host.report();
+        Report rep = host.report(runId);
         CameraController cam = host.cam();
         String name = "photo_" + runId + ".png";
         JSONObject sh = new JSONObject().put("requested", sharpenOn);
