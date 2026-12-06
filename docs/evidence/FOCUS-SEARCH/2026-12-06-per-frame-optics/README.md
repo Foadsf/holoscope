@@ -33,3 +33,46 @@ Super-res at zoom 2, the riskiest path left unmeasured by #162 (Super-res crops 
 | first DNG frame, zoom 2 vs zoom 1 (NCC of 8 × 8 block means of the CFA) | above 0.9: the RAW frame is not zoomed by `CONTROL_ZOOM_RATIO`, so the crop is applied once |
 
 If that last NCC comes out low, the HAL zooms RAW by the ratio, so Super-res at zoom 2 crops an already zoomed frame. That would be a bug in #162, to be fixed before part 4.
+
+## Phone runs (2026-12-06, SM-N950F, portrait, rotation 1/0 before and after each, battery 24.2–26.7 °C)
+
+There were three holds, 471 s + 44 s + 44 s = 559 s in all. Each ended with its own files deleted and the display build reinstalled.
+
+**Run 1, `run1-surface-ab-98b8a74/`: Surface by hand on A, then on B.**
+
+| Check | A (main) | B (fix) | Prediction |
+|---|---|---|---|
+| status | ok | ok | met |
+| lo, hi, n, slices_from | 7, 10, 25, photo 4032x3024 | 7, 10, 25, photo 4032x3024 | — |
+| `dof_d` | 0.496071842636514 | 0.496071842636514 | met |
+| formula at f = 4.30 mm, N = 1.70, 5.645 mm / 4032 px, CoC 2 px, ref 8.5 | 0.496071744, 2.0e-7 relative from both reports | | met |
+| `fit_half` | 8 | 8 | met |
+
+Both runs warned "no focus peak found: the stack is centred on the focus in use", as on this bench before.
+
+In run 1 the photo and Super-res intents sent after B's Surface shot got no report and wrote no file. After a Surface shot, `SurfaceActivity` is on top. `MainActivity` is `singleTop`, so `am start -n .MainActivity` most likely creates a second instance, whose camera never becomes ready. This was already the case on main and is not changed here; it is reported as a separate finding. Runs 2 and 3 started from a fresh launch with no Surface shot.
+
+**Run 2, `run2-sr-dark-98b8a74/`: photo and Super-res intents on B, no torch.**
+
+| Check | Result | Prediction |
+|---|---|---|
+| photo, zoom 1 and zoom 2: `focal_length_mm`, `aperture` | 4.30, 1.70 at both | met |
+| Super-res status, zoom 1 and zoom 2 | ok, ok (verdict `no_gain`) | met |
+| `params.zoom` | 1, 2 | met |
+| `raw.size`, `super_res.out_size` | [1600, 1200] and [3200, 2400] at both | met (`raw.size` the same) |
+| `params.crop` at zoom 2 | [1216, 912, 1600, 1200], the same as at zoom 1 | **not met** |
+| DNG NCC | 0.20, but the 8 × 8 block means have a std of 0.74 DN: too dark to compare | not measured |
+
+The crop prediction was wrong about the design, not about the app. `SuperRes.crop` takes the zoom's view and caps it at `MAX_CROP_W` x `MAX_CROP_H` (1600 x 1200) about its centre. At zoom 1 the view is 4032 x 3024 and at zoom 2 it is 2016 x 1512; both are larger than the cap, so both give the same centred 1600 x 1200. That crop lies inside the zoom-2 view, so the result covers what the user sees.
+
+**Run 3, `run3-sr-torch-98b8a74/`: run 2 again with the torch on (photo intents `--ez torch true`, which Super-res inherits).**
+
+| Check | Result | Prediction |
+|---|---|---|
+| Super-res status, zoom 1 and zoom 2 | ok, ok (`no_gain`) | met |
+| `params.crop`, `raw.size`, `out_size` | the same as run 2 at both zooms | — |
+| texture: std of the 8 × 8 block means, zoom 1 | 136.8 DN | — |
+| DNG NCC, zoom 1 vs zoom 2 | 0.9992 | met |
+| control: zoom 2 vs the centre half of zoom 1 (as if the HAL zoomed RAW 2×) | 0.155 | — |
+
+So the HAL does not zoom RAW by `CONTROL_ZOOM_RATIO`, and Super-res at zoom 2 crops the same sensor region as at zoom 1. The path left unmeasured by #162 works on this phone.

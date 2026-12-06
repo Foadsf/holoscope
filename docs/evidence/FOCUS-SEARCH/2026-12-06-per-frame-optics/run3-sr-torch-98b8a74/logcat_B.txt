@@ -1,0 +1,26 @@
+12-06 23:25:41.776 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:25:42.465 I/holoscope.ui(29340): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:25:42.664 I/holoscope.ui(29340): scale_bar um=20000.0 px=290 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,386,2270
+12-06 23:25:42.882 I/holoscope.ui(29340): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:25:44.352 I/holoscope(29340): report_hso_B_z1.json written
+12-06 23:25:44.665 I/holoscope.ui(29340): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:25:46.259 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:25:46.784 W/oadsf.holoscope(29340): Long monitor contention with owner camera (29369) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1380) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 449ms
+12-06 23:25:46.895 I/holoscope(29340): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:25:47.078 I/holoscope.gl(29340): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:25:50.727 W/oadsf.holoscope(29340): Long monitor contention with owner camera (29369) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1380) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 457ms
+12-06 23:25:50.769 I/holoscope(29340): report_hso_sr_z1.json written
+12-06 23:25:50.834 I/holoscope(29340): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:25:51.018 I/holoscope.gl(29340): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:25:54.599 I/holoscope.ui(29340): level turn=0 text=15.9° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:25:55.281 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:25:55.483 I/holoscope.ui(29340): scale_bar um=10000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:25:57.731 I/holoscope(29340): report_hso_B_z2.json written
+12-06 23:25:59.606 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:26:00.149 W/oadsf.holoscope(29340): Long monitor contention with owner camera (29369) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1380) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 483ms
+12-06 23:26:00.250 I/holoscope(29340): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:26:00.434 I/holoscope.gl(29340): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:26:04.103 W/oadsf.holoscope(29340): Long monitor contention with owner camera (29369) at void android.hardware.camera2.impl.CameraDeviceImpl.waitUntilIdle()(CameraDeviceImpl.java:1380) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 456ms
+12-06 23:26:04.150 I/holoscope(29340): report_hso_sr_z2.json written
+12-06 23:26:04.206 I/holoscope(29340): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:26:04.398 I/holoscope.gl(29340): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
