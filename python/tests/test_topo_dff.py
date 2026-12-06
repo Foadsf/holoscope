@@ -92,6 +92,24 @@ def test_native_threads_bit_identical():
 
 
 @needs_native
+def test_native_image_size():
+    """The size a handle reads each slice as: the Android JNI bridge bounds-checks slice arrays against it."""
+    import ctypes as C
+
+    L = D._lib()
+    h = L.hsp_dff_create(13, 7, 4, 6, 2, 4, 1.0 / 3, 0.03, 1.10, 6.0)
+    assert h
+    try:
+        w, hh = C.c_int(0), C.c_int(0)
+        assert L.hsp_dff_image_size(h, C.byref(w), C.byref(hh)) == 0
+        assert (w.value, hh.value) == (13, 7)
+        assert L.hsp_dff_image_size(h, None, C.byref(hh)) == -1
+        assert L.hsp_dff_image_size(None, C.byref(w), C.byref(hh)) == -1
+    finally:
+        L.hsp_dff_free(h)
+
+
+@needs_native
 def test_g_topo_twin_1():
     r = gates.twin_dff(seed=0)
     assert r["source"] == "twin" and r["sim3d_twin"] is True

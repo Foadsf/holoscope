@@ -194,6 +194,14 @@ int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h) {
     return HSP_OK;
 }
 
+int hsp_dff_image_size(void* dff, int* w, int* h) {
+    if (!dff || !w || !h) return HSP_ERR_ARG;
+    auto* hd = static_cast<DffHandle*>(dff);
+    *w = hd->dff.width();
+    *h = hd->dff.height();
+    return HSP_OK;
+}
+
 int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
                    uint8_t* index, double* noise_floor) {
     return hsp_dff_finish_vu(dff, depth_d, sigma_d, peak, flags, aif, nullptr, index, noise_floor);

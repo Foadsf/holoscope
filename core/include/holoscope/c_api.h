@@ -58,6 +58,8 @@ HSP_API void* hsp_dff_create(int w, int h, int stride, int window_r, int aif_r, 
 HSP_API int hsp_dff_add_slice(void* dff, const uint8_t* luma, int stride, double focus_d, double scale, double tx,
                               double ty);
 HSP_API int hsp_dff_grid_size(void* dff, int* grid_w, int* grid_h);
+/* The image size the handle was created with: every slice is read as h rows of w bytes. */
+HSP_API int hsp_dff_image_size(void* dff, int* w, int* h);
 HSP_API int hsp_dff_finish(void* dff, float* depth_d, float* sigma_d, float* peak, uint8_t* flags, uint8_t* aif,
                            uint8_t* index, double* noise_floor);
 HSP_API void hsp_dff_free(void* dff);

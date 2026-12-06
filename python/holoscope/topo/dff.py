@@ -81,6 +81,7 @@ def _lib() -> C.CDLL:
             "hsp_dff_create": (vp, [i, i, i, i, i, i, d, d, d, d]),
             "hsp_dff_add_slice": (i, [vp, vp, i, d, d, d, d]),
             "hsp_dff_grid_size": (i, [vp, ip, ip]),
+            "hsp_dff_image_size": (i, [vp, ip, ip]),
             "hsp_dff_finish": (i, [vp, vp, vp, vp, vp, vp, vp, C.POINTER(C.c_double)]),
             "hsp_dff_free": (None, [vp]),
         }
