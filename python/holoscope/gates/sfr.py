@@ -103,7 +103,7 @@ def esfr(img: np.ndarray, roi: tuple[int, int, int, int] | None = None, oversamp
     c = float((np.abs(lsf) * np.arange(nb)).sum() / np.abs(lsf).sum())
     lsf = lsf * _hamming(nb, c, nb / 2)
     spec = np.abs(np.fft.rfft(lsf))
-    if spec[0] <= 0:
+    if not spec[0] > 0:  # also refuses a NaN spectrum (a NaN pixel in the region)
         raise ValueError("no edge contrast")
     mtf = spec / spec[0]
     freq = np.arange(mtf.size) * oversample / nb          # cycles per pixel
