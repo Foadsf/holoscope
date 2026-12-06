@@ -1,0 +1,31 @@
+12-06 23:02:53.660 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-06 23:02:53.671 I/Camera2ClientBase( 4517): Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 22279, UID 10147)
+12-06 23:02:53.709 D/CoreBackPreview( 4703): Window{940eb2a u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@187ceb8, mPriority=0}
+12-06 23:02:53.730 I/ActivityManager( 4703): Start proc 22495:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-06 23:02:53.769 I/oadsf.holoscope(22495): Late-enabling -Xcheck:jni
+12-06 23:02:53.605 I/[5:oadsf.holoscope:22495] binder(    5): 22495:22495 ioctl 40046210 7fe6b49df0 returned -22
+12-06 23:02:53.862 W/ziparchive(22495): Unable to open '/data/app/~~DVdiEBVUr7BO5dRZoPuPdw==/io.github.foadsf.holoscope-epB1Wg3Kvw9Yhbf3o4v_og==/base.dm': No such file or directory
+12-06 23:02:53.862 W/ziparchive(22495): Unable to open '/data/app/~~DVdiEBVUr7BO5dRZoPuPdw==/io.github.foadsf.holoscope-epB1Wg3Kvw9Yhbf3o4v_og==/base.dm': No such file or directory
+12-06 23:02:53.928 V/GraphicsEnvironment(22495): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-06 23:02:53.929 V/GraphicsEnvironment(22495): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-06 23:02:53.977 I/holoscope.ui(22495): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-06 23:02:54.245 D/CoreBackPreview( 4703): Window{a15d5fc u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b0272da, mPriority=0}
+12-06 23:02:54.441 I/holoscope.gl(22495): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-06 23:02:54.607 W/ziparchive( 4703): Unable to open '/data/app/~~DVdiEBVUr7BO5dRZoPuPdw==/io.github.foadsf.holoscope-epB1Wg3Kvw9Yhbf3o4v_og==/base.dm': No such file or directory
+12-06 23:02:54.618 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +951ms
+12-06 23:02:54.650 I/CameraService( 4517): CameraService::connect call (PID 22495 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-06 23:02:54.651 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 22495, UID 10147)
+12-06 23:02:54.944 I/holoscope.cam(22495): zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+12-06 23:02:55.035 E/BufferQueueProducer( 4966): [VRI[holoscope]#298(BLAST Consumer)298](id:13660000012a,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-06 23:02:55.055 W/InputManager-JNI( 4703): Input channel object '940eb2a Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-06 23:02:55.059 D/CoreBackPreview( 4703): Window{940eb2a u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-06 23:02:55.374 I/holoscope.gl(22495): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:02:55.386 I/holoscope(22495): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:02:55.394 E/BufferQueueProducer(22495): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:57df00000001,api:0,p:-1,c:22495) disconnect: not connected (req=1)
+12-06 23:02:55.499 I/holoscope.ui(22495): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:03:01.343 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:03:01.955 I/holoscope.ui(22495): scale_bar um=10000.0 px=290 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,386,2270
+12-06 23:03:03.706 I/holoscope(22495): report_hsz_B_z2.json written
+12-06 23:03:05.889 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:03:05.972 I/holoscope.ui(22495): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:03:08.318 I/holoscope(22495): report_hsz_B_z1.json written

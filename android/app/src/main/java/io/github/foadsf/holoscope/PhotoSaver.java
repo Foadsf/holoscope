@@ -48,6 +48,15 @@ final class PhotoSaver {
         android.util.SizeF phys = cc.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
         android.util.Size arr = cc.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
         Rect active = cc.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R && crop != null && active != null) {
+            // a crop reported with a zoom ratio is in the zoomed field's coordinates: back to the sensor (#113 part 2)
+            Float zr = res.get(CaptureResult.CONTROL_ZOOM_RATIO);
+            if (zr != null && zr != 1f) {
+                int[] s = CameraController.sensorCrop(new int[]{crop.left, crop.top, crop.width(), crop.height()}, zr,
+                        active.width(), active.height());
+                crop = new Rect(s[0], s[1], s[0] + s[2], s[1] + s[3]);
+            }
+        }
         double focusD = fd == null ? 0 : fd;
         Plane pl;
         if (active != null && active.width() > 0 && active.height() > 0) {

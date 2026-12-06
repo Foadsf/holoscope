@@ -358,6 +358,31 @@ final class CameraController {
         return f != null && f;
     }
 
+    /** CONTROL_ZOOM_RATIO_RANGE (API 30+); null before API 30 or when the camera has none. */
+    Range<Float> zoomRatioRange() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || chars == null) return null;
+        return chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+    }
+
+    private boolean zoomByRatioLogged;
+
+    /** Zoom by CONTROL_ZOOM_RATIO: from API 30, on a camera whose ratio range goes past 1, and only with no pan. */
+    static boolean zoomByRatio(int sdk, Float ratioUpper, float panX, float panY) {
+        return sdk >= 30 && ratioUpper != null && ratioUpper > 1f && panX == 0f && panY == 0f;
+    }
+
+    /**
+     * A crop the HAL reports with a zoom ratio, {left, top, width, height} in the zoomed field's coordinates (the
+     * whole activeW x activeH array standing for the centred 1/ratio of the sensor), as the sensor crop it is.
+     */
+    static int[] sensorCrop(int[] crop, float ratio, int activeW, int activeH) {
+        if (!(ratio > 0f) || ratio == 1f) return crop.clone();
+        float cx = activeW / 2f, cy = activeH / 2f;
+        int l = Math.round(cx + (crop[0] - cx) / ratio), t = Math.round(cy + (crop[1] - cy) / ratio);
+        int r = Math.round(cx + (crop[0] + crop[2] - cx) / ratio), bo = Math.round(cy + (crop[1] + crop[3] - cy) / ratio);
+        return new int[]{l, t, r - l, bo - t};
+    }
+
     float maxZoom() {
         Float z = chars == null ? null : chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
         return z == null ? 1f : Math.max(1f, z);
@@ -869,6 +894,22 @@ final class CameraController {
                     ? CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON : CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF);
         b.set(CaptureRequest.CONTROL_AWB_LOCK, c.awbLock);
         Rect crop = cropRegion(c.zoom, c.panX, c.panY);
+        Range<Float> zr = zoomRatioRange();
+        boolean byRatio = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && zr != null) {
+            // #113 part 2: the HAL zooms (and may pick a lens) by the ratio; its 3A and crop coordinates are then those
+            // of the zoomed field, the whole active array standing for it. A pan needs the crop region (Stitch).
+            Rect a = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+            byRatio = a != null && zoomByRatio(Build.VERSION.SDK_INT, zr.getUpper(), c.panX, c.panY);
+            float z = byRatio ? Math.max(Math.max(1f, zr.getLower()), Math.min(zr.getUpper(), c.zoom)) : 1f;
+            b.set(CaptureRequest.CONTROL_ZOOM_RATIO, z);
+            if (byRatio) crop = new Rect(0, 0, a.width(), a.height());
+            if (byRatio != zoomByRatioLogged) {
+                zoomByRatioLogged = byRatio;
+                Log.i(TAG, String.format(java.util.Locale.US, "zoom by %s (ratio range %.2f-%.2f)",
+                        byRatio ? "CONTROL_ZOOM_RATIO" : "crop region", zr.getLower(), zr.getUpper()));
+            }
+        }
         b.set(CaptureRequest.SCALER_CROP_REGION, crop);
         Integer maxAf = chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
         if (focusRegionSet && (c.afAuto || !manualFocus()) && crop != null && maxAf != null && maxAf > 0) {
