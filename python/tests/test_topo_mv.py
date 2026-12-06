@@ -88,3 +88,51 @@ def test_blade_gate_lower_bound_planarity_gap_line():
     # Measured power: a 0.15 mm (4 T) kink passes both (RMS 0.037 and 0.021 mm); 0.3 mm (8 T) must fail.
     kinked = mv.blade_gate(*_gate_scene(kink=0.3e-3), T)
     assert not (kinked["planarity_pass"] and kinked["gap_line_pass"])
+
+
+def _poses_rc(h: int, K: list[float], n: int = 3, w: int = 16) -> int:
+    import ctypes as C
+
+    L = mv._lib_poses()
+    imgs = [np.full((h, w), 128, np.uint8) for _ in range(n)]
+    ptrs = (C.c_void_p * n)(*[im.ctypes.data for im in imgs])
+    t = np.arange(n, dtype=np.int64) * 33_000_000
+    ex, sk = np.full(n, 0.01), np.full(n, 0.02)
+    tg = np.arange(20, dtype=np.int64) * 5_000_000
+    g3, a3 = np.zeros((20, 3)), np.tile([0.0, 0.0, 9.81], (20, 1))
+    K4 = np.asarray(K, np.float64)
+    R9, C3, info = np.zeros(9 * n), np.zeros(3 * n), np.zeros(16)
+    return L.hsp_mv_poses(w, h, n, ptrs, t.ctypes.data, ex.ctypes.data, sk.ctypes.data, 20, tg.ctypes.data,
+                          g3.ctypes.data, 20, tg.ctypes.data, a3.ctypes.data, K4.ctypes.data, 0, R9.ctypes.data,
+                          C3.ctypes.data, info.ctypes.data)
+
+
+def _depth_rc(K_src: list[float], h: int = 16, w: int = 16) -> int:
+    import ctypes as C
+
+    L = mv._lib()
+    rng = np.random.default_rng(0)
+    imgs = [rng.integers(0, 256, (h, w), dtype=np.uint8) for _ in range(2)]
+    ptrs = (C.c_void_p * 2)(*[im.ctypes.data for im in imgs])
+    K4 = np.asarray([20.0, 20.0, w / 2, h / 2] + list(K_src), np.float64)
+    R9 = np.tile(np.eye(3).ravel(), 2)
+    C3 = np.asarray([0.0, 0.0, 0.0, 0.001, 0.0, 0.0])
+    src = np.asarray([1], np.int32)
+    out = np.zeros(h * w, np.float32)
+    return L.hsp_mv_depth(w, h, 2, ptrs, K4.ctypes.data, R9.ctypes.data, C3.ctypes.data, 0, src.ctypes.data, 1, 0.09,
+                          0.13, 8, 1, 0, out.ctypes.data)
+
+
+@needs_native
+def test_mv_abi_rejects_degenerate_intrinsics():
+    """fx <= 0 made the tracker's rotation prediction NaN, which looped forever on x86, and h = 1 divides the row time
+    by zero (issue #90): both are argument errors (HSP_ERR_ARG = -1) now. Valid arguments still get past the check
+    (blank frames then fail inside the pose stage, with another code)."""
+    assert _poses_rc(16, [100.0, 100.0, 8.0, 8.0]) not in (-1, 0)
+    assert _poses_rc(16, [0.0, 100.0, 8.0, 8.0]) == -1
+    assert _poses_rc(16, [100.0, -1.0, 8.0, 8.0]) == -1
+    assert _poses_rc(16, [100.0, 100.0, float("nan"), 8.0]) == -1
+    assert _poses_rc(1, [100.0, 100.0, 8.0, 0.0]) == -1
+    assert _depth_rc([20.0, 20.0, 8.0, 8.0]) >= 0
+    assert _depth_rc([0.0, 20.0, 8.0, 8.0]) == -1
+    assert _depth_rc([20.0, float("inf"), 8.0, 8.0]) == -1

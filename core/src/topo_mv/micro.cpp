@@ -116,6 +116,8 @@ void MvPoses::pose_at_rows(int frame, std::vector<double>* R9, std::vector<doubl
 
 bool mv_poses(const std::vector<MvFrame>& frames, const MvImu& gyro_c, const MvImu& acc_c, const Intrinsics& K,
               const MvPoseOptions& opt, MvPoses* out, std::string* error) {
+    std::string no_error;
+    if (!error) error = &no_error;  // the message is optional (issue #90)
     const int n = static_cast<int>(frames.size());
     auto emit = [&](const std::string& s) { out->log += s + "\n"; };
     if (n < 3) {

@@ -28,7 +28,22 @@ V3 so3_log(const M3& R) {
     double c = (trace(R) - 1.0) / 2.0;
     c = std::max(-1.0, std::min(1.0, c));
     const double th = std::acos(c);
-    const V3 v{{R[7] - R[5], R[2] - R[6], R[3] - R[1]}};
+    const V3 v{{R[7] - R[5], R[2] - R[6], R[3] - R[1]}};  // 2 sin(th) times the axis
+    if (th > 3.14159265358979323846 - 0.1) {
+        // Near pi, sin(th) -> 0: v loses the axis (it is 0 at pi, which returned a zero rotation; issue #90) and the
+        // formula below loses about 1e-16 / (pi - th)^2. The symmetric part keeps the axis, (R + R^T) / 2 = cos(th) I +
+        // (1 - cos(th)) a a^T, taken from its largest diagonal entry (1 - cos(th) > 1.99 here); atan2 gives the angle.
+        const double cs = (trace(R) - 1.0) / 2.0, d = 1.0 - cs;
+        int m = 0;
+        for (int i = 1; i < 3; ++i)
+            if (R[4 * i] > R[4 * m]) m = i;
+        V3 a{};
+        a[m] = std::sqrt(std::max(0.0, (R[4 * m] - cs) / d));
+        for (int i = 0; i < 3; ++i)
+            if (i != m) a[i] = (R[3 * m + i] + R[3 * i + m]) / (2.0 * d * a[m]);
+        if (dot(a, v) < 0) a = -1.0 * a;  // v = 2 sin(th) a with sin(th) >= 0; either sign at exactly pi
+        return (std::atan2(0.5 * norm(v), cs) / norm(a)) * a;
+    }
     const double f = th < 1e-6 ? 0.5 + th * th / 12.0 : th / (2.0 * std::sin(th));
     return f * v;
 }
@@ -164,6 +179,7 @@ void cholesky_solve(const Mat& L, double* b) {
 // Modified Gram-Schmidt on the columns of W (n x k).
 static void orthonormalize(Mat* W) {
     const int n = W->rows, k = W->cols;
+    int tries = 0;  // unit vectors tried for column j
     for (int j = 0; j < k; ++j) {
         for (int p = 0; p < j; ++p) {
             double d = 0;
@@ -173,11 +189,15 @@ static void orthonormalize(Mat* W) {
         double s = 0;
         for (int i = 0; i < n; ++i) s += (*W)(i, j) * (*W)(i, j);
         s = std::sqrt(s);
-        if (s < 1e-300) {  // degenerate column: replace by a unit vector
-            for (int i = 0; i < n; ++i) (*W)(i, j) = (i == j % n) ? 1.0 : 0.0;
+        // Degenerate column: replace it by the next unit vector, e_j first. Repeating e_j looped forever when e_j was
+        // already in the span of the earlier columns (issue #90); some e_i is outside it because j < k <= n.
+        if (s < 1e-300 && tries < n) {
+            for (int i = 0; i < n; ++i) (*W)(i, j) = (i == (j + tries) % n) ? 1.0 : 0.0;
+            ++tries;
             --j;
             continue;
         }
+        tries = 0;
         for (int i = 0; i < n; ++i) (*W)(i, j) /= s;
     }
 }

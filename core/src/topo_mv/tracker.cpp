@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,13 +18,15 @@ namespace holoscope_mv {
 
 namespace {
 
+// Reflection about both edges has period 2n - 2; one modulo in 64 bits gives the same index as reflecting step by
+// step, for any i (the loop never ended for INT_MIN, where -i overflows; issue #90).
 inline int reflect101(int i, int n) {
     if (n == 1) return 0;
-    while (i < 0 || i >= n) {
-        if (i < 0) i = -i;
-        if (i >= n) i = 2 * n - 2 - i;
-    }
-    return i;
+    if (i >= 0 && i < n) return i;
+    const int64_t period = 2 * static_cast<int64_t>(n) - 2;
+    int64_t r = static_cast<int64_t>(i) % period;
+    if (r < 0) r += period;
+    return static_cast<int>(r < n ? r : period - r);
 }
 
 struct FImg {
@@ -197,6 +200,9 @@ void sample_window(const FImg& I, float x, float y, int win, float* out, bool ze
 
 // Bouguet pyramidal LK for one point; `next` holds the initial guess (level-0 pixels) and receives the result.
 bool lk_point(const Pyramid& A, const Pyramid& B, float px, float py, float* nx, float* ny, const TrackerParams& prm) {
+    // A NaN point or guess (fx = 0, or a prediction with w = 0) passes every bounds test below and reached an int
+    // cast of NaN in the sampler (issue #90).
+    if (!std::isfinite(px) || !std::isfinite(py) || !std::isfinite(*nx) || !std::isfinite(*ny)) return false;
     const int L = static_cast<int>(std::min(A.img.size(), B.img.size())) - 1;
     const int win = prm.win, half = (win - 1) / 2;
     const float min_eig = 1e-4f * 1024.f;  // OpenCV's threshold in its fixed-point gradient scale

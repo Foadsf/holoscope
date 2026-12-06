@@ -2,6 +2,7 @@
 #include "holoscope/c_api.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -300,12 +301,23 @@ int hsp_camera_down(int sensor_orientation_deg, int back, const double* accel_de
 
 }  // extern "C"
 
+namespace {
+// fx, fy > 0 and every entry finite: fx = 0 made the tracker's rotation prediction NaN (issue #90).
+bool mv_intrinsics_ok(const double* K4) {
+    return K4[0] > 0 && K4[1] > 0 && std::isfinite(K4[0]) && std::isfinite(K4[1]) && std::isfinite(K4[2]) &&
+           std::isfinite(K4[3]);
+}
+}  // namespace
+
 extern "C" int hsp_mv_depth(int w, int h, int n, const uint8_t* const* images, const double* K4, const double* R9,
                             const double* C3, int ref, const int* sources, int num_sources, double depth_min,
                             double depth_max, int num_depths, int levels, int speckle_px, float* depth_out) {
     if (w <= 0 || h <= 0 || n < 2 || !images || !K4 || !R9 || !C3 || !sources || num_sources < 1 || !depth_out ||
         ref < 0 || ref >= n || !(depth_min > 0.0) || !(depth_max > depth_min) || num_depths < 2 || levels < 1)
         return HSP_ERR_ARG;
+    if (!mv_intrinsics_ok(K4 + 4 * ref)) return HSP_ERR_ARG;
+    for (int k = 0; k < num_sources; ++k)
+        if (sources[k] >= 0 && sources[k] < n && !mv_intrinsics_ok(K4 + 4 * sources[k])) return HSP_ERR_ARG;
     return guarded([&] {
         auto view = [&](int i) {
             holoscope_mv::MvView v;
@@ -345,6 +357,7 @@ extern "C" int hsp_mv_poses(int w, int h, int n, const uint8_t* const* images, c
     if (w <= 0 || h <= 0 || n < 3 || !images || !t_sensor_ns || !exposure_s || !skew_s || n_gyro < 10 || !t_gyro ||
         !gyro3 || n_acc < 10 || !t_acc || !acc3 || !K4 || !R9_out || !C3_out)
         return HSP_ERR_ARG;
+    if (h < 2 || !mv_intrinsics_ok(K4)) return HSP_ERR_ARG;  // the row time divides by h - 1
     return guarded([&] {
         using namespace holoscope_mv;
         std::vector<MvFrame> frames(n);
