@@ -23,6 +23,14 @@ public class ShakeModelTest {
     }
 
     @Test
+    public void aWindowStartingOnTheFirstSampleIsMeasured() {
+        // issue #103: t0 == t[0] was refused (the first sample at or after t0 had to be the second)
+        long[] t = times(0, 2_000_000L);
+        ShakeModel.Blur b = ShakeModel.path(t, constant(0.1f), constant(0f), N, 0L, 10_000_000L, 3000, 90, 15_000_000L);
+        assertNotNull(b);
+        assertEquals(3.0, b.extentPx, 1e-3);
+    }
+    @Test
     public void constantRateGivesALineOfKnownLength() {
         long[] t = times(0, 2_000_000L);  // 500 Hz over 200 ms
         // 0.1 rad/s about x for 10 ms at f = 3000 px: a 3 px line along +u (sensor at 90 degrees)

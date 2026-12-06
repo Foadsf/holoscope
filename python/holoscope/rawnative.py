@@ -137,7 +137,9 @@ class Burst:
 
     def ptc(self, i: int, j: int, tile: int) -> tuple[np.ndarray, np.ndarray]:
         n = lib().hsp_burst_ptc(self.h_, i, j, tile, None, None, 0)
-        m, v = np.zeros(max(n, 0)), np.zeros(max(n, 0))
+        if n < 0:
+            raise RuntimeError(f"hsp_burst_ptc {n}")
+        m, v = np.zeros(n), np.zeros(n)
         lib().hsp_burst_ptc(self.h_, i, j, tile, _p(m), _p(v), n)
         return m, v
 

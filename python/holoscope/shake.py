@@ -25,8 +25,8 @@ class Gyro:
 
     @staticmethod
     def read_csv(path: str | Path) -> "Gyro":
-        a = np.loadtxt(path, delimiter=",", skiprows=1, dtype=np.float64)
-        t = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64)
+        a = np.loadtxt(path, delimiter=",", skiprows=1, dtype=np.float64, ndmin=2)  # one sample is still a row
+        t = np.loadtxt(path, delimiter=",", skiprows=1, usecols=0, dtype=np.int64, ndmin=1)
         order = np.argsort(t, kind="stable")
         return Gyro(t[order], a[order, 1:4])
 
@@ -50,9 +50,10 @@ def path(g: Gyro, t0: int, t1: int, f_px: float, sensor_orientation: int = 90, m
     t = g.t
     if len(t) < 2 or t1 <= t0 or t[0] > t0 or t[-1] < t1:
         return None
-    i = int(np.searchsorted(t, t0, side="left"))
+    # first sample after t0 (a sample at t0 itself is the window's start; t[0] <= t0 here, so i >= 1)
+    i = max(1, int(np.searchsorted(t, t0, side="left")))
     e = int(np.searchsorted(t, t1, side="left"))
-    if i == 0 or i >= len(t):
+    if i >= len(t):
         return None
     inside = np.arange(i, len(t))
     inside = inside[t[inside] < t1]
@@ -173,7 +174,8 @@ def estimate_offset(images: list[np.ndarray], timing: list[FrameTiming], g: Gyro
     """The offset (ns, added to camera time to get gyro time) maximising Pearson r between per-band predicted blur
     and per-band sharpness loss 1 - S / max_frames(S)."""
     S = np.array([band_sharpness(im, bands) for im in images])
-    loss = 1.0 - S / S.max(axis=0, keepdims=True)
+    top = S.max(axis=0, keepdims=True)
+    loss = np.where(top > 0, 1.0 - S / np.where(top > 0, top, 1.0), np.nan)  # a band with no sharpness: no loss
     offs = np.arange(-search_ms, search_ms + 1e-9, step_ms) * 1e6
     rs = []
     for o in offs:
@@ -181,7 +183,7 @@ def estimate_offset(images: list[np.ndarray], timing: list[FrameTiming], g: Gyro
         for k, ft in enumerate(timing):
             for b, (t0, t1) in enumerate(band_windows(ft, bands, o)):
                 bl = path(g, t0, t1, f_px, sensor_orientation)
-                if bl is None:
+                if bl is None or not np.isfinite(loss[k, b]):
                     continue
                 pred.append(bl.rms_px)
                 meas.append(loss[k, b])

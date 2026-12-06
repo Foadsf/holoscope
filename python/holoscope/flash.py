@@ -140,7 +140,10 @@ def ambient_residual(cap: Capture, roi: float = 0.8, led_frac: float = 0.02, q: 
         return {**res, "error": "no LED signal"}
     if unlit_region.mean() >= 0.01:
         res["method"] = "unlit_region"
-        per = [abs(float(f[unlit_region].mean())) / float(f[lit_region].mean()) for f in fos]
+        lit = [float(f[lit_region].mean()) for f in fos]
+        if min(lit) <= 0:  # an LED-only image with no LED signal has no residual ratio (#103)
+            return {**res, "error": f"no LED signal in the lit region of {sum(x <= 0 for x in lit)} LED-only image(s)"}
+        per = [abs(float(f[unlit_region].mean())) / x for f, x in zip(fos, lit)]
     else:
         clean = [k for k in range(1, len(req)) if not req[k] and not req[k - 1]]
         cs = set(clean)
