@@ -73,10 +73,6 @@ android {
         includeInApk = false
         includeInBundle = false
     }
-
-    lint {
-        abortOnError = false
-    }
 }
 
 dependencies {
@@ -84,8 +80,9 @@ dependencies {
     testImplementation(libs.orgjson)
 }
 
-// AGP 9.4's lintDebug writes error-level findings to its report but still succeeds (abortOnError was observed not to
-// stop it), so lintGate reads the SARIF report and fails on any error. CI runs it; run it before pushing app changes.
+// lintDebug fails on an error-level finding (the lint block above; a second block with abortOnError = false used to
+// override it, issue #89). lintGate also reads the SARIF report and fails on any error, as a second check. CI runs it;
+// run it before pushing app changes.
 tasks.register("lintGate") {
     dependsOn("lintDebug")
     val sarif = layout.buildDirectory.file("reports/lint-results-debug.sarif")
