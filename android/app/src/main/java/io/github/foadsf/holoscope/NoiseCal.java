@@ -176,9 +176,10 @@ final class NoiseCal {
         }
         double[] fit = new double[4];
         int rc = NativeRaw.fitPtc(mm, vv, mm.length, 32, fit);
-        JSONObject j = new JSONObject().put("iso", iso).put("slope", fit[0]).put("intercept", fit[1])
-                .put("bins", fit[2]).put("rms_rel", fit[3]).put("rc", rc).put("tiles", mm.length)
-                .put("dark_mean_dn", darkMean).put("dark_var_dn2", darkVar).put("primed", settled)
+        // NaN (no dark pair, or a fit that failed) is written as null: JSONObject refuses NaN (issue #87)
+        JSONObject j = new JSONObject().put("iso", iso).put("slope", Plane.json(fit[0])).put("intercept", Plane.json(fit[1]))
+                .put("bins", Plane.json(fit[2])).put("rms_rel", Plane.json(fit[3])).put("rc", rc).put("tiles", mm.length)
+                .put("dark_mean_dn", Plane.json(darkMean)).put("dark_var_dn2", Plane.json(darkVar)).put("primed", settled)
                 .put("prime_note", note).put("pairs", pairs);
         synchronized (this) {
             perIso.add(j);

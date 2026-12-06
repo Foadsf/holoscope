@@ -124,3 +124,10 @@ def test_spearman_and_flat_noise():
 def test_half_grey():
     raw = np.array([[10, 20], [30, 40]], dtype=np.uint16)
     assert gs.half_grey(raw, (5, 5, 5, 5))[0, 0] == 20.0
+
+
+def test_report_number_null_is_nan():
+    """The app writes a NaN focal length as null (issue #87); the gate reads it back as NaN, as it did an absent one."""
+    assert math.isnan(gs._num(None))
+    assert gs._num(3456.5) == 3456.5
+    assert gs._num(3) == 3.0
