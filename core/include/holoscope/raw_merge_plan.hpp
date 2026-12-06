@@ -29,7 +29,9 @@ namespace holoscope {
 namespace mq {
 
 constexpr int32_t kWeightOne = 256;
-constexpr int64_t kSampleBias = int64_t(1) << 20;  // keeps Y + bias >= 0 in the general sample merge
+// keeps Y + bias >= 0 in the GPU general sample merge (merge_samples.comp), whose envelope bounds -Y below 2^20; the
+// CPU sums above each pixel's smallest sample instead, which holds for every black level and gain
+constexpr int64_t kSampleBias = int64_t(1) << 20;
 
 struct Plan {
     int nf = 0, w = 0, h = 0, W0 = 0, H0 = 0, white = 0, clip_at = 0, ref = 0;

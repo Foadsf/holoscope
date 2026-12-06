@@ -104,11 +104,12 @@ void main() {
             }
         // 20 best < 19 sg, then 16 (sg - best)^2 > Ca t^2 + Cb max(0, Lsum)
         if (lt64(mul32(20u, best), mul32(19u, sg))) {
-            uint d = sg - best;
-            uvec2 lhs = shl64(mul32(d, d), 4u);
+            // in 128 bits: 16 d^2 passes 2^64 for d >= 2^30, Cb Lsum for large noise constants (issue #80)
+            uvec2 d4 = shl64(u64(sg - best), 2u);
+            uvec4 lhs = mul64x64(d4, d4);
             uvec2 ca = uvec2(prm[base_p + 9], prm[base_p + 10]), cb = uvec2(prm[base_p + 11], prm[base_p + 12]);
-            uvec2 rhs = add64(mul64_32(ca, uint(t * t)), mul64_32(cb, uint(max(0, lsum))));
-            if (lt64(rhs, lhs)) {
+            uvec4 rhs = add128(mul64x64(ca, u64(uint(t * t))), mul64x64(cb, u64(uint(max(0, lsum)))));
+            if (lt128(rhs, lhs)) {
                 ox = gx + cand[2 * bc];
                 oy = gy + cand[2 * bc + 1];
             }
