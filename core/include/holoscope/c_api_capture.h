@@ -123,6 +123,13 @@ HSP_API int hsp_render_cfa(const float* in, int w, int h, int cfa, const double*
  * gets the factor used (0 without hdr). */
 HSP_API int hsp_burst_merged_render(void* b, int slot, int cfa, const double* gains4, const double* ccm9,
                                     double white, int hdr, uint8_t* rgb, double* compress);
+/* Full-resolution photo of merged slot (sharpen.hpp): each site white-balanced (gains4) over white, MHC demosaic,
+ * then if sigma > 0 the luminance sharpened against a Gaussian PSF of sigma px (its noise and signal spectrum taken
+ * from the image), then ccm9 and sRGB. rgb: w x h x 3 bytes. info (nullable, 10 doubles): noise power, prior
+ * amplitude A, c = noise / A, the 4 separable weights, demosaic ms, sharpen ms (filter design and luminance), sRGB ms;
+ * the sharpening entries are 0 when sigma <= 0. */
+HSP_API int hsp_burst_merged_photo(void* b, int slot, int cfa, const double* gains4, const double* ccm9, double white,
+                                   double sigma, uint8_t* rgb, double* info);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,17 @@
+{
+ "schema": "holoscope.psf/1",
+ "what": "Measured lens blur of the bare phone: a radially symmetric Gaussian PSF of sigma full-resolution pixels at a focus distance, fitted to a slanted edge of the card's dark square on a merged RAW (python -m holoscope.sharpen psf; docs/evidence/PSF-SHARP). Measured at the image centre's square only: not across the field.",
+ "entries": [
+  {
+   "model": "SM-N950F",
+   "camera": "0",
+   "focus_d": 8.268,
+   "sigma_px": 2.7199,
+   "edge": "right",
+   "erf_fit_rms": 0.0294,
+   "mtf50_cy_px": 0.0652,
+   "source": "merged_20261206-120025_g0.dng",
+   "measured": "2026-12-06"
+  }
+ ]
+}

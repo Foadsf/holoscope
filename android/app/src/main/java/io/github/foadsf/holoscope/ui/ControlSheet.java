@@ -18,7 +18,7 @@ final class ControlSheet extends ScrollView {
     final ValueSlider stackSlices, stackRange;
 
     /** Photo mode only: what the shutter saves (PhotoFormat), shown while Photo is selected. */
-    final Chip fmtPhoto, fmtRaw, fmtHdr;
+    final Chip fmtPhoto, fmtRaw, fmtHdr, sharpen;
     private final WrapLayout formats;
 
     interface FormatListener {
@@ -52,6 +52,9 @@ final class ControlSheet extends ScrollView {
             fc[i].setOnClickListener(v -> fl.onPhotoFormat(f));
             formats.addView(fc[i]);
         }
+        sharpen = new Chip(c, c.getString(R.string.sharpen), true);
+        sharpen.setOnClickListener(v -> fl.onPhotoFormat(PhotoFormat.TOGGLE_SHARPEN));
+        formats.addView(sharpen);
         formats.setVisibility(GONE);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.bottomMargin = Style.dp(c, 8);
@@ -90,13 +93,15 @@ final class ControlSheet extends ScrollView {
     }
 
     /** The format row: shown in Photo mode; RAW and HDR enabled only where the camera captures RAW. */
-    void showFormat(boolean on, int format, boolean rawOk) {
+    void showFormat(boolean on, int format, boolean rawOk, boolean sharpenOn) {
         formats.setVisibility(on ? VISIBLE : GONE);
         fmtPhoto.setOn(format == PhotoFormat.PHOTO);
         fmtRaw.setOn(format == PhotoFormat.RAW);
         fmtHdr.setOn(format == PhotoFormat.HDR);
         fmtRaw.setEnabled(rawOk);
         fmtHdr.setEnabled(rawOk);
+        sharpen.setOn(sharpenOn);
+        sharpen.setEnabled(format == PhotoFormat.RAW);  // it acts on RAW's photo only
     }
 
     void showStack(boolean on, int slices, float spanD) {

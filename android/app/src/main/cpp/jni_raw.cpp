@@ -291,4 +291,37 @@ JNIEXPORT jint JNICALL JFN(burstMergedPreview)(JNIEnv* env, jclass, jlong b, jin
     }
 }
 
+JNIEXPORT jint JNICALL JFN(burstMergedPhoto)(JNIEnv* env, jclass, jlong b, jint slot, jint cfa, jdoubleArray gains4,
+                                             jdoubleArray ccm9, jdouble white, jdouble sigma, jstring path,
+                                             jobjectArray kv, jdoubleArray info11) {
+    void* bp = reinterpret_cast<void*>(b);
+    if (!bp || !gains4 || !ccm9 || !path || env->GetArrayLength(gains4) < 4 || env->GetArrayLength(ccm9) < 9)
+        return HSP_ERR_ARG;
+    const int w = hsp_burst_width(bp), h = hsp_burst_height(bp);
+    if (w < 2 || h < 2) return HSP_ERR_ARG;
+    try {
+        double g[4], m[9], info[11] = {0};
+        env->GetDoubleArrayRegion(gains4, 0, 4, g);
+        env->GetDoubleArrayRegion(ccm9, 0, 9, m);
+        std::vector<uint8_t> rgb(static_cast<size_t>(w) * h * 3);
+        int rc = hsp_burst_merged_photo(bp, slot, cfa, g, m, white, sigma, rgb.data(), info);
+        if (rc != HSP_OK) return rc;
+        std::string text;
+        const int n = kv ? env->GetArrayLength(kv) : 0;
+        for (int i = 0; i + 1 < n; i += 2) {
+            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i)));
+            text.push_back('\0');
+            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1)));
+            text.push_back('\0');
+        }
+        text.push_back('\0');
+        const auto t0 = std::chrono::steady_clock::now();
+        rc = hsp_write_png(jstr(env, path).c_str(), rgb.data(), w, h, 3, 8, 0, text.data(), 1);
+        info[10] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        if (info11 && env->GetArrayLength(info11) >= 11) env->SetDoubleArrayRegion(info11, 0, 11, info);
+        return rc;
+    } catch (...) {
+        return HSP_ERR_INTERNAL;
+    }
+}
 }  // extern "C"

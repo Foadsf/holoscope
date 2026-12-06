@@ -740,6 +740,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         for (int i = 0; i + 1 < kv.length; i += 2) it.putExtra(kv[i], kv[i + 1]);
         // the light as the user has it: raw_burst's own default is off
         it.putExtra("torch", String.valueOf(cam.controls.torch));
+        it.putExtra("sharpen", String.valueOf(screen.sharpen()));
         capture.run("raw_burst", runId, it);
     }
 

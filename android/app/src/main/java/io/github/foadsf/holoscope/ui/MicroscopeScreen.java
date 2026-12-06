@@ -102,6 +102,11 @@ public final class MicroscopeScreen extends FrameLayout {
     private int stackSlices;
     private float stackSpanD;
     private int photoFormat;
+    /** The format's preference key: a new key when the default changed to RAW (PSF-SHARP), so the old choice of the
+     *  previous default does not carry over. */
+    private static final String FORMAT_KEY = "format_v2";
+    /** RAW's photo is sharpened against the measured lens blur (the format row's Sharpen chip). */
+    private boolean sharpen = true;
     private boolean rawAvailable;
 
     public MicroscopeScreen(Context c, Listener listener) {
@@ -262,16 +267,23 @@ public final class MicroscopeScreen extends FrameLayout {
                 sheet.showStack(true, stackSlices, stackSpanD);
             }
         }, f -> {
+            if (f == PhotoFormat.TOGGLE_SHARPEN) {
+                sharpen = !sharpen;
+                getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).edit().putBoolean("sharpen", sharpen).apply();
+                updateModeUi();
+                return;
+            }
             if (f != PhotoFormat.PHOTO && !rawAvailable) {
                 setStatus(getContext().getString(R.string.raw_unavailable), true);
                 return;
             }
             photoFormat = PhotoFormat.clamp(f);
-            getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).edit().putInt("format", photoFormat).apply();
+            getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).edit().putInt(FORMAT_KEY, photoFormat).apply();
             updateModeUi();
         });
-        photoFormat = PhotoFormat.clamp(getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).getInt("format",
-                PhotoFormat.PHOTO));
+        photoFormat = PhotoFormat.clamp(getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).getInt(FORMAT_KEY,
+                PhotoFormat.DEFAULT));
+        sharpen = getContext().getSharedPreferences("photo", Context.MODE_PRIVATE).getBoolean("sharpen", true);
         sheet.setVisibility(GONE);
         modes = new ModeStrip(c, m -> {
             updateModeUi();
@@ -817,6 +829,11 @@ public final class MicroscopeScreen extends FrameLayout {
     }
 
     /** Photo mode: what the shutter saves now (PhotoFormat; RAW and HDR only where the camera captures RAW). */
+    /** Whether RAW's photo is sharpened (the Sharpen chip). */
+    public boolean sharpen() {
+        return sharpen;
+    }
+
     public int photoFormat() {
         return PhotoFormat.effective(photoFormat, rawAvailable);
     }
@@ -893,7 +910,7 @@ public final class MicroscopeScreen extends FrameLayout {
         if (m != Mode.MEASURE) measure.closePanel();
         sheet.showStack(ok && m == Mode.STACK, stackSlices, stackSpanD);
         int fmt = photoFormat();
-        sheet.showFormat(ok && m == Mode.PHOTO, fmt, rawAvailable);
+        sheet.showFormat(ok && m == Mode.PHOTO, fmt, rawAvailable, sharpen);
         boolean canShoot = ok && (m == Mode.LIVE || m == Mode.PHOTO || m == Mode.SURFACE || m == Mode.STACK
                 || m == Mode.STITCH || m == Mode.SUPER_RES);
         shutter.setEnabled(canShoot);

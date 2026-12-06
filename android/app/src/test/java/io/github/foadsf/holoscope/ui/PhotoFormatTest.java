@@ -40,6 +40,7 @@ public class PhotoFormatTest {
         assertNull("no bracket", m.get("ev"));
         assertEquals("true", m.get("merge"));
         assertEquals("true", m.get("preview"));
+        assertEquals("true", m.get("photo"));  // the merge is the photo itself (PSF-SHARP)
         assertEquals("false", m.get("dng"));
     }
 
@@ -51,5 +52,8 @@ public class PhotoFormatTest {
         assertNull("frames come from the bracket", m.get("frames"));
         assertEquals("true", m.get("preview"));
         assertNull(PhotoFormat.extras(PhotoFormat.PHOTO));
+        assertNull(m.get("photo"));  // HDR keeps its preview
+        assertEquals(PhotoFormat.RAW, PhotoFormat.DEFAULT);
+        assertEquals(PhotoFormat.PHOTO, PhotoFormat.effective(PhotoFormat.DEFAULT, false));  // no RAW: Photo
     }
 }

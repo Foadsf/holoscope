@@ -166,10 +166,25 @@ def slanted_edge(roi: np.ndarray, oversample: int = 4) -> dict[str, Any]:
     MTF; plus a Gaussian (erf) fit of the ESF and the overshoot past the bright plateau."""
     rows, cols = roi.shape
     x = np.arange(cols)
-    d = np.abs(np.diff(roi, axis=1))
-    w = np.hamming(d.shape[1])
-    cent = ((d * w) * (x[:-1] + 0.5)).sum(1) / np.maximum((d * w).sum(1), 1e-12)
-    fit = np.polyfit(np.arange(rows), cent, 1)
+    # revision 3: each row's edge is its sub-pixel 50 % crossing on rows smoothed over 9 lines (the dark square's
+    # printed mesh pulls a derivative centroid off the edge), then a straight-line fit
+    rs = ndimage.uniform_filter(roi, (9, 5), mode="nearest")  # for locating only; the ESF uses the strip as is
+    mid = 0.5 * (np.percentile(rs, 5) + np.percentile(rs, 95))
+    cent, ok_rows = [], []
+    for k in range(rows):
+        sgn = np.sign(rs[k] - mid)
+        c = np.where(np.diff(sgn) != 0)[0]
+        c = c[(c >= 3) & (c < cols - 4)]
+        if c.size == 0:
+            continue  # no crossing in this row
+        # the crossing with the largest local contrast (ringing or texture can cross the middle too)
+        i = int(c[np.argmax(np.abs(rs[k, c + 3] - rs[k, c - 3]))])
+        a, b = rs[k, i], rs[k, i + 1]
+        cent.append(i + (mid - a) / (b - a))
+        ok_rows.append(k)
+    if len(ok_rows) < rows // 2:
+        raise ValueError("edge not found in most rows")
+    fit = np.polyfit(np.array(ok_rows), np.array(cent), 1)
     pos = np.polyval(fit, np.arange(rows))
     dist = (x[None, :] - pos[:, None]).ravel()
     vals = roi.ravel()
@@ -222,17 +237,21 @@ def slanted_edge(roi: np.ndarray, oversample: int = 4) -> dict[str, Any]:
             "bright": bright, "mtf": [[round(float(a), 4), round(float(b), 4)] for a, b in zip(f[:80], mtf[:80])]}
 
 
-# ------------------------------------------------------------------ Wiener (the reference the app's C++ mirrors)
+# ------------------------------------------------------------------ the sharpening filter (the app's C++ mirrors it)
 
 
-def gaussian_otf(f: np.ndarray, sigma: float) -> np.ndarray:
+def gaussian_otf(f: np.ndarray | float, sigma: float) -> np.ndarray:
     """OTF of a radially symmetric Gaussian PSF of sigma px at radial frequency f (cycles/px)."""
-    return np.exp(-2 * math.pi ** 2 * sigma ** 2 * f ** 2)
+    return np.exp(-2 * math.pi ** 2 * sigma ** 2 * np.asarray(f) ** 2)
 
 
-RADIAL_BINS = 64  # radial frequency bins over 0..0.5 cycles/px (plus the corners, clamped to the last bin)
+RADIAL_BINS = 64  # radial frequency bins over 0..0.5 cycles/px (the corners clamped to the last bin)
 CROP = 512  # the centre crop whose spectrum stands for the image's
-KSIZE = 11  # the sharpening kernel's size
+GRID = 128  # the frequency grid the kernel is designed on
+KSIZE = 25  # kernel size
+RANK = 4  # separable terms kept (eigen-decomposition of the symmetric kernel)
+TARGET = 0.8  # deblur towards a Gaussian of TARGET x the measured sigma (no steep cut-off, so little ringing)
+PRIOR_BAND = (0.02, 0.08)  # cycles/px where the image's 1/f^2 signal amplitude is fitted
 
 
 def radial_power(y: np.ndarray, crop: int = CROP, bins: int = RADIAL_BINS) -> np.ndarray:
@@ -240,7 +259,8 @@ def radial_power(y: np.ndarray, crop: int = CROP, bins: int = RADIAL_BINS) -> np
     frequency sample: white noise of variance v gives v in every bin."""
     h, w = y.shape
     c = y[h // 2 - crop // 2: h // 2 + crop // 2, w // 2 - crop // 2: w // 2 + crop // 2].astype(np.float64)
-    win = np.outer(np.hanning(crop), np.hanning(crop))
+    win1 = 0.5 - 0.5 * np.cos(2 * math.pi * np.arange(crop) / (crop - 1))
+    win = np.outer(win1, win1)
     c = (c - c.mean()) * win
     p = np.abs(np.fft.fft2(c)) ** 2 / (win ** 2).sum()
     f = np.hypot(*np.meshgrid(np.fft.fftfreq(crop), np.fft.fftfreq(crop), indexing="ij"))
@@ -249,37 +269,63 @@ def radial_power(y: np.ndarray, crop: int = CROP, bins: int = RADIAL_BINS) -> np
 
 
 def noise_from_spectrum(pobs: np.ndarray) -> float:
-    """The noise floor: the median power of the top eighth of radial bins (near Nyquist, where the blur leaves
-    only noise). Used when no noise model is given."""
-    return float(np.median(pobs[-max(1, len(pobs) // 8):]))
+    """The merge's noise power: the median of the top eighth of radial bins, near Nyquist, where the blur leaves
+    only noise."""
+    v = np.sort(pobs[-max(1, len(pobs) // 8):])
+    m = len(v)
+    return float(v[m // 2] if m % 2 else 0.5 * (v[m // 2 - 1] + v[m // 2]))
 
 
-def wiener_response(sigma: float, pobs: np.ndarray, pn: float) -> np.ndarray:
-    """Per radial bin: W = (1 - Pn / Pobs)+ / H, the Wiener filter with the signal spectrum taken from the image
-    (Pobs = H^2 Ps + Pn). Where noise dominates it falls to 0, so noise is not boosted."""
-    fc = (np.arange(len(pobs)) + 0.5) / len(pobs) * 0.5
-    h = gaussian_otf(fc, sigma)
-    return np.clip(1 - pn / np.maximum(pobs, 1e-30), 0, None) / h
+def prior_amplitude(pobs: np.ndarray, pn: float, sigma: float) -> float:
+    """A of the image's signal spectrum Ps = A / f^2: the median over PRIOR_BAND of (Pobs - Pn) / H^2 * f^2."""
+    nb = len(pobs)
+    fc = (np.arange(nb) + 0.5) / nb * 0.5
+    sel = (fc >= PRIOR_BAND[0]) & (fc <= PRIOR_BAND[1])
+    v = np.clip(pobs[sel] - pn, 1e-30, None) / gaussian_otf(fc[sel], sigma) ** 2 * fc[sel] ** 2
+    v = np.sort(v)
+    m = len(v)
+    return float(v[m // 2] if m % 2 else 0.5 * (v[m // 2 - 1] + v[m // 2]))
 
 
-def wiener_kernel(sigma: float, pobs: np.ndarray, pn: float, ksize: int = KSIZE, n: int = 64) -> np.ndarray:
-    """The spatial kernel of the radial response on an n x n frequency grid, cropped to ksize x ksize and scaled to
-    sum 1 (no change in brightness)."""
-    wr = wiener_response(sigma, pobs, pn)
-    fy, fx = np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij")
+def design_kernel(sigma: float, c: float) -> np.ndarray:
+    """The KSIZE x KSIZE kernel of W = Ht H / (H^2 + c f^2) (Ht the Gaussian target, W(0) = 1) on a GRID x GRID
+    frequency grid, its centre kept and scaled to sum 1."""
+    fy, fx = np.meshgrid(np.fft.fftfreq(GRID), np.fft.fftfreq(GRID), indexing="ij")
     f = np.hypot(fx, fy)
-    idx = np.minimum((f / 0.5 * len(wr)).astype(int), len(wr) - 1)
-    k = np.real(np.fft.ifft2(wr[idx]))
-    k = np.fft.fftshift(k)
-    c = n // 2
-    r = ksize // 2
-    k = k[c - r: c + r + 1, c - r: c + r + 1]
+    h = gaussian_otf(f, sigma)
+    w = gaussian_otf(f, TARGET * sigma) * h / (h ** 2 + c * f ** 2)
+    w[0, 0] = 1.0
+    k = np.fft.fftshift(np.real(np.fft.ifft2(w)))
+    q = KSIZE // 2
+    k = k[GRID // 2 - q: GRID // 2 + q + 1, GRID // 2 - q: GRID // 2 + q + 1]
     return k / k.sum()
 
 
-def sharpen_luma(y: np.ndarray, kernel: np.ndarray) -> np.ndarray:
-    return ndimage.convolve(y, kernel, mode="mirror")
+def separable_terms(k: np.ndarray, rank: int = RANK) -> list[tuple[float, np.ndarray]]:
+    """The symmetric kernel as sum(lambda_i v_i v_i^T) over the rank largest |lambda|, scaled so it sums to 1."""
+    lam, vec = np.linalg.eigh(k)
+    order = sorted(range(len(lam)), key=lambda i: (-abs(lam[i]), i))[:rank]
+    terms = [(float(lam[i]), vec[:, i].copy()) for i in order]
+    s = sum(lv * v.sum() ** 2 for lv, v in terms)
+    return [(lv / s, v) for lv, v in terms]
 
+
+def sharpen_filter(y: np.ndarray, sigma: float) -> dict[str, Any]:
+    """Everything the app decides from the image: its spectrum, noise, prior, kernel and separable terms."""
+    pobs = radial_power(y)
+    pn = noise_from_spectrum(pobs)
+    a = prior_amplitude(pobs, pn, sigma)
+    c = pn / a
+    k = design_kernel(sigma, c)
+    return {"pobs": pobs, "pn": pn, "A": a, "c": c, "kernel": k, "terms": separable_terms(k)}
+
+
+def apply_terms(y: np.ndarray, terms: list[tuple[float, np.ndarray]]) -> np.ndarray:
+    out = np.zeros_like(y, dtype=np.float64)
+    for lv, v in terms:
+        t = ndimage.correlate1d(y, v, axis=1, mode="mirror")
+        out += lv * ndimage.correlate1d(t, v, axis=0, mode="mirror")
+    return out
 
 def measure(path: Path, edge: str) -> dict[str, Any]:
     y, meta = load_luma(path)

@@ -162,59 +162,164 @@ double noise_from_spectrum(const double* pobs, int bins) {
     return m % 2 ? v[m / 2] : 0.5 * (v[m / 2 - 1] + v[m / 2]);
 }
 
-bool wiener_kernel(double sigma, const double* pobs, int bins, double pn, int ksize, int grid, float* k) {
-    if (!pobs || !k || !(sigma > 0) || bins < 2 || ksize < 1 || !(ksize & 1) || grid < ksize) return false;
-    std::vector<double> wr(bins);
+double prior_amplitude(const double* pobs, int bins, double pn, double sigma) {
+    std::vector<double> v;
     for (int b = 0; b < bins; ++b) {
         const double fc = (b + 0.5) / bins * 0.5;
+        if (fc < kSharpenBandLo || fc > kSharpenBandHi) continue;
         const double hb = std::exp(-2 * kPi * kPi * sigma * sigma * fc * fc);
-        wr[b] = std::max(0.0, 1 - pn / std::max(pobs[b], 1e-30)) / hb;
+        v.push_back(std::max(pobs[b] - pn, 1e-30) / (hb * hb) * fc * fc);
     }
-    const int r = ksize / 2;
-    std::vector<double> acc(static_cast<size_t>(ksize) * ksize, 0);
-    for (int u = 0; u < grid; ++u)
-        for (int v = 0; v < grid; ++v) {
-            const double wv = wr[radial_bin(std::hypot(fftfreq(u, grid), fftfreq(v, grid)), bins)];
-            if (wv == 0) continue;
-            for (int dy = -r; dy <= r; ++dy)
-                for (int dx = -r; dx <= r; ++dx)
-                    acc[static_cast<size_t>(dy + r) * ksize + dx + r] +=
-                        wv * std::cos(2 * kPi * (static_cast<double>(u) * dy + static_cast<double>(v) * dx) / grid);
+    if (v.empty()) return 0;
+    std::sort(v.begin(), v.end());
+    const size_t m = v.size();
+    return m % 2 ? v[m / 2] : 0.5 * (v[m / 2 - 1] + v[m / 2]);
+}
+
+bool design_kernel(double sigma, double c, double* k) {
+    if (!k || !(sigma > 0) || !(c >= 0)) return false;
+    const int n = kSharpenGrid, q = kSharpenKsize / 2;
+    const double st = kSharpenTarget * sigma;
+    // W(u, v) on the grid; k(dy, dx) = 1/n^2 sum_u cos(2 pi u dy / n) sum_v W(u, v) cos(2 pi v dx / n) (W is even
+    // in u and in v, so the sine terms cancel), as numpy's real(ifft2(W)) after fftshift
+    std::vector<double> inner(static_cast<size_t>(n) * kSharpenKsize);  // [u][dx]
+    std::vector<double> cosv(static_cast<size_t>(n) * kSharpenKsize);   // [v][d]
+    for (int v = 0; v < n; ++v)
+        for (int d = -q; d <= q; ++d) cosv[static_cast<size_t>(v) * kSharpenKsize + d + q] = std::cos(2 * kPi * v * d / n);
+    for (int u = 0; u < n; ++u) {
+        const double fu = fftfreq(u, n);
+        double* in = inner.data() + static_cast<size_t>(u) * kSharpenKsize;
+        for (int v = 0; v < n; ++v) {
+            const double f = std::hypot(fftfreq(v, n), fu);
+            double w = 1;
+            if (u || v) {
+                const double h = std::exp(-2 * kPi * kPi * sigma * sigma * f * f);
+                const double ht = std::exp(-2 * kPi * kPi * st * st * f * f);
+                w = ht * h / (h * h + c * f * f);
+            }
+            const double* cv = cosv.data() + static_cast<size_t>(v) * kSharpenKsize;
+            for (int j = 0; j < kSharpenKsize; ++j) in[j] += w * cv[j];
         }
+    }
     double s = 0;
-    for (double a : acc) s += a;
+    for (int dy = -q; dy <= q; ++dy)
+        for (int dx = -q; dx <= q; ++dx) {
+            double a = 0;
+            for (int u = 0; u < n; ++u)
+                a += cosv[static_cast<size_t>(u) * kSharpenKsize + dy + q] * inner[static_cast<size_t>(u) * kSharpenKsize + dx + q];
+            a /= static_cast<double>(n) * n;
+            k[(dy + q) * kSharpenKsize + dx + q] = a;
+            s += a;
+        }
     if (!(std::fabs(s) > 0)) return false;
-    for (size_t i = 0; i < acc.size(); ++i) k[i] = static_cast<float>(acc[i] / s);
+    for (int i = 0; i < kSharpenKsize * kSharpenKsize; ++i) k[i] /= s;
     return true;
 }
 
-bool sharpen_rgb(float* rgb, int w, int h, const float* k, int ksize, int threads) {
-    if (!rgb || !k || w < ksize || h < ksize || !(ksize & 1)) return false;
-    std::vector<float> y(static_cast<size_t>(w) * h);
-    rgb_luma(rgb, w, h, y.data(), threads);
-    const int r = ksize / 2;
-    parallel_rows(h, 32, threads, [&](int y0, int y1) {
-        std::vector<int> xs(static_cast<size_t>(w) + 2 * r);
-        for (int x = -r; x < w + r; ++x) xs[x + r] = mirror(x, w);
-        for (int row = y0; row < y1; ++row) {
-            float* o = rgb + static_cast<size_t>(row) * w * 3;
-            for (int x = 0; x < w; ++x) {
-                double s = 0;
-                for (int i = -r; i <= r; ++i) {
-                    const float* yr = y.data() + static_cast<size_t>(mirror(row + i, h)) * w;
-                    const float* kr = k + static_cast<size_t>(i + r) * ksize;
-                    for (int j = 0; j < ksize; ++j) s += kr[j] * yr[xs[x + j]];
+bool separable_terms(const double* k, double* lam, double* vec) {
+    if (!k || !lam || !vec) return false;
+    const int n = kSharpenKsize;
+    std::vector<double> a(k, k + n * n), v(static_cast<size_t>(n) * n, 0);
+    for (int i = 0; i < n; ++i) v[i * n + i] = 1;
+    for (int i = 0; i < n; ++i)  // symmetrise against rounding
+        for (int j = i + 1; j < n; ++j) a[i * n + j] = a[j * n + i] = 0.5 * (a[i * n + j] + a[j * n + i]);
+    for (int sweep = 0; sweep < 100; ++sweep) {  // cyclic Jacobi
+        double off = 0;
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j) off += a[i * n + j] * a[i * n + j];
+        if (off < 1e-30) break;
+        for (int p = 0; p < n; ++p)
+            for (int r = p + 1; r < n; ++r) {
+                const double apr = a[p * n + r];
+                if (std::fabs(apr) < 1e-300) continue;
+                const double theta = (a[r * n + r] - a[p * n + p]) / (2 * apr);
+                const double t = (theta >= 0 ? 1 : -1) / (std::fabs(theta) + std::sqrt(theta * theta + 1));
+                const double cs = 1 / std::sqrt(t * t + 1), sn = t * cs;
+                for (int i = 0; i < n; ++i) {
+                    const double aip = a[i * n + p], air = a[i * n + r];
+                    a[i * n + p] = cs * aip - sn * air;
+                    a[i * n + r] = sn * aip + cs * air;
                 }
-                const float d = static_cast<float>(s) - y[static_cast<size_t>(row) * w + x];
-                o[3 * x] += d;
-                o[3 * x + 1] += d;
-                o[3 * x + 2] += d;
+                for (int i = 0; i < n; ++i) {
+                    const double api = a[p * n + i], ari = a[r * n + i];
+                    a[p * n + i] = cs * api - sn * ari;
+                    a[r * n + i] = sn * api + cs * ari;
+                }
+                for (int i = 0; i < n; ++i) {
+                    const double vip = v[i * n + p], vir = v[i * n + r];
+                    v[i * n + p] = cs * vip - sn * vir;
+                    v[i * n + r] = sn * vip + cs * vir;
+                }
             }
-        }
+    }
+    std::vector<int> order(n);
+    for (int i = 0; i < n; ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](int x, int y) { return std::fabs(a[x * n + x]) > std::fabs(a[y * n + y]); });
+    double s = 0;
+    for (int t = 0; t < kSharpenRank; ++t) {
+        const int e = order[t];
+        lam[t] = a[e * n + e];
+        double sum = 0;
+        for (int i = 0; i < n; ++i) sum += (vec[t * n + i] = v[i * n + e]);
+        s += lam[t] * sum * sum;
+    }
+    if (!(std::fabs(s) > 0)) return false;
+    for (int t = 0; t < kSharpenRank; ++t) lam[t] /= s;
+    return true;
+}
+
+bool sharpen_rgb(float* rgb, int w, int h, const double* lam, const double* vec, int threads) {
+    const int ks = kSharpenKsize, q = ks / 2;
+    if (!rgb || !lam || !vec || w <= 2 * q || h <= 2 * q) return false;
+    const size_t np = static_cast<size_t>(w) * h;
+    std::vector<float> y(np), tmp(np), acc(np, 0.f);
+    rgb_luma(rgb, w, h, y.data(), threads);
+    for (int t = 0; t < kSharpenRank; ++t) {
+        float kv[kSharpenKsize];
+        for (int j = 0; j < ks; ++j) kv[j] = static_cast<float>(vec[t * ks + j]);
+        const float l = static_cast<float>(lam[t]);
+        parallel_rows(h, 64, threads, [&](int y0, int y1) {  // along rows
+            for (int r = y0; r < y1; ++r) {
+                const float* src = y.data() + static_cast<size_t>(r) * w;
+                float* dst = tmp.data() + static_cast<size_t>(r) * w;
+                for (int x = 0; x < w; ++x) {
+                    float s = 0;
+                    if (x >= q && x < w - q) {
+                        const float* p = src + x - q;
+                        for (int j = 0; j < ks; ++j) s += kv[j] * p[j];
+                    } else {
+                        for (int j = 0; j < ks; ++j) s += kv[j] * src[mirror(x + j - q, w)];
+                    }
+                    dst[x] = s;
+                }
+            }
+        });
+        parallel_rows(h, 64, threads, [&](int y0, int y1) {  // along columns, accumulated
+            for (int r = y0; r < y1; ++r) {
+                const float* rows[kSharpenKsize];
+                for (int j = 0; j < ks; ++j) rows[j] = tmp.data() + static_cast<size_t>(mirror(r + j - q, h)) * w;
+                float* dst = acc.data() + static_cast<size_t>(r) * w;
+                for (int x = 0; x < w; ++x) {
+                    float s = 0;
+                    for (int j = 0; j < ks; ++j) s += kv[j] * rows[j][x];
+                    dst[x] += l * s;
+                }
+            }
+        });
+    }
+    parallel_rows(h, 64, threads, [&](int y0, int y1) {
+        for (int r = y0; r < y1; ++r)
+            for (int x = 0; x < w; ++x) {
+                const size_t i = static_cast<size_t>(r) * w + x;
+                const float d = acc[i] - y[i];
+                rgb[3 * i] += d;
+                rgb[3 * i + 1] += d;
+                rgb[3 * i + 2] += d;
+            }
     });
     return true;
 }
-
 bool rgb_to_srgb8(const float* rgb, int w, int h, const double ccm[9], uint8_t* out, int threads) {
     if (!rgb || !ccm || !out || w < 1 || h < 1) return false;
     constexpr int kLut = 1 << 14;  // linear [0, 1] in 16384 steps to sRGB 8-bit
