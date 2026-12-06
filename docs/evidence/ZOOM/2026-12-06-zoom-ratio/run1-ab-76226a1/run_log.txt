@@ -1,0 +1,15 @@
+2026-12-06T23:02:38 battery 24.7 C
+2026-12-06T23:02:38 rotation before: accel=1 user=0
+2026-12-06T23:02:40 A: install Success
+2026-12-06T23:02:52 A: zoom log: 
+2026-12-06T23:02:52 hsz_A_z2: status=ok f=6792.72021484375 focus=8.5 zoom=2 png=photo_hsz_A_z2.png warnings=[]
+2026-12-06T23:02:53 B: install Success
+2026-12-06T23:03:05 hsz_B_z2: status=ok f=6797.2157278913 focus=8.5 zoom=2 png=photo_hsz_B_z2.png warnings=[]
+2026-12-06T23:03:10 B: zoom log: zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+2026-12-06T23:03:10 hsz_B_z1: status=ok f=3396.36010742188 focus=8.5 zoom=1 png=photo_hsz_B_z1.png warnings=[]
+2026-12-06T23:03:11 battery 24.8 C
+2026-12-06T23:03:11 restore
+2026-12-06T23:03:14 deleted 9 new files; left 0
+2026-12-06T23:03:15 display reinstall: Success
+2026-12-06T23:03:16 end battery 25 C, hold 39 s
+2026-12-06T23:03:16 rotation after: accel=1 user=0

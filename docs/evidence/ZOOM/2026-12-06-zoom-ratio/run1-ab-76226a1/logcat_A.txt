@@ -1,0 +1,29 @@
+12-06 23:02:40.223 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-06 23:02:40.283 D/CoreBackPreview( 4703): Window{dc79da9 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@873bc5c, mPriority=0}
+12-06 23:02:40.296 I/ActivityManager( 4703): Start proc 22279:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-06 23:02:40.331 I/oadsf.holoscope(22279): Late-enabling -Xcheck:jni
+12-06 23:02:40.172 I/[7:oadsf.holoscope:22279] binder(    7): 22279:22279 ioctl 40046210 7fe6b49df0 returned -22
+12-06 23:02:40.432 W/ziparchive(22279): Unable to open '/data/app/~~eQ0rHj2S_b0GPR3K-rwwXA==/io.github.foadsf.holoscope-3dSEh8G2qhqGpZ3zYzPzdQ==/base.dm': No such file or directory
+12-06 23:02:40.432 W/ziparchive(22279): Unable to open '/data/app/~~eQ0rHj2S_b0GPR3K-rwwXA==/io.github.foadsf.holoscope-3dSEh8G2qhqGpZ3zYzPzdQ==/base.dm': No such file or directory
+12-06 23:02:40.502 V/GraphicsEnvironment(22279): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-06 23:02:40.502 V/GraphicsEnvironment(22279): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-06 23:02:40.549 I/holoscope.ui(22279): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-06 23:02:40.819 D/CoreBackPreview( 4703): Window{4525fde u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@dccf48c, mPriority=0}
+12-06 23:02:41.003 I/holoscope.gl(22279): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-06 23:02:41.220 W/ziparchive( 4703): Unable to open '/data/app/~~eQ0rHj2S_b0GPR3K-rwwXA==/io.github.foadsf.holoscope-3dSEh8G2qhqGpZ3zYzPzdQ==/base.dm': No such file or directory
+12-06 23:02:41.223 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +995ms
+12-06 23:02:41.273 I/CameraService( 4517): CameraService::connect call (PID 22279 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-06 23:02:41.275 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 22279, UID 10147)
+12-06 23:02:41.628 E/BufferQueueProducer( 4966): [VRI[holoscope]#296(BLAST Consumer)296](id:136600000128,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-06 23:02:41.663 W/InputManager-JNI( 4703): Input channel object 'dc79da9 Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-06 23:02:41.675 D/CoreBackPreview( 4703): Window{dc79da9 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-06 23:02:41.965 I/holoscope.gl(22279): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:02:41.974 I/holoscope(22279): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:02:41.983 E/BufferQueueProducer(22279): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:570700000001,api:0,p:-1,c:22279) disconnect: not connected (req=1)
+12-06 23:02:42.048 I/holoscope.ui(22279): level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:02:47.974 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:02:48.691 I/holoscope.ui(22279): scale_bar um=10000.0 px=290 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,386,2270
+12-06 23:02:49.778 I/holoscope.ui(22279): level turn=0 text=15.7° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:02:50.347 I/holoscope(22279): report_hsz_A_z2.json written
+12-06 23:02:50.440 I/holoscope.ui(22279): scale_bar um=10000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:02:52.156 I/holoscope.ui(22279): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486

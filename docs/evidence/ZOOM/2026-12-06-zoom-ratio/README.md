@@ -26,3 +26,24 @@ Each photo is a `photo` intent with `--ef focus_d 8.5 --ez torch true`, so the t
 | field of view: NCC of B zoom 2 vs the centre half of B zoom 1, upscaled 2× | above 0.8 |
 
 The two NCC checks hold only if the scene has texture. If the 8×-downsampled luma of A at zoom 2 has a standard deviation below 2 grey levels, both are reported as not measured.
+
+## Phone A/B (2026-12-06, SM-N950F, portrait, rotation 1/0 before and after, battery 24.7–25.0 °C, 39 s)
+
+Run in `run1-ab-76226a1/`: reports, app logs, `run_log.txt`, `ncc.json`, the downsampled images and the script that computed the NCC (`zoom_ncc.py`). The full-size photos were deleted from the phone and are not committed. The scene is a PCB lying on the calibration card.
+
+| Check | Result | Prediction |
+|---|---|---|
+| `plane_model.f`, A at zoom 2 vs B at zoom 2 | 6792.72 vs 6797.22 (+0.07 %) | met |
+| `plane_model.f`, B at zoom 2 / B at zoom 1 | 6797.22 / 3396.36 = 2.001 | met |
+| app log | B: `zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)`; A: no such line | met |
+| texture: std of the 8×-downsampled A zoom 2 luma | 41.6 grey levels (so the NCC checks count) | — |
+| NCC, A zoom 2 vs B zoom 2 | 0.990 | met |
+| NCC, B zoom 2 vs the centre half of B zoom 1 | 0.969 | met |
+| control: NCC, B zoom 2 vs the whole of B zoom 1 | −0.18 | — |
+
+So the HAL's ratio zoom gives the same field as the crop-region zoom, and the plane model's focal length agrees with it to 0.07 %.
+
+Not measured:
+- Super-res at zoom 2. `SuperRes` crops the RAW frame itself, from `cropRegion`, on the assumption that RAW is not cropped by the zoom ratio.
+- A Stitch run. Its centre tile has no pan and goes through the ratio path, while the other tiles use the crop region.
+- A pinch zoom by hand. It reaches the same request builder as the intent's `zoom`.
