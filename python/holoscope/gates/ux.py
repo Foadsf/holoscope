@@ -977,6 +977,9 @@ def _grey_resize(x: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
 def upright4(crop: np.ndarray, ref: np.ndarray, turn: int) -> dict[str, Any]:
     """G-UX-15 "upright": the crop turned back by the screen turn, then by each further quarter turn and resized to
     the reference's shape, must correlate best at zero, at NCC >= G15_MIN_NCC and G15_MARGIN over each other turn."""
+    if 0 in crop.shape[:2] or 0 in ref.shape[:2]:  # the element's box lies off the screenshot: nothing to compare
+        why = "empty crop" if 0 in crop.shape[:2] else "empty reference"
+        return {"ncc": {}, "best": None, "pass": False, "error": why}
     back = np.rot90(crop, k=(turn // 90) % 4)  # content turned clockwise by `turn` on screen, turned back
     h = 48
     shape = (h, max(8, round(h * ref.shape[1] / ref.shape[0])))
