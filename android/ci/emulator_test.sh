@@ -124,6 +124,45 @@ fi
 run_action probe "pr2$API"
 check "$OUT/report_pr2$API.json" 'd["status"] == "ok"'
 
+# Edge to edge (#122): Android 15 (targetSdk 35) lays the window out under the system bars. No clickable control of
+# the main screen may lie on a visible navigation bar. Bars come from the window manager's InsetsSource frames
+# (API 30+); an API without them, or a dump that fails, is reported and not judged. The status bar is hidden by the
+# full-screen theme, so it is not part of this check.
+adb shell uiautomator dump /sdcard/hs_ui.xml > /dev/null 2>&1 || true
+adb shell cat /sdcard/hs_ui.xml 2>/dev/null | tr -d '\r' > "$OUT/ui_main$API.xml" || true
+adb shell rm -f /sdcard/hs_ui.xml > /dev/null 2>&1 || true
+adb shell dumpsys window 2>/dev/null | tr -d '\r' > "$OUT/window$API.txt" || true
+if ! python3 - "$OUT/ui_main$API.xml" "$OUT/window$API.txt" "$PKG" <<'PY'
+import re, sys
+ui, win, pkg = open(sys.argv[1]).read(), open(sys.argv[2]).read(), sys.argv[3]
+bars = set()
+for m in re.finditer(r"InsetsSource[^\n]*?type=(navigationBars|ITYPE_NAVIGATION_BAR)[^\n]*?"
+                     r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\][^\n]*?visible=true", win):
+    b = tuple(int(v) for v in m.groups()[1:])
+    if b[2] > b[0] and b[3] > b[1]:
+        bars.add(b)
+nodes = []
+for m in re.finditer(r"<node [^>]*>", ui):
+    n = m.group(0)
+    if f'package="{pkg}"' in n and 'clickable="true"' in n:
+        d = re.search(r'content-desc="([^"]*)"', n)
+        bb = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if bb:
+            nodes.append(((d.group(1) if d else "?"), tuple(int(v) for v in bb.groups())))
+if not nodes or not bars:
+    print(f"insets check not judged: {len(nodes)} clickable app nodes, {len(bars)} visible navigation bar frames")
+    sys.exit(0)
+hit = [(desc, b, bar) for desc, b in nodes for bar in bars
+       if min(b[2], bar[2]) > max(b[0], bar[0]) and min(b[3], bar[3]) > max(b[1], bar[1])]
+for desc, b, bar in hit:
+    print(f"on the navigation bar {bar}: {desc} {b}")
+print(f"insets check: {len(nodes)} clickable app nodes, navigation bars {sorted(bars)}, {len(hit)} overlapping")
+sys.exit(1 if hit else 0)
+PY
+then
+  echo "G-UX-INSETS FAIL on API $API: a control of the main screen lies on the navigation bar"; exit 1
+fi
+
 adb logcat -d > "$OUT/logcat.txt" || true
 # FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
