@@ -92,6 +92,7 @@ public final class SurfaceActivity extends Activity {
         col.addView(readout);
         root.addView(col);
         setContentView(root);
+        SafeInsets.pad(root);  // edge to edge on Android 15 (#122)
         io.execute(() -> {
             try {
                 Object[] o = SurfaceMode.load(new File(GalleryActivity.dir(this), "surface_" + run + ".bin"));
