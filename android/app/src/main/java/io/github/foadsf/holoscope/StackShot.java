@@ -1,6 +1,5 @@
 package io.github.foadsf.holoscope;
 
-import android.hardware.camera2.CameraCharacteristics;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -57,9 +56,8 @@ final class StackShot {
         final Report rep = host.report();
         final long t0 = SystemClock.elapsedRealtimeNanos();
         final int n = plan.length, mid = n / 2;
-        float[] fl = cam.characteristics() == null ? null
-                : cam.characteristics().get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
-        final double focalM = fl != null && fl.length > 0 ? fl[0] / 1000.0 : 0;
+        final double flMm = cam.focalMm();  // the lens as the live view reports it now (#113 part 3)
+        final double focalM = flMm > 0 ? flMm / 1000.0 : 0;
         final ExecutorService merge = Executors.newSingleThreadExecutor();
         final DepthFromFocus[] dff = {null};
         final CameraController.Photo[] ref = {null};

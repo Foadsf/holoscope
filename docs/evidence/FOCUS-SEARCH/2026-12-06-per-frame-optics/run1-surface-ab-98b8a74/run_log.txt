@@ -1,0 +1,16 @@
+2026-12-06T23:15:24 battery 24.2 C
+2026-12-06T23:15:24 rotation before: accel=1 user=0
+2026-12-06T23:15:26 A: install Success
+2026-12-06T23:17:10 A-surface: status=ok lo=7 hi=10 n=25 dof_d=0.496071842636514 fit_half=8 slices_from=photo 4032x3024 warnings=[no focus peak found: the stack is centred on the focus in use]
+2026-12-06T23:17:11 B: install Success
+2026-12-06T23:18:56 B-surface: status=ok lo=7 hi=10 n=25 dof_d=0.496071842636514 fit_half=8 slices_from=photo 4032x3024 warnings=[no focus peak found: the stack is centred on the focus in use]
+2026-12-06T23:20:08 hso_B_z1: no finished report
+2026-12-06T23:21:56 hso_sr_z1: no finished report
+2026-12-06T23:23:09 battery 26.3 C
+2026-12-06T23:23:09 hso_B_z2: no finished report
+2026-12-06T23:23:09 hso_sr_z2: skipped, hold time
+2026-12-06T23:23:09 restore
+2026-12-06T23:23:12 deleted 8 new files; left 0
+2026-12-06T23:23:13 display reinstall: Success
+2026-12-06T23:23:14 end battery 26.3 C, hold 471 s
+2026-12-06T23:23:14 rotation after: accel=1 user=0

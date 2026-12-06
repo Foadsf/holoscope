@@ -1036,14 +1036,37 @@ final class CameraController {
         return lastShakeTs;
     }
 
-    /** Focal length in sensor pixels (characteristics), NaN if unknown. */
+    /** Focal length in sensor pixels (the lens as the newest frame reports it), NaN if unknown. */
     double focalPx() {
         if (chars == null) return Double.NaN;
-        float[] fl = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        double fl = focalMm();
         android.util.SizeF ph = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
         Size arr = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
-        if (fl == null || fl.length == 0 || ph == null || arr == null || arr.getWidth() <= 0) return Double.NaN;
-        return fl[0] / (ph.getWidth() / arr.getWidth());
+        if (Double.isNaN(fl) || ph == null || arr == null || arr.getWidth() <= 0) return Double.NaN;
+        return fl / (ph.getWidth() / arr.getWidth());
+    }
+
+    /** Focal length, mm, of the newest capture result; else the characteristics' first; else NaN (#113 part 3). */
+    double focalMm() {
+        TotalCaptureResult r = lastResult;
+        return lensValue(r == null ? null : r.get(CaptureResult.LENS_FOCAL_LENGTH),
+                chars == null ? null : chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS), Double.NaN);
+    }
+
+    /** f-number of the newest capture result; else the characteristics' first; else NaN (#113 part 3). */
+    double fNumber() {
+        TotalCaptureResult r = lastResult;
+        return lensValue(r == null ? null : r.get(CaptureResult.LENS_APERTURE),
+                chars == null ? null : chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES), Double.NaN);
+    }
+
+    /**
+     * A lens value from the frame when it has one (a zoom lens or a variable aperture changes it from frame to
+     * frame), else the first the characteristics list, else dflt.
+     */
+    static double lensValue(Float perFrame, float[] available, double dflt) {
+        if (perFrame != null && perFrame > 0f) return perFrame;
+        return available != null && available.length > 0 && available[0] > 0f ? available[0] : dflt;
     }
 
     long gyroNewest() {

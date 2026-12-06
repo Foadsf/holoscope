@@ -153,8 +153,11 @@ public final class SurfaceMode {
         SizeF phys = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
         Integer cal = ch.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION);
         final boolean calibrated = cal != null && cal == CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_CALIBRATED;
-        final double f = fls != null && fls.length > 0 ? fls[0] * 1e-3 : 4.3e-3;
-        final double fNum = aps != null && aps.length > 0 ? aps[0] : 1.7;
+        // the lens as the newest frame reports it (a zoom lens or a variable aperture), else as listed (#113 part 3)
+        TotalCaptureResult lr = cam.lastResult();
+        final double f = CameraController.lensValue(lr == null ? null : lr.get(CaptureResult.LENS_FOCAL_LENGTH), fls,
+                4.3) * 1e-3;
+        final double fNum = CameraController.lensValue(lr == null ? null : lr.get(CaptureResult.LENS_APERTURE), aps, 1.7);
         // Full-resolution stills where the photo stream is NV21: at the analysis size (640 px) one depth of field
         // spans about 3 D, the whole stack, and almost no cell finds a peak (phone run 2026-12-05 12:09, 1.3 %).
         final boolean photo = cam.photoSize() != null && !cam.photoIsJpeg();

@@ -1,0 +1,13 @@
+2026-12-06T23:25:32 battery 26.4 C
+2026-12-06T23:25:32 rotation before: accel=1 user=0
+2026-12-06T23:25:34 B: install Success
+2026-12-06T23:25:46 hso_B_z1: status=ok zoom=1 focal_mm=4.30000019073486 aperture=1.70000004768372
+2026-12-06T23:25:55 hso_sr_z1: status=ok zoom=1 crop=[1216,912,1600,1200] raw.size=[1600,1200] verdict=no_gain out_size=[3200,2400] dng=raw_hso_sr_z1_00.dng warnings=[]
+2026-12-06T23:25:59 hso_B_z2: status=ok zoom=2 focal_mm=4.30000019073486 aperture=1.70000004768372
+2026-12-06T23:26:08 hso_sr_z2: status=ok zoom=2 crop=[1216,912,1600,1200] raw.size=[1600,1200] verdict=no_gain out_size=[3200,2400] dng=raw_hso_sr_z2_00.dng warnings=[]
+2026-12-06T23:26:09 battery 26.5 C
+2026-12-06T23:26:09 restore
+2026-12-06T23:26:13 deleted 12 new files; left 0
+2026-12-06T23:26:14 display reinstall: Success
+2026-12-06T23:26:15 end battery 26.7 C, hold 44 s
+2026-12-06T23:26:15 rotation after: accel=1 user=0
