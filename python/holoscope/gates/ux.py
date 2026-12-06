@@ -1375,6 +1375,7 @@ def judge_g17(run: Path) -> dict[str, Any]:
     v = {f"G-UX-17-{k}": res[k]["status"].upper() if res[k]["status"] != "not measured" else "NOT MEASURED"
          for k in ("intents", "background", "screen_off", "labels", "taken_while_paused",
                                                                  "camera_refused")}
+    return {"verdicts": v, **res}
 
 
 G18_PANEL = ("Add drag", "Check", "Save", "Cancel")

@@ -191,3 +191,14 @@ def test_g15_level_text_read_between_capture_markers() -> None:
     assert ux._level_at_shot(line.format(1, 90, "16.1°") + during, "live-pin90", 90)[1] == "changed"
     m, src = ux._level_at_shot(line.format(1, 90, "16.1°") + line.format(2, 90, "16.0°"), "live-pin90", 90)
     assert src == "last line" and m.group(2) == "16.0°"
+
+def test_g17_returns_its_verdicts(tmp_path):
+    """judge_g17 built its verdicts and fell off the end (issue #96): it returned None, and the CLI's res["verdicts"]
+    raised TypeError. An empty run still judges every G-UX-17 part (each FAIL or NOT MEASURED, none missing)."""
+    (tmp_path / "marks.json").write_text("[]", encoding="utf-8")
+    res = ux.judge_g17(tmp_path)
+    assert isinstance(res, dict)
+    parts = ("intents", "background", "screen_off", "labels", "taken_while_paused", "camera_refused")
+    assert set(res["verdicts"]) == {f"G-UX-17-{p}" for p in parts}
+    assert all(res["verdicts"][f"G-UX-17-{p}"] in ("FAIL", "NOT MEASURED") for p in parts)
+    assert all(p in res for p in parts)
