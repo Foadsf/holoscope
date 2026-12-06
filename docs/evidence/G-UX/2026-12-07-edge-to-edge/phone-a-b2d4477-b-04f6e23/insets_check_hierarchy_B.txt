@@ -1,0 +1,1 @@
+insets check: 12 clickable app controls (view hierarchy), navigation bars [(0, 2816, 1440, 2960)], 0 overlapping
