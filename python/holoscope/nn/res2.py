@@ -8,6 +8,8 @@ disjoint bursts).
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ..gates import sfr
@@ -21,7 +23,8 @@ def gray(rgb: np.ndarray) -> np.ndarray:
 def resolution(img: np.ndarray, roi: tuple[slice, slice], pitch_mm: float, grid_nyquist_cyc_px: float) -> dict:
     res = sfr.esfr(img[roi])  # the shared ISO 12233 e-SFR module (python/holoscope/gates/sfr.py)
     f10 = res["f10"]
-    r = min(f10, grid_nyquist_cyc_px) / pitch_mm
+    # f10 is NaN when the MTF never falls to 0.10 (G-RES: R is then the grid's Nyquist); min() would keep the NaN
+    r = (min(f10, grid_nyquist_cyc_px) if math.isfinite(f10) else grid_nyquist_cyc_px) / pitch_mm
     e = np.asarray(res["esf"], dtype=np.float64)
     n = max(4, len(e) // 8)
     lo, hi = sorted([e[:n].mean(), e[-n:].mean()])

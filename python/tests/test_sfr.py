@@ -54,3 +54,21 @@ def test_width_10_90():
 def test_negative_control_wrong_blur_fails():
     r = sfr.esfr(edge(1.2, 5.0))
     assert r["f10"] != pytest.approx(math.sqrt(math.log(10) / (2 * math.pi ** 2)) / 1.0, rel=0.02)
+
+
+def test_res2_caps_an_edge_sharper_than_mtf10_at_nyquist():
+    """Issue #99: an edge whose MTF never falls to 0.10 has f10 = NaN; R must be the grid's Nyquist, not NaN."""
+    from holoscope.nn import res2
+    yy, xx = np.mgrid[:128, :128]
+    img = np.where(xx + 0.08 * yy > 64, 200.0, 40.0)
+    r = res2.resolution(img, (slice(0, 128), slice(0, 128)), 0.01, 0.5)
+    assert math.isnan(r["f10_cyc_px"])
+    assert r["R_lp_mm"] == pytest.approx(50.0)
+
+
+def test_nan_region_is_refused():
+    """Issue #99: spec[0] <= 0 let a NaN spectrum through."""
+    img = edge(1.0)
+    img[10, 20] = np.nan
+    with pytest.raises(ValueError):
+        sfr.esfr(img)
