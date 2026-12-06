@@ -775,14 +775,15 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
             @Override
             public Report report() {
-                return report;
+                return Report.of(report, runId);
             }
 
             @Override
             public void save(CameraController.Photo p) throws Exception {
                 CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
                 JSONObject dev = DeviceInfo.device(cm, cam.cameraId());
-                PhotoSaver.save(cam, p, outDir, runId, dev, new JSONObject(report.params.toString()), report, gravity,
+                Report r = Report.of(report, runId);  // read once: the UI thread may end the run meanwhile
+                PhotoSaver.save(cam, p, outDir, runId, dev, new JSONObject(r.params.toString()), r, gravity,
                         calibration);
             }
 
@@ -1039,13 +1040,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
 
         @Override
-        public Report report() {
-            return report;
+        public Report report(String runId) {
+            return Report.of(report, runId);
         }
 
         @Override
-        public void finishRun(String status) {
-            MainActivity.this.finishRun(status);
+        public void finishRun(String runId, String status) {
+            if (isRunning(runId)) MainActivity.this.finishRun(status);  // a late call of an ended run: ignored
         }
 
         @Override
@@ -1064,7 +1065,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
     });
 
-    private Report report;
+    /** The current run's report; volatile because workers read it through Report.of while the UI thread ends runs. */
+    private volatile Report report;
     private String reportRun;
 
     // Stitch mode: the run in progress, and the parameters an intent armed for the next shutter press
@@ -1088,13 +1090,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
         }
 
         @Override
-        public Report report() {
-            return report;
+        public Report report(String runId) {
+            return Report.of(report, runId);
         }
 
         @Override
-        public void finishRun(String status) {
-            MainActivity.this.finishRun(status);
+        public void finishRun(String runId, String status) {
+            if (isRunning(runId)) MainActivity.this.finishRun(status);  // a late call of an ended run: ignored
         }
 
         @Override
@@ -1202,6 +1204,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
     private void failRun(String why) {
         if (report != null) report.warn(why);
         finishRun("failed");
+        // A stitch session still tracking would keep the camera's crop and take tiles for the ended run (issue #85).
+        if (stitchSession != null && stitchSession.running()) stitchSession.cancel(why);
     }
 
     private void writeReport(Report r, String runId) {
@@ -1261,6 +1265,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         new Thread(() -> {
             String js = Native.LOADED ? Native.vkSelftest() : "{\"vulkan\":false,\"error\":\"no native library\"}";
             ui.post(() -> {
+                if (!isRunning(runId)) return;  // ended meanwhile (camera lost or error): report is gone
                 try {
                     JSONObject j = new JSONObject(js);
                     report.put("vulkan", j);
@@ -1351,9 +1356,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
                         try {
                             CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
                             JSONObject dev = DeviceInfo.device(cm, cam.cameraId());
-                            JSONObject params = new JSONObject(report.params.toString());
-                            report.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
-                            Plane pl = PhotoSaver.save(cam, p, outDir, runId, dev, params, report, gravity,
+                            final Report rep = Report.of(report, runId);  // one read: the run may end meanwhile
+                            JSONObject params = new JSONObject(rep.params.toString());
+                            rep.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
+                            Plane pl = PhotoSaver.save(cam, p, outDir, runId, dev, params, rep, gravity,
                                     calibration);
                             if (after != null) after.run(p, pl);
                             ui.post(() -> {
@@ -1754,6 +1760,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
             renderer.stats.stop();
             // Give the display a moment to report the last present times.
             ui.postDelayed(() -> {
+                if (!isRunning(runId)) return;  // ended meanwhile (camera lost or error): report is gone
                 try {
                     String name = "live_" + runId + ".csv";
                     renderer.stats.writeCsv(new File(outDir, name));

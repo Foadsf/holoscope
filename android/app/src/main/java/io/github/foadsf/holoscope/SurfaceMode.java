@@ -61,12 +61,12 @@ public final class SurfaceMode {
 
     static void start(CaptureActions.Host host, String runId, Done cb) {
         host.begin(runId, "surface");
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         if (!cam.manualFocus() || cam.analysisSize() == null || !Native.LOADED) {
             rep.warn(!cam.manualFocus() ? "this camera has no manual focus" : cam.analysisSize() == null
                     ? "no analysis stream" : "native library missing");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             cb.done("failed", runId, null, "Surface needs manual focus and the analysis stream");
             return;
         }
@@ -121,7 +121,7 @@ public final class SurfaceMode {
 
 
     private static void run(CaptureActions.Host host, String runId, float lo, float hi, int n, Done cb) {
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         final long t0 = SystemClock.elapsedRealtimeNanos();
         CameraCharacteristics ch = cam.characteristics();
@@ -234,7 +234,7 @@ public final class SurfaceMode {
         final String fs = status, fm = msg;
         final File hp = "ok".equals(status) ? heightPng : null;
         host.ui(() -> {
-            host.finishRun(fs);
+            host.finishRun(runId, fs);
             cb.done(fs, runId, hp, fm);
         });
     }

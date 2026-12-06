@@ -91,14 +91,14 @@ final class SuperRes {
 
     void start() {
         host.begin(runId, "super_res");
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         if (!NativeRaw.LOADED || !cam.supportsRaw()) {
             String why = !NativeRaw.LOADED ? "no native library"
                     : "camera " + cam.cameraId() + " has no RAW output with manual sensor control";
             rep.warn(why);
             host.setStatus("Super-res needs RAW frames: " + why);
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         TotalCaptureResult last = cam.lastResult();
@@ -117,7 +117,7 @@ final class SuperRes {
         } else {
             rep.warn("no exposure given and none reported by auto exposure");
             host.setStatus("Super-res: no exposure yet, try again in a moment");
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         double fdX = CaptureActions.num(it, "focus_d", -1);
@@ -151,7 +151,7 @@ final class SuperRes {
                 host.ui(() -> {
                     rep.warn("burst: " + why);
                     host.setStatus("Super-res: the burst failed (" + why + ")");
-                    cam.setRawMode(false, () -> host.ui(() -> host.finishRun("failed")));
+                    cam.setRawMode(false, () -> host.ui(() -> host.finishRun(runId, "failed")));
                 });
             }
         });
@@ -176,7 +176,7 @@ final class SuperRes {
 
     private void finish(long b, Size size, List<RawBurst.Frame> frames, boolean settled, String note, int[] crop,
                         boolean writeDng) {
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         String status = "ok";
         String screen;
@@ -307,7 +307,7 @@ final class SuperRes {
         final String fs = status, msg = screen;
         cam.setRawMode(false, () -> host.ui(() -> {
             host.setStatus(msg);
-            host.finishRun(fs);
+            host.finishRun(runId, fs);
         }));
     }
 
@@ -332,10 +332,10 @@ final class SuperRes {
                 DngPack p = DngPack.of(cc, f.result, size.getWidth(), size.getHeight(), f.black,
                         RawBurst.noiseAt(model, f.iso), desc);
                 int rc = NativeRaw.burstFrameDng(b, f.slot, new File(host.outDir(), name).getPath(), p.num, p.str);
-                if (rc != 0) host.report().warn("dng " + name + " failed " + rc);
+                if (rc != 0) host.report(runId).warn("dng " + name + " failed " + rc);
                 else f.dng = name;
             } catch (Exception e) {
-                host.report().warn("dng " + name + ": " + e);
+                host.report(runId).warn("dng " + name + ": " + e);
             }
         }
     }

@@ -20,8 +20,19 @@ public final class Report {
     final JSONObject params = new JSONObject();
     final JSONObject timings = new JSONObject();
     final JSONArray warnings = new JSONArray();
+    final String runId;
+
+    /**
+     * current if it is runId's report, else a detached report that is never written: a worker that outlives its run
+     * (the camera was lost, the run timed out) writes there instead of into null or into the next run's report
+     * (issue #85).
+     */
+    static Report of(Report current, String runId) {
+        return current != null && current.runId.equals(runId) ? current : new Report(runId, "detached");
+    }
 
     Report(String runId, String action) {
+        this.runId = runId;
         try {
             root.put("schema", SCHEMA).put("run_id", runId).put("action", action).put("status", "running")
                     .put("app_version", BuildConfigShim.VERSION).put("files", files).put("params", params)

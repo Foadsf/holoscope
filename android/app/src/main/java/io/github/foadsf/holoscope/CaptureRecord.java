@@ -48,7 +48,7 @@ final class CaptureRecord {
 
     void start() {
         host.begin(runId, action);
-        final Report rep = host.report();
+        final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         final CameraController.Controls c = cam.controls;
         final boolean led = "led_interleave".equals(action), handheld = "imu_burst".equals(action);
@@ -110,7 +110,7 @@ final class CaptureRecord {
             rep.warn("led interleave refused: " + cam.ledNote());
             c.flickerHz = savedFlicker;
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         if (!led) cam.applyControls();
@@ -119,7 +119,7 @@ final class CaptureRecord {
             rep.warn("no analysis stream to record");
             c.flickerHz = savedFlicker;
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         final String name = "capture_" + runId + ".mcap";
@@ -140,14 +140,14 @@ final class CaptureRecord {
             rep.warn("recorder: " + e);
             c.flickerHz = savedFlicker;
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         if (!rec.isOpen()) {
             rep.warn("capture file could not be opened");
             c.flickerHz = savedFlicker;
             c.ois = savedOis;
-            host.finishRun("failed");
+            host.finishRun(runId, "failed");
             return;
         }
         if (imu) rec.startImu((SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE));
@@ -164,7 +164,7 @@ final class CaptureRecord {
                 () -> new Thread(() -> done(rec, name, frames, t0, tally0, led, savedFlicker)).start()), 500));
         final long timeoutMs = 10_000 + frames * 100L;
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-            if (rec.isOpen() && host.report() == rep) {
+            if (rec.isOpen() && host.report(runId) == rep) {
                 cam.record(null, 0, null);
                 new Thread(() -> {
                     rep.warn("timeout: " + rec.frames() + " of " + frames + " frames written");
@@ -185,7 +185,7 @@ final class CaptureRecord {
         CameraController cam = host.cam();
         int[] tally1 = snapshot(cam.ledTally);
         int[] st = rec.close("\"dropped\":" + cam.recordDropped());
-        Report rep = host.report();
+        Report rep = host.report(runId);
         if (rep == null) {
             cam.shakeLog = null;
             return;
@@ -226,6 +226,6 @@ final class CaptureRecord {
         cam.controls.ois = savedOis;
         cam.controls.linearTonemap = false;
         if (led) cam.setLedInterleave(0);
-        host.ui(() -> host.finishRun(fs));
+        host.ui(() -> host.finishRun(runId, fs));
     }
 }

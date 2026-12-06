@@ -34,9 +34,11 @@ final class StitchSession implements CameraController.LumaSink {
 
         void begin(String runId, String action);
 
-        Report report();
+        /** runId's report while it runs; afterwards a detached one (Report.of), never null (issue #85). */
+        Report report(String runId);
 
-        void finishRun(String status);
+        /** Ends run runId with this status (UI thread); ignored once it has ended. */
+        void finishRun(String runId, String status);
 
         void setStatus(String s);
 
@@ -98,7 +100,7 @@ final class StitchSession implements CameraController.LumaSink {
         long timeout = it == null ? TIMEOUT_MS_DEFAULT : (long) (CaptureActions.num(it, "timeout_s", 600) * 1000);
         StitchSession s = new StitchSession(host, runId, new StitchPlan(cols, rows, overlap), drive);
         host.begin(runId, "stitch");
-        Report r = host.report();
+        Report r = host.report(runId);
         r.param("cols", s.plan.cols).param("rows", s.plan.rows).param("overlap", s.plan.overlap).param("drive", drive)
                 .param("timeout_s", timeout / 1000);
         CameraController cam = host.cam();
@@ -254,7 +256,7 @@ final class StitchSession implements CameraController.LumaSink {
     private void tileFailed(String why) {
         if (done) return;
         capturing = false;
-        host.report().warn(why);
+        host.report(runId).warn(why);
         host.setStatus("Stitch: " + why + "; trying again");
     }
 
@@ -275,10 +277,10 @@ final class StitchSession implements CameraController.LumaSink {
     void cancel(String why) {
         if (done) return;
         stopLive();
-        Report r = host.report();
+        Report r = host.report(runId);
         if (r != null) r.warn("stitch cancelled: " + why);
         host.setStatus("Stitch cancelled: " + why);
-        if (host.isRunning(runId)) host.finishRun("cancelled");
+        if (host.isRunning(runId)) host.finishRun(runId, "cancelled");
     }
 
     /** All tiles in: register, blend and save on a worker thread, then end the run. */
@@ -286,7 +288,7 @@ final class StitchSession implements CameraController.LumaSink {
         stopLive();
         final long tCapture = SystemClock.elapsedRealtime() - tFirstTile;
         host.setStatus(String.format(Locale.US, "Stitch: joining %d tiles…", tiles.size()));
-        final Report r = host.report();
+        final Report r = host.report(runId);
         final CameraController cam = host.cam();
         final File dir = host.outDir();
         new Thread(() -> {
@@ -318,14 +320,14 @@ final class StitchSession implements CameraController.LumaSink {
                 }
                 host.ui(() -> {
                     host.setStatus("saved " + png);
-                    if (host.isRunning(runId)) host.finishRun("ok");
+                    if (host.isRunning(runId)) host.finishRun(runId, "ok");
                 });
             } catch (Exception | OutOfMemoryError e) {
                 Log.e(TAG, "stitch join", e);
                 host.ui(() -> {
-                    Report rr = host.report();
+                    Report rr = host.report(runId);
                     if (rr != null) rr.warn("stitch: " + e);
-                    if (host.isRunning(runId)) host.finishRun("failed");
+                    if (host.isRunning(runId)) host.finishRun(runId, "failed");
                 });
             }
         }, "stitch-join").start();
@@ -334,7 +336,7 @@ final class StitchSession implements CameraController.LumaSink {
     private JSONObject meta(CameraController cam, StitchMosaic.Image m, StitchMosaic.Layout l) throws JSONException {
         StitchMosaic.Tile t0 = tiles.get(0);
         return new JSONObject().put("schema", "holoscope.image/1").put("mode", "stitch").put("run_id", runId)
-                .put("source", host.report().source())
+                .put("source", host.report(runId).source())
                 .put("camera", cam.cameraId()).put("width", m.w).put("height", m.h).put("tiles", tiles.size())
                 .put("tile_width", t0.w).put("tile_height", t0.h).put("um_per_px", JSONObject.NULL)
                 .put("scale_approximate", false)
