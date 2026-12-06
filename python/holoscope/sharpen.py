@@ -20,6 +20,8 @@ from typing import Any
 import numpy as np
 from scipy import ndimage, optimize, special
 
+PSF_EDGE, HELD_OUT_EDGE = "right", "bottom"  # revision 2: the two sides with no printed scale beside them
+FIT_HALF_WIDTH = 24.0  # px either side of the edge for the Gaussian (erf) fit
 Y_W = (0.2126, 0.7152, 0.0722)  # luminance of (white-balanced) RGB, as the app's sharpening uses it
 
 
@@ -71,8 +73,9 @@ def load_dng_luma(path: Path) -> tuple[np.ndarray, dict[str, Any]]:
     cfa = np.clip((raw - blk) / (white - blk), 0, None)
 
     gains = {"R": wb[0] / wb[1], "G": 1.0, "B": wb[2] / wb[1]}
-    rgb = mhc_demosaic(cfa, pattern)
-    rgb *= np.array([gains["R"], gains["G"], gains["B"]])
+    # white balance on the CFA sites, then demosaic (as the app's core::demosaic_mhc does)
+    site = np.array([gains[desc[c]] for c in range(len(desc))])
+    rgb = mhc_demosaic(cfa * site[colors], pattern)
     y = rgb @ np.array(Y_W)
     return y, {"pattern": pattern, "gains": gains, "size": list(cfa.shape)}
 
@@ -112,7 +115,7 @@ def find_dark_square(y: np.ndarray) -> dict[str, Any]:
             if sl[0].start < 8 or sl[1].start < 8 or sl[0].stop > small.shape[0] - 8 or sl[1].stop > small.shape[1] - 8:
                 continue  # touching the frame: not a square on the card
             fill = (lab[sl] == i).mean()
-            if fill < 0.85:
+            if fill < 0.75:  # a rotated square fills less of its axis-aligned box (revision 1)
                 continue
             ring = np.ones(small.shape, bool)
             ring[max(sl[0].start - 6, 0): sl[0].stop + 6, max(sl[1].start - 6, 0): sl[1].stop + 6] = False
@@ -137,12 +140,12 @@ def find_dark_square(y: np.ndarray) -> dict[str, Any]:
 
 
 def edge_roi(y: np.ndarray, box: list[int], edge: str) -> tuple[np.ndarray, bool]:
-    """A strip across one edge of the square: its middle 60 % along the edge, +-40 px across it. Returns the strip
+    """A strip across one edge of the square: its middle 60 % along the edge, +-80 px across it. Returns the strip
     with the edge running down its rows (vertical edge), and whether it was transposed."""
     t, l, b, r = box
     hh, ww = b - t, r - l
     a0, a1 = 0.2, 0.8
-    m = 40
+    m = 80  # revision 1: wide enough for the slant of a rotated square's edge
     if edge == "left":
         return y[t + int(a0 * hh): t + int(a1 * hh), l - m: l + m], False
     if edge == "right":
@@ -204,10 +207,11 @@ def slanted_edge(roi: np.ndarray, oversample: int = 4) -> dict[str, Any]:
     def model(xx, a, b, x0, s):
         return a + b * 0.5 * (1 + special.erf((xx - x0) / (math.sqrt(2) * s)))
 
+    near = np.abs(xs_) <= FIT_HALF_WIDTH  # revision 2: the fit sees the edge, not slow light gradients across the strip
     try:
-        p, _ = optimize.curve_fit(model, xs_, esf, p0=[dark, step, 0.0, 1.0], maxfev=20000)
+        p, _ = optimize.curve_fit(model, xs_[near], esf[near], p0=[dark, step, 0.0, 1.0], maxfev=20000)
         sigma = float(abs(p[3]))
-        resid = float(np.sqrt(np.mean((model(xs_, *p) - esf) ** 2)) / step)
+        resid = float(np.sqrt(np.mean((model(xs_[near], *p) - esf[near]) ** 2)) / step)
     except RuntimeError:
         sigma, resid = float("nan"), float("nan")
     angle = float(math.degrees(math.atan(fit[0])))
@@ -290,11 +294,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("psf")
     p.add_argument("image", type=Path)
-    p.add_argument("--edge", default="left")
+    p.add_argument("--edge", default=PSF_EDGE)
     p.add_argument("--focus-d", type=float)
     e = sub.add_parser("edge")
     e.add_argument("image", type=Path)
-    e.add_argument("--edge", default="top")
+    e.add_argument("--edge", default=HELD_OUT_EDGE)
     a = ap.parse_args(argv)
     r = measure(a.image, a.edge)
     if a.cmd == "psf":
