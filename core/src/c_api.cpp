@@ -33,9 +33,7 @@ extern "C" {
 
 int hsp_abi_version(void) { return 1; }
 
-void hsp_set_threads(int threads) {
-    if (threads > 0) default_threads() = threads;
-}
+void hsp_set_threads(int threads) { set_default_threads(threads); }  // 0: back to the hardware count (c_api.h)
 
 void* hsp_capture_open(const char* path, const char* library, const char* device_json, const char* session_json,
                        uint64_t create_time_ns, const char* run_id) {
