@@ -1496,6 +1496,7 @@ final class CameraController {
             searchFlatRatio = flatRatio;
             searchWantsTiles = tiles;
             parking = false;
+            prewinding = false;
             if (!manualFocus() || analysisReader == null) {
                 cb.onDone(Double.NaN, new float[0], new double[0]);
                 return;
@@ -1514,8 +1515,42 @@ final class CameraController {
             // focus1, 2026-12-06). This phone reports the focus it was asked for.
             searchOffset = 0;
             controls.afAuto = false;
-            requestStep();
+            if (FocusSearch.needsPrewind(searchSteps[0])) requestPrewind(searchSteps[0]);  // #113 part 4
+            else requestStep();
         });
+    }
+
+    /** VCM pre-wind (#113 part 4): settle below target first, so the lens reaches it from far focus as a sweep does. */
+    private boolean prewinding;
+    private float prewindTarget;
+
+    private void requestPrewind(float target) {
+        prewinding = true;
+        prewindTarget = FocusSearch.prewindD(target);
+        Log.i(TAG, String.format(java.util.Locale.US, "prewind %.3f D before %.3f D", prewindTarget, target));
+        controls.focusDiopters = prewindTarget;
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
+        applyControlsNow();
+    }
+
+    /** While pre-winding: once a frame shows the lens settled there (or after STEP_TIMEOUT_MS), the park or step 0. */
+    private void stepPrewind() {
+        int i = resultIndex(lastFocusTs);
+        boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
+                ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
+                prewindTarget);
+        if (!ok && SystemClock.elapsedRealtime() - searchStepT0 <= FocusSearch.STEP_TIMEOUT_MS) return;
+        prewinding = false;
+        if (parking) requestPark();
+        else requestStep();
+    }
+
+    private void requestPark() {
+        controls.focusDiopters = (float) parkPeak;
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
+        applyControlsNow();
     }
 
     /** Asks for the current step's focus and starts counting results from here. */
@@ -1536,6 +1571,10 @@ final class CameraController {
 
     private void stepSearch() {
         if (searchCb == null) return;
+        if (prewinding) {
+            stepPrewind();
+            return;
+        }
         if (parking) {
             stepPark();
             return;
@@ -1580,12 +1619,11 @@ final class CameraController {
             finishSearch();
             return;
         }
-        // park the lens at the peak and answer once a frame shows it settled there (no fixed wait)
+        // park the lens at the peak and answer once a frame shows it settled there (no fixed wait); the sweep ended
+        // nearer than the peak, so the lens first goes below it and comes back from far focus (#113 part 4)
         parking = true;
-        controls.focusDiopters = (float) peak;
-        searchStepT0 = SystemClock.elapsedRealtime();
-        searchRequestSeq = resultSeq;
-        applyControlsNow();
+        if (FocusSearch.needsPrewind((float) peak)) requestPrewind((float) peak);
+        else requestPark();
     }
 
     private boolean parking;
@@ -1613,6 +1651,7 @@ final class CameraController {
         searchCb = null;
         searching = false;
         parking = false;
+        prewinding = false;
         if (cb != null) cb.onDone(Double.NaN, new float[0], new double[0]);
     }
 

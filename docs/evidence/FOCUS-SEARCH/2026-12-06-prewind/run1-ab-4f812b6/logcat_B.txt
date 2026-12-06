@@ -1,0 +1,59 @@
+12-06 23:40:16.573 I/Camera2ClientBase( 4517): Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 1447, UID 10147)
+12-06 23:40:16.716 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-06 23:40:16.763 D/CoreBackPreview( 4703): Window{a3b7cd1 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d9a0237, mPriority=0}
+12-06 23:40:16.764 I/ActivityManager( 4703): Start proc 1910:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-06 23:40:16.803 I/oadsf.holoscope( 1910): Late-enabling -Xcheck:jni
+12-06 23:40:16.636 I/[4:oadsf.holoscope: 1910] binder(    0): 1910:1910 ioctl 40046210 7fe6b49df0 returned -22
+12-06 23:40:16.901 W/ziparchive( 1910): Unable to open '/data/app/~~FgYAVxOYMB0sB6wrkpiFbQ==/io.github.foadsf.holoscope-xVmrDZ0zpfHARx3-r7rqHQ==/base.dm': No such file or directory
+12-06 23:40:16.901 W/ziparchive( 1910): Unable to open '/data/app/~~FgYAVxOYMB0sB6wrkpiFbQ==/io.github.foadsf.holoscope-xVmrDZ0zpfHARx3-r7rqHQ==/base.dm': No such file or directory
+12-06 23:40:16.975 V/GraphicsEnvironment( 1910): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-06 23:40:16.975 V/GraphicsEnvironment( 1910): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-06 23:40:17.019 I/holoscope.ui( 1910): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-06 23:40:17.281 D/CoreBackPreview( 4703): Window{d86814b u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@1443c41, mPriority=0}
+12-06 23:40:17.433 I/holoscope.gl( 1910): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-06 23:40:17.554 W/ziparchive( 4703): Unable to open '/data/app/~~FgYAVxOYMB0sB6wrkpiFbQ==/io.github.foadsf.holoscope-xVmrDZ0zpfHARx3-r7rqHQ==/base.dm': No such file or directory
+12-06 23:40:17.568 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +838ms
+12-06 23:40:17.606 I/CameraService( 4517): CameraService::connect call (PID 1910 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-06 23:40:17.607 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 1910, UID 10147)
+12-06 23:40:17.811 I/holoscope.cam( 1910): zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+12-06 23:40:17.967 E/BufferQueueProducer( 4966): [VRI[holoscope]#310(BLAST Consumer)310](id:136600000136,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-06 23:40:17.982 W/InputManager-JNI( 4703): Input channel object 'a3b7cd1 Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-06 23:40:17.990 D/CoreBackPreview( 4703): Window{a3b7cd1 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-06 23:40:18.251 I/holoscope.gl( 1910): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:40:18.289 I/holoscope( 1910): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:40:18.298 E/BufferQueueProducer( 1910): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:77600000001,api:0,p:-1,c:1910) disconnect: not connected (req=1)
+12-06 23:40:18.374 I/holoscope.ui( 1910): level turn=0 text=15.9° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:40:23.986 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:40:24.010 I/holoscope.cam( 1910): prewind 5.500 D before 6.000 D
+12-06 23:40:35.093 I/holoscope.ui( 1910): scale_bar um=20000.0 px=246 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,342,2270
+12-06 23:40:36.226 I/holoscope.ui( 1910): scale_bar um=20000.0 px=252 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,348,2270
+12-06 23:40:37.376 I/holoscope.ui( 1910): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-06 23:40:38.509 I/holoscope.ui( 1910): scale_bar um=20000.0 px=265 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,361,2270
+12-06 23:40:39.643 I/holoscope.ui( 1910): scale_bar um=20000.0 px=272 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,368,2270
+12-06 23:40:40.776 I/holoscope.ui( 1910): scale_bar um=20000.0 px=278 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,374,2270
+12-06 23:40:41.926 I/holoscope.ui( 1910): scale_bar um=20000.0 px=285 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,381,2270
+12-06 23:40:43.059 I/holoscope.ui( 1910): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-06 23:40:44.210 I/holoscope.ui( 1910): scale_bar um=20000.0 px=298 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,394,2270
+12-06 23:40:45.276 I/holoscope.ui( 1910): scale_bar um=20000.0 px=304 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,400,2270
+12-06 23:40:49.314 I/holoscope( 1910): report_hsp_B_fs.json written
+12-06 23:40:50.582 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:40:52.777 I/holoscope.ui( 1910): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-06 23:40:53.211 I/holoscope.ui( 1910): scale_bar um=20000.0 px=283 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,379,2270
+12-06 23:40:53.328 I/holoscope.cam( 1910): prewind 5.521 D before 6.021 D
+12-06 23:40:53.878 I/holoscope.cam( 1910): prewind 5.000 D before 5.500 D
+12-06 23:40:56.609 I/holoscope.cam( 1910): prewind 5.501 D before 6.001 D
+12-06 23:40:58.889 I/holoscope( 1910): report_hsp_B_H.json written
+12-06 23:41:01.116 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:03.721 I/holoscope( 1910): report_hsp_B_m1.json written
+12-06 23:41:06.936 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:09.368 I/holoscope( 1910): report_hsp_B_R.json written
+12-06 23:41:12.709 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:15.156 I/holoscope( 1910): report_hsp_B_m2.json written
+12-06 23:41:18.486 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:20.872 I/holoscope( 1910): report_hsp_B_R2.json written
+12-06 23:41:24.227 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:25.000 I/holoscope.ui( 1910): level turn=0 text=16.0° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:41:26.200 I/holoscope.ui( 1910): level turn=0 text=15.9° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:41:26.904 I/holoscope( 1910): report_hsp_B_p1.json written
+12-06 23:41:30.031 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:41:32.443 I/holoscope( 1910): report_hsp_B_U.json written

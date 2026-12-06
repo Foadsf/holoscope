@@ -1,0 +1,28 @@
+2026-12-06T23:38:54 rotation before: accel=1 user=0
+2026-12-06T23:38:55 battery 24.7 C
+2026-12-06T23:38:56 A: install Success
+2026-12-06T23:39:30 hsp_A_fs: status=failed focus= peak= warnings=[no focus peak between lo and hi (too little texture, or out of range)]
+2026-12-06T23:39:41 hsp_A_H: status=ok focus=5.66458082199097 peak=5.66458062418726 warnings=[]
+2026-12-06T23:39:47 hsp_A_m1: status=ok focus=4.66459989547729 peak= warnings=[]
+2026-12-06T23:39:52 hsp_A_R: status=ok focus=5.66459989547729 peak= warnings=[]
+2026-12-06T23:39:58 hsp_A_m2: status=ok focus=4.66459989547729 peak= warnings=[]
+2026-12-06T23:40:04 hsp_A_R2: status=ok focus=5.66459989547729 peak= warnings=[]
+2026-12-06T23:40:09 hsp_A_p1: status=ok focus=6.66459989547729 peak= warnings=[]
+2026-12-06T23:40:15 A: prewind log: 
+2026-12-06T23:40:15 hsp_A_U: status=ok focus=5.66459989547729 peak= warnings=[]
+2026-12-06T23:40:16 B: install Success
+2026-12-06T23:40:51 hsp_B_fs: status=failed focus= peak= warnings=[no focus peak between lo and hi (too little texture, or out of range)]
+2026-12-06T23:41:01 hsp_B_H: status=ok focus=6.00053787231445 peak=6.0005376344086 warnings=[]
+2026-12-06T23:41:07 hsp_B_m1: status=ok focus=5.00050020217896 peak= warnings=[]
+2026-12-06T23:41:13 hsp_B_R: status=ok focus=6.00050020217896 peak= warnings=[]
+2026-12-06T23:41:18 hsp_B_m2: status=ok focus=5.00050020217896 peak= warnings=[]
+2026-12-06T23:41:24 hsp_B_R2: status=ok focus=6.00050020217896 peak= warnings=[]
+2026-12-06T23:41:30 hsp_B_p1: status=ok focus=7.00050020217896 peak= warnings=[]
+2026-12-06T23:41:36 B: prewind log: prewind 5.500 D before 6.000 D | prewind 5.521 D before 6.021 D | prewind 5.000 D before 5.500 D | prewind 5.501 D before 6.001 D
+2026-12-06T23:41:36 battery 27.6 C
+2026-12-06T23:41:36 hsp_B_U: status=ok focus=6.00050020217896 peak= warnings=[]
+2026-12-06T23:41:36 restore
+2026-12-06T23:41:46 deleted 44 new files; left 0
+2026-12-06T23:41:48 display reinstall: Success
+2026-12-06T23:41:48 rotation after: accel=1 user=0
+2026-12-06T23:41:49 end battery 27.9 C, hold 175 s
