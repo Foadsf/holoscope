@@ -35,8 +35,8 @@ from typing import Any
 import numpy as np
 
 from . import __version__
-from .capture import (FLAG_FLASH_FIRED, FLAG_FOCUS_HELD, FLAG_LIT_REQUESTED, FLAG_MANUAL_EXPOSURE, FLAG_OIS_ON,
-                      FLAG_TORCH, CaptureWriter, FrameHeader, SensorEvent)
+from .capture import (FLAG_FLASH_FIRED, FLAG_FOCUS_HELD, FLAG_LIT_REQUESTED, FLAG_MANUAL_EXPOSURE, FLAG_TORCH,
+                       CaptureWriter, FrameHeader, SensorEvent)
 from .measure import PlaneModel, camera_down, rotate_like, tilt_deg, unit
 
 try:  # sim3d is only present where the twin runs; importing this module elsewhere must still work
@@ -273,22 +273,25 @@ def modified_laplacian_score(y: np.ndarray) -> float:
 def parabola_peak(steps: list[float], scores: list[float], flat_ratio: float = 1.05) -> float:
     """FocusSearch.peak: vertex of the parabola through the best score and its neighbours; NaN if the curve is flat or
     the best score is at either end of the sweep (an end of the sweep is not a peak)."""
-    if len(scores) < 3:
+    n = min(len(steps), len(scores))
+    if n < 3:
         return math.nan
-    i = int(np.argmax(scores))
-    lo = min(scores)
-    if lo <= 0 or scores[i] < flat_ratio * lo:
+    i = int(np.argmax(scores[:n]))  # the first best, as FocusSearch's strict >
+    lo = min(scores[:n])
+    if not scores[i] > 0 or scores[i] < flat_ratio * lo:
         return math.nan
-    if i == 0 or i == len(scores) - 1:
+    if i == 0 or i == n - 1:
         return math.nan
     x0, x1, x2 = steps[i - 1], steps[i], steps[i + 1]
     y0, y1, y2 = scores[i - 1], scores[i], scores[i + 1]
     den = (x0 - x1) * (x0 - x2) * (x1 - x2)
+    if den == 0:  # repeated steps
+        return float(x1)
     a = (x2 * (y1 - y0) + x1 * (y0 - y2) + x0 * (y2 - y1)) / den
     b = (x2 * x2 * (y0 - y1) + x1 * x1 * (y2 - y0) + x0 * x0 * (y1 - y2)) / den
     if a >= 0:
         return float(x1)
-    return float(min(max(-b / (2 * a), x0), x2))
+    return float(max(min(x0, x2), min(max(x0, x2), -b / (2 * a))))  # a sweep may run either way
 
 
 COARSE_STEPS, FINE_STEPS, FINE_HALF_RANGE_D = 9, 9, 0.75  # FocusSearch
@@ -591,10 +594,16 @@ class HoloscopeApp(VirtualApp):
                               "tonemap": "linear" if linear else "default", "tonemap_supported": True,
                               "exposure_us": int(us) if us.is_integer() else us,
                               "applied_exposure_us": applied_ns / 1000.0, "iso": iso, "focus_d": reported_d,
-                              "anti_flicker": anti_flicker, "torch": torch})
+                              "anti_flicker": anti_flicker, "torch": torch,
+                              # CaptureRecord: the live controls' OIS (off unless a run turned it on; none does), and
+                              # the handheld cap, which only imu_burst sets (the twin has no imu_burst)
+                              "ois": False, "max_exposure_us": -1})
         rep["camera"] = self.camera_json(spec0)
         if led and spec0.facing != "back":
             raise ActionFailed("led interleave refused: this camera has no flash unit")
+        # CaptureRecord writes these once the capture file is open: no gyro offset is measured on the twin, the focal
+        # length in sensor pixels from the characteristics, and SENSOR_ORIENTATION (90 on the SM-N950F's cameras)
+        rep["params"].update({"gyro_offset_ns": 0, "focal_px": spec.f_mm / spec.pitch_mm, "sensor_orientation": 90})
         run = rep["run_id"]
         name = f"capture_{run}.mcap"
         mode = "interleave" if led else "torch" if torch else "off"
@@ -630,7 +639,7 @@ class HoloscopeApp(VirtualApp):
             y = cam.capture(t_ns / 1e9, applied_ns, iso, true_d, on)
             if linear:
                 y = LINEAR_LUT[y]
-            flags = FLAG_MANUAL_EXPOSURE | (FLAG_FOCUS_HELD if spec.af else 0) | (FLAG_OIS_ON if spec.ois else 0)
+            flags = FLAG_MANUAL_EXPOSURE | (FLAG_FOCUS_HELD if spec.af else 0)  # OIS off, as requested above
             if on:
                 flags |= FLAG_TORCH | FLAG_FLASH_FIRED | FLAG_LIT_REQUESTED
             h = FrameHeader(t_sensor_ns=t_ns, exposure_ns=applied_ns, frame_duration_ns=frame_ns,
@@ -690,6 +699,7 @@ class HoloscopeApp(VirtualApp):
             raise ActionFailed("the twin has no hand to move the view: use drive crop")
         zoom = float(ex.get("zoom", STITCH_CROP_ZOOM))
         rep["params"]["zoom"] = zoom
+        zoom = max(zoom, 1.0)  # CameraController.cropRegion: zoom at least 1 (the twin has no maximum zoom)
         t_first = self.device.boottime_s()
         dist_mm = float(self.world["distance_m"]) * 1000.0
         true_d, _ = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
@@ -705,8 +715,14 @@ class HoloscopeApp(VirtualApp):
         tiles, views = [], []
         for cx, cy in cells:
             vx, vy = cx * step * fw, cy * step * fh
-            x0 = int(round((fw_img - cw) / 2 + vx * cw / fw))
-            y0 = int(round((fh_img - ch) / 2 + vy * ch / fh))
+            # cropRegion clamps the pan to the crop's free margin: the crop stays on the sensor, and the view is where
+            # it landed (the tracker measures that), not where it was asked to go
+            ax, ay = int(round((fw_img - cw) / 2 + vx * cw / fw)), int(round((fh_img - ch) / 2 + vy * ch / fh))
+            x0, y0 = min(max(ax, 0), fw_img - 2 * tw), min(max(ay, 0), fh_img - 2 * th)
+            if x0 != ax:
+                vx = (x0 - (fw_img - cw) / 2) * fw / cw
+            if y0 != ay:
+                vy = (y0 - (fh_img - ch) / 2) * fh / ch
             crop = frame[y0:y0 + 2 * th, x0:x0 + 2 * tw]
             tiles.append(crop.reshape(th, 2, tw, 2).mean(axis=(1, 3)))
             views.append((vx, vy, vx * tw / fw, vy * th / fh))
@@ -850,8 +866,14 @@ class HoloscopeApp(VirtualApp):
         if search:
             hi = spec.min_focus_true_d - spec.focus_bias_d  # the camera's LENS_INFO_MINIMUM_FOCUS_DISTANCE
             peak = self.reference_search(cam, c, hi, rep)
-            if not math.isnan(peak):
-                c["focus_d"] = peak
+            # CameraController.focusSearch takes the focus off autofocus for the search; the lens stays at the peak,
+            # or with no peak where the last step left it (MainActivity.runFocusSearchThen: photo at the current focus)
+            steps = rep["focus_search"]["steps"]
+            if not math.isnan(peak) or steps:
+                c["af_auto"] = False
+                c["focus_d"] = peak if not math.isnan(peak) else steps[-1]
+            if math.isnan(peak) and steps:
+                rep["warnings"].append("no focus peak found; photo at the current focus")
         true_d, reported_d = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
         t = self.device.boottime_s()
         exp_ns, iso = self.expose(cam, c, t)
@@ -915,8 +937,10 @@ class HoloscopeApp(VirtualApp):
         rep["params"].update({"lo": lo, "hi": hi, "n": n})
         rep["camera"] = self.camera_json(spec)
         t0 = self.device.boottime_s()
-        self.search(cam, c, lo, hi, n, rep)
+        peak = self.search(cam, c, lo, hi, n, rep)
         rep["timings_ms"]["search_ms"] = (self.device.boottime_s() - t0) * 1000.0
+        if math.isnan(peak):  # MainActivity.runFocusSearch: this warning, and the run fails (run() appends it)
+            raise ActionFailed("no focus peak between lo and hi (too little texture, or out of range)")
 
     def search(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int, rep: dict[str, Any]) -> float:
         steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
@@ -980,7 +1004,8 @@ class HoloscopeApp(VirtualApp):
         seconds = int(ex.get("seconds", 60))
         peaking = str(ex.get("peaking", "true")).lower() == "true"
         fit = str(ex.get("fit_surface", "true")).lower() == "true"
-        rep["params"].update({"pacing": False, "exposure_us": c["exposure_us"], "fit_surface": fit, "seconds": seconds,
+        rep["params"].update({"pacing": flag(ex, "pacing", False), "exposure_us": c["exposure_us"], "fit_surface": fit,
+                              "seconds": seconds,
                               "peaking": peaking, "preview": f"{spec.width}x{spec.height}",
                               "present_timestamps": True, "egl_timestamp_support": EGL_TIMESTAMP_SUPPORT})
         rep["camera"] = self.camera_json(spec)
