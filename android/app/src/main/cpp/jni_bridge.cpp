@@ -32,6 +32,32 @@ std::string str(JNIEnv* env, jstring s) {
     return out;
 }
 
+// Runs f, mapping any C++ exception (bad_alloc from a string or vector) to fail: none may cross into Java.
+template <class R, class F>
+R guard(R fail, F&& f) noexcept {
+    try {
+        return f();
+    } catch (...) {
+        return fail;
+    }
+}
+
+// A direct buffer holding h rows of w bytes, stride bytes apart; null when it does not.
+const uint8_t* plane(JNIEnv* env, jobject buf, int w, int h, int stride) {
+    if (!buf || w <= 0 || h <= 0 || stride < w) return nullptr;
+    auto* p = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buf));
+    const jlong cap = env->GetDirectBufferCapacity(buf);
+    if (!p || cap < 0 || static_cast<uint64_t>(cap) < static_cast<uint64_t>(stride) * (h - 1) + w) return nullptr;
+    return p;
+}
+
+// Bytes of an NV21 frame of w x h (luma, then VU rows of 2*ceil(w/2) bytes at half height); w, h > 0.
+uint64_t nv21_bytes(int w, int h) {
+    return static_cast<uint64_t>(w) * h + 2 * static_cast<uint64_t>((w + 1) / 2) * ((h + 1) / 2);
+}
+
+bool holds(JNIEnv* env, jarray a, uint64_t n) { return !a || static_cast<uint64_t>(env->GetArrayLength(a)) >= n; }
+
 // EGL_ANDROID_get_frame_timestamps (API 26+ drivers), resolved at run time.
 #ifndef EGL_TIMESTAMPS_ANDROID
 #define EGL_TIMESTAMPS_ANDROID 0x3430
@@ -66,39 +92,49 @@ JNIEXPORT jlong JNICALL Java_io_github_foadsf_holoscope_Native_captureOpen(JNIEn
                                                                             jstring library, jstring device,
                                                                             jstring session, jlong create_ns,
                                                                             jstring run_id) {
-    return reinterpret_cast<jlong>(hsp_capture_open(str(env, path).c_str(), str(env, library).c_str(),
-                                                    str(env, device).c_str(), str(env, session).c_str(),
-                                                    static_cast<uint64_t>(create_ns), str(env, run_id).c_str()));
+    return guard<jlong>(0, [&] {
+        return reinterpret_cast<jlong>(hsp_capture_open(str(env, path).c_str(), str(env, library).c_str(),
+                                                        str(env, device).c_str(), str(env, session).c_str(),
+                                                        static_cast<uint64_t>(create_ns), str(env, run_id).c_str()));
+    });
 }
 
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_captureWriteFrame(JNIEnv* env, jclass, jlong h,
                                                                                  jstring camera_id, jbyteArray header,
                                                                                  jbyteArray pixels, jlong publish_ns) {
     if (!h || !header || env->GetArrayLength(header) < 128) return HSP_ERR_ARG;
-    jbyte* hb = env->GetByteArrayElements(header, nullptr);
-    jbyte* pb = pixels ? env->GetByteArrayElements(pixels, nullptr) : nullptr;
-    const int rc = hsp_capture_write_frame(reinterpret_cast<void*>(h), str(env, camera_id).c_str(),
-                                           reinterpret_cast<const uint8_t*>(hb), reinterpret_cast<const uint8_t*>(pb),
-                                           static_cast<uint64_t>(publish_ns));
-    if (pb) env->ReleaseByteArrayElements(pixels, pb, JNI_ABORT);
-    env->ReleaseByteArrayElements(header, hb, JNI_ABORT);
-    return rc;
+    uint8_t hb[128];
+    env->GetByteArrayRegion(header, 0, 128, reinterpret_cast<jbyte*>(hb));
+    // the core copies payload_bytes (u32 LE @116, docs/FORMAT.md) from pixels: the array must hold them
+    const uint32_t payload = static_cast<uint32_t>(hb[116]) | static_cast<uint32_t>(hb[117]) << 8 |
+                             static_cast<uint32_t>(hb[118]) << 16 | static_cast<uint32_t>(hb[119]) << 24;
+    if (payload && (!pixels || static_cast<uint64_t>(env->GetArrayLength(pixels)) < payload)) return HSP_ERR_ARG;
+    return guard<jint>(HSP_ERR_INTERNAL, [&] {
+        const std::string cam = str(env, camera_id);
+        jbyte* pb = pixels ? env->GetByteArrayElements(pixels, nullptr) : nullptr;
+        if (pixels && !pb) return static_cast<jint>(HSP_ERR_INTERNAL);
+        const int rc = hsp_capture_write_frame(reinterpret_cast<void*>(h), cam.c_str(), hb,
+                                               reinterpret_cast<const uint8_t*>(pb), static_cast<uint64_t>(publish_ns));
+        if (pb) env->ReleaseByteArrayElements(pixels, pb, JNI_ABORT);
+        return static_cast<jint>(rc);
+    });
 }
 
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_captureWriteSensor(JNIEnv* env, jclass, jlong h,
                                                                                   jbyteArray ev, jlong publish_ns) {
     if (!h || !ev || env->GetArrayLength(ev) < 40) return HSP_ERR_ARG;
-    jbyte* b = env->GetByteArrayElements(ev, nullptr);
-    const int rc = hsp_capture_write_sensor(reinterpret_cast<void*>(h), reinterpret_cast<const uint8_t*>(b),
-                                            static_cast<uint64_t>(publish_ns));
-    env->ReleaseByteArrayElements(ev, b, JNI_ABORT);
-    return rc;
+    uint8_t b[40];
+    env->GetByteArrayRegion(ev, 0, 40, reinterpret_cast<jbyte*>(b));
+    return hsp_capture_write_sensor(reinterpret_cast<void*>(h), b, static_cast<uint64_t>(publish_ns));
 }
 
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_captureClose(JNIEnv* env, jclass, jlong h,
                                                                             jstring stats, jlong ns) {
     if (!h) return HSP_ERR_ARG;
-    return hsp_capture_close(reinterpret_cast<void*>(h), str(env, stats).c_str(), static_cast<uint64_t>(ns));
+    return guard<jint>(HSP_ERR_INTERNAL, [&] {
+        return static_cast<jint>(
+            hsp_capture_close(reinterpret_cast<void*>(h), str(env, stats).c_str(), static_cast<uint64_t>(ns)));
+    });
 }
 
 // NV21 frame -> RGB PNG with scale and text chunks. kv holds key, value, key, value...
@@ -106,34 +142,31 @@ JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_writePngNv21(JNIEn
                                                                             jbyteArray nv21, jint w, jint h,
                                                                             jdouble ppm, jobjectArray kv, jint level) {
     if (!nv21 || w <= 0 || h <= 0) return HSP_ERR_ARG;
-    const size_t need = static_cast<size_t>(w) * h + 2 * static_cast<size_t>((w + 1) / 2) * ((h + 1) / 2);
-    if (static_cast<size_t>(env->GetArrayLength(nv21)) < need) return HSP_ERR_ARG;
-    std::string text;
-    const jsize n = kv ? env->GetArrayLength(kv) : 0;
-    for (jsize i = 0; i + 1 < n; i += 2) {
-        auto k = static_cast<jstring>(env->GetObjectArrayElement(kv, i));
-        auto v = static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1));
-        const std::string ks = str(env, k), vs = str(env, v);
-        text += ks;
+    if (!holds(env, nv21, nv21_bytes(w, h))) return HSP_ERR_ARG;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::string text;
+        const jsize n = kv ? env->GetArrayLength(kv) : 0;
+        for (jsize i = 0; i + 1 < n; i += 2) {
+            auto k = static_cast<jstring>(env->GetObjectArrayElement(kv, i));
+            auto v = static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1));
+            const std::string ks = str(env, k), vs = str(env, v);
+            env->DeleteLocalRef(k);
+            env->DeleteLocalRef(v);
+            text += ks;
+            text.push_back('\0');
+            text += vs;
+            text.push_back('\0');
+        }
         text.push_back('\0');
-        text += vs;
-        text.push_back('\0');
-        env->DeleteLocalRef(k);
-        env->DeleteLocalRef(v);
-    }
-    text.push_back('\0');
-    std::vector<uint8_t> rgb;
-    try {
-        rgb.resize(static_cast<size_t>(w) * h * 3);
-    } catch (...) {
-        return HSP_ERR_INTERNAL;
-    }
-    jbyte* b = env->GetByteArrayElements(nv21, nullptr);
-    const auto* y = reinterpret_cast<const uint8_t*>(b);
-    int rc = hsp_nv21_to_rgb(y, w, y + static_cast<size_t>(w) * h, 2 * ((w + 1) / 2), w, h, rgb.data());
-    env->ReleaseByteArrayElements(nv21, b, JNI_ABORT);
-    if (rc != HSP_OK) return rc;
-    return hsp_write_png(str(env, path).c_str(), rgb.data(), w, h, 3, 8, ppm, text.c_str(), level);
+        std::vector<uint8_t> rgb(static_cast<size_t>(w) * h * 3);
+        jbyte* b = env->GetByteArrayElements(nv21, nullptr);
+        if (!b) return HSP_ERR_INTERNAL;
+        const auto* y = reinterpret_cast<const uint8_t*>(b);
+        int rc = hsp_nv21_to_rgb(y, w, y + static_cast<size_t>(w) * h, 2 * ((w + 1) / 2), w, h, rgb.data());
+        env->ReleaseByteArrayElements(nv21, b, JNI_ABORT);
+        if (rc != HSP_OK) return rc;
+        return hsp_write_png(str(env, path).c_str(), rgb.data(), w, h, 3, 8, ppm, text.c_str(), level);
+    });
 }
 
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_pngCompressed(JNIEnv*, jclass) {
@@ -145,13 +178,15 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_planeMap(J
                                                                               jdoubleArray xy) {
     if (!params || !xy || env->GetArrayLength(params) < 10) return nullptr;
     const jsize n2 = env->GetArrayLength(xy);
-    std::vector<double> p(10), in(n2), out(n2);
-    env->GetDoubleArrayRegion(params, 0, 10, p.data());
-    env->GetDoubleArrayRegion(xy, 0, n2, in.data());
-    if (hsp_plane_map(p.data(), n2 / 2, in.data(), out.data()) != HSP_OK) return nullptr;
-    jdoubleArray r = env->NewDoubleArray(n2);
-    if (r) env->SetDoubleArrayRegion(r, 0, n2, out.data());
-    return r;
+    return guard<jdoubleArray>(nullptr, [&]() -> jdoubleArray {
+        std::vector<double> p(10), in(n2), out(n2);
+        env->GetDoubleArrayRegion(params, 0, 10, p.data());
+        env->GetDoubleArrayRegion(xy, 0, n2, in.data());
+        if (hsp_plane_map(p.data(), n2 / 2, in.data(), out.data()) != HSP_OK) return nullptr;
+        jdoubleArray r = env->NewDoubleArray(n2);
+        if (r) env->SetDoubleArrayRegion(r, 0, n2, out.data());
+        return r;
+    });
 }
 
 // ---- depth from focus (DepthFromFocus.java): the core's streaming hsp_dff_* API, any image size.
@@ -166,7 +201,10 @@ JNIEXPORT jlong JNICALL Java_io_github_foadsf_holoscope_Native_dffCreate(JNIEnv*
 JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffAddSlice(JNIEnv* env, jclass, jlong h, jbyteArray y,
                                                                         jint y_stride, jdouble focus_d, jdouble scale,
                                                                         jdouble tx, jdouble ty) {
-    if (!h || !y) return -1;
+    int iw = 0, ih = 0;
+    if (!h || !y || hsp_dff_image_size(reinterpret_cast<void*>(h), &iw, &ih) != HSP_OK) return -1;
+    // the core reads ih rows of iw bytes, y_stride apart
+    if (y_stride < iw || !holds(env, y, static_cast<uint64_t>(y_stride) * (ih - 1) + iw)) return -1;
     void* p = env->GetPrimitiveArrayCritical(y, nullptr);
     if (!p) return -1;
     int rc = hsp_dff_add_slice(reinterpret_cast<void*>(h), static_cast<const uint8_t*>(p), y_stride, focus_d, scale,
@@ -180,9 +218,10 @@ JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffAddSliceNv21(JN
                                                                             jbyteArray nv21, jint w, jint height,
                                                                             jdouble focus_d, jdouble scale,
                                                                             jdouble tx, jdouble ty) {
-    if (!h || !nv21 || w <= 0 || height <= 0) return -1;
-    const jsize need = static_cast<jsize>(w) * height + 2 * ((w + 1) / 2) * ((height + 1) / 2);
-    if (env->GetArrayLength(nv21) < need) return -1;
+    int iw = 0, ih = 0;
+    if (!h || !nv21 || hsp_dff_image_size(reinterpret_cast<void*>(h), &iw, &ih) != HSP_OK) return -1;
+    // the core reads the handle's size, whatever w and height say: they must agree, and the array hold it
+    if (w != iw || height != ih || !holds(env, nv21, nv21_bytes(w, height))) return -1;
     void* p = env->GetPrimitiveArrayCritical(nv21, nullptr);
     if (!p) return -1;
     const auto* y = static_cast<const uint8_t*>(p);
@@ -207,15 +246,25 @@ JNIEXPORT jint JNICALL Java_io_github_foadsf_holoscope_Native_dffFinish(JNIEnv* 
                                                                        jfloatArray peak, jbyteArray flags,
                                                                        jbyteArray aif, jbyteArray aif_vu,
                                                                        jbyteArray index, jdoubleArray noise) {
-    if (!h) return -1;
+    int gw = 0, gh = 0, iw = 0, ih = 0;
+    void* hd = reinterpret_cast<void*>(h);
+    if (!h || hsp_dff_grid_size(hd, &gw, &gh) != HSP_OK || hsp_dff_image_size(hd, &iw, &ih) != HSP_OK) return -1;
+    // the core fills every non-null output whole: grid outputs gw*gh, images iw*ih, chroma nv21_bytes - iw*ih
+    const uint64_t cells = static_cast<uint64_t>(gw) * gh, px = static_cast<uint64_t>(iw) * ih;
+    if (!holds(env, depth_d, cells) || !holds(env, sigma_d, cells) || !holds(env, peak, cells) ||
+        !holds(env, flags, cells) || !holds(env, aif, px) || !holds(env, index, px) ||
+        !holds(env, aif_vu, nv21_bytes(iw, ih) - px))
+        return -1;
     auto f = [&](jfloatArray a) { return a ? env->GetFloatArrayElements(a, nullptr) : nullptr; };
     auto b = [&](jbyteArray a) { return a ? env->GetByteArrayElements(a, nullptr) : nullptr; };
     jfloat *d = f(depth_d), *s = f(sigma_d), *pk = f(peak);
     jbyte *fl = b(flags), *ai = b(aif), *av = b(aif_vu), *ix = b(index);
     double nf = 0;
-    int rc = hsp_dff_finish_vu(reinterpret_cast<void*>(h), d, s, pk, reinterpret_cast<uint8_t*>(fl),
-                               reinterpret_cast<uint8_t*>(ai), reinterpret_cast<uint8_t*>(av),
-                               reinterpret_cast<uint8_t*>(ix), &nf);
+    const bool got = (!depth_d || d) && (!sigma_d || s) && (!peak || pk) && (!flags || fl) && (!aif || ai) &&
+                     (!aif_vu || av) && (!index || ix);
+    int rc = got ? hsp_dff_finish_vu(hd, d, s, pk, reinterpret_cast<uint8_t*>(fl), reinterpret_cast<uint8_t*>(ai),
+                                     reinterpret_cast<uint8_t*>(av), reinterpret_cast<uint8_t*>(ix), &nf)
+                 : -1;
     if (av) env->ReleaseByteArrayElements(aif_vu, av, 0);
     if (d) env->ReleaseFloatArrayElements(depth_d, d, 0);
     if (s) env->ReleaseFloatArrayElements(sigma_d, s, 0);
@@ -247,19 +296,17 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_cameraDown
 JNIEXPORT jdouble JNICALL Java_io_github_foadsf_holoscope_Native_focusScore(JNIEnv* env, jclass, jobject buf,
                                                                              jint w, jint h, jint stride, jint x0,
                                                                              jint y0, jint x1, jint y1) {
-    auto* p = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buf));
+    const uint8_t* p = plane(env, buf, w, h, stride);
     if (!p) return -1.0;
-    const jlong cap = env->GetDirectBufferCapacity(buf);
-    if (cap < static_cast<jlong>(stride) * (h - 1) + w) return -1.0;
     return hsp_focus_score(p, w, h, stride, x0, y0, x1, y1);
 }
 
 // Mean and fraction of clipped (>= 250) pixels of a luma plane, subsampled by 4: [mean, clipped].
 JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_lumaStats(JNIEnv* env, jclass, jobject buf,
                                                                                  jint w, jint h, jint stride) {
-    auto* p = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buf));
+    const uint8_t* p = plane(env, buf, w, h, stride);
     jdouble out[2] = {-1, -1};
-    if (p && env->GetDirectBufferCapacity(buf) >= static_cast<jlong>(stride) * (h - 1) + w) {
+    if (p) {
         long long s = 0, clip = 0, n = 0;
         for (int y = 0; y < h; y += 4)
             for (int x = 0; x < w; x += 4) {
@@ -274,7 +321,7 @@ JNIEXPORT jdoubleArray JNICALL Java_io_github_foadsf_holoscope_Native_lumaStats(
         }
     }
     jdoubleArray a = env->NewDoubleArray(2);
-    env->SetDoubleArrayRegion(a, 0, 2, out);
+    if (a) env->SetDoubleArrayRegion(a, 0, 2, out);
     return a;
 }
 
@@ -336,7 +383,7 @@ JNIEXPORT jlongArray JNICALL Java_io_github_foadsf_holoscope_Native_eglFrameTime
     jlong out[9];
     for (int i = 0; i < 9; ++i) out[i] = static_cast<jlong>(v[i]);
     jlongArray a = env->NewLongArray(9);
-    env->SetLongArrayRegion(a, 0, 9, out);
+    if (a) env->SetLongArrayRegion(a, 0, 9, out);
     return a;
 }
 

@@ -21,6 +21,29 @@ std::string jstr(JNIEnv* env, jstring s) {
     return out;
 }
 
+// Element i of a String[], its local reference released (a long array must not fill the local reference table).
+std::string jstr_at(JNIEnv* env, jobjectArray a, jsize i) {
+    auto s = static_cast<jstring>(env->GetObjectArrayElement(a, i));
+    struct Del {
+        JNIEnv* env;
+        jobject o;
+        ~Del() {
+            if (o) env->DeleteLocalRef(o);
+        }
+    } del{env, s};
+    return jstr(env, s);
+}
+
+// Runs f, mapping any C++ exception (bad_alloc from a string or vector) to fail: none may cross into Java.
+template <class R, class F>
+R guard(R fail, F&& f) noexcept {
+    try {
+        return f();
+    } catch (...) {
+        return fail;
+    }
+}
+
 // DngPack.java layout: see NUM_* there. Strings: make, model, unique model, software, datetime, description.
 constexpr int kNum = 82;
 constexpr int kStr = 6;
@@ -61,7 +84,7 @@ bool unpack(JNIEnv* env, jdoubleArray num, jobjectArray str, MetaHolder& h) {
     m.baseline_exposure = v[74];
     m.noise_n = static_cast<int>(v[75]);
     for (int i = 0; i < 6; ++i) m.noise_profile[i] = v[76 + i];
-    for (int i = 0; i < kStr; ++i) h.s[i] = jstr(env, static_cast<jstring>(env->GetObjectArrayElement(str, i)));
+    for (int i = 0; i < kStr; ++i) h.s[i] = jstr_at(env, str, i);
     m.make = h.s[0].c_str();
     m.model = h.s[1].c_str();
     m.unique_model = h.s[2].c_str();
@@ -92,9 +115,13 @@ JNIEXPORT jint JNICALL JFN(burstAdd)(JNIEnv* env, jclass, jlong b, jobject plane
     const jlong cap = env->GetDirectBufferCapacity(plane);
     if (!p || cap <= 0) return HSP_ERR_ARG;
     const int w = hsp_burst_width(reinterpret_cast<void*>(b)), h = hsp_burst_height(reinterpret_cast<void*>(b));
-    // the window must lie inside the plane: last byte of its last row
-    const jlong last = static_cast<jlong>(y0 + h - 1) * row_stride_bytes + static_cast<jlong>(x0 + w) * 2;
-    if (w <= 0 || h <= 0 || last > cap) return HSP_ERR_ARG;
+    if (w <= 0 || h <= 0) return HSP_ERR_ARG;
+    // rows of the window must not overlap (a negative stride would also wrap the pointer arithmetic below), and the
+    // window must lie inside the plane: last byte of its last row; 64-bit throughout
+    const jlong row = (static_cast<jlong>(x0) + w) * 2;
+    if (row_stride_bytes <= 0 || row_stride_bytes < row) return HSP_ERR_ARG;
+    const jlong last = (static_cast<jlong>(y0) + h - 1) * row_stride_bytes + row;
+    if (last > cap) return HSP_ERR_ARG;
     float bl[4];
     env->GetFloatArrayRegion(black, 0, 4, bl);
     const uint16_t* origin =
@@ -116,23 +143,27 @@ JNIEXPORT jint JNICALL JFN(burstFrameStats)(JNIEnv* env, jclass, jlong b, jint i
 
 JNIEXPORT jint JNICALL JFN(burstFrameDng)(JNIEnv* env, jclass, jlong b, jint i, jstring path, jdoubleArray num,
                                           jobjectArray str) {
-    MetaHolder h;
-    if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
-    return hsp_burst_frame_dng(reinterpret_cast<void*>(b), i, jstr(env, path).c_str(), &h.m);
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        MetaHolder h;
+        if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
+        return hsp_burst_frame_dng(reinterpret_cast<void*>(b), i, jstr(env, path).c_str(), &h.m);
+    });
 }
 
 JNIEXPORT jint JNICALL JFN(burstPtc)(JNIEnv* env, jclass, jlong b, jint i, jint j, jint tile, jdoubleArray mean,
                                      jdoubleArray var) {
     if (!mean || !var) return HSP_ERR_ARG;
     const int cap = std::min(env->GetArrayLength(mean), env->GetArrayLength(var));
-    std::vector<double> m(static_cast<size_t>(cap)), v(static_cast<size_t>(cap));
-    const int n = hsp_burst_ptc(reinterpret_cast<void*>(b), i, j, tile, m.data(), v.data(), cap);
-    if (n > 0) {
-        const int k = std::min(n, cap);
-        env->SetDoubleArrayRegion(mean, 0, k, m.data());
-        env->SetDoubleArrayRegion(var, 0, k, v.data());
-    }
-    return n;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::vector<double> m(static_cast<size_t>(cap)), v(static_cast<size_t>(cap));
+        const int n = hsp_burst_ptc(reinterpret_cast<void*>(b), i, j, tile, m.data(), v.data(), cap);
+        if (n > 0) {
+            const int k = std::min(n, cap);
+            env->SetDoubleArrayRegion(mean, 0, k, m.data());
+            env->SetDoubleArrayRegion(var, 0, k, v.data());
+        }
+        return n;
+    });
 }
 
 JNIEXPORT jint JNICALL JFN(fitPtc)(JNIEnv* env, jclass, jdoubleArray mean, jdoubleArray var, jint n, jint bins,
@@ -140,13 +171,15 @@ JNIEXPORT jint JNICALL JFN(fitPtc)(JNIEnv* env, jclass, jdoubleArray mean, jdoub
     if (!mean || !var || !out4 || n < 0 || env->GetArrayLength(mean) < n || env->GetArrayLength(var) < n ||
         env->GetArrayLength(out4) < 4)
         return HSP_ERR_ARG;
-    std::vector<double> m(static_cast<size_t>(n)), v(static_cast<size_t>(n));
-    env->GetDoubleArrayRegion(mean, 0, n, m.data());
-    env->GetDoubleArrayRegion(var, 0, n, v.data());
-    double o[4] = {0, 0, 0, 0};
-    const int rc = hsp_fit_ptc(m.data(), v.data(), n, bins, o);
-    env->SetDoubleArrayRegion(out4, 0, 4, o);
-    return rc;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::vector<double> m(static_cast<size_t>(n)), v(static_cast<size_t>(n));
+        env->GetDoubleArrayRegion(mean, 0, n, m.data());
+        env->GetDoubleArrayRegion(var, 0, n, v.data());
+        double o[4] = {0, 0, 0, 0};
+        const int rc = hsp_fit_ptc(m.data(), v.data(), n, bins, o);
+        env->SetDoubleArrayRegion(out4, 0, 4, o);
+        return rc;
+    });
 }
 
 JNIEXPORT jint JNICALL JFN(fitNoise)(JNIEnv* env, jclass, jdoubleArray iso, jdoubleArray slope, jdoubleArray icpt,
@@ -154,40 +187,47 @@ JNIEXPORT jint JNICALL JFN(fitNoise)(JNIEnv* env, jclass, jdoubleArray iso, jdou
     if (!iso || !slope || !icpt || !out3 || env->GetArrayLength(out3) < 3) return HSP_ERR_ARG;
     const int n = env->GetArrayLength(iso);
     if (env->GetArrayLength(slope) < n || env->GetArrayLength(icpt) < n) return HSP_ERR_ARG;
-    std::vector<double> a(static_cast<size_t>(n)), s(static_cast<size_t>(n)), c(static_cast<size_t>(n));
-    env->GetDoubleArrayRegion(iso, 0, n, a.data());
-    env->GetDoubleArrayRegion(slope, 0, n, s.data());
-    env->GetDoubleArrayRegion(icpt, 0, n, c.data());
-    hsp_noise nm{};
-    const int rc = hsp_fit_noise(a.data(), s.data(), c.data(), n, &nm);
-    const double o[3] = {nm.shot_per_iso, nm.read_per_iso2, nm.read_floor};
-    env->SetDoubleArrayRegion(out3, 0, 3, o);
-    return rc;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::vector<double> a(static_cast<size_t>(n)), s(static_cast<size_t>(n)), c(static_cast<size_t>(n));
+        env->GetDoubleArrayRegion(iso, 0, n, a.data());
+        env->GetDoubleArrayRegion(slope, 0, n, s.data());
+        env->GetDoubleArrayRegion(icpt, 0, n, c.data());
+        hsp_noise nm{};
+        const int rc = hsp_fit_noise(a.data(), s.data(), c.data(), n, &nm);
+        const double o[3] = {nm.shot_per_iso, nm.read_per_iso2, nm.read_floor};
+        env->SetDoubleArrayRegion(out3, 0, 3, o);
+        return rc;
+    });
 }
 
 JNIEXPORT jint JNICALL JFN(burstMerge)(JNIEnv* env, jclass, jlong b, jint slot, jintArray idx, jint ref_pos,
                                        jdoubleArray noise3, jboolean align, jdoubleArray stats8, jintArray offsets) {
     if (!idx || !noise3 || env->GetArrayLength(noise3) < 3) return HSP_ERR_ARG;
     const int n = env->GetArrayLength(idx);
-    std::vector<int> ix(static_cast<size_t>(n));
-    env->GetIntArrayRegion(idx, 0, n, ix.data());
-    double nz[3];
-    env->GetDoubleArrayRegion(noise3, 0, 3, nz);
-    hsp_noise nm{nz[0], nz[1], nz[2]};
-    double st[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    std::vector<int> off(static_cast<size_t>(2 * n), 0);
-    const int rc = hsp_burst_merge(reinterpret_cast<void*>(b), slot, ix.data(), n, ref_pos, &nm, align ? 1 : 0, st,
-                                   off.data());
-    if (stats8 && env->GetArrayLength(stats8) >= 8) env->SetDoubleArrayRegion(stats8, 0, 8, st);
-    if (offsets && env->GetArrayLength(offsets) >= 2 * n) env->SetIntArrayRegion(offsets, 0, 2 * n, off.data());
-    return rc;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::vector<int> ix(static_cast<size_t>(n));
+        env->GetIntArrayRegion(idx, 0, n, ix.data());
+        double nz[3];
+        env->GetDoubleArrayRegion(noise3, 0, 3, nz);
+        hsp_noise nm{nz[0], nz[1], nz[2]};
+        double st[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        std::vector<int> off(2 * static_cast<size_t>(n), 0);
+        const int rc = hsp_burst_merge(reinterpret_cast<void*>(b), slot, ix.data(), n, ref_pos, &nm, align ? 1 : 0,
+                                       st, off.data());
+        if (stats8 && env->GetArrayLength(stats8) >= 8) env->SetDoubleArrayRegion(stats8, 0, 8, st);
+        if (offsets && env->GetArrayLength(offsets) >= 2 * static_cast<jlong>(n))
+            env->SetIntArrayRegion(offsets, 0, 2 * n, off.data());
+        return rc;
+    });
 }
 
 // "ok: <device>" when the GPU merge is ready for bursts of n frames of w x h, else "cpu: <why>".
 JNIEXPORT jstring JNICALL JFN(mergePrepare)(JNIEnv* env, jclass, jint w, jint h, jint n) {
     char info[256] = {0};
     const int rc = hsp_merge_prepare(w, h, n, info, sizeof(info));
-    return env->NewStringUTF((std::string(rc == HSP_OK ? "ok: " : "cpu: ") + info).c_str());
+    return guard<jstring>(nullptr, [&] {
+        return env->NewStringUTF((std::string(rc == HSP_OK ? "ok: " : "cpu: ") + info).c_str());
+    });
 }
 
 // t8: backend (0 CPU, 1 Vulkan), grey, align, global, weights, merge, gpu, gpu_io ms; returns why the CPU ran ("").
@@ -202,9 +242,11 @@ JNIEXPORT jstring JNICALL JFN(burstMergeInfo)(JNIEnv* env, jclass, jlong b, jint
 
 JNIEXPORT jint JNICALL JFN(burstMergedDng)(JNIEnv* env, jclass, jlong b, jint slot, jstring path, jdoubleArray num,
                                            jobjectArray str, jdouble scale, jdouble offset) {
-    MetaHolder h;
-    if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
-    return hsp_burst_merged_dng(reinterpret_cast<void*>(b), slot, jstr(env, path).c_str(), &h.m, scale, offset);
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        MetaHolder h;
+        if (!unpack(env, num, str, h)) return HSP_ERR_ARG;
+        return hsp_burst_merged_dng(reinterpret_cast<void*>(b), slot, jstr(env, path).c_str(), &h.m, scale, offset);
+    });
 }
 
 // Super-resolution (raw_sr.hpp). noise3 nullable; stats16 and frames10 (10 per frame) as in c_api_capture.h.
@@ -212,22 +254,25 @@ JNIEXPORT jint JNICALL JFN(burstSr)(JNIEnv* env, jclass, jlong b, jintArray idx,
                                     jdoubleArray noise3, jdoubleArray stats16, jdoubleArray frames10) {
     if (!idx) return HSP_ERR_ARG;
     const int n = env->GetArrayLength(idx);
-    std::vector<int> ix(static_cast<size_t>(n));
-    env->GetIntArrayRegion(idx, 0, n, ix.data());
-    hsp_noise nm{0, 0, 0};
-    const bool have_nm = noise3 && env->GetArrayLength(noise3) >= 3;
-    if (have_nm) {
-        double nz[3];
-        env->GetDoubleArrayRegion(noise3, 0, 3, nz);
-        nm = hsp_noise{nz[0], nz[1], nz[2]};
-    }
-    double st[16] = {0};
-    std::vector<double> fr(static_cast<size_t>(10 * n), 0.0);
-    const int rc = hsp_burst_sr(reinterpret_cast<void*>(b), ix.data(), n, ref_pos, cfa, have_nm ? &nm : nullptr, st,
-                                fr.data());
-    if (stats16 && env->GetArrayLength(stats16) >= 16) env->SetDoubleArrayRegion(stats16, 0, 16, st);
-    if (frames10 && env->GetArrayLength(frames10) >= 10 * n) env->SetDoubleArrayRegion(frames10, 0, 10 * n, fr.data());
-    return rc;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        std::vector<int> ix(static_cast<size_t>(n));
+        env->GetIntArrayRegion(idx, 0, n, ix.data());
+        hsp_noise nm{0, 0, 0};
+        const bool have_nm = noise3 && env->GetArrayLength(noise3) >= 3;
+        if (have_nm) {
+            double nz[3];
+            env->GetDoubleArrayRegion(noise3, 0, 3, nz);
+            nm = hsp_noise{nz[0], nz[1], nz[2]};
+        }
+        double st[16] = {0};
+        std::vector<double> fr(10 * static_cast<size_t>(n), 0.0);
+        const int rc = hsp_burst_sr(reinterpret_cast<void*>(b), ix.data(), n, ref_pos, cfa, have_nm ? &nm : nullptr,
+                                    st, fr.data());
+        if (stats16 && env->GetArrayLength(stats16) >= 16) env->SetDoubleArrayRegion(stats16, 0, 16, st);
+        if (frames10 && env->GetArrayLength(frames10) >= 10 * static_cast<jlong>(n))
+            env->SetDoubleArrayRegion(frames10, 0, 10 * n, fr.data());
+        return rc;
+    });
 }
 
 JNIEXPORT jint JNICALL JFN(burstSrProgress)(JNIEnv*, jclass, jlong b) {
@@ -242,11 +287,13 @@ JNIEXPORT jint JNICALL JFN(burstSrPng)(JNIEnv* env, jclass, jlong b, jstring srP
     double wb[3], ccm[9], g = 0;
     env->GetDoubleArrayRegion(wb3, 0, 3, wb);
     env->GetDoubleArrayRegion(ccm9, 0, 9, ccm);
-    const std::string sp = jstr(env, srPath), bp = jstr(env, basePath), tx = jstr(env, text);
-    const int rc = hsp_burst_sr_png(reinterpret_cast<void*>(b), srPath ? sp.c_str() : nullptr,
-                                    basePath ? bp.c_str() : nullptr, wb, ccm, ppm, text ? tx.c_str() : nullptr, &g);
-    if (gainOut && env->GetArrayLength(gainOut) >= 1) env->SetDoubleArrayRegion(gainOut, 0, 1, &g);
-    return rc;
+    return guard<jint>(HSP_ERR_INTERNAL, [&]() -> jint {
+        const std::string sp = jstr(env, srPath), bp = jstr(env, basePath), tx = jstr(env, text);
+        const int rc = hsp_burst_sr_png(reinterpret_cast<void*>(b), srPath ? sp.c_str() : nullptr,
+                                        basePath ? bp.c_str() : nullptr, wb, ccm, ppm, text ? tx.c_str() : nullptr, &g);
+        if (gainOut && env->GetArrayLength(gainOut) >= 1) env->SetDoubleArrayRegion(gainOut, 0, 1, &g);
+        return rc;
+    });
 }
 
 // The merged slot rendered at half resolution (hsp_burst_merged_render) and written as an 8-bit RGB PNG with the
@@ -272,9 +319,9 @@ JNIEXPORT jint JNICALL JFN(burstMergedPreview)(JNIEnv* env, jclass, jlong b, jin
         std::string text;
         const int n = kv ? env->GetArrayLength(kv) : 0;
         for (int i = 0; i + 1 < n; i += 2) {
-            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i)));
+            text += jstr_at(env, kv, i);
             text.push_back('\0');
-            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1)));
+            text += jstr_at(env, kv, i + 1);
             text.push_back('\0');
         }
         text.push_back('\0');
@@ -309,9 +356,9 @@ JNIEXPORT jint JNICALL JFN(burstMergedPhoto)(JNIEnv* env, jclass, jlong b, jint 
         std::string text;
         const int n = kv ? env->GetArrayLength(kv) : 0;
         for (int i = 0; i + 1 < n; i += 2) {
-            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i)));
+            text += jstr_at(env, kv, i);
             text.push_back('\0');
-            text += jstr(env, static_cast<jstring>(env->GetObjectArrayElement(kv, i + 1)));
+            text += jstr_at(env, kv, i + 1);
             text.push_back('\0');
         }
         text.push_back('\0');
