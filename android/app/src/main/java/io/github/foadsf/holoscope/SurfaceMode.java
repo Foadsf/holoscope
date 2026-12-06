@@ -75,6 +75,14 @@ public final class SurfaceMode {
         final float max = cam.minFocusDiopters();
         host.setStatus("surface: finding focus…");
         cam.focusSearch(0f, max, SEARCH_STEPS, (peak, steps, scores) -> {
+            if (cam.analysisSize() == null) {  // closed or lost during the search (issue #86): end the run here
+                rep.warn("camera closed during the focus search");
+                host.ui(() -> {
+                    host.finishRun(runId, "failed");
+                    cb.done("failed", runId, null, "surface: camera closed during the focus search");
+                });
+                return;
+            }
             TotalCaptureResult last = cam.lastResult();
             Float now = last == null ? null : last.get(CaptureResult.LENS_FOCUS_DISTANCE);
             float centre = !Double.isNaN(peak) ? (float) peak : now != null ? now : cam.controls.focusDiopters;

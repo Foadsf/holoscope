@@ -902,7 +902,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     public void onFindFocus() {
-        if (!cameraReady || runningAction != null) {
+        // A shot's pre-search is running: a second search would take over its callback and leave the shutter busy (#86).
+        if (!cameraReady || runningAction != null || preShotSearch) {
             setStatus(getString(R.string.busy));
             return;
         }
