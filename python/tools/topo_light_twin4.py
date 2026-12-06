@@ -47,6 +47,12 @@ def ratio(d) -> float | None:
     return r["suppression"]
 
 
+def segments_pass(segs: dict) -> bool:
+    """Part (3) per segment: every scored source passes, and at least one source was scored (a source with no start
+    is left out by evaluate, so no source at all means nothing was measured, not a pass)."""
+    return bool(segs) and all(v["pass"] for v in segs.values())
+
+
 def score(split: str, seed: int, path: str, depth: str | None, depth_seed: int, control: bool,
           torch: bool = False) -> dict:
     d = np.load(path)
@@ -73,7 +79,7 @@ def score(split: str, seed: int, path: str, depth: str | None, depth_seed: int, 
                                       "(the gate's scope); sign_all: every matched start"},
         "shadow_height_per_start": e["shadow_height_per_start"],
         "shadow_height_per_segment": {**e["shadow_height_per_segment"],
-                                      "pass": all(v["pass"] for v in e["shadow_height_per_segment"].values())},
+                                      "pass": segments_pass(e["shadow_height_per_segment"])},
         "shadow_height_note": "part (3) is scored per segment (docs/gates/TOPO.md, per-segment addendum); the per-start "
                               "figures are kept beside it",
         "photometric_stereo": "UNMEASURED: one rear source" if torch else "not implemented",

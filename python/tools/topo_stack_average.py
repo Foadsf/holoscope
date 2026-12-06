@@ -21,7 +21,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from topo_dff_cause import ecc, small  # noqa: E402
-from topo_phone import load_stack, luma  # noqa: E402
+from topo_phone import kept_slices, load_stack, luma  # noqa: E402
 
 
 def main() -> int:
@@ -53,6 +53,7 @@ def main() -> int:
         (a.out / "average.json").write_text(json.dumps({"aligned": False, "alignment": align}, indent=1) + "\n")
         print("not averaged: a pass is misaligned")
         return 2
+    kept = [kept_slices(s[0], s[2]) for s in stacks]  # load_stack drops slices: index the ones it kept (#102)
     prefix = meta["prefix"] + f"avg{len(stacks)}"
     slices, noise = [], []
     for i in range(n):
@@ -63,8 +64,8 @@ def main() -> int:
         avg = np.clip(np.rint(frames.mean(0)), 0, 255).astype(np.uint8)
         run = f"{prefix}-{i:02d}"
         cv2.imwrite(str(a.out / f"photo_{run}.png"), avg)
-        e = dict(meta["slices"][i])
-        e.update({"run_id": run, "averaged_from": [s[2]["slices"][i]["run_id"] for s in stacks]})
+        e = dict(kept[0][i])
+        e.update({"run_id": run, "averaged_from": [k[i]["run_id"] for k in kept]})
         slices.append(e)
     out = {k: v for k, v in meta.items() if k not in ("slices", "dropped")}
     out.update({"prefix": prefix, "passes": [str(p.name) for p in a.passes], "frames_per_slice": len(stacks),

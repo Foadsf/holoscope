@@ -146,8 +146,9 @@ def paper_floor(q: np.ndarray, unlit: np.ndarray | None = None, block: int = 16,
     for _ in range(2):
         r = np.where(ok, qq / P - 1.0, np.nan)
         med = np.nanmedian(r)
-        lo = r[np.isfinite(r) & (r <= med)]
-        sig = 1.4826 * np.median(med - lo)  # the noise, from the lower half (half-normal): shadows are above it
+        hi = r[np.isfinite(r) & (r >= med)]
+        # the noise, from the upper half (half-normal): a shadow lowers q, so shadows are in the lower half (#102)
+        sig = 1.4826 * np.median(hi - med)
         keep = ok & (np.abs(r - med) < k_trim * sig)
         num, den = _box(np.where(keep, qq / P - 1.0, 0.0), local_r), _box(keep.astype(float), local_r)
         P = P * (1.0 + np.where(den > 0.15, num / np.maximum(den, 1e-9), 0.0))

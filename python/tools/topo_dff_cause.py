@@ -21,7 +21,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from holoscope.topo import dff as D  # noqa: E402
-from topo_phone import load_stack, luma  # noqa: E402
+from topo_phone import kept_slices, load_stack, luma  # noqa: E402
 
 CRIT = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-7)
 
@@ -565,8 +565,8 @@ def drift(sa: Path, sb: Path) -> dict:
     pa, _, ma = load_stack(sa)
     pb, _, mb = load_stack(sb)
     red = max(1, cv2.imread(str(pa[0]), cv2.IMREAD_GRAYSCALE).shape[1] // 1000)
-    ta = np.array([float(e["t_sensor_ns"]) for e in ma["slices"]]) * 1e-9
-    tb = np.array([float(e["t_sensor_ns"]) for e in mb["slices"]]) * 1e-9
+    ta = np.array([float(e["t_sensor_ns"]) for e in kept_slices(pa, ma)]) * 1e-9  # the slices load_stack kept
+    tb = np.array([float(e["t_sensor_ns"]) for e in kept_slices(pb, mb)]) * 1e-9
     rows = [ecc(small(a, red), small(b, red), red) for a, b in zip(pa, pb)]
     t = ta - ta[0]
     out = {"t_s": t.tolist(), "lag_s": (tb - ta).tolist(), "tx": [r["tx"] for r in rows],
