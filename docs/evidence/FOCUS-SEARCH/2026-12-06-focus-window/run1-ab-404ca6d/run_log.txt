@@ -1,0 +1,13 @@
+2026-12-06T22:48:01 A-main: install Success
+2026-12-06T22:48:48 A-main-tap: action=focus_search source=user status=failed roi_x= roi_y= roi_size= peak= warnings=[no focus peak between lo and hi (too little texture, or out of range)]
+2026-12-06T22:48:49 B-fix: install Success
+2026-12-06T22:49:35 B-fix-tap: action=focus_search source=user status=failed roi_x=0.2671875 roi_y=0.7916667 roi_size=0.25 peak= warnings=[no focus peak between lo and hi (too little texture, or out of range)]
+2026-12-06T22:50:05 hsw1: action=focus_search source=automated status=ok roi_x=0.1 roi_y=0.3 roi_size=0.2 peak=6.19583093315311 warnings=[]
+2026-12-06T22:50:35 battery 26.5 C
+2026-12-06T22:50:35 hsw2: action=focus_search source=automated status=failed roi_x=0.5 roi_y=0.5 roi_size=0.25 peak= warnings=[no focus peak between lo and hi (too little texture, or out of range)]
+2026-12-06T22:50:35 restore
+2026-12-06T22:50:37 deleted 4 new files; left 0
+2026-12-06T22:50:38 display reinstall: Success
+2026-12-06T22:50:39 display sha on phone: 304534831ea4e47286a7b2116e9fe797663f374470ba8e11828b11a67f81fa79 (local 304534831ea4e47286a7b2116e9fe797663f374470ba8e11828b11a67f81fa79)
+2026-12-06T22:50:40 end battery 26.6 C, hold 161 s
+2026-12-06T22:50:40 rotation after: accel=1 user=0

@@ -25,3 +25,17 @@ The tap point in the buffer: u = 300 / 1440 = 0.208, v = (700 − 187) / 1920 = 
 This dark bench may give no focus peak; the run then fails with the app's warning. That is not part of this check. The windows' score curves are recorded, but no claim is made about them.
 
 Not measured on the phone: `CONTROL_AF_REGIONS` under autofocus. A tap under autofocus still does nothing, as before.
+
+## Phone run (2026-12-06, SM-N950F, portrait, rotation 1/0 before and after, battery 24.4–26.6 °C, 161 s)
+
+Run in `run1-ab-404ca6d/` (reports and `run_log.txt`). A and B were each installed with `install -r`, force-stopped and started. Then the Live tab, the focus drag and the tap.
+
+| Step | Main (A) | Fix (B) | Prediction |
+|---|---|---|---|
+| Tap at (300, 700) after a focus drag | focus_search, source user, no `roi_*` params | focus_search, source user, `roi_x` 0.2671875, `roi_y` 0.7916667, `roi_size` 0.25 | met |
+| Intent `roi_x` 0.0, `roi_y` 0.3, `roi_size` 0.2 | not run | `roi_x` 0.1, `roi_y` 0.3, `roi_size` 0.2 | met |
+| Intent with no window | not run | `roi_x` 0.5, `roi_y` 0.5, `roi_size` 0.25 | met |
+
+Statuses, for the record only (no prediction was made about them). Both taps and the centre-box intent failed with "no focus peak between lo and hi". The corner window at (0.1, 0.3) found a peak at 6.20 D, status ok. On this dark bench the texture is off-centre.
+
+At the end of the hold the display build (main ef871c0) was reinstalled. Its SHA-256 read on the phone (`sha256sum` of the installed base.apk) equals the local file: 304534831ea4e47286a7b2116e9fe797663f374470ba8e11828b11a67f81fa79. The 4 files the run created were deleted.
