@@ -13,12 +13,44 @@
 
 namespace {
 
+// Standard UTF-8 of a UTF-16 string, a lone surrogate as '?' (Python's str.encode("utf-8", "replace")). JNI's
+// GetStringUTFChars gives modified UTF-8 instead (a character past U+FFFF as two 3-byte surrogates), which differs
+// from the twin's DNG and PNG text bytes (issue #101).
+std::string utf8(const jchar* u, size_t n) {
+    std::string out;
+    out.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+        uint32_t c = u[i];
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n && u[i + 1] >= 0xDC00 && u[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (u[++i] - 0xDC00);
+        } else if (c >= 0xD800 && c <= 0xDFFF) {
+            c = '?';
+        }
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(c));
+        } else if (c < 0x800) {
+            out.push_back(static_cast<char>(0xC0 | (c >> 6)));
+            out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+        } else if (c < 0x10000) {
+            out.push_back(static_cast<char>(0xE0 | (c >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((c >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+        } else {
+            out.push_back(static_cast<char>(0xF0 | (c >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((c >> 12) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | ((c >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+        }
+    }
+    return out;
+}
+
 std::string jstr(JNIEnv* env, jstring s) {
     if (!s) return {};
-    const char* c = env->GetStringUTFChars(s, nullptr);
-    std::string out = c ? c : "";
-    if (c) env->ReleaseStringUTFChars(s, c);
-    return out;
+    const jsize n = env->GetStringLength(s);
+    std::vector<jchar> u(static_cast<size_t>(n));
+    if (n > 0) env->GetStringRegion(s, 0, n, u.data());
+    return utf8(u.data(), u.size());
 }
 
 // Element i of a String[], its local reference released (a long array must not fill the local reference table).

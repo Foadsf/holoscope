@@ -80,6 +80,9 @@ class NativeCaptureWriter:
             raise OSError(f"hsp_capture_open failed for {path}")
 
     def write_frame(self, camera_id: str, header128: bytes, pixels: bytes, publish_time_ns: int) -> None:
+        payload = int.from_bytes(header128[116:120], "little")  # the core reads this many bytes from pixels
+        if len(header128) != 128 or len(pixels) < payload:
+            raise ValueError(f"{len(pixels)} pixel bytes for a payload of {payload}")
         if lib().hsp_capture_write_frame(self._h, camera_id.encode(), header128, pixels, publish_time_ns) != 0:
             raise OSError("hsp_capture_write_frame failed")
 

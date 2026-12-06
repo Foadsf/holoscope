@@ -61,6 +61,20 @@ def read_png(path: str | Path) -> tuple[np.ndarray, float | None, dict[str, str]
             cur = line.copy()
             for i in range(bpp, stride):
                 cur[i] = (cur[i] + cur[i - bpp]) & 0xFF
+        elif f in (3, 4):  # Average, Paeth: each pixel depends on the one decoded left of it
+            cur = line.copy()
+            zero = np.zeros(bpp, dtype=np.int32)
+            for x in range(0, stride, bpp):
+                a = cur[x - bpp:x] if x else zero
+                up = prev[x:x + bpp]
+                if f == 3:
+                    pred = (a + up) >> 1
+                else:
+                    c = prev[x - bpp:x] if x else zero
+                    p = a + up - c
+                    pa, pb, pc = np.abs(p - a), np.abs(p - up), np.abs(p - c)
+                    pred = np.where((pa <= pb) & (pa <= pc), a, np.where(pb <= pc, up, c))
+                cur[x:x + bpp] = (cur[x:x + bpp] + pred) & 0xFF
         else:
             raise ValueError(f"filter {f} not supported by this reader")
         out[y] = cur

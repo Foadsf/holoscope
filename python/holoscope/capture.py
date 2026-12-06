@@ -147,6 +147,8 @@ class CaptureWriter:
         self.sensor_events = 0
 
     def write_frame(self, camera_id: str, h: FrameHeader, pixels: bytes, publish_time_ns: int) -> None:
+        if len(pixels) < h.payload_bytes:
+            raise ValueError(f"{len(pixels)} pixel bytes for a payload of {h.payload_bytes}")
         if camera_id not in self._cams:
             self._cams[camera_id] = self._m.add_channel(self._fs, f"/camera/{camera_id}/image", MESSAGE_ENCODING,
                                                         {"camera_id": camera_id})
@@ -208,6 +210,8 @@ def read_capture(path: str | Path) -> Capture:
     frames, sensors = [], []
     for msg in sorted(m.messages, key=lambda x: (x.log_time, x.channel_id, x.sequence)):
         sid, topic, _enc, meta = m.channels[msg.channel_id]
+        if sid not in m.schemas:  # schema 0: a schemaless channel; docs/FORMAT.md: skip what is not known
+            continue
         name = m.schemas[sid][0]
         if name == FRAME_SCHEMA:
             frames.append(Frame(meta.get("camera_id", ""), FrameHeader.decode(msg.data),

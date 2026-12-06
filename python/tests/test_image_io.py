@@ -66,3 +66,46 @@ def test_png_bytes_do_not_depend_on_threads(tmp_path):
         outs.append(p.read_bytes())
     native.set_threads(4)
     assert outs[0] == outs[1] == outs[2]
+
+
+@pytest.mark.parametrize("filt", [0, 1, 2, 3, 4])
+@pytest.mark.parametrize("ch,depth", [(1, 8), (3, 8), (1, 16)])
+def test_read_png_every_filter_type(tmp_path, filt, ch, depth):
+    """Issue #101: read_png handled filters 0-2 only; libpng's adaptive filtering (Android's Bitmap.compress) uses
+    Average (3) and Paeth (4) too. Each row is encoded with the given filter by the reference PNG rules."""
+    import struct
+    import zlib
+    rng = np.random.default_rng(filt)
+    h, w = 5, 7
+    dt = np.uint16 if depth == 16 else np.uint8
+    img = rng.integers(0, 2 ** depth, size=(h, w, ch) if ch == 3 else (h, w), dtype=dt)
+    rows = (img.astype(">u2") if depth == 16 else img).reshape(h, -1).view(np.uint8).reshape(h, -1).astype(np.int32)
+    bpp = ch * depth // 8
+    out = b""
+    prev = np.zeros(rows.shape[1], np.int32)
+    for r in rows:
+        left = np.concatenate([np.zeros(bpp, np.int32), r[:-bpp]])
+        ul = np.concatenate([np.zeros(bpp, np.int32), prev[:-bpp]])
+        if filt == 0:
+            f = r
+        elif filt == 1:
+            f = r - left
+        elif filt == 2:
+            f = r - prev
+        elif filt == 3:
+            f = r - (left + prev) // 2
+        else:
+            p = left + prev - ul
+            pa, pb, pc = np.abs(p - left), np.abs(p - prev), np.abs(p - ul)
+            f = r - np.where((pa <= pb) & (pa <= pc), left, np.where(pb <= pc, prev, ul))
+        out += bytes([filt]) + bytes((f & 0xFF).astype(np.uint8))
+        prev = r
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, 2 if ch == 3 else 0, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(out)) + chunk(b"IEND", b""))
+    p = tmp_path / "f.png"
+    p.write_bytes(png)
+    got, _, _ = read_png(p)
+    assert np.array_equal(got, img)

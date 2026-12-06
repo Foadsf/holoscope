@@ -125,3 +125,42 @@ def test_native_modified_laplacian_matches_numpy():
     c = p[1:-1, 1:-1]
     ref = np.abs(2 * c - p[1:-1, :-2] - p[1:-1, 2:]) + np.abs(2 * c - p[:-2, 1:-1] - p[2:, 1:-1])
     assert np.array_equal(native.modified_laplacian(img), ref)
+
+
+def test_reader_skips_channels_without_or_with_an_unknown_schema(tmp_path):
+    """Issue #101: docs/FORMAT.md, a reader skips channels whose schema it does not know; schema_id 0 is MCAP's
+    schemaless channel. read_capture raised KeyError on both."""
+    p = tmp_path / "extra.mcap"
+    fr, raw, _ = frames()
+    w = cap.CaptureWriter(p, "holoscope-test", DEVICE, SESSION, 123, {"run_id": "t1"})
+    for cid, h, px, pt in fr:
+        w.write_frame(cid, h, px, pt)
+    c0 = w._m.add_channel(0, "/extra/schemaless", "raw", {})
+    w._m.write_message(c0, 1_000_000_001, 1_000_000_001, b"abc")
+    s = w._m.add_schema("other.Unknown", "raw", b"")
+    c1 = w._m.add_channel(s, "/extra/unknown", "raw", {})
+    w._m.write_message(c1, 1_000_000_002, 1_000_000_002, b"def")
+    w.close(json.dumps({"frames": 2}), 456)
+    c = cap.read_capture(p)
+    assert len(c.frames) == 2 and np.array_equal(c.frames[0].image(), raw)
+
+
+def test_writer_refuses_a_short_payload(tmp_path):
+    """Issue #101: write_frame cut the pixels to payload_bytes but wrote a shorter payload when fewer were given."""
+    fr, _, _ = frames()
+    cid, h, px, pt = fr[0]
+    w = cap.CaptureWriter(tmp_path / "short.mcap", "holoscope-test", DEVICE, SESSION, 123, {"run_id": "t1"})
+    with pytest.raises(ValueError):
+        w.write_frame(cid, h, px[:-1], pt)
+    w.close("{}", 456)
+
+
+@needs_native
+def test_native_writer_refuses_a_short_payload(tmp_path):
+    """The native writer reads payload_bytes from the pointer it is given: a short buffer must not reach it."""
+    fr, _, _ = frames()
+    cid, h, px, pt = fr[0]
+    w = native.NativeCaptureWriter(tmp_path / "short_n.mcap", "holoscope-test", DEVICE, SESSION, 123, "t1")
+    with pytest.raises(ValueError):
+        w.write_frame(cid, h.encode(), px[:-1], pt)
+    w.close("{}", 456)

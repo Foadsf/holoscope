@@ -80,7 +80,7 @@ class _Ifd:
         self.add(tag, BYTE, len(v), bytes(v))
 
     def ascii(self, tag: int, s: str) -> None:
-        d = s.encode("latin-1", "replace") + b"\0"
+        d = s.encode("utf-8", "replace") + b"\0"  # as the app hands the core (jni_raw.cpp jstr)
         self.add(tag, ASCII, len(d), d)
 
     def rationals(self, tag: int, v: list[float], den: float) -> None:
@@ -210,7 +210,7 @@ def read(path: str | Path | bytes) -> tuple[dict[int, Any], np.ndarray]:
         pos = ifd + 2 + 12 * i + 8 if size <= 4 else struct.unpack_from("<I", b, ifd + 2 + 12 * i + 8)[0]
         raw = b[pos: pos + size]
         if typ == ASCII:
-            tags[tag] = raw.rstrip(b"\0").decode("latin-1")
+            tags[tag] = raw.rstrip(b"\0").decode("utf-8", "replace")
         elif typ == BYTE:
             tags[tag] = tuple(raw)
         elif typ == SHORT:
