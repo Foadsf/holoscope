@@ -171,6 +171,8 @@ def test_probe_measured_table_decides_and_clears(tmp_path):
 # "report" is the report's top level. "source" (user or automated) came with Stitch mode; the stitch fixture has it, in
 # the report and in the image block.
 ADDED_SINCE_FIXTURE = {"report": {"source"}, "camera": {"choice"},
+                       # CaptureRecord's params since #98 (the twin lacked them); no phone fixture has them yet
+                       "params": {"ois", "max_exposure_us", "gyro_offset_ns", "focal_px", "sensor_orientation"},
                        "image": {"pose_stale_reason", "calibration_height", "source"}}
 FRESH = {"choice": ("probe", "calibrate"), "pose_stale_reason": ("photo", "calibrate"),
          "calibration_height": ("photo", "calibrate"), "source": ("stitch",)}
@@ -446,3 +448,46 @@ def test_stitch_joins_a_crop_driven_grid(tmp_path):
     assert meta["mode"] == "stitch" and meta["tiles"] == 9 and meta["um_per_px"] is None
     assert {"capture_ms", "join_ms", "result_ms"} <= set(rep["timings_ms"])
     assert run("s2")["status"] == "failed"
+
+
+def test_parabola_peak_matches_focus_search_edge_cases():
+    """Issue #98: FocusSearch.peak accepts a zero score elsewhere in the sweep, returns the middle step when the steps
+    repeat, and clamps the vertex to the neighbours whichever way the sweep runs."""
+    assert parabola_peak([1.0, 2.0, 3.0], [0.0, 10.0, 2.0]) == pytest.approx(2 + 1 / 18)
+    assert parabola_peak([2.0, 2.0, 3.0], [1.0, 10.0, 2.0]) == 2.0
+    descending = parabola_peak([3.0, 2.0, 1.0], [2.0, 10.0, 5.0])
+    assert 1.0 <= descending <= 3.0 and descending == pytest.approx(2 - 3 / 26)
+    assert math.isnan(parabola_peak([1.0, 2.0, 3.0], [0.0, 0.0, 0.0]))
+
+
+def _twin(tmp_path):
+    sim3d_device = pytest.importorskip("sim3d.twin.device", reason="sim3d not installed")
+    from holoscope.twin_app import HoloscopeApp
+    dev = sim3d_device.Device("SM-N950F", tmp_path / "state", time_scale=50.0)
+    app = HoloscopeApp(dev)
+
+    def run(action, **extras):
+        run_id = "t" + action
+        app.run(sim3d_device.Intent(component="io.github.foadsf.holoscope/.MainActivity",
+                                    extras={"action": action, "run_id": run_id, **extras}))
+        return json.loads(dev.vfs.read(f"{app.files_dir}/report_{run_id}.json"))
+    return run
+
+
+def test_twin_follows_the_app_on_search_pacing_record_and_stitch(tmp_path):
+    """Issue #98: a photo after a focus search holds the focus (FLAG_FOCUS_HELD, as CameraController.focusSearch takes
+    the focus off autofocus); focus_search with no peak fails with the app's warning; live_bench takes pacing;
+    record writes CaptureRecord's params; a stitch crop past the frame is clamped as cropRegion does."""
+    run = _twin(tmp_path)
+    photo = run("photo", focus_search="true")
+    assert photo["status"] == "ok" and photo["focus_search"]["peak_diopters"] is not None
+    assert photo["image"]["flags"] & 4 and photo["params"]["af_auto"] is True  # the param is the request
+    fs = run("focus_search", n=2)
+    assert fs["status"] == "failed"
+    assert "no focus peak between lo and hi (too little texture, or out of range)" in fs["warnings"]
+    assert run("live_bench", seconds=2, pacing="true")["params"]["pacing"] is True
+    rec = run("record", frames=5)["params"]
+    assert {"ois", "max_exposure_us", "gyro_offset_ns", "focal_px", "sensor_orientation"} <= set(rec)
+    assert rec["ois"] is False and rec["max_exposure_us"] == -1 and rec["sensor_orientation"] == 90
+    st = run("stitch", drive="crop", zoom=1.5, cols=4, rows=4)
+    assert st["status"] == "ok", st["warnings"]
