@@ -5,6 +5,9 @@ package io.github.foadsf.holoscope;
  * the one binding for Surface mode and Stack mode. Any image size: the core keeps per-pixel and per-cell accumulators,
  * not the slices. Slices go in focus order; finish() once.
  *
+ * <p>Every method that touches the native handle holds this object's lock, so close() from one thread waits for a
+ * slice another thread is merging instead of freeing the core's state under it; a call after close() throws.
+ *
  * <p>The parameters are python/holoscope/topo/dff.py DffParams except the centroid window (fitHalf), which follows
  * the slice step and the depth of field (window_half there).
  */
@@ -45,7 +48,7 @@ public final class DepthFromFocus implements AutoCloseable {
      * One slice: 8-bit luma, yStride bytes per row, focus in diopters, and the breathing scale that maps the
      * reference slice's coordinates to this slice's (breathingScale).
      */
-    public void addSlice(byte[] y, int yStride, double focusD, double scale) {
+    public synchronized void addSlice(byte[] y, int yStride, double focusD, double scale) {
         if (h == 0) throw new IllegalStateException("finished");
         int rc = Native.dffAddSlice(h, y, yStride, focusD, scale, 0, 0);
         if (rc != 0) throw new IllegalStateException("hsp_dff_add_slice: " + rc);
@@ -56,7 +59,7 @@ public final class DepthFromFocus implements AutoCloseable {
      * One slice in colour: an NV21 frame of this size (Stack mode's photos). Every slice of a run in colour or none;
      * the all-in-focus chroma (Result.aifVu) comes from the slice each 2x2 block chose, nothing else changes.
      */
-    public void addSliceNv21(byte[] nv21, double focusD, double scale) {
+    public synchronized void addSliceNv21(byte[] nv21, double focusD, double scale) {
         if (h == 0) throw new IllegalStateException("finished");
         int rc = Native.dffAddSliceNv21(h, nv21, width, height, focusD, scale, 0, 0);
         if (rc != 0) throw new IllegalStateException("hsp_dff_add_slice_vu: " + rc);
@@ -64,12 +67,12 @@ public final class DepthFromFocus implements AutoCloseable {
         slices++;
     }
 
-    public int slices() {
+    public synchronized int slices() {
         return slices;
     }
 
     /** Runs the depth estimate and frees the core's state. */
-    public Result finish() {
+    public synchronized Result finish() {
         if (h == 0) throw new IllegalStateException("finished");
         int[] g = Native.dffGridSize(h);
         if (g == null) throw new IllegalStateException("hsp_dff_grid_size failed");
@@ -83,7 +86,7 @@ public final class DepthFromFocus implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         if (h != 0) Native.dffFree(h);
         h = 0;
     }
