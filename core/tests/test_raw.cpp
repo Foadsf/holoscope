@@ -1,6 +1,7 @@
 // Tests of the capture engine's raw path: DNG layout, photon-transfer fit, burst alignment, denoise and HDR merge,
 // thread-count determinism. Negative control (--no-align): a shifted burst merged without alignment must fail.
 // SPDX-License-Identifier: Apache-2.0
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -11,6 +12,7 @@
 #include "holoscope/dng.hpp"
 #include "holoscope/parallel.hpp"
 #include "holoscope/raw_merge.hpp"
+#include "holoscope/raw_merge_plan.hpp"
 
 using namespace holoscope;
 
@@ -246,6 +248,119 @@ void test_hdr() {
     CHECK(std::fabs(err / n) < 0.003);  // unbiased (the noise itself averages out)
 }
 
+// Issue #80: the merge's integer arithmetic past 2^64. Each case wrapped on the old code; the expected values are
+// worked out independently (the true weight from doubles, the true sample from the inputs).
+void test_overflow() {
+    // (1) The issue's bracket: a black reference and a -6 EV frame of 29127 DN (29128 on one quad), white 65535. The
+    // frame is an outlier everywhere: weight 0, output the reference's 0. 16 S^2 wrapped to 0 and gave weight 1.
+    {
+        const int w = 32, h = 32;
+        std::vector<uint16_t> f0(w * h, 0), f1(w * h, 29127);
+        for (int y = 16; y < 18; ++y)
+            for (int x = 16; x < 18; ++x) f1[y * w + x] = 29128;
+        std::vector<RawFrame> fr(2);
+        fr[0].data = f0.data(), fr[0].stride = w, fr[0].exposure_s = 0.064, fr[0].iso = 100;
+        fr[1].data = f1.data(), fr[1].stride = w, fr[1].exposure_s = 0.001, fr[1].iso = 100;
+        NoiseModel nm;
+        nm.shot_per_iso = 0.01, nm.read_per_iso2 = 0, nm.read_floor = 1.0;
+        MergeParams p;
+        p.align = false;
+        std::vector<float> out;
+        MergeStats st;
+        CHECK(merge_raw(fr, w, h, 65535, nm, p, out, nullptr, &st));
+        std::printf("  overflow (1): mean weight %.6f, out(16,16) %.2f\n", st.mean_weight, out[16 * w + 16]);
+        CHECK(st.mean_weight == 0.0);
+        CHECK(out[16 * w + 16] == 0.0f);
+    }
+    // (2) The issue's sample wrap: black 1025, a reference clipped at (16, 16) and a -6 EV frame of 0 DN there. The
+    // only usable sample is 1025 DN below black at gain 1/64: -65600 DN. A fixed bias of 2^20 wrapped.
+    {
+        const int w = 32, h = 32;
+        std::vector<uint16_t> f0(w * h, 1025), f1(w * h, 0);
+        f0[16 * w + 16] = 16383;
+        std::vector<RawFrame> fr(2);
+        fr[0].data = f0.data(), fr[0].stride = w, fr[0].exposure_s = 0.064, fr[0].iso = 100;
+        fr[1].data = f1.data(), fr[1].stride = w, fr[1].exposure_s = 0.001, fr[1].iso = 100;
+        for (auto& f : fr)
+            for (float& b : f.black) b = 1025;
+        NoiseModel nm;
+        nm.shot_per_iso = 1e4, nm.read_per_iso2 = 1e6, nm.read_floor = 1e10;
+        MergeParams p;
+        p.align = false;
+        std::vector<float> out;
+        CHECK(merge_raw(fr, w, h, 16383, nm, p, out, nullptr, nullptr));
+        std::printf("  overflow (2): out(16,16) %.2f\n", out[16 * w + 16]);
+        CHECK(out[16 * w + 16] == -65600.0f);
+    }
+    // A plan to call the stages on hand-made grey planes: 48 x 48 quads, 3 x 3 tiles of 16.
+    const int w = 96, h = 96;
+    std::vector<uint16_t> zero(w * h, 0);
+    std::vector<RawFrame> fr(2);
+    for (auto& f : fr) f.data = zero.data(), f.stride = w, f.exposure_s = 0.01, f.iso = 100;
+    MergeParams p;
+    mq::Plan pl;
+    CHECK(mq::make_plan(fr, w, h, 65535, truth_model(), p, &pl));
+    const size_t nq = static_cast<size_t>(pl.W0) * pl.H0, ntile = static_cast<size_t>(pl.tx_n) * pl.ty_n;
+    const std::vector<uint8_t> C(nq, 0);
+    std::vector<int32_t> tdx(ntile, 0), tdy(ntile, 0), Wt;
+    // (3) A corner quad (4 neighbours) with S = 2^30 against a small V16: weight 0. 16 S^2 = 2^64 wrapped to 0.
+    {
+        const std::vector<int32_t> Gr(nq, 0), Gi(nq, 1 << 28);
+        mq::weights(pl, Gr, C, Gi, C, 1, tdx.data(), tdy.data(), Wt, 1);
+        int64_t nonzero = 0;
+        for (int32_t v : Wt) nonzero += v != 0;
+        std::printf("  overflow (3): corner weight %d, nonzero weights %lld\n", Wt[0], static_cast<long long>(nonzero));
+        CHECK(nonzero == 0);
+    }
+    // (4) An inner quad in the graded range with 2^18 S^2 past 2^64 (S = 9 x 982528, the GPU envelope's scale): the
+    // weight 640 - floor(512 |S| / sqrt(n V16)), within 1 of the value from doubles.
+    {
+        const std::vector<int32_t> Gr(nq, 64000), Gi(nq, 1046528);
+        mq::Plan q = pl;
+        const double S = 9.0 * (1046528 - 64000);
+        q.A16[1] = 0;
+        q.B16[1] = std::llround(S * S / 9.0 / 64000.0);  // n V16 = S^2: z = 4, weight 128
+        mq::weights(q, Gr, C, Gi, C, 1, tdx.data(), tdy.data(), Wt, 1);
+        const double v16 = static_cast<double>(q.B16[1]) * 64000.0;
+        const double want = 640 - std::floor(512.0 * S / std::sqrt(9.0 * v16));
+        const int32_t got = Wt[static_cast<size_t>(24) * pl.W0 + 24];
+        std::printf("  overflow (4): inner weight %d, from doubles %.0f\n", got, want);
+        CHECK(std::fabs(got - want) <= 1.0);
+    }
+    // (5) Tile alignment with sg - best = 2^30 (stripes one quad wide, the frame shifted by one quad): the tile must
+    // move. 16 (sg - best)^2 = 2^64 wrapped to 0 and kept the wrong offset.
+    {
+        std::vector<int32_t> Gr(nq), Gi(nq);
+        for (int y = 0; y < pl.H0; ++y)
+            for (int x = 0; x < pl.W0; ++x) {
+                Gr[static_cast<size_t>(y) * pl.W0 + x] = (x & 1) ? (1 << 22) : 0;
+                Gi[static_cast<size_t>(y) * pl.W0 + x] = (x & 1) ? 0 : (1 << 22);
+            }
+        mq::Plan q = pl;
+        q.Ca[1] = 1, q.Cb[1] = 1;
+        mq::tile_offsets(q, Gr, C, Gi, 1, {0, 0}, tdx.data(), tdy.data(), 1);
+        std::printf("  overflow (5): middle tile offset (%d, %d)\n", tdx[4], tdy[4]);
+        CHECK(std::abs(tdx[4]) == 1 && tdy[4] == 0);
+    }
+    // (6) The same stripes at 2^21 (16 d^2 = 2^62) against Cb Lsum = 2^36 x 2^28 = 2^64: the noise explains the
+    // improvement, so the tile must stay. The 64-bit right side wrapped to 0 and moved it.
+    {
+        std::vector<int32_t> Gr(nq), Gi(nq);
+        for (int y = 0; y < pl.H0; ++y)
+            for (int x = 0; x < pl.W0; ++x) {
+                Gr[static_cast<size_t>(y) * pl.W0 + x] = (x & 1) ? (1 << 21) : 0;
+                Gi[static_cast<size_t>(y) * pl.W0 + x] = (x & 1) ? 0 : (1 << 21);
+            }
+        mq::Plan q = pl;
+        q.Ca[1] = 0, q.Cb[1] = int64_t(1) << 36;
+        std::fill(tdx.begin(), tdx.end(), 0);
+        std::fill(tdy.begin(), tdy.end(), 0);
+        mq::tile_offsets(q, Gr, C, Gi, 1, {0, 0}, tdx.data(), tdy.data(), 1);
+        std::printf("  overflow (6): middle tile offset (%d, %d)\n", tdx[4], tdy[4]);
+        CHECK(tdx[4] == 0 && tdy[4] == 0);
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -258,5 +373,6 @@ int main(int argc, char** argv) {
     test_ptc();
     test_merge(true);
     test_hdr();
+    test_overflow();
     return check::finish("test_raw");
 }

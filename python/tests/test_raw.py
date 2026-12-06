@@ -212,3 +212,37 @@ def test_ptc_core_matches_twin():
     assert np.allclose(cm, tm, rtol=1e-9) and np.allclose(cv, tv, rtol=1e-9)
     fc, ft = rawnative.fit_ptc(cm, cv, 12), rm.fit_ptc(tm, tv, 12)
     assert fc["slope"] == pytest.approx(ft["slope"], rel=1e-9) and fc["bins"] == ft["bins"]
+
+
+def _two_frames(f0, f1, black=0.0):
+    return [rm.RawFrame(f0, (black,) * 4, 0.064, 100), rm.RawFrame(f1, (black,) * 4, 0.001, 100)]
+
+
+def test_twin_merge_weight_past_2_64():
+    """Issue #80 (1): a black reference and a -6 EV outlier, white 65535: weight 0 everywhere, the reference's 0 out.
+    16 S^2 wrapped to 0 in uint64 and gave full weight to 9 quads."""
+    f1 = np.full((32, 32), 29127, dtype=np.uint16)
+    f1[16:18, 16:18] = 29128
+    out, _, st = rm.merge_raw(_two_frames(np.zeros((32, 32), np.uint16), f1), 65535, rm.NoiseModel(0.01, 0.0, 1.0),
+                              rm.MergeParams(align=False))
+    assert st.mean_weight == 0.0
+    assert out[16, 16] == 0.0
+
+
+def test_twin_merge_sample_far_below_black():
+    """Issue #80 (2): black 1025, the reference clipped at (16, 16), a -6 EV frame of 0 DN there: -65600 DN. The
+    fixed bias of 2^20 wrapped."""
+    f0 = np.full((32, 32), 1025, dtype=np.uint16)
+    f0[16, 16] = 16383
+    out, _, _ = rm.merge_raw(_two_frames(f0, np.zeros((32, 32), np.uint16), 1025.0), 16383,
+                             rm.NoiseModel(1e4, 1e6, 1e10), rm.MergeParams(align=False))
+    assert out[16, 16] == -65600.0
+
+
+def test_twin_weight_graded_past_2_64():
+    """Issue #80: 2^18 S^2 past 2^64 in the graded range: 640 - floor(512 |S| / sqrt(n V16)), exactly."""
+    S = 9 * (1046528 - 64000)
+    V16 = round(S * S / 9 / 64000) * 64000  # as core/tests/test_raw.cpp (4); the 64-bit search gave 256 here
+    m = max(384, min(639, int(np.floor(512 * S / np.sqrt(9.0 * V16)))))
+    got = rm._weight_q8(np.array([S]), np.array([9]), np.array([V16]))[0]
+    assert abs(int(got) - (640 - m)) <= 1 and got not in (0, 256)

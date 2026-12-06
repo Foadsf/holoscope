@@ -1,0 +1,31 @@
+{
+ "G-TIME-4": {
+  "runs": [
+   {
+    "run": "g41361",
+    "capture_ms": 414.2,
+    "result_ms": 3798.5,
+    "configure_ms": 928.6,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "g41362",
+    "capture_ms": 491.2,
+    "result_ms": 3694,
+    "configure_ms": 1006.3,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "g41363",
+    "capture_ms": 444.7,
+    "result_ms": 3822.8,
+    "configure_ms": 1000.7,
+    "eight_full_dng": true,
+    "pass": true
+   }
+  ],
+  "pass": true
+ }
+}

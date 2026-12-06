@@ -225,6 +225,38 @@ bool prod_less(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     return h1 < h2 || (h1 == h2 && l1 < l2);
 }
 
+// An unsigned 128-bit value: sums of products that may pass 2^64 (issue #80).
+struct U128 {
+    uint64_t hi = 0, lo = 0;
+};
+U128 mul128(uint64_t a, uint64_t b) {
+    U128 r;
+    mul_u64(a, b, r.hi, r.lo);
+    return r;
+}
+U128 add128(U128 a, U128 b) {
+    U128 r;
+    r.lo = a.lo + b.lo;
+    r.hi = a.hi + b.hi + (r.lo < a.lo ? 1 : 0);
+    return r;
+}
+bool less128(U128 a, U128 b) { return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo); }
+// floor(a / d), d > 0, for a quotient below 2^64 (restoring division; the common case a.hi == 0 is one division)
+uint64_t div128(U128 a, uint64_t d) {
+    if (a.hi == 0) return a.lo / d;
+    uint64_t q = 0;
+    U128 r;
+    for (int b = 127; b >= 0; --b) {
+        r.hi = (r.hi << 1) | (r.lo >> 63);
+        r.lo = (r.lo << 1) | ((b >= 64 ? a.hi >> (b - 64) : a.lo >> b) & 1);
+        if (r.hi || r.lo >= d) {
+            r = add128(r, U128{~uint64_t(0), ~d + 1});  // r - d: r < 2d, so the borrow out of 128 bits cancels
+            if (b < 64) q |= uint64_t(1) << b;
+        }
+    }
+    return q;
+}
+
 // A region cost: sum / n, +inf when n == 0.
 struct Cost {
     uint64_t s = 0;
@@ -511,11 +543,12 @@ void tile_offsets(const Plan& pl, const std::vector<int32_t>& Gr, const std::vec
             }
             // A tile leaves the global offset only for an improvement noise cannot explain (raw_merge_plan.hpp).
             if (best < 0 || !(20 * best < 19 * sg)) continue;
-            const uint64_t d = static_cast<uint64_t>(sg - best);
-            const uint64_t lhs = 16 * d * d;
-            const uint64_t rhs = static_cast<uint64_t>(pl.Ca[fi]) * static_cast<uint64_t>(t * t) +
-                                 static_cast<uint64_t>(pl.Cb[fi]) * static_cast<uint64_t>(std::max<int64_t>(0, lsum));
-            if (lhs > rhs) {
+            // 16 d^2 > Ca t^2 + Cb max(0, Lsum), in 128 bits: either side may pass 2^64 (issue #80)
+            const uint64_t d4 = 4 * static_cast<uint64_t>(sg - best);
+            const U128 rhs = add128(mul128(static_cast<uint64_t>(pl.Ca[fi]), static_cast<uint64_t>(t) * t),
+                                    mul128(static_cast<uint64_t>(pl.Cb[fi]),
+                                           static_cast<uint64_t>(std::max<int64_t>(0, lsum))));
+            if (less128(rhs, mul128(d4, d4))) {
                 tdx[o] = bx;
                 tdy[o] = by;
             }
@@ -524,19 +557,20 @@ void tile_offsets(const Plan& pl, const std::vector<int32_t>& Gr, const std::vec
 }
 
 namespace {
+// Every comparison is a product against a product, exact in 128 bits: S^2 and n V16 times a factor may pass 2^64
+// (issue #80). |S| < 2^34 (9 differences of 30-bit greys), so 512 |S| fits 64 bits.
 int32_t weight_q8(int64_t S, int n, int64_t V16) {
     if (n == 0) return 0;
-    const uint64_t s2 = static_cast<uint64_t>(S < 0 ? -S : S) * static_cast<uint64_t>(S < 0 ? -S : S);
-    if (V16 <= 0) return s2 == 0 ? kWeightOne : 0;
-    const uint64_t nv = static_cast<uint64_t>(n) * static_cast<uint64_t>(V16);
-    if (16 * s2 <= 9 * nv) return kWeightOne;
-    if (16 * s2 >= 25 * nv) return 0;
+    const uint64_t a = S < 0 ? 0 - static_cast<uint64_t>(S) : static_cast<uint64_t>(S);
+    if (V16 <= 0) return a == 0 ? kWeightOne : 0;
+    const uint64_t v = static_cast<uint64_t>(V16), un = static_cast<uint64_t>(n);
+    if (!prod_less(9 * un, v, 4 * a, 4 * a)) return kWeightOne;  // 16 S^2 <= 9 n V16
+    if (!prod_less(4 * a, 4 * a, 25 * un, v)) return 0;          // 16 S^2 >= 25 n V16
     // the largest m in [384, 640) with m^2 n V16 <= 2^18 S^2, i.e. m = floor(128 z)
     int lo = 384, hi = 639;
-    const uint64_t rhs = s2 << 18;
     while (lo < hi) {
         const int mid = (lo + hi + 1) / 2;
-        if (static_cast<uint64_t>(mid) * static_cast<uint64_t>(mid) * nv <= rhs) lo = mid;
+        if (!prod_less(512 * a, 512 * a, static_cast<uint64_t>(mid) * static_cast<uint64_t>(mid) * un, v)) lo = mid;
         else hi = mid - 1;
     }
     return 640 - lo;
@@ -650,17 +684,24 @@ void sample_merge(const Plan& pl, const std::vector<RawFrame>& frames, const std
                                                   static_cast<uint64_t>(pl.Rd[static_cast<size_t>(i)]));
                 int sh = 0;
                 while ((vmax >> sh) >= (uint64_t(1) << 16)) ++sh;
-                uint64_t num = 0, den = 0;
+                // Samples are summed above the pixel's smallest one, so every term is >= 0 for any black level and
+                // gain (a fixed bias let a far-below-black sample wrap, issue #80), in 128 bits. The rounded mean is
+                // the same integer as with any bias that never wraps: the GPU's, inside its envelope.
+                int64_t ymin = INT64_MAX;
+                for (int i = 0; i < nf; ++i)
+                    if (ok[static_cast<size_t>(i)]) ymin = std::min(ymin, Y[static_cast<size_t>(i)]);
+                U128 num;
+                uint64_t den = 0;
                 for (int i = 0; i < nf; ++i) {
                     const size_t fi = static_cast<size_t>(i);
                     if (!ok[fi]) continue;
                     const uint64_t v = (static_cast<uint64_t>(pl.Sh[fi]) * yh + static_cast<uint64_t>(pl.Rd[fi])) >> sh;
                     const uint64_t inv = (uint64_t(1) << 27) / std::max<uint64_t>(1, v);
                     const uint64_t wt = static_cast<uint64_t>(wv[fi]) * inv;
-                    num += wt * static_cast<uint64_t>(Y[fi] + kSampleBias);
+                    num = add128(num, mul128(wt, static_cast<uint64_t>(Y[fi] - ymin)));
                     den += wt;
                 }
-                out[o] = static_cast<int32_t>(static_cast<int64_t>((num + den / 2) / den) - kSampleBias);
+                out[o] = static_cast<int32_t>(static_cast<int64_t>(div128(add128(num, U128{0, den / 2}), den)) + ymin);
             }
         }
     });

@@ -29,7 +29,41 @@ struct Case {
     float black[4] = {0, 0, 0, 0};  // all 0: the burst's own black
     int cap_frames = 0;             // > 0: at most this many raw frames per GPU buffer
     bool supported = true;
+    // > 0: a hand-made burst at the envelope's edge (crafted_burst) whose 64-bit products pass 2^64 (issue #80),
+    // with its own noise model and an expectation the CPU result must meet besides the GPU matching it
+    int crafted = 0;
+    NoiseModel nm;
+    double weight_lo = -1, weight_hi = 2;  // the mean weight must lie in [lo, hi]
+    long long moved_max = -1;              // >= 0: at most this many tiles leave the global offset
 };
+
+// 1: white 2047, a uniform reference at 1000 DN and a -3 EV frame at 2044 DN under a large shot noise: inner quads
+// fall in the graded weight range with 2^18 S^2 ~ 2^64.2 (weight 55 of 256). 2: period-4 quad stripes, the frame's
+// left half shifted one quad right and its right half one left, under a shot noise so large that Cb Lsum just
+// passes 2^64: no tile improvement beats the noise, so no tile may move.
+rawtest::Burst crafted_burst(int kind) {
+    rawtest::Burst b;
+    b.white = 2047;
+    b.black = 0;
+    b.iso = {100, 100};
+    if (kind == 1) {
+        b.w = b.h = 128;
+        b.data = {std::vector<uint16_t>(128 * 128, 1000), std::vector<uint16_t>(128 * 128, 2044)};
+        b.exposure_s = {0.008, 0.001};
+        return b;
+    }
+    b.w = b.h = 256;
+    b.exposure_s = {0.01, 0.01};
+    auto stripe = [](int q) { return static_cast<uint16_t>(((q & 3) >> 1) ? 2040 : 0); };
+    b.data.assign(2, std::vector<uint16_t>(256 * 256));
+    for (int y = 0; y < 256; ++y)
+        for (int x = 0; x < 256; ++x) {
+            const int q = x / 2;
+            b.data[0][static_cast<size_t>(y) * 256 + x] = stripe(q + 4);
+            b.data[1][static_cast<size_t>(y) * 256 + x] = stripe(q < 64 ? q + 3 : q + 5);
+        }
+    return b;
+}
 
 }  // namespace
 
@@ -111,6 +145,21 @@ int main(int argc, char** argv) {
         c.supported = false;
         cases.push_back(c);
     }
+    {
+        Case c{"envelope-weights", 128, 128, 2, 0};
+        c.crafted = 1;
+        c.nm.shot_per_iso = 450, c.nm.read_floor = 1;  // inner weight 55 (the 64-bit search wrapped to 256)
+        c.weight_lo = 0.15, c.weight_hi = 0.35;
+        cases.push_back(c);
+    }
+    {
+        Case c{"envelope-tile-noise", 256, 256, 2, 0};
+        c.crafted = 2;
+        c.p.tile = 32;
+        c.nm.shot_per_iso = 464500, c.nm.read_floor = 1;  // Cb Lsum = 2^64 + ~4e16: wrapped below 16 d^2
+        c.moved_max = 0;
+        cases.push_back(c);
+    }
     if (bw > 0 && bh > 0) {
         Case c{"phone-size", bw, bh, 8, 21};
         cases.push_back(c);
@@ -120,12 +169,13 @@ int main(int argc, char** argv) {
     int failures = 0;
     for (const Case& c : cases) {
         const NoiseModel gen = rawtest::phone_noise();
-        const rawtest::Burst b = rawtest::make_burst(c.w, c.h, c.n, c.seed, gen, c.iso, c.ev);
+        const rawtest::Burst b =
+            c.crafted ? crafted_burst(c.crafted) : rawtest::make_burst(c.w, c.h, c.n, c.seed, gen, c.iso, c.ev);
         auto frames = b.frames();
         if (c.black[0] > 0)
             for (auto& f : frames)
                 for (int k = 0; k < 4; ++k) f.black[k] = c.black[k];
-        const NoiseModel nm = c.default_noise ? NoiseModel() : gen;
+        const NoiseModel nm = c.crafted ? c.nm : c.default_noise ? NoiseModel() : gen;
         std::vector<float> co, go;
         std::vector<uint8_t> cc, gc;
         MergeStats cs, gs;
@@ -171,6 +221,10 @@ int main(int argc, char** argv) {
                     stats ? "same" : "DIFFER", cs.mean_weight, cs.rejected_fraction,
                     static_cast<long long>(cs.clipped_out), moved, gs.ms_gpu);
         mismatches += mm + tm + (glob ? 0 : 1) + (stats ? 0 : 1);
+        if (cs.mean_weight < c.weight_lo || cs.mean_weight > c.weight_hi || (c.moved_max >= 0 && moved > c.moved_max)) {
+            std::printf("FAIL: %s: the CPU result misses its expectation\n", c.name.c_str());
+            ++failures;
+        }
         values += static_cast<long long>(co.size() + cs.tile_dx.size()) + 2;
     }
     const bool pass = mismatches == 0 && failures == 0;

@@ -27,21 +27,22 @@ uint clipped(int i, int k) {
     return (Cq[idx >> 2] >> ((idx & 3u) * 8u)) & 0xffu;
 }
 
+// Each comparison is a product against a product in 128 bits, as raw_merge.cpp weight_q8: 2^18 S^2 and n V16 times
+// a factor pass 2^64 inside the envelope (issue #80). |S| < 2^25 there, so 4 |S| fits 32 bits and 512 |S| 64.
 uint weight_q8(int S, int n, uvec2 V16) {
     if (n == 0) return 0u;
     uint aS = uint(abs(S));
-    uvec2 s2 = mul32(aS, aS);
-    if (V16 == uvec2(0u)) return s2 == uvec2(0u) ? 256u : 0u;
-    uvec2 nv = mul64_32(V16, uint(n));
-    uvec2 s16 = shl64(s2, 4u);
-    if (le64(s16, mul64_32(nv, 9u))) return 256u;
-    if (le64(mul64_32(nv, 25u), s16)) return 0u;
+    if (V16 == uvec2(0u)) return aS == 0u ? 256u : 0u;
+    uvec4 s16 = mul64x64(u64(4u * aS), u64(4u * aS));
+    if (!lt128(mul64x64(V16, u64(9u * uint(n))), s16)) return 256u;
+    if (!lt128(s16, mul64x64(V16, u64(25u * uint(n))))) return 0u;
     // the largest m in [384, 640) with m^2 n V16 <= 2^18 S^2
-    uvec2 rhs = shl64(s2, 18u);
+    uvec2 a512 = shl64(u64(aS), 9u);
+    uvec4 rhs = mul64x64(a512, a512);
     int lo = 384, hi = 639;
     while (lo < hi) {
         int mid = (lo + hi + 1) / 2;
-        if (le64(mul64_32(nv, uint(mid * mid)), rhs)) lo = mid;
+        if (!lt128(rhs, mul64x64(V16, u64(uint(mid * mid) * uint(n))))) lo = mid;
         else hi = mid - 1;
     }
     return uint(640 - lo);

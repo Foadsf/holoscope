@@ -151,8 +151,6 @@ def fit_noise_model(iso: list[float], slope: list[float], intercept: list[float]
 # ----------------------------------------------------------------------------- integer merge (raw_merge_plan.hpp)
 
 WEIGHT_ONE = 256
-SAMPLE_BIAS = 1 << 20
-U64 = (1 << 64) - 1
 
 
 def llround(x: float) -> int:
@@ -378,32 +376,48 @@ def tile_offsets(pl: Plan, Gr: np.ndarray, Cr: np.ndarray, Gi: np.ndarray, i: in
             if best < 0 or not 20 * best < 19 * sg:
                 continue
             d = sg - best
-            lhs = (16 * d * d) & U64  # the core's uint64 arithmetic
-            rhs = ((pl.Ca[i] & U64) * (t * t) + (pl.Cb[i] & U64) * max(0, lsum)) & U64
-            if lhs > rhs:
+            # exact, as the core's 128-bit comparison (issue #80: both sides pass 2^64)
+            if 16 * d * d > pl.Ca[i] * (t * t) + pl.Cb[i] * max(0, lsum):
                 tdx[ty, tx], tdy[ty, tx] = bx, by
     return tdx, tdy
 
 
+_M32 = np.uint64(0xFFFFFFFF)
+_S32 = np.uint64(32)
+
+
+def _mul128(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """a * b for uint64 arrays as (hi, lo) uint64 words: the core's mul_u64."""
+    a0, a1, b0, b1 = a & _M32, a >> _S32, b & _M32, b >> _S32
+    p00, p01, p10, p11 = a0 * b0, a0 * b1, a1 * b0, a1 * b1
+    mid = (p00 >> _S32) + (p01 & _M32) + (p10 & _M32)
+    return p11 + (p01 >> _S32) + (p10 >> _S32) + (mid >> _S32), (p00 & _M32) | (mid << _S32)
+
+
+def _less128(x: tuple[np.ndarray, np.ndarray], y: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+    return (x[0] < y[0]) | ((x[0] == y[0]) & (x[1] < y[1]))
+
+
 def _weight_q8(S: np.ndarray, n: np.ndarray, V16: np.ndarray) -> np.ndarray:
-    """The core's weight_q8, vectorised, in its uint64 arithmetic."""
-    a = np.abs(S).astype(np.uint64)
-    s2 = a * a
-    nv = n.astype(np.uint64) * V16.astype(np.uint64)
-    s16 = s2 * np.uint64(16)
-    full = s16 <= nv * np.uint64(9)
-    zero = s16 >= nv * np.uint64(25)
-    rhs = s2 << np.uint64(18)
-    lo = np.full(S.shape, 384, dtype=np.uint64)
-    hi = np.full(S.shape, 639, dtype=np.uint64)
-    for _ in range(9):
-        go = lo < hi
-        mid = (lo + hi + np.uint64(1)) // np.uint64(2)
-        ok = mid * mid * nv <= rhs
-        lo = np.where(go & ok, mid, lo)
-        hi = np.where(go & ~ok, mid - np.uint64(1), hi)
+    """The core's weight_q8, vectorised: every comparison product against product, exact in 128 bits (issue #80)."""
+    with np.errstate(over="ignore"):
+        a = np.abs(S).astype(np.uint64)
+        v = np.maximum(V16, 0).astype(np.uint64)
+        un = n.astype(np.uint64)
+        s16 = _mul128(a * np.uint64(4), a * np.uint64(4))
+        full = ~_less128(_mul128(un * np.uint64(9), v), s16)
+        zero = ~_less128(s16, _mul128(un * np.uint64(25), v))
+        rhs = _mul128(a * np.uint64(512), a * np.uint64(512))
+        lo = np.full(S.shape, 384, dtype=np.uint64)
+        hi = np.full(S.shape, 639, dtype=np.uint64)
+        for _ in range(9):
+            go = lo < hi
+            mid = (lo + hi + np.uint64(1)) // np.uint64(2)
+            ok = ~_less128(rhs, _mul128(mid * mid * un, v))
+            lo = np.where(go & ok, mid, lo)
+            hi = np.where(go & ~ok, mid - np.uint64(1), hi)
     w = np.where(full, WEIGHT_ONE, np.where(zero, 0, 640 - lo.astype(np.int64)))
-    w = np.where(V16 <= 0, np.where(s2 == 0, WEIGHT_ONE, 0), w)
+    w = np.where(V16 <= 0, np.where(a == 0, WEIGHT_ONE, 0), w)
     return np.where(n == 0, 0, w).astype(np.int64)
 
 
@@ -482,15 +496,35 @@ def sample_merge(pl: Plan, frames: list[RawFrame], tdx: np.ndarray, tdy: np.ndar
             if not more.any():
                 break
             sh += more.astype(np.uint64)
-        num = np.zeros((h, w), dtype=np.uint64)
+        # summed above each pixel's smallest usable sample, in 128 bits (hi, lo), as the core (issue #80)
+        ymin = np.zeros((h, w), dtype=np.int64)
+        first = np.ones((h, w), dtype=bool)
+        for ok, Y in zip(oks, Ys):
+            ymin = np.where(ok & (first | (Y < ymin)), Y, ymin)
+            first &= ~ok
+        num_hi = np.zeros((h, w), dtype=np.uint64)
+        num_lo = np.zeros((h, w), dtype=np.uint64)
         den = np.zeros((h, w), dtype=np.uint64)
         for ok, Y, wv, v in zip(oks, Ys, wvs, vq):
             inv = np.uint64(1 << 27) // np.maximum(np.uint64(1), v >> sh)
             wt = np.where(ok, wv.astype(np.uint64) * inv, np.uint64(0))
-            num += wt * np.where(ok, Y + SAMPLE_BIAS, 0).astype(np.uint64)
+            th, tl = _mul128(wt, np.where(ok, Y - ymin, 0).astype(np.uint64))
+            with np.errstate(over="ignore"):
+                lo2 = num_lo + tl
+            num_hi = num_hi + th + (lo2 < num_lo).astype(np.uint64)
+            num_lo = lo2
             den += wt
         den1 = np.where(has, den, np.uint64(1))
-        q = ((num + den1 // np.uint64(2)) // den1).astype(np.int64) - SAMPLE_BIAS
+        half = den1 // np.uint64(2)
+        with np.errstate(over="ignore"):
+            lo2 = num_lo + half
+        num_hi = num_hi + (lo2 < num_lo).astype(np.uint64)
+        q = (lo2 // den1).astype(np.int64)
+        big = num_hi != 0
+        if big.any():  # past 2^64: exact with Python integers, rare
+            qb = [(int(hh) << 64 | int(ll)) // int(dd) for hh, ll, dd in zip(num_hi[big], lo2[big], den1[big])]
+            q[big] = np.asarray(qb, dtype=np.int64)
+        q = q + ymin
     co = np.asarray(pl.clip_out, dtype=np.int64)[ph]
     return np.where(has, q, co), ~has
 

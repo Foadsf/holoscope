@@ -1,0 +1,32 @@
+2026-12-06T17:55:20 rotation before: accel=1 user=0
+Filesystem      Size Used Avail Use% Mounted on
+/dev/fuse        52G  46G  5.0G  91% /storage/emulated
+2026-12-06T17:55:20 start battery 22.8 C
+2026-12-06T17:55:21 bench main battery 22.8 C
+2026-12-06T17:55:53 bench 136 battery 22.9 C
+2026-12-06T17:56:25 install main
+Success
+2026-12-06T17:56:26 before g4main1 battery 23.2 C
+2026-12-06T17:56:36 g4main1: ok warnings= in 9.2 s
+2026-12-06T17:56:38 g4main1: removed 10 capture files
+2026-12-06T17:56:38 before g4main2 battery 23.3 C
+2026-12-06T17:56:46 g4main2: ok warnings= in 7.1 s
+2026-12-06T17:56:48 g4main2: removed 10 capture files
+2026-12-06T17:56:48 before g4main3 battery 23.5 C
+2026-12-06T17:56:56 g4main3: ok warnings= in 7.0 s
+2026-12-06T17:56:58 g4main3: removed 10 capture files
+2026-12-06T17:56:58 install 136
+Success
+2026-12-06T17:56:59 before g41361 battery 23.7 C
+2026-12-06T17:57:09 g41361: ok warnings= in 9.3 s
+2026-12-06T17:57:11 g41361: removed 10 capture files
+2026-12-06T17:57:11 before g41362 battery 24.1 C
+2026-12-06T17:57:19 g41362: ok warnings= in 7.1 s
+2026-12-06T17:57:21 g41362: removed 10 capture files
+2026-12-06T17:57:21 before g41363 battery 24.3 C
+2026-12-06T17:57:28 g41363: ok warnings= in 7.0 s
+2026-12-06T17:57:31 g41363: removed 10 capture files
+2026-12-06T17:57:31 restore
+Success
+2026-12-06T17:57:33 rotation after: accel=1 user=0
+2026-12-06T17:57:33 end battery 24.6 C, hold 133 s
