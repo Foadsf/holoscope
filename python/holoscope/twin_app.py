@@ -5,6 +5,7 @@ Same intents, file names and report keys as android/app (MainActivity):
     am start -n io.github.foadsf.holoscope/.MainActivity --es action probe|selftest|photo|live_bench|focus_search \
         --es run_id R [--ef focus_d D] [--ei exposure_us E --ei iso I] [--ez torch true] [--ef zoom Z] \
         [--ez focus_search true] [--ei seconds S] [--ez peaking true] [--ef lo 6 --ef hi 10 --ei n 21] [--es camera 0] \
+        [--ef roi_x 0.5 --ef roi_y 0.5 --ef roi_size 0.25]   (focus_search's window, normalised to the analysis buffer) \
         [--es stream_size WxH]   (the size of a single-stream camera's one YUV stream; the twin's cameras take every stream set,
                                   so it has no effect here)
     ... --es action record|led_interleave [--ei frames N] [--ei period 4] [--ei exposure_us E --ei iso I] \
@@ -261,12 +262,38 @@ def report_skeleton(run_id: str, action: str) -> dict[str, Any]:
             "source": "automated"}
 
 
-def modified_laplacian_score(y: np.ndarray) -> float:
-    """Mean modified Laplacian of the central half of a luma image (the app's focus score, in float)."""
-    a = y.astype(np.float64)
-    h, w = a.shape
-    c = a[h // 4: 3 * h // 4, w // 4: 3 * w // 4]
-    ml = np.abs(2 * c[1:-1, 1:-1] - c[1:-1, :-2] - c[1:-1, 2:]) + np.abs(2 * c[1:-1, 1:-1] - c[:-2, 1:-1] - c[2:, 1:-1])
+DEFAULT_FOCUS_REGION = (0.5, 0.5, 0.25)  # CameraController.DEFAULT_FOCUS_REGION: {bx, by, size}
+
+
+def clamp_region(bx: float, by: float, size: float) -> tuple[float, float, float]:
+    """CameraController.clampRegion, in float32 as the app: size in [0.05, 1], the box inside the frame."""
+    f = np.float32
+    s = max(f(0.05), min(f(1), f(size)))
+    h = s / f(2)
+    return (float(max(h, min(f(1) - h, f(bx)))), float(max(h, min(f(1) - h, f(by)))), float(s))
+
+
+def focus_box(bx: float, by: float, size: float, w: int, h: int) -> tuple[int, int, int, int]:
+    """CameraController.focusBox: the window in pixels (x0, y0, x1, y1) of a w x h analysis frame."""
+    f = np.float32
+
+    def rnd(v) -> int:  # Java's Math.round(float)
+        return int(math.floor(f(v) + f(0.5)))
+
+    half = f(size) / f(2)
+    x0, y0 = rnd((f(bx) - half) * f(w)), rnd((f(by) - half) * f(h))
+    x1, y1 = rnd((f(bx) + half) * f(w)), rnd((f(by) + half) * f(h))
+    return max(0, x0), max(0, y0), min(w, max(x0 + 1, x1)), min(h, max(y0 + 1, y1))
+
+
+def modified_laplacian_score(y: np.ndarray, region: tuple[float, float, float] = DEFAULT_FOCUS_REGION) -> float:
+    """The app's focus score (core focus_score, in float): the mean modified Laplacian over the focus window, the
+    neighbours of edge pixels replicated."""
+    h, w = y.shape
+    x0, y0, x1, y1 = focus_box(*region, w, h)
+    a = np.pad(y.astype(np.float64), 1, mode="edge")[y0:y1 + 2, x0:x1 + 2]
+    c = a[1:-1, 1:-1]
+    ml = np.abs(2 * c - a[1:-1, :-2] - a[1:-1, 2:]) + np.abs(2 * c - a[:-2, 1:-1] - a[2:, 1:-1])
     return float(ml.mean())
 
 
@@ -368,6 +395,8 @@ class HoloscopeApp(VirtualApp):
         # SharedPreferences "cameras" measured_<id>: the probe's measured table (G-CAM-4). The twin's characteristics
         # never change, so the app's characteristics fingerprint is not modelled.
         self.measured: dict[str, dict[str, Any]] = {}
+        # CameraController's focus window {bx, by, size}: the centre box until a focus_search sets one
+        self.focus_region: tuple[float, float, float] = DEFAULT_FOCUS_REGION
 
     def gravity(self) -> dict[str, Any]:
         """The accelerometer mean the app takes before the shutter: the twin's phone lies level, screen up."""
@@ -934,7 +963,12 @@ class HoloscopeApp(VirtualApp):
         c = self.controls(ex)
         hi = float(ex.get("hi", spec.min_focus_true_d - spec.focus_bias_d))
         lo, n = float(ex.get("lo", max(0.0, hi - 4.0))), int(ex.get("n", 21))
-        rep["params"].update({"lo": lo, "hi": hi, "n": n})
+        d = DEFAULT_FOCUS_REGION  # MainActivity.runFocusSearch: the window given, or the centre box
+        given = any(k in ex for k in ("roi_x", "roi_y", "roi_size"))
+        self.focus_region = clamp_region(float(ex.get("roi_x", d[0])), float(ex.get("roi_y", d[1])),
+                                         float(ex.get("roi_size", d[2]))) if given else d
+        rx, ry, rs = self.focus_region
+        rep["params"].update({"lo": lo, "hi": hi, "n": n, "roi_x": rx, "roi_y": ry, "roi_size": rs})
         rep["camera"] = self.camera_json(spec)
         t0 = self.device.boottime_s()
         peak = self.search(cam, c, lo, hi, n, rep)
@@ -950,7 +984,7 @@ class HoloscopeApp(VirtualApp):
             true_d, _ = cam.af_focus(dist_mm, d)
             t = self.device.boottime_s()
             exp_ns, iso = self.expose(cam, c, t)
-            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
+            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"]), self.focus_region))
         peak = parabola_peak(steps, scores)
         rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": steps, "scores": scores}
         return peak
@@ -966,7 +1000,7 @@ class HoloscopeApp(VirtualApp):
             t = self.device.boottime_s()
             exp_ns, iso = self.expose(cam, c, t)
             xs.append(float(reported_d))
-            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
+            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"]), self.focus_region))
         return parabola_peak(xs, scores, flat_ratio), xs, scores
 
     def reference_search(self, cam: Any, c: dict[str, Any], hi: float, rep: dict[str, Any]) -> float:
