@@ -1,0 +1,26 @@
+2026-12-06T12:25:27 rotation before: accel=1 user=0
+2026-12-06T12:25:27 start battery 37 C
+Performing Streamed Install
+Success
+grav_start: ok warnings=[] in 3.1 s
+2026-12-06T12:25:42 tap Photo tab
+2026-12-06T12:25:48 tap settings
+2026-12-06T12:25:53 P1 before any format tap: format: 'Save as RAW, on' sharpen: 'Sharpen, on checked=false selected=true'
+2026-12-06T12:25:59 tap settings (close)
+2026-12-06T12:26:05 tap shutter (sharp)
+2026-12-06T12:26:28 sharp report report_20261206-122611.json status ok focus 8.658321 applied True sigma 2.7199 sharpen_ms 1993.708537 render_ms 3857.2 png photo_20261206-122611.png in 26 s; warnings: 
+2026-12-06T12:26:31 tap settings
+2026-12-06T12:26:36 tap Sharpen (off)
+2026-12-06T12:26:40 after Sharpen tap: format: 'Save as RAW, on' sharpen: 'Sharpen, off checked=false selected=false'
+2026-12-06T12:26:43 tap settings (close)
+2026-12-06T12:26:49 tap shutter (plain)
+2026-12-06T12:27:05 plain report report_20261206-122650.json status ok focus 8.68581 applied False sigma  sharpen_ms  render_ms 1967.2 png photo_20261206-122650.png in 19 s; warnings: 
+2026-12-06T12:27:08 tap settings
+2026-12-06T12:27:13 tap Sharpen (back on)
+2026-12-06T12:27:17 restored: format: 'Save as RAW, on' sharpen: 'Sharpen, on checked=false selected=true'
+2026-12-06T12:27:20 tap settings (close)
+grav_end: ok warnings=[] in 1.7 s
+Performing Streamed Install
+Success
+2026-12-06T12:27:27 rotation after: accel=1 user=0
+2026-12-06T12:27:27 end battery 37.5 C
