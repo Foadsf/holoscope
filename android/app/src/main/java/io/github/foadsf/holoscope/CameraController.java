@@ -685,6 +685,10 @@ final class CameraController {
             return;
         }
         StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        if (map == null) {  // dereferenced below: the camera thread died with a NullPointerException (issue #104)
+            fallback("camera " + cameraId + ": no stream configuration map", g, true);
+            return;
+        }
         singleStream = level == 3;
         if (singleStream) {
             configureSingle(map, g);
@@ -1548,23 +1552,26 @@ final class CameraController {
                     b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY);
                 if (photoJpeg) b.set(CaptureRequest.JPEG_QUALITY, (byte) 100);
                 pendingPhoto = cb;
-                pendingFrame = new Photo();
-                pendingFrame.shutterNs = SystemClock.elapsedRealtimeNanos();
+                // Callbacks answer for their own shot only: after a timeout and a retry, the first shot's late result or
+                // failure went to the second (issue #104).
+                final Photo mine = new Photo();
+                mine.shutterNs = SystemClock.elapsedRealtimeNanos();
+                pendingFrame = mine;
                 session.capture(b.build(), new CameraCaptureSession.CaptureCallback() {
                     @Override
                     public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
-                        if (pendingFrame == null) return;
-                        pendingFrame.result = res;
+                        if (pendingFrame != mine) return;
+                        mine.result = res;
                         maybeDeliverPhoto();
                     }
 
                     @Override
                     public void onCaptureFailed(CameraCaptureSession s, CaptureRequest r, CaptureFailure f) {
-                        failPhoto("capture failed (reason " + f.getReason() + ")");
+                        if (pendingFrame == mine) failPhoto("capture failed (reason " + f.getReason() + ")");
                     }
                 }, handler);
                 handler.postDelayed(() -> {
-                    if (pendingPhoto == cb) failPhoto("timeout");
+                    if (pendingFrame == mine) failPhoto("timeout");
                 }, 5000);
             } catch (CameraAccessException | RuntimeException e) {
                 failPhoto(String.valueOf(e.getMessage()));
@@ -1606,9 +1613,23 @@ final class CameraController {
         }
     }
 
+    /**
+     * The image is from an earlier capture than the result: its timestamp is before the result's (an image's timestamp
+     * is its result's SENSOR_TIMESTAMP). Only that direction counts, so a HAL that stamps JPEGs 0 still delivers.
+     */
+    private static boolean staleImage(Photo p) {
+        Long rts = p.result.get(CaptureResult.SENSOR_TIMESTAMP);
+        return rts != null && p.imageNs > 0 && p.imageNs < rts;
+    }
+
     private void maybeDeliverPhoto() {
         Photo p = pendingFrame;
         if (p == null || p.result == null || (p.nv21 == null && p.jpeg == null)) return;
+        if (staleImage(p)) {  // an earlier shot's image (it timed out): wait for this shot's own
+            p.nv21 = null;
+            p.jpeg = null;
+            return;
+        }
         p.header = header(p.result, p.width, p.height, p.nv21 != null ? FrameHeader.PIX_NV21 : 0);
         PhotoCallback cb = pendingPhoto;
         pendingPhoto = null;
@@ -1987,6 +2008,9 @@ final class CameraController {
         while (!run.results.isEmpty() && burstRun == run) {
             java.util.Map.Entry<Long, TotalCaptureResult> e = run.results.firstEntry();
             long ts = e.getKey();
+            // Results come in capture order: an image older than the oldest result left has lost its result (a failed
+            // capture) and would hold one of the reader's 6 buffers until the burst ended (issue #104).
+            while (!run.images.isEmpty() && run.images.firstKey() < ts) run.images.pollFirstEntry().getValue().close();
             Image img = run.images.remove(ts);
             if (img == null) {
                 if (!run.images.isEmpty() && run.images.lastKey() > ts) {  // a newer image is here: this one is lost

@@ -280,6 +280,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     protected void onDestroy() {
         cam.shutdown();
+        if (renderer != null) renderer.quit();  // its frame thread outlived the activity (issue #104)
         super.onDestroy();
     }
 
@@ -393,6 +394,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     public void onOpened(CameraController c) {
         lastFrameMs = SystemClock.uptimeMillis();  // the stale clock starts at the open, not at the first result
         ui.post(() -> {
+            if (!live) return;  // stopLive ran since the camera thread posted this: the camera is closing (issue #104)
             displayRotation = -1;
             cameraReady = true;
             applyRotation();

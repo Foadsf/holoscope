@@ -46,6 +46,17 @@ final class CaptureRecord {
         this.it = it;
     }
 
+    /**
+     * Puts back what the run changed for its own sake, and applies it: the live view kept a linear tonemap, OIS off or
+     * anti-flicker off after the run, and an early failure left the tonemap set (issue #104).
+     */
+    private static void restoreControls(CameraController cam, int flickerHz, boolean ois) {
+        cam.controls.flickerHz = flickerHz;
+        cam.controls.ois = ois;
+        cam.controls.linearTonemap = false;
+        cam.applyControls();
+    }
+
     void start() {
         host.begin(runId, action);
         final Report rep = host.report(runId);
@@ -108,8 +119,7 @@ final class CaptureRecord {
                 .param("max_exposure_us", maxExpUs);
         if (led && !cam.setLedInterleave(period)) {
             rep.warn("led interleave refused: " + cam.ledNote());
-            c.flickerHz = savedFlicker;
-            c.ois = savedOis;
+            restoreControls(cam, savedFlicker, savedOis);
             host.finishRun(runId, "failed");
             return;
         }
@@ -117,8 +127,7 @@ final class CaptureRecord {
         Size s = cam.analysisSize();
         if (s == null) {
             rep.warn("no analysis stream to record");
-            c.flickerHz = savedFlicker;
-            c.ois = savedOis;
+            restoreControls(cam, savedFlicker, savedOis);
             host.finishRun(runId, "failed");
             return;
         }
@@ -138,15 +147,13 @@ final class CaptureRecord {
             rec = new Recorder(new File(host.outDir(), name).getPath(), dev.toString(), session.toString(), runId);
         } catch (Exception e) {
             rep.warn("recorder: " + e);
-            c.flickerHz = savedFlicker;
-            c.ois = savedOis;
+            restoreControls(cam, savedFlicker, savedOis);
             host.finishRun(runId, "failed");
             return;
         }
         if (!rec.isOpen()) {
             rep.warn("capture file could not be opened");
-            c.flickerHz = savedFlicker;
-            c.ois = savedOis;
+            restoreControls(cam, savedFlicker, savedOis);
             host.finishRun(runId, "failed");
             return;
         }
@@ -222,9 +229,7 @@ final class CaptureRecord {
         rep.timing("record_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         if (st[0] < want) rep.warn(st[0] + " of " + want + " frames written");
         final String fs = status;
-        cam.controls.flickerHz = savedFlicker;
-        cam.controls.ois = savedOis;
-        cam.controls.linearTonemap = false;
+        restoreControls(cam, savedFlicker, savedOis);
         if (led) cam.setLedInterleave(0);
         host.ui(() -> host.finishRun(runId, fs));
     }
