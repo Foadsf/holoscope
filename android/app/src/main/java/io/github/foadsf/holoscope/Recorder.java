@@ -27,6 +27,8 @@ final class Recorder implements SensorEventListener {
     private final long handle;
     private SensorManager sm;
     private volatile boolean open;
+    /** Writer thread only: set once the file is closed, after which every queued write is dropped unrun. */
+    private boolean closed;
     private int frames, sensorEvents, errors;
     private final AtomicInteger queuedFrames = new AtomicInteger();
 
@@ -34,6 +36,10 @@ final class Recorder implements SensorEventListener {
         handle = Native.LOADED ? Native.captureOpen(path, "holoscope " + Report.BuildConfigShim.VERSION, deviceJson,
                 sessionJson, SystemClock.elapsedRealtimeNanos(), runId) : 0;
         open = handle != 0;
+        if (!open) {  // nothing to write: no thread, which no caller of a failed open would ever stop
+            writer = null;
+            return;
+        }
         writer = new Thread(() -> {
             while (true) {
                 Runnable r;
@@ -77,9 +83,11 @@ final class Recorder implements SensorEventListener {
         if (!open) return;
         queuedFrames.incrementAndGet();
         q.add(() -> {
-            int rc = Native.captureWriteFrame(handle, cameraId, header, pixels, publishNs);
-            if (rc == 0) frames++;
-            else errors++;
+            if (!closed) {
+                int rc = Native.captureWriteFrame(handle, cameraId, header, pixels, publishNs);
+                if (rc == 0) frames++;
+                else errors++;
+            }
             queuedFrames.decrementAndGet();
         });
     }
@@ -93,6 +101,7 @@ final class Recorder implements SensorEventListener {
         final byte[] ev = b.array();
         final long pub = SystemClock.elapsedRealtimeNanos();
         q.add(() -> {
+            if (closed) return;
             if (Native.captureWriteSensor(handle, ev, pub) == 0) sensorEvents++;
             else errors++;
         });
@@ -102,16 +111,26 @@ final class Recorder implements SensorEventListener {
     public void onAccuracyChanged(Sensor s, int a) {
     }
 
-    /** Stops the IMU, writes everything queued, closes the file; returns {frames, sensor events, errors, close rc}. */
+    /**
+     * Stops the IMU, writes everything queued, closes the file; returns {frames, sensor events, errors, close rc}.
+     * A frame or sensor event that slips into the queue after the close (its caller saw open just before) is dropped
+     * on the writer thread, never written to the freed native writer.
+     */
     int[] close(String extraStatsJson) {
         if (sm != null) sm.unregisterListener(this);
         sm = null;
+        open = false;
         final int[] out = new int[4];
+        if (writer == null) {
+            out[3] = -1;
+            return out;
+        }
         q.add(() -> {
+            if (closed) return;
             String stats = "{\"frames\":" + frames + ",\"sensor_events\":" + sensorEvents + ",\"write_errors\":" + errors
                     + (extraStatsJson == null || extraStatsJson.isEmpty() ? "" : "," + extraStatsJson) + "}";
-            out[3] = open ? Native.captureClose(handle, stats, SystemClock.elapsedRealtimeNanos()) : -1;
-            open = false;
+            out[3] = Native.captureClose(handle, stats, SystemClock.elapsedRealtimeNanos());
+            closed = true;
         });
         q.add(STOP);
         try {
