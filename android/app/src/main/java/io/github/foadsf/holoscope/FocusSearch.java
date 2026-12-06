@@ -68,6 +68,22 @@ final class FocusSearch {
         return (best == 0 && lo <= 0) || (best == n - 1 && hi >= minFocusD);
     }
 
+    /**
+     * VCM pre-wind (#113 part 4): before a park or a stack's first slice, the lens settles this far below its target,
+     * so it lands coming from far focus, the same side as every sweep step (sweeps run far to near).
+     */
+    static final float PREWIND_D = 0.5f;
+
+    /** Where to settle first so the lens reaches target from far focus; never past infinity (0 D). */
+    static float prewindD(float target) {
+        return Math.max(0f, target - PREWIND_D);
+    }
+
+    /** A target at infinity has nothing below it. */
+    static boolean needsPrewind(float target) {
+        return target > 0f;
+    }
+
     /** Diopter steps from far to near across [lo, hi], including both ends (n ≥ 2). */
     static float[] steps(float lo, float hi, int n) {
         n = Math.max(2, n);

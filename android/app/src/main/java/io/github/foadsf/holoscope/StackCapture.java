@@ -51,6 +51,8 @@ final class StackCapture {
         c.ois = false;
         int done = 0;
         try {
+            // the first slice comes from far focus like the rest, not from wherever the live view left the lens (#113 part 4)
+            if (n > 0 && lo <= hi && FocusSearch.needsPrewind(lo)) FocusStack.settleAt(cam, FocusSearch.prewindD(lo));
             for (int i = 0; i < n; i++) {
                 final float d = n == 1 ? lo : lo + (hi - lo) * i / (n - 1);
                 final boolean settled = FocusStack.settleAt(cam, d).settled;

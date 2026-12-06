@@ -168,6 +168,8 @@ final class FocusStack {
                 settleMs = new JSONArray();
         boolean ok = true;
         try {
+            // slice 0 comes from far focus like the rest (#113 part 4)
+            if (n > 0 && lo <= hi && FocusSearch.needsPrewind(lo)) settleAt(cam, FocusSearch.prewindD(lo));
             for (int i = 0; i < n; i++) {
                 float d = lo + (hi - lo) * i / (n - 1);
                 Settle st = settleAt(cam, d);
