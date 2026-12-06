@@ -1,0 +1,16 @@
+2026-12-06T19:32:35 rotation before: accel=1 user=0
+2026-12-06T19:32:35 start battery 26 C
+2026-12-06T19:32:36 === build main: install
+Success
+2026-12-06T19:32:45 main: shutter; battery 26 C
+2026-12-06T19:34:34 main: 0 new report(s) within 90 s
+2026-12-06T19:34:34 === build fix: install
+Success
+2026-12-06T19:34:43 fix: shutter; battery 27.1 C
+2026-12-06T19:35:02 fix: 1 new report(s) within 90 s
+2026-12-06T19:35:03   report_20261206-193443.json action=stack status=ok focus_search=False stack_centre_d=1.1491042
+2026-12-06T19:35:03 restore
+2026-12-06T19:35:05 deleted 3 new files; left 0
+Success
+2026-12-06T19:35:07 rotation after: accel=1 user=0
+2026-12-06T19:35:07 end battery 27.4 C, hold 153 s
