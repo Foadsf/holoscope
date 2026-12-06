@@ -1,4 +1,4 @@
-foreach(t test_capture test_focus test_topo_dff test_measure test_raw test_raw_render test_raw_sr test_sharpen)
+foreach(t test_capture test_focus test_topo_dff test_measure test_raw test_raw_render test_raw_sr test_sharpen test_parallel)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_static)
   add_test(NAME ${t} COMMAND ${t} ${CMAKE_CURRENT_BINARY_DIR})

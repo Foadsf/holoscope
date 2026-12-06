@@ -1,0 +1,8 @@
+2026-12-06T18:16:17 rotation before: accel=1 user=0
+2026-12-06T18:16:18 start battery 24.1 C
+2026-12-06T18:16:19 bench main2 battery 24.1 C
+2026-12-06T18:16:50 bench 92 battery 24.2 C
+2026-12-06T18:17:21 restore
+Success
+2026-12-06T18:17:23 rotation after: accel=1 user=0
+2026-12-06T18:17:23 end battery 24.4 C, hold 66 s

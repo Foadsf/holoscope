@@ -261,9 +261,9 @@ bool McapWriter::close() {
     foot.u32(summary_crc);
     raw(foot.buf.data(), foot.buf.size(), false);
     raw(kMagic, sizeof kMagic, false);
-    const bool ok = !failed_ && std::fclose(f_) == 0;
+    const bool closed = std::fclose(f_) == 0;  // always closed, also after a failed write (issue #92)
     f_ = nullptr;
-    return ok;
+    return !failed_ && closed;
 }
 
 }  // namespace holoscope
