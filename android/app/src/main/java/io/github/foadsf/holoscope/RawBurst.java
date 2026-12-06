@@ -275,6 +275,8 @@ final class RawBurst {
                 ((int) cropX[1]) & ~1, ((int) cropX[2]) & ~1, ((int) cropX[3]) & ~1};
         final int lucky = Math.max(0, (int) CaptureActions.num(it, "lucky", 0));
         preview = CaptureActions.bool(it, "preview", false);
+        photo = CaptureActions.bool(it, "photo", false);  // RAW from Photo: the merge is the photo itself
+        sharpenOn = CaptureActions.bool(it, "sharpen", true);
         if (preview) userControls = snapshot(cam.controls);
         hdr = ev != null;
         previewLabel = hdr ? "HDR" : "RAW";
@@ -371,7 +373,7 @@ final class RawBurst {
     }
 
     // set by the UI (Photo settings, RAW or HDR): the merged DNG gets a rendered preview photo for the gallery
-    private boolean preview, hdr, previewFailed;
+    private boolean preview, hdr, previewFailed, photo, sharpenOn;
     // the controls as the user had them before a UI shot: the burst holds its first frame's manual settings
     // (CameraController.holdForBurst, AE and AF off), and a shot from the shutter hands the camera back as it was
     private CameraController.Controls userControls;
@@ -720,6 +722,7 @@ final class RawBurst {
         }
         double black = (ref.black[0] + ref.black[1] + ref.black[2] + ref.black[3]) / 4.0;
         double whiteDn = white - black;
+        if (!hdr && photo) return photo(b, slot, ref, cfa, gains, gainsSrc, ccm, ccmSrc, whiteDn, dng, n);
         String name = "photo_" + runId + (hdr ? "_hdr" : "_raw") + ".png";
         JSONObject render = new JSONObject().put("cfa", cfa == null ? JSONObject.NULL : cfa)
                 .put("gains", new JSONArray(gains)).put("gains_source", gainsSrc).put("ccm", new JSONArray(ccm))
@@ -741,6 +744,76 @@ final class RawBurst {
         return render.put("png", name);
     }
 
+    /**
+     * A RAW shot from Photo: the merge rendered at full resolution as the shot's photo, photo_&lt;run&gt;.png (core
+     * sharpen.hpp, MHC demosaic), its luminance sharpened against the lens blur measured at this focus distance
+     * (Psf) unless the user turned sharpening off or none was measured near this focus. The DNG is not changed.
+     */
+    private JSONObject photo(long b, int slot, Frame ref, Integer cfa, double[] gains, String gainsSrc, double[] ccm,
+                             String ccmSrc, double whiteDn, String dng, int n) throws JSONException {
+        Report rep = host.report();
+        CameraController cam = host.cam();
+        String name = "photo_" + runId + ".png";
+        JSONObject sh = new JSONObject().put("requested", sharpenOn);
+        double sigma = 0;
+        if (sharpenOn) {
+            Psf psf = Psf.lookup(psfTable(cam), android.os.Build.MODEL, cam.cameraId(), ref.focusD);
+            if (psf != null) {
+                sigma = psf.sigmaPx;
+                sh.put("sigma_px", psf.sigmaPx).put("psf_focus_d", psf.focusD).put("psf_source", psf.source)
+                        .put("target_sigma_px", 0.8 * psf.sigmaPx);
+            } else {
+                sh.put("not_sharpened", "no blur measured within " + Psf.MAX_DIOPTERS + " D of "
+                        + (Float.isNaN(ref.focusD) ? "an unknown focus" : String.format(java.util.Locale.US,
+                        "%.2f D", ref.focusD)));
+            }
+        }
+        sh.put("applied", sigma > 0);
+        JSONObject render = new JSONObject().put("cfa", cfa == null ? JSONObject.NULL : cfa)
+                .put("gains", new JSONArray(gains)).put("gains_source", gainsSrc).put("ccm", new JSONArray(ccm))
+                .put("ccm_source", ccmSrc).put("white_dn", whiteDn).put("full_resolution", true)
+                .put("demosaic", "malvar-he-cutler").put("tone", "clip at the reference's white").put("sharpen", sh);
+        JSONObject meta = new JSONObject().put("schema", "holoscope.raw-photo/1").put("run_id", runId)
+                .put("camera", cam.cameraId()).put("what", "RAW merge of " + n + " frames"
+                        + (sigma > 0 ? ", sharpened against the measured lens blur" : "")).put("dng", dng)
+                .put("source", rep.source()).put("render", render);
+        host.progress(previewLabel + (sigma > 0 ? ": sharpening the photo…" : ": rendering the photo…"));
+        double[] info = new double[11];
+        int rc = cfa == null || cfa > 3 ? -1 : NativeRaw.burstMergedPhoto(b, slot, cfa, gains, ccm, whiteDn, sigma,
+                new File(host.outDir(), name).getPath(), new String[]{"holoscope", meta.toString()}, info);
+        render.put("rc", rc).put("demosaic_ms", info[7]).put("srgb_ms", info[9]).put("png_ms", info[10]);
+        if (sigma > 0) {
+            sh.put("noise_power", info[0]).put("prior_amplitude", info[1]).put("c", info[2])
+                    .put("weights", new JSONArray(new double[]{info[3], info[4], info[5], info[6]}))
+                    .put("sharpen_ms", info[8]);
+            rep.timing("sharpen_ms", info[8]);
+        }
+        rep.timing("photo_render_ms", info[7] + info[8] + info[9] + info[10]);
+        if (rc != 0) {
+            rep.warn("photo failed " + rc + (cfa == null || cfa > 3 ? " (no Bayer layout)" : ""));
+            previewFailed = true;
+            return render;
+        }
+        rep.file("png", name);
+        return render.put("png", name);
+    }
+
+    /** The blur table: psf.json in the app's folder if there is one, else the app's own (assets/psf.json). */
+    private String psfTable(CameraController cam) {
+        File f = new File(host.outDir(), "psf.json");
+        try {
+            try (java.io.InputStream in = f.isFile() && f.length() < (1 << 20) ? new java.io.FileInputStream(f)
+                    : cam.context().getAssets().open("psf.json")) {
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int k; (k = in.read(buf)) > 0; ) o.write(buf, 0, k);
+                return new String(o.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        } catch (java.io.IOException e) {
+            Log.w(TAG, "psf table unreadable", e);
+            return null;
+        }
+    }
     /** White-balance gains (R, G even, G odd, B) from the neutral colour point: green over each channel. Pure. */
     static double[] gainsFromNeutral(double r, double g, double b) {
         if (!(r > 0) || !(g > 0) || !(b > 0)) return null;

@@ -19,6 +19,7 @@
 #include "holoscope/dng.hpp"
 #include "holoscope/image_io.hpp"
 #include "holoscope/raw_merge.hpp"
+#include "holoscope/sharpen.hpp"
 #include "holoscope/raw_sr.hpp"
 #include "holoscope/raw_render.hpp"
 #if defined(HOLOSCOPE_HAS_VK)
@@ -564,4 +565,47 @@ int hsp_burst_merged_render(void* bp, int slot, int cfa, const double* gains4, c
     return hsp_render_cfa(mg.v.data(), b->w, b->h, cfa, gains4, ccm9, white, c, rgb);
 }
 
+int hsp_burst_merged_photo(void* bp, int slot, int cfa, const double* gains4, const double* ccm9, double white,
+                           double sigma, uint8_t* rgb, double* info) {
+    Burst* b = B(bp);
+    if (!b || slot < 0 || slot >= 8 || b->merged[slot].v.empty() || !(white > 0) || !gains4 || !ccm9 || !rgb)
+        return HSP_ERR_ARG;
+    try {
+        using clk = std::chrono::steady_clock;
+        auto ms = [](clk::time_point a, clk::time_point z) { return std::chrono::duration<double, std::milli>(z - a).count(); };
+        const int w = b->w, h = b->h;
+        double o[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        std::vector<float> img(static_cast<size_t>(w) * h * 3);
+        const auto t0 = clk::now();
+        if (!holoscope::demosaic_mhc(b->merged[slot].v.data(), w, h, cfa, gains4, white, img.data())) return HSP_ERR_ARG;
+        const auto t1 = clk::now();
+        if (sigma > 0) {
+            std::vector<float> y(static_cast<size_t>(w) * h);
+            holoscope::rgb_luma(img.data(), w, h, y.data());
+            double p[holoscope::kSharpenBins];
+            if (!holoscope::radial_power(y.data(), w, h, holoscope::kSharpenCrop, holoscope::kSharpenBins, p))
+                return HSP_ERR_ARG;
+            y.clear();
+            y.shrink_to_fit();
+            const double pn = holoscope::noise_from_spectrum(p, holoscope::kSharpenBins);
+            const double a = holoscope::prior_amplitude(p, holoscope::kSharpenBins, pn, sigma);
+            if (!(a > 0)) return HSP_ERR_INTERNAL;
+            double k[holoscope::kSharpenKsize * holoscope::kSharpenKsize];
+            double lam[holoscope::kSharpenRank], vec[holoscope::kSharpenRank * holoscope::kSharpenKsize];
+            if (!holoscope::design_kernel(sigma, pn / a, k) || !holoscope::separable_terms(k, lam, vec) ||
+                !holoscope::sharpen_rgb(img.data(), w, h, lam, vec))
+                return HSP_ERR_INTERNAL;
+            o[0] = pn, o[1] = a, o[2] = pn / a;
+            for (int t = 0; t < holoscope::kSharpenRank && t < 4; ++t) o[3 + t] = lam[t];
+        }
+        const auto t2 = clk::now();
+        if (!holoscope::rgb_to_srgb8(img.data(), w, h, ccm9, rgb)) return HSP_ERR_ARG;
+        const auto t3 = clk::now();
+        o[7] = ms(t0, t1), o[8] = sigma > 0 ? ms(t1, t2) : 0, o[9] = ms(t2, t3);
+        if (info) std::memcpy(info, o, sizeof o);
+        return HSP_OK;
+    } catch (...) {  // std::bad_alloc included: 12 MP of float RGB is about 145 MB
+        return HSP_ERR_INTERNAL;
+    }
+}
 }  // extern "C"

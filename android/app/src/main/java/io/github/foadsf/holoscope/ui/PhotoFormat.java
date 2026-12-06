@@ -7,6 +7,10 @@ package io.github.foadsf.holoscope.ui;
  */
 public final class PhotoFormat {
     public static final int PHOTO = 0, RAW = 1, HDR = 2;
+    /** Not a format: the format row's Sharpen chip (FormatListener.onPhotoFormat). */
+    public static final int TOGGLE_SHARPEN = -1;
+    /** What Photo saves when nothing was chosen: RAW (the merge, sharpened against the measured lens blur). */
+    public static final int DEFAULT = RAW;
     /** Frames of a RAW burst (one merge). */
     public static final int RAW_FRAMES = 8;
     /**
@@ -37,7 +41,7 @@ public final class PhotoFormat {
         switch (format) {
             case RAW:
                 return new String[]{"frames", String.valueOf(RAW_FRAMES), "dng", "false", "merge", "true",
-                        "align", "true", "preview", "true"};
+                        "align", "true", "preview", "true", "photo", "true"};
             case HDR:
                 return new String[]{"ev", HDR_EV, "copies", "1", "dng", "false", "merge", "true", "align", "true",
                         "preview", "true"};

@@ -26,6 +26,7 @@ src/measure.cpp
   src/raw_merge.cpp
   src/raw_sr.cpp
   src/raw_render.cpp
+  src/sharpen.cpp
 )
 target_include_directories(holoscope_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 find_package(Threads REQUIRED)

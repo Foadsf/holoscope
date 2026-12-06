@@ -50,6 +50,14 @@ final class NativeRaw {
      */
     static native int burstMergedPreview(long b, int slot, int cfa, double[] gains4, double[] ccm9, double white,
                                          boolean hdr, String path, String[] kv, double[] out4);
+    /**
+     * The merged slot as Photo's full-resolution photo (core sharpen.hpp): MHC demosaic and, if sigma &gt; 0, the
+     * luminance sharpened against a Gaussian PSF of sigma px, then the colour matrix and sRGB, written as an 8-bit
+     * PNG with kv as iTXt. info11: noise power, prior A, c, 4 separable weights, demosaic ms, sharpen ms, sRGB ms,
+     * PNG ms.
+     */
+    static native int burstMergedPhoto(long b, int slot, int cfa, double[] gains4, double[] ccm9, double white,
+                                       double sigma, String path, String[] kv, double[] info11);
 
     /** Readies the GPU merge for bursts of n frames of w x h: "ok: device" or "cpu: why". */
     static native String mergePrepare(int w, int h, int n);

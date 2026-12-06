@@ -1,0 +1,8 @@
+{"file": "vkmerge2/raw_wraw1_00.dng", "box": [216, 1624, 1072, 2368], "sigma_x": 2.999, "mtf50_x": 0.0624, "valid_x": true, "rms_x": 0.0155, "sigma_y": 7.162, "mtf50_y": 0.0245, "valid_y": true, "rms_y": 0.0406}
+{"file": "vkmerge2/merged_wraw1_g0.dng", "box": [216, 1624, 1072, 2368], "sigma_x": 2.988, "mtf50_x": 0.0625, "valid_x": true, "rms_x": 0.0145, "sigma_y": 7.17, "mtf50_y": 0.0248, "valid_y": true, "rms_y": 0.0407}
+{"file": "vkmerge3/raw_xraw1_00.dng", "box": [216, 1624, 1072, 2368], "sigma_x": 3.064, "mtf50_x": 0.0622, "valid_x": true, "rms_x": 0.0149, "sigma_y": 7.094, "mtf50_y": 0.0253, "valid_y": true, "rms_y": 0.0395}
+{"file": "vkmerge3/raw_xraw1_04.dng", "box": [216, 1624, 1072, 2368], "sigma_x": 3.042, "mtf50_x": 0.0618, "valid_x": true, "rms_x": 0.0145, "sigma_y": 7.121, "mtf50_y": 0.0249, "valid_y": true, "rms_y": 0.0396}
+{"file": "vkmerge3/merged_xraw1_g0.dng", "box": [216, 1624, 1072, 2368], "sigma_x": 3.03, "mtf50_x": 0.0621, "valid_x": true, "rms_x": 0.0135, "sigma_y": 7.084, "mtf50_y": 0.0251, "valid_y": true, "rms_y": 0.0396}
+{"file": "psfcal1/merged_20261206-120025_g0.dng", "box": [368, 1616, 1232, 2400], "sigma_x": 2.72, "mtf50_x": 0.0652, "valid_x": true, "rms_x": 0.0294, "sigma_y": 6.973, "mtf50_y": 0.0241, "valid_y": true, "rms_y": 0.0476}
+{"file": "sharp1/merged_20261206-122650_g0.dng", "box": [360, 1616, 1232, 2400], "sigma_x": 2.643, "mtf50_x": 0.0655, "valid_x": true, "rms_x": 0.0351, "sigma_y": 6.727, "mtf50_y": 0.0243, "valid_y": true, "rms_y": 0.0465}
+{"file": "sharp1/photo_20261206-122650.png", "box": [360, 1616, 1232, 2400], "sigma_x": 2.645, "mtf50_x": 0.0655, "valid_x": true, "rms_x": 0.035, "sigma_y": 6.726, "mtf50_y": 0.0243, "valid_y": true, "rms_y": 0.0464}
