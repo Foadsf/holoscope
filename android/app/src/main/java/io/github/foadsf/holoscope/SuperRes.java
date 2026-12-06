@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Super-res mode (the shutter) and action super_res: a burst of RAW frames at the held exposure and focus, merged by
@@ -198,27 +199,38 @@ final class SuperRes {
             int[] slots = new int[frames.size()];
             for (int k = 0; k < slots.length; k++) slots[k] = frames.get(k).slot;
             double[] st = new double[16], fr = new double[10 * slots.length];
-            final boolean[] running = {true};
+            // The poller is the only reader of b besides this thread, and it is joined before the finally frees b.
+            // The UI runnable gets the value, never b: it can run after burstFree.
+            final AtomicBoolean running = new AtomicBoolean(true);
             Thread progress = new Thread(() -> {
                 int lastP = -1;
-                while (running[0]) {
+                while (running.get()) {
                     int p = NativeRaw.burstSrProgress(b);
                     if (p != lastP && p >= 0) {
                         lastP = p;
+                        final int pct = Math.min(99, Math.max(0, p));
                         host.ui(() -> host.setStatus(String.format(Locale.US, "Super-res: aligning and merging %d %%",
-                                Math.min(99, Math.max(0, NativeRaw.burstSrProgress(b))))));
+                                pct)));
                     }
                     SystemClock.sleep(300);
                 }
             }, "super-res-progress");
             progress.start();
             long tS = SystemClock.elapsedRealtimeNanos();
-            int rc = NativeRaw.burstSr(b, slots, 0, cfa == null ? -1 : cfa, model, st, fr);
-            running[0] = false;
+            int rc;
             try {
-                progress.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                rc = NativeRaw.burstSr(b, slots, 0, cfa == null ? -1 : cfa, model, st, fr);
+            } finally {
+                running.set(false);
+                boolean interrupted = false;
+                while (progress.isAlive()) {
+                    try {
+                        progress.join();
+                    } catch (InterruptedException e) {
+                        interrupted = true;
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
             }
             rep.timing("sr_ms", (SystemClock.elapsedRealtimeNanos() - tS) / 1e6);
             if (rc != 0) throw new IllegalStateException("super-resolution failed (" + rc + ")");
