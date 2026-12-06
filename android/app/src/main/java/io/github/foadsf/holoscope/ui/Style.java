@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
+import android.view.View;
 import android.widget.TextView;
 
 /**
@@ -83,6 +84,20 @@ public final class Style {
     public static RippleDrawable pressable(Context c, int color, float radiusDp) {
         GradientDrawable mask = rounded(c, 0xFFFFFFFF, radiusDp);
         return new RippleDrawable(ColorStateList.valueOf(RIPPLE), rounded(c, color, radiusDp), mask);
+    }
+
+    /**
+     * Gives v a {@link #pressable} background of this colour. A view that has one already keeps it and only its fill
+     * changes: a new drawable on each state change dropped the ripple of the tap that made the change (issue #123).
+     */
+    public static void setPressable(View v, int color, float radiusDp) {
+        android.graphics.drawable.Drawable b = v.getBackground();
+        if (b instanceof RippleDrawable && ((RippleDrawable) b).getNumberOfLayers() > 0
+                && ((RippleDrawable) b).getDrawable(0) instanceof GradientDrawable) {
+            ((GradientDrawable) ((RippleDrawable) b).getDrawable(0)).setColor(color);
+            return;
+        }
+        v.setBackground(pressable(v.getContext(), color, radiusDp));
     }
 
     // ------------------------------------------------------------------ WCAG 2.x (also used by the unit test)

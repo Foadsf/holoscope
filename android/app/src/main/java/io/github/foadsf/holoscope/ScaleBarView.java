@@ -27,6 +27,7 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
     private int turn;
     private final Matrix toScreen = new Matrix();
     private final RectF onScreen = new RectF();
+    private final int[] at = new int[2];
 
     /** Draws the pill at the viewer's bottom-left, reading upright for the viewer (G-UX-15). */
     @Override
@@ -34,6 +35,7 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
         int t = ((deg % 360) + 360) % 360;
         if (t == turn) return;
         turn = t;
+        describe();
         invalidate();
     }
 
@@ -56,7 +58,26 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
         this.umPerScreenPx = umPerScreenPx;
         this.approximate = approximate;
         this.imageLongPx = imageLongPx;
+        post(this::describe);
         postInvalidate();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        describe();  // the bar's length depends on the size and the padding
+    }
+
+    /** The length for TalkBack, set when what decides it changes, never while drawing (issue #123). */
+    private void describe() {
+        String lbl = label();
+        CharSequence now = getContentDescription();
+        if (lbl == null) {
+            if (now != null) setContentDescription(null);
+            return;
+        }
+        String desc = "Scale bar " + lbl;
+        if (!desc.contentEquals(now == null ? "" : now)) setContentDescription(desc);
     }
 
     private String label() {
@@ -81,10 +102,7 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
     @Override
     protected void onDraw(Canvas c) {
         String lbl = label();
-        if (lbl == null) {
-            setContentDescription(null);
-            return;
-        }
+        if (lbl == null) return;
         double um = ScaleModel.niceBarUm(availableWidth() * 0.2 * umPerScreenPx);
         float len = (float) (um / umPerScreenPx);
         float d = getResources().getDisplayMetrics().density;
@@ -108,7 +126,6 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
         c.drawText(lbl, x0, yText, text);
         c.restore();
         toScreen.mapRect(onScreen, r);
-        int[] at = new int[2];
         getLocationOnScreen(at);
         // G-UX-9: what was drawn, once per visible change (bar px rounded), so a judge can check the field of view.
         String log = String.format(java.util.Locale.US, "scale_bar um=%.1f px=%.0f image_long_px=%.0f view=%dx%d"
@@ -119,8 +136,5 @@ final class ScaleBarView extends View implements MicroscopeScreen.Turnable {
             lastLog = log;
             android.util.Log.i("holoscope.ui", log);
         }
-        String desc = "Scale bar " + lbl;
-        if (!desc.contentEquals(getContentDescription() == null ? "" : getContentDescription()))
-            setContentDescription(desc);
     }
 }

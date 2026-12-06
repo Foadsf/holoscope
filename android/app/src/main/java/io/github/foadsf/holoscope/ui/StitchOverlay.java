@@ -39,6 +39,8 @@ public final class StitchOverlay extends View {
     }
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Scratch rectangles, so a draw allocates nothing (issue #123). */
+    private final RectF scratch = new RectF();
     private ImageGeometry geo;
     private State state;
 
@@ -59,11 +61,12 @@ public final class StitchOverlay extends View {
         invalidate();
     }
 
-    /** A frame at view position (tx, ty) as a screen rectangle, seen from the current view. */
-    private RectF frameOnScreen(double tx, double ty) {
+    /** A frame at view position (tx, ty) as a screen rectangle, seen from the current view, into out. */
+    private RectF frameOnScreen(double tx, double ty, RectF out) {
         float u0 = (float) ((tx - state.x) / state.fw), v0 = (float) ((ty - state.y) / state.fh);
         float[] a = geo.toView(u0, v0), b = geo.toView(u0 + 1, v0 + 1);
-        return new RectF(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+        out.set(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+        return out;
     }
 
     @Override
@@ -75,11 +78,11 @@ public final class StitchOverlay extends View {
         // tiles taken: shaded, so the uncovered parts show
         fill.setColor(0x3328C76F);
         for (int k = 0; k < state.targets.length; k++) {
-            if (state.taken[k]) cv.drawRect(frameOnScreen(state.targets[k][0], state.targets[k][1]), fill);
+            if (state.taken[k]) cv.drawRect(frameOnScreen(state.targets[k][0], state.targets[k][1], scratch), fill);
         }
         // the next tile: the frame to bring onto the picture
         if (state.next < state.targets.length) {
-            RectF r = frameOnScreen(state.targets[state.next][0], state.targets[state.next][1]);
+            RectF r = frameOnScreen(state.targets[state.next][0], state.targets[state.next][1], scratch);
             line.setStrokeWidth(3 * dp);
             line.setColor(state.lost ? 0xFFFF5252 : 0xFFFFC107);
             cv.drawRect(r, line);
@@ -106,13 +109,14 @@ public final class StitchOverlay extends View {
         float half = (span + 0.5f) * (cell + gap);
         float mx = geo.left + 12 * dp + half, my = geo.top + geo.height - 12 * dp - half;
         fill.setColor(0x99000000);
-        cv.drawRoundRect(new RectF(mx - half - gap, my - half - gap, mx + half + gap, my + half + gap), 6 * dp, 6 * dp,
-                fill);
+        scratch.set(mx - half - gap, my - half - gap, mx + half + gap, my + half + gap);
+        cv.drawRoundRect(scratch, 6 * dp, 6 * dp, fill);
         line.setStrokeWidth(2 * dp);
         for (int k = 0; k < state.cells.length; k++) {
             int[] c = state.cells[k];
             float px = mx + (c[0] * xx + c[1] * yx) * (cell + gap), py = my + (c[0] * xy + c[1] * yy) * (cell + gap);
-            RectF r = new RectF(px - cell / 2, py - cell / 2, px + cell / 2, py + cell / 2);
+            RectF r = scratch;
+            r.set(px - cell / 2, py - cell / 2, px + cell / 2, py + cell / 2);
             if (state.taken[k]) {
                 fill.setColor(0xCC28C76F);
                 cv.drawRect(r, fill);

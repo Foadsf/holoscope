@@ -20,7 +20,10 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
             text = new Paint(Paint.ANTI_ALIAS_FLAG), pill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float bx, by, tilt = Float.NaN;
     private int turn;
-    private String lastLog = "";
+    /** The text shown and the state of the last log line, so a draw allocates nothing when they hold (issue #123). */
+    private String label = "";
+    private float labelFor = Float.NaN;
+    private final int[] at = new int[2], logged = new int[6];
     /** The tilt as shown, to 0.1°; it moves only when the tilt leaves ±0.1° of it, so the last digit does not flicker. */
     private float shown = Float.NaN;
     private final android.graphics.Matrix m = new android.graphics.Matrix();
@@ -73,7 +76,11 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         bubble.setColor(tilt <= 1f ? 0xDD33DD55 : tilt <= 5f ? 0xDDFFBB33 : 0xDDFF4444);
         c.drawCircle(px, py, r * 0.15f, bubble);
         shown = shownTilt(shown, tilt);
-        String s = String.format(java.util.Locale.US, "%.1f°", shown);
+        if (Float.compare(shown, labelFor) != 0) {
+            labelFor = shown;
+            label = String.format(java.util.Locale.US, "%.1f°", shown);
+        }
+        String s = label;
         // the square turns onto itself about its centre, so the text keeps the viewer's bottom-left corner
         m.reset();
         m.postRotate(turn, cx, cy);
@@ -86,16 +93,22 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         c.drawRoundRect(tr, 8 * d, 8 * d, pill);
         c.drawText(s, x, base, text);
         c.restore();
-        m.mapRect(tr);
-        int[] at = new int[2];
         getLocationOnScreen(at);
-        String log = String.format(java.util.Locale.US, "level turn=%d text=%s text_rect=%.0f,%.0f,%.0f,%.0f view=%d,%d,%d,%d",
+        // every change of what is shown (rare: the text holds still within ±0.1°), so a capture knows the text on screen;
+        // the text rectangle follows from the text, the turn and the size, so those decide
+        int sh = Float.floatToIntBits(shown);
+        if (sh == logged[0] && turn == logged[1] && at[0] == logged[2] && at[1] == logged[3] && getWidth() == logged[4]
+                && getHeight() == logged[5]) return;
+        logged[0] = sh;
+        logged[1] = turn;
+        logged[2] = at[0];
+        logged[3] = at[1];
+        logged[4] = getWidth();
+        logged[5] = getHeight();
+        m.mapRect(tr);
+        android.util.Log.i("holoscope.ui", String.format(java.util.Locale.US,
+                "level turn=%d text=%s text_rect=%.0f,%.0f,%.0f,%.0f view=%d,%d,%d,%d",
                 turn, s, at[0] + tr.left, at[1] + tr.top, at[0] + tr.right, at[1] + tr.bottom,
-                at[0], at[1], at[0] + getWidth(), at[1] + getHeight());
-        // every change of what is shown (rare: the text holds still within ±0.1°), so a capture knows the text on screen
-        if (!log.equals(lastLog)) {
-            lastLog = log;
-            android.util.Log.i("holoscope.ui", log);
-        }
+                at[0], at[1], at[0] + getWidth(), at[1] + getHeight()));
     }
 }
