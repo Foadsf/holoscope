@@ -22,7 +22,7 @@ add_test(NAME test_topo_dff_negative COMMAND test_topo_dff --swap)
 set_tests_properties(test_topo_dff_negative PROPERTIES WILL_FAIL TRUE)
 
 # Multi-view (ported from holoscan-core with its tests and negative controls).
-foreach(t test_mv_sweep test_mv_dense_fill test_mv_tsdf test_mv_parallel test_mv_readout test_mv_stereo_ba)
+foreach(t test_mv_sweep test_mv_dense_fill test_mv_tsdf test_mv_parallel test_mv_readout test_mv_stereo_ba test_mv_ply)
   add_executable(${t} topo_mv/${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_topo_mv)
   target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
