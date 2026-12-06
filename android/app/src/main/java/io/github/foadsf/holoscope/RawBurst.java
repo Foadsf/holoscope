@@ -509,7 +509,7 @@ final class RawBurst {
             } else {
                 rep.warn("no gyroscope samples over the burst");
             }
-            rep.put("shake_model", new JSONObject().put("focal_px", cam.focalPx())
+            rep.put("shake_model", new JSONObject().put("focal_px", Plane.json(cam.focalPx()))  // NaN: null (#87)
                     .put("sensor_orientation", cam.sensorOrientation()).put("gyro_offset_ns", cam.gyroOffsetNs)
                     .put("blur", "RMS radius of the gyro image path over the middle row's exposure (ShakeModel)"));
         } catch (Exception e) {

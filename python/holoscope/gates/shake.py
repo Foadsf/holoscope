@@ -122,6 +122,11 @@ class Burst:
     dir: Path
 
 
+def _num(v) -> float:
+    """A report number: null (the app writes NaN as null, issue #87) or absent is NaN."""
+    return math.nan if v is None else float(v)
+
+
 def load_burst(d: Path, run: str) -> Burst:
     rep = json.loads((d / f"report_{run}.json").read_text(encoding="utf-8"))
     raw = rep["raw"]
@@ -139,7 +144,7 @@ def load_burst(d: Path, run: str) -> Burst:
     gname = rep.get("files", {}).get("gyro")
     gyro = shake.Gyro.read_csv(d / gname) if gname and (d / gname).is_file() else None
     sm = rep.get("shake_model") or {}
-    return Burst(run, rep, frames, raws, images, shifts, timing, gyro, float(sm.get("focal_px", math.nan)),
+    return Burst(run, rep, frames, raws, images, shifts, timing, gyro, _num(sm.get("focal_px")),
                  int(sm.get("sensor_orientation", 90)), (int(crop[0]), int(crop[1]), int(crop[2]), int(crop[3])), d)
 
 

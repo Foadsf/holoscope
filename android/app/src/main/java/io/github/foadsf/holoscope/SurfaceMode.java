@@ -119,6 +119,21 @@ public final class SurfaceMode {
     }
 
     /** Cells per flag bit (topo_dff.hpp): why cells have no depth. */
+    /**
+     * The report's "surface" object. With fewer than 3 cells with a depth, lo, hi, ra and rq are NaN: they are written as
+     * null (JSONObject refuses NaN, which threw before the report's surface and files were written; issue #87).
+     */
+    static JSONObject surfaceJson(SurfaceMap map, SurfaceMap.Roughness all, double noiseFloor, JSONObject flags)
+            throws org.json.JSONException {
+        return new JSONObject().put("grid", map.gw + "x" + map.gh).put("valid_cells", map.validCells)
+                .put("filled_cells", map.filledCells)
+                .put("shown_fraction", (map.validCells + map.filledCells) / (double) (map.gw * map.gh))
+                .put("valid_fraction", map.validCells / (double) (map.gw * map.gh)).put("unit", map.unit())
+                .put("lo", Plane.json(map.lo)).put("hi", Plane.json(map.hi)).put("ra", Plane.json(all.ra))
+                .put("rq", Plane.json(all.rq)).put("noise_floor", Plane.json(noiseFloor)).put("flags", flags)
+                .put("gate", GATE_NOTE);
+    }
+
     static JSONObject flagCounts(byte[] flags) throws org.json.JSONException {
         int[] c = new int[4];
         for (byte b : flags)
@@ -220,13 +235,7 @@ public final class SurfaceMode {
                 savePng(Bitmap.createBitmap(up, 0, 0, up.getWidth(), up.getHeight(), back, false), heightPng);
                 save(map, res.stride, bin);
                 rep.param("turn", turn);
-                rep.put("surface", new JSONObject().put("grid", map.gw + "x" + map.gh).put("valid_cells", map.validCells)
-                        .put("filled_cells", map.filledCells)
-                        .put("shown_fraction", (map.validCells + map.filledCells) / (double) (map.gw * map.gh))
-                        .put("valid_fraction", map.validCells / (double) (map.gw * map.gh)).put("unit", map.unit())
-                        .put("lo", map.lo).put("hi", map.hi).put("ra", all.ra).put("rq", all.rq)
-                        .put("noise_floor", res.noiseFloor).put("flags", flagCounts(res.flags))
-                        .put("gate", GATE_NOTE));
+                rep.put("surface", surfaceJson(map, all, res.noiseFloor, flagCounts(res.flags)));
                 rep.file("aif", aif.getName()).file("height", heightPng.getName()).file("surface", bin.getName());
                 status = map.validCells >= 3 ? "ok" : "failed";
                 msg = map.validCells >= 3 ? String.format(Locale.US, "surface: %d%% of cells with a depth",
