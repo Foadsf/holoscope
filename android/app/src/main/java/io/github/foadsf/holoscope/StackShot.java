@@ -124,7 +124,7 @@ final class StackShot {
         } catch (Exception ex) {
             warning = "stack: " + (ex.getCause() != null ? ex.getCause() : ex);
         } finally {
-            merge.shutdownNow();
+            merge.shutdownNow();  // native add_slice ignores the interrupt: close() waits for it on dff's lock
             if (dff[0] != null) dff[0].close();
         }
         host.end(warning == null ? "ok" : "failed", warning);
