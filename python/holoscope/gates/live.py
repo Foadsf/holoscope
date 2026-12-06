@@ -110,10 +110,12 @@ def judge(rows: list[dict[str, int]], report: dict[str, Any] | None = None) -> d
     dt = [(b - a) / 1e6 for a, b in zip(shown, shown[1:])]
     sensor = [r["sensor_ns"] for r in rows]
     period_ms = percentile([(b - a) / 1e6 for a, b in zip(sensor, sensor[1:])], 50)
-    stream_fps = 1000.0 / period_ms
+    # a zero median interval (repeated timestamps) has no rate: NaN, and the comparisons below then fail
+    stream_fps = 1000.0 / period_ms if period_ms > 0 else math.nan
     duration_s = (sensor[-1] - sensor[0]) / 1e9 + period_ms / 1000.0  # time the recorded frames cover
     lat = [(r[key] - r["sensor_ns"]) / 1e6 for r in use]
-    fps = 1000.0 / percentile(dt, 50)
+    med_dt = percentile(dt, 50)
+    fps = 1000.0 / med_dt if med_dt > 0 else math.nan
     iv95 = percentile(dt, 95)
     lat50, lat95 = percentile(lat, 50), percentile(lat, 95)
     preview = _size(params.get("preview"))
@@ -135,8 +137,8 @@ def judge(rows: list[dict[str, int]], report: dict[str, Any] | None = None) -> d
     s = summarize(rows)
     return {
         "schema": "holoscope.gate/1", "gate": "G-LIVE", "display_time_source": source,
-        "stream_fps": stream_fps, "frame_period_ms": period_ms, "conditions": conditions, "blocked_by": blocked,
-        "G-LIVE-1": {"displayed_fps_median": fps, "threshold_fps": RATE_FRACTION * stream_fps,
+        "stream_fps": _nan_none(stream_fps), "frame_period_ms": period_ms, "conditions": conditions, "blocked_by": blocked,
+        "G-LIVE-1": {"displayed_fps_median": _nan_none(fps), "threshold_fps": _nan_none(RATE_FRACTION * stream_fps),
                      "interval_p95_ms": iv95, "threshold_interval_ms": INTERVAL_FACTOR * period_ms,
                      "verdict": "PASS" if g1_pass and not blocked else "FAIL"},
         "G-LIVE-2": {"latency_median_ms": lat50, "latency_p95_ms": lat95, "threshold_median_ms": LATENCY_MEDIAN_MS,

@@ -28,8 +28,9 @@ final class ShakeModel {
     static Blur path(long[] t, float[] wx, float[] wy, int n, long t0, long t1, double fPx, int sensorOrientation,
                      long maxGapNs) {
         if (n < 2 || t1 <= t0 || t[0] > t0 || t[n - 1] < t1) return null;
-        int i = lowerBound(t, n, t0);  // first sample >= t0
-        if (i == 0 || i >= n) return null;
+        // first sample after t0: a sample at t0 itself is the window's start (t[0] <= t0 here, so i >= 1)
+        int i = Math.max(1, lowerBound(t, n, t0));
+        if (i >= n) return null;
         // integration points: t0, the samples strictly inside, t1
         int m = 2;
         for (int k = i; k < n && t[k] < t1; k++) m++;

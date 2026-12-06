@@ -476,10 +476,12 @@ def geometry_shift(d: Path, before: str, after: str, limit_px: float = 1.0) -> d
     from ..rawnative import Burst
     reps = [json.loads((d / f"report_{n}.json").read_text()) for n in (before, after)]
     paths = [d / r["raw"]["frames"][0]["dng"] for r in reps]
-    pix = [read(p)[1] for p in paths]
+    dngs = [read(p) for p in paths]
+    pix = [px for _, px in dngs]
     h, w = pix[0].shape
     fr0 = reps[0]["raw"]["frames"][0]
-    with Burst(w, h, 1023) as b:
+    white = int(dngs[0][0][50717][0])  # the DNG's WhiteLevel: 1023 on a 10-bit sensor, 4095 or 16383 on others
+    with Burst(w, h, white) as b:
         for px, r in zip(pix, reps):
             f = r["raw"]["frames"][0]
             b.add(px, tuple(f["black"]), f["exposure_ns"] / 1e9, f["iso"])

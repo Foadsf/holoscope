@@ -91,6 +91,8 @@ def lobe_width(tilt_deg: np.ndarray, intensity: np.ndarray) -> tuple[float, floa
     t, v = t[o], v[o]
     v = v - np.percentile(v, 10)
     i = int(np.argmax(v))
+    if v[i] <= 0:  # flat: no lobe above the floor
+        return float(t[i]), float("nan")
     half = 0.5 * v[i]
     lo = i
     while lo > 0 and v[lo] > half:
@@ -140,8 +142,9 @@ def leave_one_out(cue: np.ndarray, ra_nominal: np.ndarray, sign: int = 1) -> lis
 
 
 def spearman(a: np.ndarray, b: np.ndarray) -> float:
-    ra, rb = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
-    return float(np.corrcoef(ra, rb)[0, 1])
+    """Rank correlation, ties at their mean rank (gates/shake.py); NaN when either side is constant."""
+    from ..gates.shake import spearman as rank_corr
+    return rank_corr(np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64))
 
 
 # ------------------------------------------------------------------------------------------------------------- twin

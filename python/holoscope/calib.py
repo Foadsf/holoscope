@@ -87,6 +87,12 @@ class Ruler:
     meta: dict = field(default_factory=dict)
 
 
+def _axis_diff_deg(a: float, b: float) -> float:
+    """Angle between two undirected lines, 0..90 degrees (-89.5 and 89.5 are 1 degree apart)."""
+    d = abs(a - b) % 180.0
+    return min(d, 180.0 - d)
+
+
 def ruler_ticks(gray: np.ndarray, p0, p1, half_width: float, pitch_px: float, pitch_mm: float,
                 name: str = "", min_depth: float = 0.25, max_gap: float = 0.35) -> Ruler:
     """Ticks along p0 -> p1 numbered by their spacing: a gap of k pitches advances the index by k. Ticks whose spacing
@@ -128,6 +134,8 @@ def ruler_ticks(gray: np.ndarray, p0, p1, half_width: float, pitch_px: float, pi
                 if abs(s_hat[k] - s_new[k]) <= max_gap and s_new[k] not in seen:
                     seen.add(s_new[k])
                     ok[k] = True
+        if ok.sum() < 3:  # as at the start: a ruler needs 3 ticks (and the model 3 points)
+            raise ValueError(f"{name}: fewer than 3 ticks fit the spacing model")
         c, s = c[ok], s_new[ok] - s_new[ok].min()
     pts = p0 + c[:, None] * u
     return Ruler(pts, s, pitch_mm, name, {"pitch_px": pitch, "n": len(c)})
@@ -593,7 +601,7 @@ def locate_rulers(gray: np.ndarray, mm_per_px: float, min_ticks: int = 20,
     kept: list[dict] = []
     for r in found:
         mid = 0.5 * (np.asarray(r["p0"]) + np.asarray(r["p1"]))
-        if any(abs(r["angle_deg"] - k["angle_deg"]) % 180 < 3 and np.linalg.norm(
+        if any(_axis_diff_deg(r["angle_deg"], k["angle_deg"]) < 3 and np.linalg.norm(
                 mid - 0.5 * (np.asarray(k["p0"]) + np.asarray(k["p1"]))) < 300 for k in kept):
             continue
         kept.append(r)
