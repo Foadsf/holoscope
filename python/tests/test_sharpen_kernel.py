@@ -2,6 +2,7 @@
 import warnings
 
 import numpy as np
+import pytest
 
 from holoscope import sharpen as S
 
@@ -33,13 +34,23 @@ def test_prior_amplitude_skips_underflowed_bins():
     assert np.isfinite(a) and a > 0
 
 
-def test_edge_roi_near_the_frame_is_not_empty():
-    """Issue #100: a square 64-79 px from the frame passes find_dark_square, and edge_roi's l - 80 / t - 80 wrapped to
-    the far side of the image, giving an empty strip."""
+def _near_frame():
     img = np.full((600, 600), 220.0)
     img[70:270, 70:270] = 30.0
-    box = S.find_dark_square(img)["box"]
-    assert box[0] < 80 and box[1] < 80
+    return img
+
+
+def test_find_dark_square_accepts_a_square_near_the_frame():
+    """Issue #100: find_dark_square accepts a square whose box starts at 64 px, inside edge_roi's 80 px half-width."""
+    pytest.importorskip("scipy")
+    assert S.find_dark_square(_near_frame())["box"] == [64, 64, 272, 272]
+
+
+def test_edge_roi_near_the_frame_is_not_empty():
+    """Issue #100: edge_roi's l - 80 / t - 80 wrapped to the far side of the image for that box, giving an empty
+    strip. The box is find_dark_square's result above, given here so the test needs no scipy."""
+    img = _near_frame()
+    box = [64, 64, 272, 272]
     for edge in ("left", "top", "right", "bottom"):
         roi, _ = S.edge_roi(img, box, edge)
         assert roi.shape[0] > 0 and roi.shape[1] > 0, edge
