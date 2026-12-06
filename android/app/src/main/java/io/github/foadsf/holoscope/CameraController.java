@@ -569,6 +569,7 @@ final class CameraController {
         notes.add(why);
         gen++;  // callbacks of this open are stale from here; the listener's next open() starts afresh
         closeDevice();
+        resetRawMode();
         searchCb = null;
         searching = false;
         failPhoto("camera lost: " + why);
@@ -1728,6 +1729,7 @@ final class CameraController {
     void setRawMode(boolean on, Runnable ready) {
         handler.post(() -> {
             if (device == null) {
+                rawMode = on;  // the next open configures for it (it stayed true: no photo stream after a reopen; #84)
                 ready.run();
                 return;
             }
@@ -2153,11 +2155,28 @@ final class CameraController {
         }
     }
 
+    /**
+     * After close or loss (camera thread): the next open configures the photo streams, not RAW, and whatever waited on a
+     * RAW reconfigure or prepare runs now and finds no camera, as setRawMode's ready does without a device. rawMode used
+     * to stay true, so a reopened camera had no photo stream ("photo: camera not ready"), and a waiting callback ran
+     * on the next open's session or, for a prepare, never (issue #84).
+     */
+    private void resetRawMode() {
+        rawMode = false;
+        rawFlowing = null;
+        Runnable a = afterConfigure, p = rawAfterPrepare;
+        afterConfigure = null;
+        rawAfterPrepare = null;
+        if (a != null) a.run();
+        if (p != null) p.run();
+    }
+
     /** Closes the camera (keeps the thread for a later open()). */
     void close() {
         handler.post(() -> {
             gen++;
             closeDevice();
+            resetRawMode();
             if (previewSurface != null) {
                 previewSurface.release();
                 previewSurface = null;

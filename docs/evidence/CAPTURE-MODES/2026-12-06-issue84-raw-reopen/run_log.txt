@@ -1,0 +1,42 @@
+2026-12-06T19:05:42 rotation before: accel=1 user=0
+2026-12-06T19:05:43 start battery 23.7 C
+2026-12-06T19:05:43 === build main: install
+Success
+2026-12-06T19:05:47 main: Home
+2026-12-06T19:05:56 main: back, photo; battery 23.8 C
+2026-12-06T19:05:59 main photo status: failed
+gyro_i84_main_raw.csv
+merged_i84_main_raw_g0.dng
+raw_i84_main_raw_00.dng
+raw_i84_main_raw_01.dng
+raw_i84_main_raw_02.dng
+raw_i84_main_raw_03.dng
+raw_i84_main_raw_04.dng
+raw_i84_main_raw_05.dng
+raw_i84_main_raw_06.dng
+raw_i84_main_raw_07.dng
+report_i84_main_photo.json
+report_i84_main_raw.json
+2026-12-06T19:05:59 === build fix: install
+Success
+2026-12-06T19:06:04 fix: Home
+2026-12-06T19:06:12 fix: back, photo; battery 23.9 C
+2026-12-06T19:06:16 fix photo status: ok
+capture_i84_fix_photo.mcap
+gyro_i84_fix_raw.csv
+merged_i84_fix_raw_g0.dng
+photo_i84_fix_photo.png
+raw_i84_fix_raw_00.dng
+raw_i84_fix_raw_01.dng
+raw_i84_fix_raw_02.dng
+raw_i84_fix_raw_03.dng
+raw_i84_fix_raw_04.dng
+raw_i84_fix_raw_05.dng
+raw_i84_fix_raw_06.dng
+raw_i84_fix_raw_07.dng
+report_i84_fix_photo.json
+report_i84_fix_raw.json
+2026-12-06T19:06:17 restore
+Success
+2026-12-06T19:06:19 rotation after: accel=1 user=0
+2026-12-06T19:06:20 end battery 24 C, hold 38 s
