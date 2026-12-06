@@ -134,6 +134,15 @@ public final class SurfaceMode {
                 .put("gate", GATE_NOTE);
     }
 
+    /**
+     * Whether the shutter's Surface run opens its result screen: only with a height map and the phone unlocked. The
+     * main screen shows over the lock screen and the result screen does not, so on a locked phone opening it would hide
+     * the app behind the lock screen and close the camera.
+     */
+    static boolean opensResult(boolean hasHeightMap, boolean keyguardLocked) {
+        return hasHeightMap && !keyguardLocked;
+    }
+
     static JSONObject flagCounts(byte[] flags) throws org.json.JSONException {
         int[] c = new int[4];
         for (byte b : flags)
