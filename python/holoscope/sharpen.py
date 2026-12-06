@@ -149,14 +149,15 @@ def edge_roi(y: np.ndarray, box: list[int], edge: str) -> tuple[np.ndarray, bool
     hh, ww = b - t, r - l
     a0, a1 = 0.2, 0.8
     m = 80  # revision 1: wide enough for the slant of a rotated square's edge
+    # find_dark_square accepts a square 64 px from the frame: clamp the strip there, or a negative start wraps around
     if edge == "left":
-        return y[t + int(a0 * hh): t + int(a1 * hh), l - m: l + m], False
+        return y[t + int(a0 * hh): t + int(a1 * hh), max(l - m, 0): l + m], False
     if edge == "right":
-        return y[t + int(a0 * hh): t + int(a1 * hh), r - m: r + m], False
+        return y[t + int(a0 * hh): t + int(a1 * hh), max(r - m, 0): r + m], False
     if edge == "top":
-        return y[t - m: t + m, l + int(a0 * ww): l + int(a1 * ww)].T, True
+        return y[max(t - m, 0): t + m, l + int(a0 * ww): l + int(a1 * ww)].T, True
     if edge == "bottom":
-        return y[b - m: b + m, l + int(a0 * ww): l + int(a1 * ww)].T, True
+        return y[max(b - m, 0): b + m, l + int(a0 * ww): l + int(a1 * ww)].T, True
     raise ValueError(edge)
 
 
