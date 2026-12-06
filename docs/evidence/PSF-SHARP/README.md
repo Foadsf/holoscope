@@ -35,9 +35,29 @@ A filter designed for σ = 2.72 px deblurs the right edge 2.06 × (0.1347 vs 0.0
 Possible causes, not separated:
 - astigmatism;
 - a tilt of the card or bench toward one axis (the live view's level reads 15.8° in `run1/screen_sheet_default.png`);
-- residual motion along one axis during the 8-frame burst.
+- residual motion along one axis during the 8-frame burst. The offline check below rules this one out.
 
 The focus difference (8.66 or 8.69 D, against 8.27 D at calibration) is within the 0.5 D lookup tolerance. It would affect both edges.
+
+## Is the merge the cause? (offline check after the verdict; no phone)
+
+The check asks whether the 8-frame merge widens the blur along y, or whether a single frame is already blurred that way. It uses `anisotropy.py` with the same slanted-edge fit on captures already on file (`run1/anisotropy.jsonl`): σx from the right edge, σy from the bottom edge.
+
+| Capture | σx (px) | σy (px) |
+|---|---|---|
+| 2026-12-05 RAW burst, single raw frame 0 | 3.00 | 7.16 |
+| the same burst, 8-frame merge | 2.99 | 7.17 |
+| 2026-12-05 second burst, raw frame 0 / frame 4 | 3.06 / 3.04 | 7.09 / 7.12 |
+| the same burst, 8-frame merge | 3.03 | 7.08 |
+| calibration merge 20261206-120025 | 2.72 | 6.97 |
+| sharp1 plain merge, DNG / photo | 2.64 / 2.65 | 6.73 / 6.73 |
+
+- **A single raw frame already shows σy ≈ 7 px.** The merge does not change σx or σy by more than 0.03 px. Every alignment offset in both sharp1 merges is (0, 0), and the rejected fraction is ≤ 0.2 %. The anisotropy is therefore not burst motion or misalignment: it comes from the optics or from the scene, for example the card tilted so that its depth changes along y.
+- **Caveats:**
+  - The single-frame bursts were taken on 2026-12-05 at 7.77 D, with the square at a slightly different place (top row 216 instead of 360). sharp1 saved no single frames.
+  - Which of astigmatism and tilt it is has not been separated.
+  - Earlier RAW shots of another dark object, at another place in the frame, did not show the same y-over-x ratio, so it is not one fixed property of the lens.
+- **Baseline:** the 1.17 × is against the plain merge, the same RAW merge rendered with Sharpen off. The old single-frame Photo default (the camera's processed JPEG) has no capture of this card on file, so the gain against it is not measured.
 
 ## The picture
 
