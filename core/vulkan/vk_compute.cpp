@@ -266,18 +266,60 @@ struct VkCompute::Impl {
                     type = i;
                     break;
                 }
-        if (type == memprops.memoryTypeCount) return fail(err, "no host-visible coherent memory type");
+        // every failure below frees what was made, so a slot is never left holding a half-made buffer (issue #93)
+        if (type == memprops.memoryTypeCount) {
+            free_buf(b);
+            return fail(err, "no host-visible coherent memory type");
+        }
         b->coherent = (memprops.memoryTypes[type].propertyFlags & coh) != 0;
         VkMemoryAllocateInfo mi{};
         mi.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         mi.allocationSize = mr.size;
         mi.memoryTypeIndex = type;
         r = f.vkAllocateMemory(dev, &mi, nullptr, &b->mem);
-        if (r != VK_SUCCESS) return fail(err, "vkAllocateMemory failed", r);
+        if (r != VK_SUCCESS) {
+            free_buf(b);
+            return fail(err, "vkAllocateMemory failed", r);
+        }
         r = f.vkBindBufferMemory(dev, b->buf, b->mem, 0);
+        if (r != VK_SUCCESS) {
+            free_buf(b);
+            return fail(err, "vkBindBufferMemory failed", r);
+        }
         b->size = size;
         b->cached = cached;
-        return r == VK_SUCCESS || fail(err, "vkBindBufferMemory failed", r);
+        return true;
+    }
+
+    // Submits cmd and waits for it. A wait that fails or times out leaves the work in flight: the queue is drained
+    // before the fence (and, in the callers, the descriptor pool and buffers) are destroyed (issue #93).
+    VkResult submit_wait(uint64_t timeout_ns) {
+        VkFenceCreateInfo fi{};
+        fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        VkFence fence = VK_NULL_HANDLE;
+        VkResult r = f.vkCreateFence(dev, &fi, nullptr, &fence);
+        if (r != VK_SUCCESS) return r;
+        VkSubmitInfo si{};
+        si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &cmd;
+        r = f.vkQueueSubmit(queue, 1, &si, fence);
+        if (r == VK_SUCCESS) {
+            r = f.vkWaitForFences(dev, 1, &fence, VK_TRUE, timeout_ns);
+            if (r != VK_SUCCESS) f.vkQueueWaitIdle(queue);
+        }
+        f.vkDestroyFence(dev, fence, nullptr);
+        return r;
+    }
+
+    // The shaders' writes made visible to host reads of mapped memory (as at the end of run_seq).
+    void host_read_barrier() {
+        VkMemoryBarrier mb{};
+        mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        f.vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0,
+                               nullptr, 0, nullptr);
     }
 
     // Maps b and hands the mapping to fn: write (the host fills it) or read (the host reads the device's results).
@@ -389,20 +431,10 @@ struct VkCompute::Impl {
         f.vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p->layout, 0, 1, &set, 0, nullptr);
         if (push_bytes) f.vkCmdPushConstants(cmd, p->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes, push);
         f.vkCmdDispatch(cmd, gx, gy, gz);
+        host_read_barrier();
         r = f.vkEndCommandBuffer(cmd);
         if (r != VK_SUCCESS) return fail(err, "vkEndCommandBuffer failed", r);
-        VkFenceCreateInfo fi{};
-        fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-        VkFence fence = VK_NULL_HANDLE;
-        r = f.vkCreateFence(dev, &fi, nullptr, &fence);
-        if (r != VK_SUCCESS) return fail(err, "vkCreateFence failed", r);
-        VkSubmitInfo si{};
-        si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        si.commandBufferCount = 1;
-        si.pCommandBuffers = &cmd;
-        r = f.vkQueueSubmit(queue, 1, &si, fence);
-        if (r == VK_SUCCESS) r = f.vkWaitForFences(dev, 1, &fence, VK_TRUE, 30ull * 1000000000ull);
-        f.vkDestroyFence(dev, fence, nullptr);
+        r = submit_wait(30ull * 1000000000ull);
         return r == VK_SUCCESS || fail(err, "dispatch submit/wait failed", r);
     }
 
@@ -503,31 +535,13 @@ struct VkCompute::Impl {
                 f.vkCmdDispatch(cmd, st.gx, st.gy, st.gz);
             }
             if (ok) {
-                VkMemoryBarrier mb{};
-                mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
-                mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-                mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
-                f.vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb,
-                                       0, nullptr, 0, nullptr);
+                host_read_barrier();
                 r = f.vkEndCommandBuffer(cmd);
                 ok = r == VK_SUCCESS || fail(err, "vkEndCommandBuffer failed", r);
             }
             if (ok) {
-                VkFenceCreateInfo fi{};
-                fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-                VkFence fence = VK_NULL_HANDLE;
-                r = f.vkCreateFence(dev, &fi, nullptr, &fence);
-                ok = r == VK_SUCCESS || fail(err, "vkCreateFence failed", r);
-                if (ok) {
-                    VkSubmitInfo si{};
-                    si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-                    si.commandBufferCount = 1;
-                    si.pCommandBuffers = &cmd;
-                    r = f.vkQueueSubmit(queue, 1, &si, fence);
-                    if (r == VK_SUCCESS) r = f.vkWaitForFences(dev, 1, &fence, VK_TRUE, 60ull * 1000000000ull);
-                    f.vkDestroyFence(dev, fence, nullptr);
-                    ok = r == VK_SUCCESS || fail(err, "sequence submit/wait failed", r);
-                }
+                r = submit_wait(60ull * 1000000000ull);
+                ok = r == VK_SUCCESS || fail(err, "sequence submit/wait failed", r);
             }
         }
         for (size_t i = 0; ok && i < bufs.size(); ++i) {
