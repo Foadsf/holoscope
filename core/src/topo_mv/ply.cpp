@@ -43,16 +43,27 @@ bool read_ply_mesh(const char* path, Mesh* m, std::string* error) {
     if (!f) return fail("cannot open");
     std::string head;
     char line[512];
+    bool ended = false;
     while (std::fgets(line, sizeof line, f)) {
         head += line;
-        if (std::strncmp(line, "end_header", 10) == 0) break;
+        std::string t(line);
+        while (!t.empty() && (t.back() == '\n' || t.back() == '\r')) t.pop_back();
+        if (t == "end_header") {  // the whole line, not a prefix (issue #94)
+            ended = true;
+            break;
+        }
         if (head.size() > 65536) break;
+    }
+    if (!ended) {
+        std::fclose(f);
+        return fail("no end_header line");
     }
     std::istringstream hs(head);
     std::string ln, element;
     size_t nv = 0, nf = 0;
     std::vector<std::string> vtypes, vnames;
     bool fmt_ok = false, face_ok = false;
+    int face_props = 0;
     while (std::getline(hs, ln)) {
         std::istringstream ls(ln);
         std::string w;
@@ -73,7 +84,9 @@ bool read_ply_mesh(const char* path, Mesh* m, std::string* error) {
         } else if (w == "property" && element == "face") {
             std::string list, ct, it;
             ls >> list >> ct >> it;
-            face_ok = list == "list" && (ct == "uchar" || ct == "uint8") && (it == "int" || it == "uint" || it == "int32");
+            ++face_props;  // the reader takes exactly one list property per face
+            face_ok = face_props == 1 && list == "list" && (ct == "uchar" || ct == "uint8") &&
+                      (it == "int" || it == "uint" || it == "int32");
         }
     }
     // float x y z, optionally followed by uchar red green blue (write_vertices)
@@ -87,26 +100,34 @@ bool read_ply_mesh(const char* path, Mesh* m, std::string* error) {
                     "faces");
     }
     const size_t rec = rgb ? 15 : 12;
-    m->vertices.assign(3 * nv, 0.f);
-    m->colors.assign(rgb ? 3 * nv : 0, 0);
-    m->faces.assign(3 * nf, 0);
+    // The counts come from the file, so the arrays grow only as their records are read: a count beyond the file fails
+    // at the first short read instead of allocating 3 * n up front, and 3 * e cannot wrap because e records were
+    // read (issue #94).
+    m->vertices.clear();
+    m->colors.clear();
+    m->faces.clear();
     std::vector<unsigned char> buf;
     bool ok = true;
     const size_t chunk = 65536;
     for (size_t s = 0; s < nv && ok; s += chunk) {
-        const size_t e = s + chunk < nv ? s + chunk : nv;
+        const size_t e = nv - s > chunk ? s + chunk : nv;
         buf.resize((e - s) * rec);
         ok = std::fread(buf.data(), 1, buf.size(), f) == buf.size();
-        for (size_t i = s; i < e && ok; ++i) {
+        if (!ok) break;
+        m->vertices.resize(3 * e);
+        if (rgb) m->colors.resize(3 * e);
+        for (size_t i = s; i < e; ++i) {
             const unsigned char* q = &buf[(i - s) * rec];
             std::memcpy(&m->vertices[3 * i], q, 12);
             if (rgb) std::memcpy(&m->colors[3 * i], q + 12, 3);
         }
     }
     for (size_t s = 0; s < nf && ok; s += chunk) {  // faces: uchar 3, then three int32
-        const size_t e = s + chunk < nf ? s + chunk : nf;
+        const size_t e = nf - s > chunk ? s + chunk : nf;
         buf.resize((e - s) * 13);
         ok = std::fread(buf.data(), 1, buf.size(), f) == buf.size();
+        if (!ok) break;
+        m->faces.resize(3 * e);
         for (size_t i = s; i < e && ok; ++i) {
             const unsigned char* q = &buf[(i - s) * 13];
             int32_t idx[3];
