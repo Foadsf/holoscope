@@ -1,0 +1,18 @@
+2026-12-07T00:00:10 rotation before: accel=1 user=0
+2026-12-07T00:00:10 battery 25.5 C
+2026-12-07T00:00:11 keyguard: isKeyguardShowing=true
+2026-12-07T00:00:12 install Success
+2026-12-07T00:02:04 A: surface report_20261207-000025.json status=ok; focus=NotificationShade; SurfaceActivity=True; status texts=[]
+2026-12-07T00:02:56 A: photo intent: no report within 45 s; focus=NotificationShade
+2026-12-07T00:03:38 A: stitch after Surface: focus=NotificationShade; status texts=[]; new files: 
+2026-12-07T00:03:38 install Success
+2026-12-07T00:05:29 B1: surface report_20261207-000352.json status=ok; focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; SurfaceActivity=False; status texts=[Stitch / Surface]
+2026-12-07T00:05:43 B1: stitch after Surface: focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; status texts=[Stitch: tile 1 of 9 taken; bring the yellow frame onto the picture / Stitch / Surface]; new files: 
+2026-12-07T00:07:34 B2: surface report_20261207-000556.json status=ok; focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; SurfaceActivity=False; status texts=[Stitch / Surface]
+2026-12-07T00:07:38 B2: photo intent report after 3 s, status=ok
+2026-12-07T00:07:38 battery 29.4 C
+2026-12-07T00:07:38 restore
+2026-12-07T00:07:43 deleted 15 new files; left 0
+2026-12-07T00:07:44 display reinstall: Success
+2026-12-07T00:07:45 rotation after: accel=1 user=0
+2026-12-07T00:07:45 end battery 29.4 C, hold 456 s

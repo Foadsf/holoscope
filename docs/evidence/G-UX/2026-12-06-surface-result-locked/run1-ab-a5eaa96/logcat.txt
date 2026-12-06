@@ -1,0 +1,257 @@
+12-06 23:52:15.212 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-06 23:52:15.261 D/CoreBackPreview( 4703): Window{fe3b483 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3bdee39, mPriority=0}
+12-06 23:52:15.269 I/ActivityManager( 4703): Start proc 2613:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-06 23:52:15.765 D/CoreBackPreview( 4703): Window{ac2df30 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@46c812e, mPriority=0}
+12-06 23:52:16.534 D/CoreBackPreview( 4703): Window{fe3b483 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-06 23:53:56.125 I/ActivityTaskManager( 4703): START u0 {cmp=io.github.foadsf.holoscope/.ui.SurfaceActivity (has extras)} from uid 10147
+12-06 23:53:56.254 D/CoreBackPreview( 4703): Window{be07be4 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@bbe0f02, mPriority=0}
+12-06 23:54:00.712 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:55:12.742 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: from pid 3581
+12-06 23:55:12.744 I/ActivityManager( 4703): Killing 2613:io.github.foadsf.holoscope/u0a147 (adj 0): stop io.github.foadsf.holoscope due to from pid 3581
+12-06 23:55:12.746 W/ActivityTaskManager( 4703): Force removing ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441 f}}: app died, no saved state
+12-06 23:55:12.753 W/ActivityTaskManager( 4703): Force removing ActivityRecord{7312494 u0 io.github.foadsf.holoscope/.MainActivity} t441 f}}: app died, no saved state
+12-06 23:55:12.755 W/UsageStatsService( 4703): Unexpected activity event reported! (io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity event : 23 instanceId : 186338462)
+12-06 23:55:12.755 W/UsageStatsService( 4703): Unexpected activity event reported! (io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity event : 23 instanceId : 107147495)
+12-06 23:55:12.895 V/ActivityManager( 4703): Got obituary of 2613:io.github.foadsf.holoscope
+12-06 23:55:13.692 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=-1: installPackageLI
+12-06 23:55:13.694 I/PackageManager( 4703): Update package io.github.foadsf.holoscope code path from /data/app/~~A0gAqJzX0jUg4uQL01qxWA==/io.github.foadsf.holoscope-VPmjkNyVZN9g3vvAJ1jOUw== to /data/app/~~_g9xIBPtmAKFWrcI6PmJ_A==/io.github.foadsf.holoscope-LAclGOhM2OoDTEzyK7HksA==; Retain data and using new
+12-06 23:55:13.696 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{4cb3596 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.697 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.698 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.698 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.698 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.698 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.791 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.791 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.791 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.791 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.791 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.792 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-06 23:55:13.799 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: pkg removed
+12-06 23:55:13.880 I/Telecom ( 4703): CarModeTracker: Package io.github.foadsf.holoscope is not tracked.: SSH.oR@B8A
+12-06 23:55:13.929 W/AlarmManager( 4703): Package io.github.foadsf.holoscope, uid 10147 lost permission to set exact alarms!
+12-07 00:00:11.428 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=-1: installPackageLI
+12-07 00:00:11.430 I/PackageManager( 4703): Update package io.github.foadsf.holoscope code path from /data/app/~~_g9xIBPtmAKFWrcI6PmJ_A==/io.github.foadsf.holoscope-LAclGOhM2OoDTEzyK7HksA== to /data/app/~~PWpIpXtlyOz82UYp9DtSEg==/io.github.foadsf.holoscope-mlGtrDtK8keei6YLEc4uFg==; Retain data and using new
+12-07 00:00:11.432 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.432 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{5f00da2 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.433 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.434 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.530 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.531 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.531 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.531 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.531 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.531 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:00:11.541 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: pkg removed
+12-07 00:00:11.551 I/MediaProvider( 5830): Invalidating LocalCallingIdentity cache for package io.github.foadsf.holoscope. Reason: package android.intent.action.PACKAGE_REMOVED
+12-07 00:00:11.574 I/o.f.i.InstalledAppsCache( 9437): [main                ] onPackageRemoved(Intent { act=android.intent.action.PACKAGE_REMOVED dat=package: flg=0x4000010 (has extras) }) package:io.github.foadsf.holoscope replacing: true [android.intent.extra.REMOVED_FOR_ALL_USERS, android.intent.extra.DONT_KILL_APP, android.intent.extra.UID, android.intent.extra.USER_INITIATED, android.intent.extra.DATA_REMOVED, android.intent.extra.REPLACING, android.intent.extra.user_handle]
+12-07 00:00:11.590 I/Telecom ( 4703): CarModeTracker: Package io.github.foadsf.holoscope is not tracked.: SSH.oR@B8c
+12-07 00:00:11.606 I/MediaProvider( 5830): Invalidating LocalCallingIdentity cache for package io.github.foadsf.holoscope. Reason: package android.intent.action.PACKAGE_ADDED
+12-07 00:00:11.623 W/AlarmManager( 4703): Package io.github.foadsf.holoscope, uid 10147 lost permission to set exact alarms!
+12-07 00:00:11.626 D/MediaPlayerList( 5383): Name of package changed: io.github.foadsf.holoscope
+12-07 00:00:11.634 I/o.f.i.InstalledAppsCache( 9437): [main                ] onPackageAdded(Intent { act=android.intent.action.PACKAGE_ADDED dat=package: flg=0x4000010 (has extras) }) package:io.github.foadsf.holoscope replacing: true
+12-07 00:00:11.785 D/CarrierSvcBindHelper( 5418): onPackageUpdateFinished: io.github.foadsf.holoscope
+12-07 00:00:11.787 D/CarrierSvcBindHelper( 5418): onPackageModified: io.github.foadsf.holoscope
+12-07 00:00:11.877 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: from pid 3685
+12-07 00:00:11.886 D/CarrierSvcBindHelper( 5418): onHandleForceStop: [io.github.foadsf.holoscope]
+12-07 00:00:12.083 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-07 00:00:12.138 D/CoreBackPreview( 4703): Window{e8b8dc u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@6bc6b6b, mPriority=0}
+12-07 00:00:12.145 I/ActivityManager( 4703): Start proc 3695:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-07 00:00:12.178 I/oadsf.holoscope( 3695): Late-enabling -Xcheck:jni
+12-07 00:00:12.260 W/ziparchive( 3695): Unable to open '/data/app/~~PWpIpXtlyOz82UYp9DtSEg==/io.github.foadsf.holoscope-mlGtrDtK8keei6YLEc4uFg==/base.dm': No such file or directory
+12-07 00:00:12.260 W/ziparchive( 3695): Unable to open '/data/app/~~PWpIpXtlyOz82UYp9DtSEg==/io.github.foadsf.holoscope-mlGtrDtK8keei6YLEc4uFg==/base.dm': No such file or directory
+12-07 00:00:12.321 V/GraphicsEnvironment( 3695): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-07 00:00:12.322 V/GraphicsEnvironment( 3695): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-07 00:00:12.367 I/holoscope.ui( 3695): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-07 00:00:12.622 D/CoreBackPreview( 4703): Window{caac4d3 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3d3bf09, mPriority=0}
+12-07 00:00:12.817 I/holoscope.gl( 3695): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-07 00:00:12.959 W/ziparchive( 4703): Unable to open '/data/app/~~PWpIpXtlyOz82UYp9DtSEg==/io.github.foadsf.holoscope-mlGtrDtK8keei6YLEc4uFg==/base.dm': No such file or directory
+12-07 00:00:12.961 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +875ms
+12-07 00:00:13.011 I/CameraService( 4517): CameraService::connect call (PID 3695 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-07 00:00:13.013 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 3695, UID 10147)
+12-07 00:00:13.264 I/holoscope.cam( 3695): zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+12-07 00:00:13.382 E/BufferQueueProducer( 4966): [VRI[holoscope]#314(BLAST Consumer)314](id:13660000013a,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-07 00:00:13.402 W/InputManager-JNI( 4703): Input channel object 'e8b8dc Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-07 00:00:13.407 D/CoreBackPreview( 4703): Window{e8b8dc u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-07 00:00:13.672 I/holoscope.gl( 3695): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-07 00:00:13.708 I/holoscope( 3695): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-07 00:00:13.716 E/BufferQueueProducer( 3695): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:e6f00000001,api:0,p:-1,c:3695) disconnect: not connected (req=1)
+12-07 00:00:13.817 I/holoscope.ui( 3695): level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:00:19.386 I/holoscope( 3695): mode SURFACE
+12-07 00:00:24.604 I/holoscope.ui( 3695): level turn=0 text=15.7° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:00:46.638 I/holoscope.ui( 3695): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-07 00:00:47.954 I/holoscope.ui( 3695): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-07 00:00:49.570 I/holoscope.ui( 3695): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:00:50.770 I/holoscope.ui( 3695): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-07 00:00:52.387 I/holoscope.ui( 3695): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-07 00:01:05.086 I/holoscope.ui( 3695): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-07 00:01:07.085 I/holoscope.ui( 3695): scale_bar um=20000.0 px=247 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,343,2270
+12-07 00:01:09.202 I/holoscope.ui( 3695): scale_bar um=20000.0 px=251 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,347,2270
+12-07 00:01:11.135 I/holoscope.ui( 3695): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:01:11.635 I/holoscope.ui( 3695): scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,351,2270
+12-07 00:01:13.702 I/holoscope.ui( 3695): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-07 00:01:16.201 I/holoscope.ui( 3695): scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,359,2270
+12-07 00:01:18.268 I/holoscope.ui( 3695): scale_bar um=20000.0 px=267 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,363,2270
+12-07 00:01:20.518 I/holoscope.ui( 3695): scale_bar um=20000.0 px=271 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,367,2270
+12-07 00:01:22.767 I/holoscope.ui( 3695): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:01:25.000 I/holoscope.ui( 3695): scale_bar um=20000.0 px=279 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,375,2270
+12-07 00:01:27.199 I/holoscope.ui( 3695): scale_bar um=20000.0 px=283 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,379,2270
+12-07 00:01:29.383 I/holoscope.ui( 3695): scale_bar um=20000.0 px=287 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,383,2270
+12-07 00:01:31.566 I/holoscope.ui( 3695): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-07 00:01:33.815 I/holoscope.ui( 3695): scale_bar um=20000.0 px=295 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,391,2270
+12-07 00:01:35.998 I/holoscope.ui( 3695): scale_bar um=20000.0 px=299 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,395,2270
+12-07 00:01:38.247 I/holoscope.ui( 3695): scale_bar um=20000.0 px=303 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,399,2270
+12-07 00:01:40.497 I/holoscope.ui( 3695): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-07 00:01:53.955 I/holoscope( 3695): report_20261207-000025.json written
+12-07 00:01:53.959 I/ActivityTaskManager( 4703): START u0 {cmp=io.github.foadsf.holoscope/.ui.SurfaceActivity (has extras)} from uid 10147
+12-07 00:01:54.082 D/CoreBackPreview( 4703): Window{9f2d2e u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@96f4a5c, mPriority=0}
+12-07 00:01:54.498 E/BufferQueueProducer( 3695): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:e6f00000001,api:0,p:-1,c:3695) disconnect: not connected (req=1)
+12-07 00:01:55.187 W/oadsf.holoscope( 3695): Long monitor contention with owner camera (3723) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1441) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onCaptureStarted(android.hardware.camera2.impl.CaptureResultExtras, long) for 597ms
+12-07 00:02:03.608 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-07 00:03:38.000 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=-1: installPackageLI
+12-07 00:03:38.002 I/ActivityManager( 4703): Killing 3695:io.github.foadsf.holoscope/u0a147 (adj 0): stop io.github.foadsf.holoscope due to installPackageLI
+12-07 00:03:38.003 W/ActivityTaskManager( 4703): Force removing ActivityRecord{36a4073 u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t442 f}}: app died, no saved state
+12-07 00:03:38.004 W/InputManager-JNI( 4703): Input channel object '9f2d2e io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity (client)' was disposed without first being removed with the input manager!
+12-07 00:03:38.009 W/ActivityTaskManager( 4703): Force removing ActivityRecord{1de57ae u0 io.github.foadsf.holoscope/.MainActivity} t442 f}}: app died, no saved state
+12-07 00:03:38.010 W/InputManager-JNI( 4703): Input channel object 'caac4d3 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity (client)' was disposed without first being removed with the input manager!
+12-07 00:03:38.012 I/PackageManager( 4703): Update package io.github.foadsf.holoscope code path from /data/app/~~PWpIpXtlyOz82UYp9DtSEg==/io.github.foadsf.holoscope-mlGtrDtK8keei6YLEc4uFg== to /data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==; Retain data and using new
+12-07 00:03:38.013 W/UsageStatsService( 4703): Unexpected activity event reported! (io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity event : 23 instanceId : 195536098)
+12-07 00:03:38.013 W/UsageStatsService( 4703): Unexpected activity event reported! (io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity event : 23 instanceId : 74119209)
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.017 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{4baf33f io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.018 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{9272232 org.androidhpc.bench/10142} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{71f3100 com.floss.microscope/10141} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{f360d39 io.github.foadsf.instruments.microscope/10144} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{5212f7e io.github.foadsf.microscope.dev/10140} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{50dccdf io.github.foadsf.instruments.probe/10143} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.112 I/AppsFilter( 4703): interaction: PackageSetting{ec65d2c io.github.foadsf.holoscan/10153} -> PackageSetting{6e143f5 io.github.foadsf.holoscope/10147} BLOCKED
+12-07 00:03:38.122 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: pkg removed
+12-07 00:03:38.143 I/o.f.i.InstalledAppsCache( 9437): [main                ] onPackageRemoved(Intent { act=android.intent.action.PACKAGE_REMOVED dat=package: flg=0x4000010 (has extras) }) package:io.github.foadsf.holoscope replacing: true [android.intent.extra.REMOVED_FOR_ALL_USERS, android.intent.extra.DONT_KILL_APP, android.intent.extra.UID, android.intent.extra.USER_INITIATED, android.intent.extra.DATA_REMOVED, android.intent.extra.REPLACING, android.intent.extra.user_handle]
+12-07 00:03:38.144 I/MediaProvider( 5830): Invalidating LocalCallingIdentity cache for package io.github.foadsf.holoscope. Reason: package android.intent.action.PACKAGE_REMOVED
+12-07 00:03:38.153 I/MediaProvider( 5830): Invalidating LocalCallingIdentity cache for package io.github.foadsf.holoscope. Reason: package android.intent.action.PACKAGE_ADDED
+12-07 00:03:38.157 I/Camera2ClientBase( 4517): Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 3695, UID 10147)
+12-07 00:03:38.204 D/MediaPlayerList( 5383): Name of package changed: io.github.foadsf.holoscope
+12-07 00:03:38.208 I/o.f.i.InstalledAppsCache( 9437): [main                ] onPackageAdded(Intent { act=android.intent.action.PACKAGE_ADDED dat=package: flg=0x4000010 (has extras) }) package:io.github.foadsf.holoscope replacing: true
+12-07 00:03:38.226 I/Telecom ( 4703): CarModeTracker: Package io.github.foadsf.holoscope is not tracked.: SSH.oR@B9A
+12-07 00:03:38.226 V/ActivityManager( 4703): Got obituary of 3695:io.github.foadsf.holoscope
+12-07 00:03:38.264 W/AlarmManager( 4703): Package io.github.foadsf.holoscope, uid 10147 lost permission to set exact alarms!
+12-07 00:03:38.446 D/CarrierSvcBindHelper( 5418): onPackageUpdateFinished: io.github.foadsf.holoscope
+12-07 00:03:38.449 D/CarrierSvcBindHelper( 5418): onPackageModified: io.github.foadsf.holoscope
+12-07 00:03:38.479 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: from pid 5509
+12-07 00:03:38.488 D/CarrierSvcBindHelper( 5418): onHandleForceStop: [io.github.foadsf.holoscope]
+12-07 00:03:38.658 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-07 00:03:38.694 D/CoreBackPreview( 4703): Window{f74a01 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2700ae7, mPriority=0}
+12-07 00:03:38.696 I/ActivityManager( 4703): Start proc 5532:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-07 00:03:38.733 I/oadsf.holoscope( 5532): Late-enabling -Xcheck:jni
+12-07 00:03:38.560 I/[7:oadsf.holoscope: 5532] binder(    0): 5532:5532 ioctl 40046210 7fe6b49df0 returned -22
+12-07 00:03:38.815 W/ziparchive( 5532): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:03:38.815 W/ziparchive( 5532): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:03:38.885 V/GraphicsEnvironment( 5532): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-07 00:03:38.886 V/GraphicsEnvironment( 5532): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-07 00:03:38.930 I/holoscope.ui( 5532): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-07 00:03:39.203 D/CoreBackPreview( 4703): Window{7eb048a u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@74ff718, mPriority=0}
+12-07 00:03:39.371 I/holoscope.gl( 5532): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-07 00:03:39.545 W/ziparchive( 4703): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:03:39.555 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +884ms
+12-07 00:03:39.593 I/CameraService( 4517): CameraService::connect call (PID 5532 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-07 00:03:39.597 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 5532, UID 10147)
+12-07 00:03:39.830 I/holoscope.cam( 5532): zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+12-07 00:03:39.952 E/BufferQueueProducer( 4966): [VRI[holoscope]#316(BLAST Consumer)316](id:13660000013c,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-07 00:03:39.970 W/InputManager-JNI( 4703): Input channel object 'f74a01 Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-07 00:03:39.974 D/CoreBackPreview( 4703): Window{f74a01 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-07 00:03:40.287 I/holoscope.gl( 5532): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-07 00:03:40.300 I/holoscope( 5532): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-07 00:03:40.310 E/BufferQueueProducer( 5532): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:159c00000001,api:0,p:-1,c:5532) disconnect: not connected (req=1)
+12-07 00:03:40.377 I/holoscope.ui( 5532): level turn=0 text=15.7° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:03:45.959 I/holoscope( 5532): mode SURFACE
+12-07 00:04:14.246 I/holoscope.ui( 5532): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-07 00:04:15.679 I/holoscope.ui( 5532): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-07 00:04:17.113 I/holoscope.ui( 5532): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:04:18.496 I/holoscope.ui( 5532): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-07 00:04:18.964 I/holoscope.ui( 5532): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:04:19.946 I/holoscope.ui( 5532): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-07 00:04:32.532 I/holoscope.ui( 5532): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-07 00:04:34.580 I/holoscope.ui( 5532): scale_bar um=20000.0 px=247 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,343,2270
+12-07 00:04:36.763 I/holoscope.ui( 5532): scale_bar um=20000.0 px=251 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,347,2270
+12-07 00:04:38.996 I/holoscope.ui( 5532): scale_bar um=20000.0 px=255 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,351,2270
+12-07 00:04:41.196 I/holoscope.ui( 5532): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-07 00:04:43.696 I/holoscope.ui( 5532): scale_bar um=20000.0 px=263 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,359,2270
+12-07 00:04:45.746 I/holoscope.ui( 5532): scale_bar um=20000.0 px=267 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,363,2270
+12-07 00:04:47.945 I/holoscope.ui( 5532): scale_bar um=20000.0 px=271 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,367,2270
+12-07 00:04:50.179 I/holoscope.ui( 5532): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:04:52.428 I/holoscope.ui( 5532): scale_bar um=20000.0 px=279 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,375,2270
+12-07 00:04:54.696 I/holoscope.ui( 5532): scale_bar um=20000.0 px=283 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,379,2270
+12-07 00:04:56.994 I/holoscope.ui( 5532): scale_bar um=20000.0 px=287 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,383,2270
+12-07 00:04:59.111 I/holoscope.ui( 5532): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-07 00:05:01.545 I/holoscope.ui( 5532): scale_bar um=20000.0 px=295 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,391,2270
+12-07 00:05:03.611 I/holoscope.ui( 5532): scale_bar um=20000.0 px=299 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,395,2270
+12-07 00:05:06.044 I/holoscope.ui( 5532): scale_bar um=20000.0 px=303 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,399,2270
+12-07 00:05:08.294 I/holoscope.ui( 5532): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-07 00:05:21.511 I/holoscope( 5532): report_20261207-000352.json written
+12-07 00:05:29.930 I/holoscope( 5532): mode STITCH
+12-07 00:05:43.062 I/ActivityManager( 4703): Force stopping io.github.foadsf.holoscope appid=10147 user=0: from pid 6720
+12-07 00:05:43.064 I/ActivityManager( 4703): Killing 5532:io.github.foadsf.holoscope/u0a147 (adj 0): stop io.github.foadsf.holoscope due to from pid 6720
+12-07 00:05:43.065 W/ActivityTaskManager( 4703): Force removing ActivityRecord{314b0da u0 io.github.foadsf.holoscope/.MainActivity} t443 f}}: app died, no saved state
+12-07 00:05:43.077 W/InputManager-JNI( 4703): Input channel object '7eb048a io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity (client)' was disposed without first being removed with the input manager!
+12-07 00:05:43.150 D/CarrierSvcBindHelper( 5418): onHandleForceStop: [io.github.foadsf.holoscope]
+12-07 00:05:43.163 V/ActivityManager( 4703): Got obituary of 5532:io.github.foadsf.holoscope
+12-07 00:05:43.349 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-07 00:05:43.397 D/CoreBackPreview( 4703): Window{8053275 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@6622a7b, mPriority=0}
+12-07 00:05:43.397 I/ActivityManager( 4703): Start proc 6747:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-07 00:05:43.435 I/oadsf.holoscope( 6747): Late-enabling -Xcheck:jni
+12-07 00:05:43.261 I/[4:oadsf.holoscope: 6747] binder(    0): 6747:6747 ioctl 40046210 7fe6b49df0 returned -22
+12-07 00:05:43.520 W/ziparchive( 6747): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:05:43.520 W/ziparchive( 6747): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:05:43.595 V/GraphicsEnvironment( 6747): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-07 00:05:43.595 V/GraphicsEnvironment( 6747): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-07 00:05:43.645 I/holoscope.ui( 6747): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-07 00:05:43.781 I/Camera2ClientBase( 4517): Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 5532, UID 10147)
+12-07 00:05:43.953 D/CoreBackPreview( 4703): Window{88ecf86 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e11d074, mPriority=0}
+12-07 00:05:44.064 I/holoscope.gl( 6747): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-07 00:05:44.116 W/ziparchive( 4703): Unable to open '/data/app/~~5OasJIulieCLHTwcS9ZDVw==/io.github.foadsf.holoscope-rlpvAzV0xcZn12yMcgQGZw==/base.dm': No such file or directory
+12-07 00:05:44.131 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +765ms
+12-07 00:05:44.163 I/CameraService( 4517): CameraService::connect call (PID 6747 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-07 00:05:44.165 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 6747, UID 10147)
+12-07 00:05:44.356 I/holoscope.cam( 6747): zoom by CONTROL_ZOOM_RATIO (ratio range 1.00-10.00)
+12-07 00:05:44.564 E/BufferQueueProducer( 4966): [VRI[holoscope]#318(BLAST Consumer)318](id:13660000013e,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-07 00:05:44.594 W/InputManager-JNI( 4703): Input channel object '8053275 Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-07 00:05:44.657 D/CoreBackPreview( 4703): Window{8053275 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-07 00:05:44.785 I/holoscope.gl( 6747): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-07 00:05:44.789 I/holoscope( 6747): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-07 00:05:44.798 E/BufferQueueProducer( 6747): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:1a5b00000001,api:0,p:-1,c:6747) disconnect: not connected (req=1)
+12-07 00:05:44.869 I/holoscope.ui( 6747): level turn=0 text=15.8° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 00:05:50.631 I/holoscope( 6747): mode SURFACE
+12-07 00:06:17.707 I/holoscope.ui( 6747): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-07 00:06:19.040 I/holoscope.ui( 6747): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-07 00:06:20.423 I/holoscope.ui( 6747): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:06:21.724 I/holoscope.ui( 6747): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-07 00:06:23.124 I/holoscope.ui( 6747): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-07 00:06:25.346 I/holoscope.cam( 6747): prewind 0.431 D before 0.931 D
+12-07 00:07:25.544 I/holoscope( 6747): report_20261207-000556.json written
+12-07 00:07:33.942 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-07 00:07:34.483 I/holoscope.ui( 6747): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-07 00:07:36.399 I/holoscope( 6747): report_hsl_B2.json written

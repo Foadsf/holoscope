@@ -27,3 +27,19 @@ A is main (08dcc25), B is this branch. The phone stays locked. Each Surface shot
 | Stitch right after a Surface shot: Stitch tab, focus drag, shutter | no app status text on screen; focus stays on the lock screen | focus `MainActivity`; within 20 s a status line beginning "Stitch:" |
 
 B runs twice from a fresh start: Surface then Stitch, and Surface then the photo intent. A runs once: Surface, the photo intent, then the Stitch taps.
+
+## Phone runs (2026-12-07, SM-N950F, locked (`isKeyguardShowing=true`), portrait, rotation 1/0 before and after each)
+
+`diag-main-ef871c0/` holds the diagnosis hold (182 s): the activity dump trimmed to the app's lines, the app log and the run log. `run1-ab-a5eaa96/` is the A/B (456 s, battery 25.5–29.4 °C). `run2-status-a5eaa96/` (117 s, 29.5–30.1 °C) repeats B's Surface shot, reading the screen at once.
+
+| Step | A (main) | B (fix) | Prediction |
+|---|---|---|---|
+| after the Surface report: window focus | `NotificationShade` (the lock screen) | `MainActivity` (B1, B2, B3) | met |
+| after the Surface report: a `SurfaceActivity` record | yes | no (B1, B2, B3) | met |
+| status line right after the report | — | "surface: 4% of cells with a depth Surface saved. Unlock the phone to open it from the gallery." (B3) | met (in run 2) |
+| `photo` intent (`focus_d` 8.5) sent then | no report within 45 s, focus still on the lock screen | report status ok after 3 s (B2) | met |
+| Stitch right after a Surface shot | no app text on screen, focus on the lock screen, no new files | focus `MainActivity`; "Stitch: tile 1 of 9 taken; bring the yellow frame onto the picture" within 14 s (B1) | met |
+
+In run 1 the status check came 4–7 s after the report, and the status line had already gone: every status hides after 4 s (`MicroscopeScreen.setStatus`). So run 1 recorded only the tab labels, and run 2 read the screen at once.
+
+Stitch: the 2026-12-06 tap-through's "no report in 75 s (by design)" was this bug, not the design. After the Surface shot the app was behind the lock screen, and the Stitch taps never reached it. With the fix, the same taps start a Stitch run. Its 9 tiles and the final report were not waited for here.

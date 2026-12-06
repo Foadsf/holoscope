@@ -1,0 +1,15 @@
+2026-12-06T23:52:14 rotation before: accel=1 user=0
+2026-12-06T23:52:14 battery 25.3 C
+2026-12-06T23:53:57 surface report: report_20261206-235228.json
+2026-12-06T23:54:00 focus: mCurrentFocus=Window{5df042d u0 NotificationShade}
+2026-12-06T23:54:01 before_intent: activity records: ActivityRecord{22e532a u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{7312494 u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{a59436f u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity
+2026-12-06T23:54:01 am start: Starting: Intent { cmp=io.github.foadsf.holoscope/.MainActivity (has extras) } | Warning: Activity not started, intent has been delivered to currently running top-most instance.
+2026-12-06T23:55:09 photo intent report after 60 s: none
+2026-12-06T23:55:10 focus: mCurrentFocus=Window{5df042d u0 NotificationShade}
+2026-12-06T23:55:10 after_intent: activity records: ActivityRecord{22e532a u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{7312494 u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{a59436f u0 io.github.foadsf.holoscope/.MainActivity ; ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity
+2026-12-06T23:55:10 battery 26.8 C
+2026-12-06T23:55:10 restore
+2026-12-06T23:55:13 deleted 4 new files; left 0
+2026-12-06T23:55:14 display reinstall: Success
+2026-12-06T23:55:15 rotation after: accel=1 user=0
+2026-12-06T23:55:15 end battery 26.8 C, hold 182 s
