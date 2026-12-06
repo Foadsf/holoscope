@@ -246,3 +246,17 @@ def test_twin_weight_graded_past_2_64():
     m = max(384, min(639, int(np.floor(512 * S / np.sqrt(9.0 * V16)))))
     got = rm._weight_q8(np.array([S]), np.array([9]), np.array([V16]))[0]
     assert abs(int(got) - (640 - m)) <= 1 and got not in (0, 256)
+
+
+@needs_native
+def test_dng_non_ascii_strings_are_utf8_in_core_and_twin():
+    """Issue #101: the twin wrote DNG strings as Latin-1 and its native call raised on characters outside it, while the
+    app hands the core UTF-8 (JNI). Both now write UTF-8."""
+    rng = np.random.default_rng(2)
+    px = rng.integers(0, 1024, size=(H, W), dtype=np.uint16)
+    m = meta(description="5 µm — Ω \U0001f52c", model="tést")
+    b = dng.encode(px, m)
+    assert rawnative.dng_encode(px, m) == b
+    assert "5 µm — Ω \U0001f52c".encode() + b"\0" in b
+    tags, _ = dng.read(b)
+    assert tags[272] == "tést"

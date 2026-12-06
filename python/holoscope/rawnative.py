@@ -51,7 +51,7 @@ def to_c(m: DngMeta) -> DngMetaC:
     if c.noise_n:
         c.noise_profile[:] = list(m.noise_profile)
     for name in ("make", "model", "unique_model", "software", "datetime", "description"):
-        setattr(c, name, getattr(m, name).encode("latin-1"))
+        setattr(c, name, getattr(m, name).encode("utf-8", "replace"))  # dng.py writes the same bytes
     return c
 
 
