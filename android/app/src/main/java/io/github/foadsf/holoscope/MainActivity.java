@@ -946,6 +946,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         float d0 = cam.controls.focusDiopters, d = Math.max(0f, Math.min(minD, d0 + df * minD));
         if ((d == 0f || d == minD) && d0 != d) Haptics.tick(screen.hapticView());
         cam.controls.focusDiopters = d;
+        focusByHand = true;  // the next shot keeps this focus instead of searching over it (issue #88)
         screen.showFocus(d / minD, focusText(d));
         cam.applyControls();
     }
