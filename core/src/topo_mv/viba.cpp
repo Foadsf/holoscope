@@ -68,6 +68,10 @@ bool vi_bundle_adjust(const Intrinsics& K, const GyroIntegrator& g, const FrameT
     // most kVce passes, each change capped at 10x). The accelerometer's weight therefore only rises from "off" to
     // consistent. Outliers are not rejected before the "vi" passes.
     const bool stereo_on = opt.stereo.valid() && sfm->tracks.depth.size() == sfm->tracks.size();
+    if (opt.outer <= 0 && !stereo_on) {  // no pass would build a problem for the posterior below (issue #90)
+        if (log) log("vi_bundle_adjust: outer <= 0 without stereo: nothing to solve");
+        return false;
+    }
     constexpr int kVce = 6;
     double infl = 1.0;
     double chi_last = NAN;

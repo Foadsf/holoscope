@@ -22,12 +22,14 @@ add_test(NAME test_topo_dff_negative COMMAND test_topo_dff --swap)
 set_tests_properties(test_topo_dff_negative PROPERTIES WILL_FAIL TRUE)
 
 # Multi-view (ported from holoscan-core with its tests and negative controls).
-foreach(t test_mv_sweep test_mv_dense_fill test_mv_tsdf test_mv_parallel test_mv_readout test_mv_stereo_ba test_mv_ply)
+foreach(t test_mv_sweep test_mv_dense_fill test_mv_tsdf test_mv_parallel test_mv_readout test_mv_stereo_ba test_mv_ply
+          test_mv_degenerate)
   add_executable(${t} topo_mv/${t}.cpp)
   target_link_libraries(${t} PRIVATE holoscope_topo_mv)
   target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
   add_test(NAME ${t} COMMAND ${t} ${CMAKE_CURRENT_BINARY_DIR})
 endforeach()
+set_tests_properties(test_mv_degenerate PROPERTIES TIMEOUT 120)  # its cases used to loop forever (issue #90)
 add_test(NAME test_mv_sweep_negative COMMAND test_mv_sweep ${CMAKE_CURRENT_BINARY_DIR} --wrong-baseline)
 add_test(NAME test_mv_tsdf_negative COMMAND test_mv_tsdf ${CMAKE_CURRENT_BINARY_DIR} --wrong-radius)
 add_test(NAME test_mv_dense_fill_coarse_negative COMMAND test_mv_dense_fill ${CMAKE_CURRENT_BINARY_DIR} --no-coarse)
