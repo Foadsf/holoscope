@@ -31,3 +31,18 @@ def test_prior_amplitude_skips_underflowed_bins():
         warnings.simplefilter("error")
         a = S.prior_amplitude(np.ones(S.RADIAL_BINS), 0.5, 120.0)
     assert np.isfinite(a) and a > 0
+
+
+def test_edge_roi_near_the_frame_is_not_empty():
+    """Issue #100: a square 64-79 px from the frame passes find_dark_square, and edge_roi's l - 80 / t - 80 wrapped to
+    the far side of the image, giving an empty strip."""
+    img = np.full((600, 600), 220.0)
+    img[70:270, 70:270] = 30.0
+    box = S.find_dark_square(img)["box"]
+    assert box[0] < 80 and box[1] < 80
+    for edge in ("left", "top", "right", "bottom"):
+        roi, _ = S.edge_roi(img, box, edge)
+        assert roi.shape[0] > 0 and roi.shape[1] > 0, edge
+        assert roi.min() < 100 < roi.max(), edge  # the strip holds the edge
+    left, _ = S.edge_roi(img, box, "left")
+    assert left.shape[1] == box[1] + 80  # from the frame to 80 px inside the square
