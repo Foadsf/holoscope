@@ -59,7 +59,7 @@ inline int radial_bin(double f, int bins) { return std::min(static_cast<int>(f /
 
 bool demosaic_mhc(const float* in, int w, int h, int cfa, const double gains[4], double white, float* rgb,
                   int threads) {
-    if (!in || !rgb || w < 4 || h < 4 || (w & 1) || (h & 1) || cfa < 0 || cfa > 3 || !(white > 0)) return false;
+    if (!in || !gains || !rgb || w < 4 || h < 4 || (w & 1) || (h & 1) || cfa < 0 || cfa > 3 || !(white > 0)) return false;
     const int* pos = kPos[cfa];
     // gain of each quad position, and its colour (0 R, 1 G, 2 B)
     double gq[4];
@@ -168,6 +168,7 @@ double prior_amplitude(const double* pobs, int bins, double pn, double sigma) {
         const double fc = (b + 0.5) / bins * 0.5;
         if (fc < kSharpenBandLo || fc > kSharpenBandHi) continue;
         const double hb = std::exp(-2 * kPi * kPi * sigma * sigma * fc * fc);
+        if (!(hb * hb > 0)) continue;  // H^2 below double range: the bin says nothing about the signal (and x/0 = inf)
         v.push_back(std::max(pobs[b] - pn, 1e-30) / (hb * hb) * fc * fc);
     }
     if (v.empty()) return 0;
@@ -195,7 +196,9 @@ bool design_kernel(double sigma, double c, double* k) {
             if (u || v) {
                 const double h = std::exp(-2 * kPi * kPi * sigma * sigma * f * f);
                 const double ht = std::exp(-2 * kPi * kPi * st * st * f * f);
-                w = ht * h / (h * h + c * f * f);
+                // where H^2 underflows to 0 with c = 0 the quotient is 0/0 or x/0: the signal is gone, pass nothing
+                const double den = h * h + c * f * f;
+                w = den > 0 ? ht * h / den : 0.0;
             }
             const double* cv = cosv.data() + static_cast<size_t>(v) * kSharpenKsize;
             for (int j = 0; j < kSharpenKsize; ++j) in[j] += w * cv[j];
@@ -323,13 +326,13 @@ bool sharpen_rgb(float* rgb, int w, int h, const double* lam, const double* vec,
 bool rgb_to_srgb8(const float* rgb, int w, int h, const double ccm[9], uint8_t* out, int threads) {
     if (!rgb || !ccm || !out || w < 1 || h < 1) return false;
     constexpr int kLut = 1 << 14;  // linear [0, 1] in 16384 steps to sRGB 8-bit
-    static std::vector<uint8_t> lut;
-    if (lut.empty()) {
+    static const std::vector<uint8_t> lut = [] {  // built once, thread-safe (C++11 static initialisation)
         std::vector<uint8_t> t(kLut + 1);
         for (int i = 0; i <= kLut; ++i) t[i] = srgb8(static_cast<double>(i) / kLut);
-        lut.swap(t);
-    }
-    auto enc = [&](double v) { return v <= 0 ? lut[0] : v >= 1 ? lut[kLut] : lut[static_cast<int>(v * kLut + 0.5)]; };
+        return t;
+    }();
+    // NaN fails every comparison: !(v > 0) sends it to black rather than through the index
+    auto enc = [&](double v) { return !(v > 0) ? lut[0] : v >= 1 ? lut[kLut] : lut[static_cast<int>(v * kLut + 0.5)]; };
     parallel_rows(h, 64, threads, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y)
             for (int x = 0; x < w; ++x) {

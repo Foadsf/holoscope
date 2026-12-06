@@ -280,8 +280,12 @@ def prior_amplitude(pobs: np.ndarray, pn: float, sigma: float) -> float:
     """A of the image's signal spectrum Ps = A / f^2: the median over PRIOR_BAND of (Pobs - Pn) / H^2 * f^2."""
     nb = len(pobs)
     fc = (np.arange(nb) + 0.5) / nb * 0.5
-    sel = (fc >= PRIOR_BAND[0]) & (fc <= PRIOR_BAND[1])
-    v = np.clip(pobs[sel] - pn, 1e-30, None) / gaussian_otf(fc[sel], sigma) ** 2 * fc[sel] ** 2
+    h2 = gaussian_otf(fc, sigma) ** 2
+    # a bin whose H^2 underflows to 0 says nothing about the signal (and x/0 = inf): left out, as in the core
+    sel = (fc >= PRIOR_BAND[0]) & (fc <= PRIOR_BAND[1]) & (h2 > 0)
+    if not sel.any():
+        return 0.0
+    v = np.clip(pobs[sel] - pn, 1e-30, None) / h2[sel] * fc[sel] ** 2
     v = np.sort(v)
     m = len(v)
     return float(v[m // 2] if m % 2 else 0.5 * (v[m // 2 - 1] + v[m // 2]))
@@ -293,7 +297,9 @@ def design_kernel(sigma: float, c: float) -> np.ndarray:
     fy, fx = np.meshgrid(np.fft.fftfreq(GRID), np.fft.fftfreq(GRID), indexing="ij")
     f = np.hypot(fx, fy)
     h = gaussian_otf(f, sigma)
-    w = gaussian_otf(f, TARGET * sigma) * h / (h ** 2 + c * f ** 2)
+    den = h ** 2 + c * f ** 2
+    # where H^2 underflows to 0 with c = 0 the quotient is 0/0 or x/0: the signal is gone, pass nothing (as the core)
+    w = np.divide(gaussian_otf(f, TARGET * sigma) * h, den, out=np.zeros_like(den), where=den > 0)
     w[0, 0] = 1.0
     k = np.fft.fftshift(np.real(np.fft.ifft2(w)))
     q = KSIZE // 2
