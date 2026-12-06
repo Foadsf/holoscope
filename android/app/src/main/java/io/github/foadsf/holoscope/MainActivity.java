@@ -645,10 +645,58 @@ public final class MainActivity extends Activity implements CameraController.Lis
             stitchSession.shutter();  // during a run: the next tile now
             return;
         }
-        if (runningAction != null) {
+        if (runningAction != null || preShotSearch) {
             setStatus(getString(R.string.busy));
             return;
         }
+        // Never shoot a microscope shot at autofocus's value (it locks on the background): unless the user set the
+        // focus by hand, find it first over the lens's whole range.
+        if (!focusByHand && cam.manualFocus() && (mode == Mode.STACK || mode == Mode.SUPER_RES
+                || (mode == Mode.PHOTO && screen.photoFormat() != PhotoFormat.PHOTO))) {
+            searchThenShoot(mode);
+            return;
+        }
+        shootNow(mode);
+    }
+
+    /** True from a focus drag, or autofocus switched off: shots keep that focus. Otherwise they search first. */
+    private boolean focusByHand;
+    /** A shot's focus search is running (its run has not begun yet). */
+    private boolean preShotSearch;
+    /** The search that set a shot's focus, for that run's report ("focus_search"); begin() takes it. */
+    private JSONObject pendingSearch;
+
+    /** The reference search, then the shot at its peak; no peak refuses the shot and says how to focus by hand. */
+    private void searchThenShoot(Mode mode) {
+        preShotSearch = true;
+        screen.focusSearching();
+        setStatus(getString(R.string.finding_focus));
+        referenceSearch((peak, steps, scores, cSteps, cScores, atEnd) -> ui.post(() -> {
+            preShotSearch = false;
+            screen.focusLocked(!Double.isNaN(peak));
+            refreshButtons();
+            if (Double.isNaN(peak)) {
+                setStatus(getString(R.string.no_focus_peak));
+                return;
+            }
+            try {
+                pendingSearch = searchJson(peak, steps, scores, cSteps, cScores, atEnd, cam.lastSearchDropped());
+            } catch (JSONException ignored) {
+            }
+            if (!cameraReady || runningAction != null) {
+                pendingSearch = null;
+                return;
+            }
+            shutterRun = true;  // the press's run begins now, after its search
+            try {
+                shootNow(mode);
+            } finally {
+                shutterRun = false;
+            }
+        }));
+    }
+
+    private void shootNow(Mode mode) {
         if (mode == Mode.SUPER_RES) {
             capture.run("super_res", newRunId(), null);  // SuperRes: a RAW burst merged onto a 2x grid
             return;
@@ -676,7 +724,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
             stitchSession = StitchSession.start(stitchHost, newRunId(), armed);
             return;
         }
-        boolean search = mode == Mode.PHOTO && cam.manualFocus();
+        boolean search = mode == Mode.PHOTO && cam.manualFocus() && !focusByHand;
         if (search) screen.focusSearching();
         startPhoto(newRunId(), null, search);
     }
@@ -768,6 +816,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     @Override
     public void onFocusFraction(float f) {
+        focusByHand = true;
         cam.controls.afAuto = false;
         cam.controls.focusDiopters = cam.minFocusDiopters() * f;
         refreshButtons();
@@ -805,6 +854,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
     @Override
     public void onToggleAf() {
         cam.controls.afAuto = !cam.controls.afAuto;
+        focusByHand = !cam.controls.afAuto;  // switching AF off keeps the lens where the user locked it
         if (!cam.controls.afAuto) {
             TotalCaptureResult lr = cam.lastResult();
             Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
@@ -1099,6 +1149,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 || "super_res".equals(action));
         report = new Report(runId, action);
         if (shutterRun) report.source(Report.SOURCE_USER);  // a shutter press; intents stay "automated"
+        if (pendingSearch != null) {  // the search that set this shot's focus
+            report.put("focus_search", pendingSearch);
+            pendingSearch = null;
+        }
         reportRun = runId;
         try {
             report.put("camera", cameraJson());
@@ -1323,7 +1377,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
             });
         };
         if (search) {
-            runFocusSearchThen(shoot);
+            runFocusSearchThen(shoot, it == null);
         } else {
             ui.postDelayed(shoot, it != null ? 800 : 0);  // intent: let the new controls settle
         }
@@ -1537,27 +1591,102 @@ public final class MainActivity extends Activity implements CameraController.Lis
         ui.postDelayed(() -> awaitLiveFocus(wantD, deadlineMs, next), 100);
     }
 
-    private void runFocusSearchThen(Runnable next) {
-        float hi = cam.minFocusDiopters();
-        cam.focusSearch(Math.max(0, hi - 4f), hi, 21, (peak, steps, scores) -> ui.post(() -> {
+    /** The steps and scores of a focus search, and of its coarse pass. */
+    interface ReferenceSearchDone {
+        void run(double peak, float[] steps, double[] scores, float[] coarseSteps, double[] coarseScores,
+                 boolean atRangeEnd);
+    }
+
+    /** The last search's peak (diopters), where the next search starts; NaN before the first. */
+    private double lastGoodFocusD = Double.NaN;
+    /** The last search's pass ("local" or "full") and its duration, for the report. */
+    private String lastSearchPass = "full";
+    private double lastSearchMs;
+
+    /**
+     * The focus search a shot uses (from #62's G-SCALE-0 (d) fix, made quick): from the last good focus, LOCAL_STEPS
+     * across ±LOCAL_HALF_RANGE_D around it; a peak inside them is the answer. Otherwise (no last focus, or the peak is
+     * at an end) the full search: COARSE_STEPS over the lens's own range [0, minFocus], then FINE_STEPS across
+     * ±FINE_HALF_RANGE_D around the best coarse step. A sample counts only from a frame whose own result shows the lens
+     * STATIONARY at the step (one per step, no fixed waits), and a best sample at an end of a pass is no peak.
+     */
+    private void referenceSearch(ReferenceSearchDone done) {
+        final float hi = cam.minFocusDiopters();
+        final long t0 = SystemClock.elapsedRealtimeNanos();
+        ReferenceSearchDone timed = (p, s, v, cs, cv, end) -> {
+            lastSearchMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6;
+            if (!Double.isNaN(p)) lastGoodFocusD = p;
+            done.run(p, s, v, cs, cv, end);
+        };
+        if (!Double.isNaN(lastGoodFocusD)) {
+            float[] r = FocusSearch.localRange(lastGoodFocusD, hi);
+            cam.focusSearch(r[0], r[1], FocusSearch.LOCAL_STEPS, FocusSearch.LOCAL_FLAT_RATIO, false, (lp, ls, lv) -> {
+                if (!Double.isNaN(lp)) {
+                    lastSearchPass = "local";
+                    timed.run(lp, ls, lv, null, null, false);
+                } else {
+                    fullSearch(hi, timed);
+                }
+            });
+        } else {
+            fullSearch(hi, timed);
+        }
+    }
+
+    private void fullSearch(float hi, ReferenceSearchDone done) {
+        lastSearchPass = "full";
+        cam.focusSearch(0, hi, FocusSearch.COARSE_STEPS, FocusSearch.FLAT_RATIO, false, (cp, cs, cv) -> {
+            if (cs.length == 0) {
+                done.run(cp, cs, cv, cs, cv, false);
+                return;
+            }
+            float[] r = FocusSearch.fineRange(FocusSearch.bestStep(cs, cv), hi);
+            cam.focusSearch(r[0], r[1], FocusSearch.FINE_STEPS, FocusSearch.FLAT_RATIO, false, (fp, fs, fv) -> done.run(fp, fs, fv, cs, cv,
+                    FocusSearch.atRangeEnd(fs, fv, r[0], r[1], hi)));
+        });
+    }
+    private JSONObject searchJson(double peak, float[] steps, double[] scores, float[] cSteps, double[] cScores,
+                                         boolean atRangeEnd, int dropped) throws JSONException {
+        JSONArray s = new JSONArray(), v = new JSONArray(), cs = new JSONArray(), cv = new JSONArray();
+        for (int i = 0; i < steps.length; i++) {
+            s.put(steps[i]);
+            v.put(scores[i]);
+        }
+        JSONObject o = new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL : peak)
+                .put("steps", s).put("scores", v).put("dropped_steps", dropped).put("at_range_end", atRangeEnd);
+        o.put("pass", lastSearchPass).put("elapsed_ms", lastSearchMs);
+        if (cSteps != null) {
+            for (int i = 0; i < cSteps.length; i++) {
+                cs.put(cSteps[i]);
+                cv.put(cScores[i]);
+            }
+            o.put("coarse_steps", cs).put("coarse_scores", cv);
+        }
+        return o;
+    }
+
+    /** A photo's focus search, then next; from the UI shutter (refuse), no peak fails the run instead of shooting. */
+    private void runFocusSearchThen(Runnable next, boolean refuse) {
+        referenceSearch((peak, steps, scores, cSteps, cScores, atEnd) -> ui.post(() -> {
             if (report != null) {
                 try {
-                    JSONArray s = new JSONArray(), v = new JSONArray();
-                    for (int i = 0; i < steps.length; i++) {
-                        s.put(steps[i]);
-                        v.put(scores[i]);
-                    }
-                    report.put("focus_search", new JSONObject().put("peak_diopters", Double.isNaN(peak) ? JSONObject.NULL
-                            : peak).put("steps", s).put("scores", v));
+                    report.put("focus_search", searchJson(peak, steps, scores, cSteps, cScores, atEnd,
+                            cam.lastSearchDropped()));
                 } catch (JSONException ignored) {
                 }
+                if (atEnd) report.warn("best focus at the end of the lens's range: no focus peak");
                 if (steps.length == 0) report.warn((cam.manualFocus() ? "no analysis stream" : "fixed-focus camera")
                         + ": no focus search; photo at the current focus");
-                else if (Double.isNaN(peak)) report.warn("no focus peak found; photo at the current focus");
+                else if (Double.isNaN(peak) && !refuse) report.warn("no focus peak found; photo at the current focus");
             }
             refreshButtons();
             screen.focusLocked(!Double.isNaN(peak));
-            ui.postDelayed(next, 300);
+            if (refuse && steps.length > 0 && Double.isNaN(peak)) {
+                setStatus(getString(R.string.no_focus_peak));
+                if (report != null) failRun("no focus peak found: set the focus by hand");
+                return;
+            }
+            ui.post(next);  // no fixed wait: the search parked the lens at the peak and waited for it
         }));
     }
 

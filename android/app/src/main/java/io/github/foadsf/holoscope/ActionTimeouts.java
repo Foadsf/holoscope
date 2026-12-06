@@ -11,8 +11,11 @@ final class ActionTimeouts {
 
     /** An action that needs the camera and waits for it to open fails after this long (the CI polls for 150 s). */
     static final long CAMERA_WAIT_MS = 30_000;
-    /** A running photo or focus search that has not ended after this long fails. */
-    static final long CAMERA_ACTION_MS = 60_000;
+    /**
+     * A running photo or focus search that has not ended after this long fails. A photo's focus search over the
+     * lens's whole range (coarse and fine passes, settled samples) took about 50 s on the SM-N950F, so 120 s.
+     */
+    static final long CAMERA_ACTION_MS = 120_000;
     /** At resume, a camera that has delivered no result for this long since it opened is taken as lost. */
     static final long STALE_FRAME_MS = 1000;
 

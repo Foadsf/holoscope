@@ -157,11 +157,45 @@ final class CameraController {
     static final int TILES = 4;
     private volatile boolean searching;
     private volatile double[] lastTileScores;
-    private double[][] searchTiles;
     private volatile double[][] lastSearchTiles;
-    private double[] searchScores;
-    private int searchIdx, searchSamples;
-    private long searchStepT0;
+    private int searchIdx, searchSamples, searchDropped;
+    private long searchStepT0, searchRequestSeq;
+    private double searchScoreSum, searchFocusSum, searchOffset;
+    private final java.util.ArrayList<Float> searchX = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Double> searchY = new java.util.ArrayList<>();
+    /** Per kept step, its mean tile contrasts (TILES x TILES), in step with searchX. */
+    private final java.util.ArrayList<double[]> searchT = new java.util.ArrayList<>();
+    private double[] searchTileSum;
+    /** The latest analysed frame's sensor timestamp (camera thread). */
+    private long lastFocusTs = -1;
+
+    // The recent capture results, by sensor timestamp, so that a scored frame is judged by its own result
+    // (G-SCALE-0 (d)). Written and read on the camera thread.
+    private static final int RING = 64;
+    private final long[] ringTs = new long[RING], ringSeq = new long[RING];
+    private final float[] ringFocus = new float[RING];
+    private final int[] ringLensState = new int[RING];
+    private int ringNext;
+    private long resultSeq;
+
+    private void rememberResult(TotalCaptureResult res) {
+        Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
+        if (ts == null) return;
+        Float fd = res.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        Integer ls = res.get(CaptureResult.LENS_STATE);
+        int i = ringNext;
+        ringTs[i] = ts;
+        ringSeq[i] = ++resultSeq;
+        ringFocus[i] = fd == null ? Float.NaN : fd;
+        ringLensState[i] = ls == null ? -1 : ls;
+        ringNext = (i + 1) % RING;
+    }
+
+    /** The ring index of the result with this sensor timestamp, or -1. */
+    private int resultIndex(long ts) {
+        for (int i = 0; i < RING; i++) if (ringSeq[i] > 0 && ringTs[i] == ts) return i;
+        return -1;
+    }
 
     CameraController(Context ctx, Listener listener, GyroRing gyro) {
         this.ctx = ctx.getApplicationContext();
@@ -1221,6 +1255,7 @@ final class CameraController {
         public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
             lastResult = res;
             resultsSeen++;
+            rememberResult(res);
             if (!verified) {
                 Long ts = res.get(CaptureResult.SENSOR_TIMESTAMP);
                 Long exp = res.get(CaptureResult.SENSOR_EXPOSURE_TIME);
@@ -1312,7 +1347,7 @@ final class CameraController {
                     if (!buf.isDirect() || y.getPixelStride() != 1 || !Native.LOADED) return;
                     int[] fr = focusBox(w, h);
                 fs = Native.focusScore(buf, w, h, stride, fr[0], fr[1], fr[2], fr[3]);
-                    if (searching) {
+                    if (searching && searchWantsTiles) {
                         tiles = new double[TILES * TILES];
                         for (int ty = 0; ty < TILES; ty++)
                             for (int tx = 0; tx < TILES; tx++)
@@ -1339,6 +1374,7 @@ final class CameraController {
             }
             lastFocusScore = fs0;
             if (tiles0 != null) lastTileScores = tiles0;
+            lastFocusTs = ts;
             lastMeanLuma = mean0;
             lastClipped = clip0;
             analysisFrames++;
@@ -1346,59 +1382,138 @@ final class CameraController {
         });
     }
 
-    /** Steps the lens through [lo, hi] diopters, scores the centre on each, fits the peak and parks the lens there. */
+    /**
+     * Steps the lens through [lo, hi] diopters, scores the centre on each, fits the peak and parks the lens there.
+     * G-SCALE-0 (d): a sample counts only from a frame whose own result shows the lens settled at the step
+     * (FocusSearch.settled), at the focus that result reports; a step with none within STEP_TIMEOUT_MS is dropped.
+     * The callback gets the reported focus of each kept step, its mean score and the peak.
+     */
     void focusSearch(float lo, float hi, int n, FocusSearchCallback cb) {
+        focusSearch(lo, hi, n, FocusSearch.FLAT_RATIO, true, cb);
+    }
+
+    /**
+     * focusSearch with the flat-curve ratio its peak uses, and whether to score the TILES x TILES grid per step (only
+     * Surface uses it; the whole-frame tiles slow the analysis of every frame while a search runs).
+     */
+    void focusSearch(float lo, float hi, int n, double flatRatio, boolean tiles, FocusSearchCallback cb) {
         handler.post(() -> {
+            searchFlatRatio = flatRatio;
+            searchWantsTiles = tiles;
+            parking = false;
             if (!manualFocus() || analysisReader == null) {
                 cb.onDone(Double.NaN, new float[0], new double[0]);
                 return;
             }
             searchSteps = FocusSearch.steps(lo, hi, n);
-            searchScores = new double[searchSteps.length];
-            searchTiles = new double[searchSteps.length][TILES * TILES];
+            searchX.clear();
+            searchY.clear();
+            searchT.clear();
             lastTileScores = null;
             searching = true;
             searchIdx = 0;
-            searchSamples = 0;
+            searchDropped = 0;
             searchCb = cb;
+            // No start offset: one read from the last result is stale when a pass starts right after another (the
+            // fine pass after the coarse one parks the lens), and it pushed every step outside SAMPLE_TOL (phone run
+            // focus1, 2026-12-06). This phone reports the focus it was asked for.
+            searchOffset = 0;
             controls.afAuto = false;
-            controls.focusDiopters = searchSteps[0];
-            searchStepT0 = SystemClock.elapsedRealtime();
-            applyControlsNow();
+            requestStep();
         });
+    }
+
+    /** Asks for the current step's focus and starts counting results from here. */
+    private void requestStep() {
+        searchSamples = 0;
+        searchScoreSum = searchFocusSum = 0;
+        searchTileSum = new double[TILES * TILES];
+        controls.focusDiopters = searchSteps[searchIdx];
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
+        applyControlsNow();
+    }
+
+    /** Steps dropped in the last search for want of a settled frame. */
+    int lastSearchDropped() {
+        return searchDropped;
     }
 
     private void stepSearch() {
         if (searchCb == null) return;
-        TotalCaptureResult res = lastResult;
-        Float fd = res == null ? null : res.get(CaptureResult.LENS_FOCUS_DISTANCE);
-        Integer ls = res == null ? null : res.get(CaptureResult.LENS_STATE);
-        boolean settled = fd != null && Math.abs(fd - searchSteps[searchIdx]) <= 0.05f
-                && (ls == null || ls != CaptureResult.LENS_STATE_MOVING);
-        long age = SystemClock.elapsedRealtime() - searchStepT0;
-        if (!settled && age < 400) return;
-        if (age < 70) return;  // at least two frames after the request
-        searchScores[searchIdx] += lastFocusScore;
-        double[] lt = lastTileScores;
-        for (int t = 0; t < TILES * TILES; t++) searchTiles[searchIdx][t] += lt == null ? Double.NaN : lt[t];
-        if (++searchSamples < 2) return;
-        searchScores[searchIdx] /= searchSamples;
-        for (int t = 0; t < TILES * TILES; t++) searchTiles[searchIdx][t] /= searchSamples;
-        searchSamples = 0;
-        if (++searchIdx < searchSteps.length) {
-            controls.focusDiopters = searchSteps[searchIdx];
-            searchStepT0 = SystemClock.elapsedRealtime();
-            applyControlsNow();
+        if (parking) {
+            stepPark();
             return;
         }
-        double peak = FocusSearch.peak(searchSteps, searchScores);
+        int i = resultIndex(lastFocusTs);
+        boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
+                ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
+                (float) (searchSteps[searchIdx] + searchOffset));
+        if (ok) {
+            searchScoreSum += lastFocusScore;
+            double[] lt = lastTileScores;
+            for (int k = 0; k < TILES * TILES; k++) searchTileSum[k] += lt == null ? Double.NaN : lt[k];
+            searchFocusSum += ringFocus[i];
+            if (++searchSamples < FocusSearch.SAMPLES_PER_STEP) return;
+            searchX.add((float) (searchFocusSum / searchSamples));
+            searchY.add(searchScoreSum / searchSamples);
+            double[] tm = new double[TILES * TILES];
+            for (int k = 0; k < tm.length; k++) tm[k] = searchTileSum[k] / searchSamples;
+            searchT.add(tm);
+        } else if (SystemClock.elapsedRealtime() - searchStepT0 > FocusSearch.STEP_TIMEOUT_MS) {
+            searchDropped++;
+        } else {
+            return;
+        }
+        if (++searchIdx < searchSteps.length) {
+            requestStep();
+            return;
+        }
+        float[] x = new float[searchX.size()];
+        double[] y = new double[searchY.size()];
+        for (int k = 0; k < x.length; k++) {
+            x[k] = searchX.get(k);
+            y[k] = searchY.get(k);
+        }
+        double peak = FocusSearch.peak(x, y, searchFlatRatio);
+        searching = false;
+        lastSearchTiles = searchT.toArray(new double[0][]);
+        parkPeak = peak;
+        parkX = x;
+        parkY = y;
+        if (Double.isNaN(peak)) {
+            finishSearch();
+            return;
+        }
+        // park the lens at the peak and answer once a frame shows it settled there (no fixed wait)
+        parking = true;
+        controls.focusDiopters = (float) peak;
+        searchStepT0 = SystemClock.elapsedRealtime();
+        searchRequestSeq = resultSeq;
+        applyControlsNow();
+    }
+
+    private boolean parking;
+    private double searchFlatRatio = FocusSearch.FLAT_RATIO;
+    private volatile boolean searchWantsTiles = true;
+    private double parkPeak;
+    private float[] parkX;
+    private double[] parkY;
+
+    /** While parking: done once a frame's own result shows the lens STATIONARY at the peak, or after STEP_TIMEOUT_MS. */
+    private void stepPark() {
+        int i = resultIndex(lastFocusTs);
+        boolean ok = i >= 0 && FocusSearch.settled(ringSeq[i], searchRequestSeq,
+                ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
+                (float) parkPeak);
+        if (ok || SystemClock.elapsedRealtime() - searchStepT0 > FocusSearch.STEP_TIMEOUT_MS) finishSearch();
+    }
+
+    private void finishSearch() {
+        parking = false;
         FocusSearchCallback cb = searchCb;
         searchCb = null;
-        searching = false;
-        lastSearchTiles = searchTiles;
-        if (!Double.isNaN(peak)) controls.focusDiopters = (float) peak;
-        applyControlsNow();
-        cb.onDone(peak, searchSteps, searchScores);
+        if (cb != null) cb.onDone(parkPeak, parkX, parkY);
     }
 
     /** One full-resolution frame with the live controls. */

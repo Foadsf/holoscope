@@ -42,6 +42,8 @@
     <string name="mode_desc">%1$s mode</string>
 
     <!-- Controls -->
+    <string name="finding_focus">Finding focus…</string>
+    <string name="no_focus_peak">No focus found. Drag up or down to set the focus by hand, then press the shutter.</string>
     <string name="shutter_desc">Shutter, take photo</string>
     <string name="shutter_desc_focus">Shutter, find focus and take photo</string>
     <string name="shutter_desc_superres">Shutter, capture a burst for super-resolution</string>
