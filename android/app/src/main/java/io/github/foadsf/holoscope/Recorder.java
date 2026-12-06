@@ -111,8 +111,22 @@ final class Recorder implements SensorEventListener {
     public void onAccuracyChanged(Sensor s, int a) {
     }
 
+    /** How long close() waits for the writer to drain the queue and close the file. */
+    static final long CLOSE_JOIN_MS = 30_000;
     /**
-     * Stops the IMU, writes everything queued, closes the file; returns {frames, sensor events, errors, close rc}.
+     * close()'s rc when the writer was still running after CLOSE_JOIN_MS: the file was not closed (yet). Not a native
+     * rc (those are HSP_ERR_*, -1 to -3), so a report tells a timeout from a failed close.
+     */
+    static final int CLOSE_TIMEOUT = -10;
+
+    /** The close rc: the native close's, unless the writer had not finished (a timeout used to read as rc 0). */
+    static int closeRc(boolean writerStillRunning, int nativeRc) {
+        return writerStillRunning ? CLOSE_TIMEOUT : nativeRc;
+    }
+
+    /**
+     * Stops the IMU, writes everything queued, closes the file; returns {frames, sensor events, errors, close rc}
+     * (CLOSE_TIMEOUT when the writer had not finished).
      * A frame or sensor event that slips into the queue after the close (its caller saw open just before) is dropped
      * on the writer thread, never written to the freed native writer.
      */
@@ -125,19 +139,23 @@ final class Recorder implements SensorEventListener {
             out[3] = -1;
             return out;
         }
+        final int[] rc = {0};  // the native close's rc, written on the writer thread
         q.add(() -> {
             if (closed) return;
             String stats = "{\"frames\":" + frames + ",\"sensor_events\":" + sensorEvents + ",\"write_errors\":" + errors
                     + (extraStatsJson == null || extraStatsJson.isEmpty() ? "" : "," + extraStatsJson) + "}";
-            out[3] = Native.captureClose(handle, stats, SystemClock.elapsedRealtimeNanos());
+            rc[0] = Native.captureClose(handle, stats, SystemClock.elapsedRealtimeNanos());
             closed = true;
         });
         q.add(STOP);
         try {
-            writer.join(30_000);
+            writer.join(CLOSE_JOIN_MS);
         } catch (InterruptedException e) {
             Log.w(TAG, "writer join interrupted");
+            Thread.currentThread().interrupt();
         }
+        out[3] = closeRc(writer.isAlive(), rc[0]);
+        if (out[3] == CLOSE_TIMEOUT) Log.w(TAG, "writer still running after " + CLOSE_JOIN_MS + " ms: file not closed");
         out[0] = frames;
         out[1] = sensorEvents;
         out[2] = errors;
