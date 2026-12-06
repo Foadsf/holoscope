@@ -1,0 +1,19 @@
+2026-12-06T19:12:12 lock taken
+rotation before: accel=1 user=0
+battery 24.1 C
+2026-12-06T19:13:01 === main case B (Surface, Home during its search); battery 24.4 C
+2026-12-06T19:13:19  after return: 0 new report(s)
+2026-12-06T19:15:07  second press: 0 new report(s) in <= 90 s
+2026-12-06T19:15:07 === main case A (Stack, tap during the pre-shot search)
+2026-12-06T19:15:41  first press (+tap): 1 new report(s) in <= 40 s
+2026-12-06T19:15:42   report_20261206-191514.json action=focus_search status=failed warnings="no focus peak between lo and hi (too little texture, or out of range)"
+2026-12-06T19:16:55  second press: 0 new report(s) in <= 60 s
+2026-12-06T19:17:08 === fix case B (Surface, Home during its search); battery 27.7 C
+2026-12-06T19:17:25  after return: 1 new report(s)
+2026-12-06T19:17:25   report_20261206-191713.json action=surface status=failed warnings="camera closed during the focus search"
+2026-12-06T19:18:47  second press: 1 new report(s) in <= 90 s
+2026-12-06T19:18:47   report_20261206-191725.json action=surface status=ok warnings="no focus peak found: the stack is centred on the focus in use"
+2026-12-06T19:18:47 === fix case A (Stack, tap during the pre-shot search)
+2026-12-06T19:19:43  first press (+tap): 0 new report(s) in <= 40 s
+2026-12-06T19:20:56  second press: 0 new report(s) in <= 60 s
+2026-12-06T19:21:17 restore: 6 new files deleted; rotation after: accel=1 user=0; end battery 29.7 C
