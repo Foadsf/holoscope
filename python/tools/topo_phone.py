@@ -59,6 +59,13 @@ def load_stack(d: Path) -> tuple[list[Path], np.ndarray, dict]:
     return paths, np.array(fd), meta
 
 
+def kept_slices(paths: list[Path], meta: dict) -> list[dict]:
+    """The stack.json entries of the slices load_stack kept, in the order of its paths (it drops slices, so index i of
+    its paths is not index i of meta["slices"])."""
+    by_run = {e["run_id"]: e for e in meta["slices"]}
+    return [by_run[p.stem[len("photo_"):]] for p in paths]
+
+
 def luma(path: Path) -> np.ndarray:
     img = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if img is None:

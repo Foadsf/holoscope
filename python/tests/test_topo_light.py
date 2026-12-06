@@ -57,3 +57,19 @@ def test_depth_models_have_the_declared_statistics():
     mv = S.depth_observation(z, rng, "mv", 0.1)
     assert mv["height"].shape == (30, 40)
     assert abs(np.std(mv["height"]) - 6.8e-6) < 1e-6
+
+
+def test_paper_floor_noise_from_the_unshadowed_half():
+    """Issue #102: a shadow lowers q, so r = q / P - 1 is negative there; the noise was taken from the lower half, which
+    holds the shadows, so shallow shadows (here 6 sigma, a quarter of the field) passed the trim and pulled the floor
+    down. Taken from the upper half, the floor stays on the paper."""
+    rng = np.random.default_rng(0)
+    s = 0.01
+    q = 1.0 + rng.normal(0, s, (192, 192))
+    mask = np.zeros(q.shape, bool)
+    for x0 in range(0, 192, 8):
+        mask[:, x0:x0 + 2] = True
+    q[mask] -= 6 * s
+    P = L.paper_floor(q)
+    assert abs(P[~mask].mean() - 1.0) < 0.3 * s
+    assert abs(P[mask].mean() - 1.0) < 0.3 * s

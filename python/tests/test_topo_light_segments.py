@@ -42,3 +42,11 @@ def test_a_segment_with_too_few_starts_has_no_height_and_fails():
     r = segments(scope, ys, xs, h, h, Z0, F, B)
     a, b = r["segments"]
     assert a["pass"] and b["starts"] == 5 and "height_mm" not in b and not b["pass"] and not r["pass"]
+
+
+def test_segment_part_fails_with_no_source_scored():
+    """Issue #102: all() of no sources was True, so a render where no source had a start passed part (3)."""
+    from topo_light_twin4 import segments_pass
+    assert segments_pass({}) is False
+    assert segments_pass({"flash": {"pass": True}}) is True
+    assert segments_pass({"flash": {"pass": True}, "hr_red": {"pass": False}}) is False
