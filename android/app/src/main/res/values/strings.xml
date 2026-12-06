@@ -34,6 +34,7 @@
     <string name="surface_aif">All in focus</string>
     <string name="surface_map_desc">Height map: drag a box on it to measure roughness there</string>
     <string name="surface_pick_hint">Drag a box on the map for Ra and Rq there.</string>
+    <string name="surface_saved_locked">Surface saved. Unlock the phone to open it from the gallery.</string>
     <string name="surface_unreadable">This surface result cannot be read: %1$s</string>
     <string name="surface_whole">Whole map</string>
     <string name="surface_region">Region</string>

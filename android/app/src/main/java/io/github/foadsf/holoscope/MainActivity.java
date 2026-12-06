@@ -707,7 +707,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
             SurfaceMode.start(capture.host(), newRunId(), (status, runId, heightPng, message) -> {
                 setStatus(message);
                 refreshGallery();
-                if (heightPng != null) startActivity(new Intent(this, SurfaceActivity.class).putExtra("run", runId));
+                android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                boolean locked = km != null && km.isKeyguardLocked();
+                if (SurfaceMode.opensResult(heightPng != null, locked))
+                    startActivity(new Intent(this, SurfaceActivity.class).putExtra("run", runId));
+                else if (heightPng != null)  // the run's own message first, then where its map is
+                    setStatus((message == null || message.isEmpty() ? "" : message + " ") + getString(R.string.surface_saved_locked));
             });
             return;
         }

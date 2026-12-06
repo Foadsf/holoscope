@@ -1,0 +1,38 @@
+12-06 23:52:15.212 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity} from uid 2000
+12-06 23:52:15.261 D/CoreBackPreview( 4703): Window{fe3b483 u0 Splash Screen io.github.foadsf.holoscope}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3bdee39, mPriority=0}
+12-06 23:52:15.269 I/ActivityManager( 4703): Start proc 2613:io.github.foadsf.holoscope/u0a147 for top-activity {io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+12-06 23:52:15.309 I/oadsf.holoscope( 2613): Late-enabling -Xcheck:jni
+12-06 23:52:15.136 I/[7:oadsf.holoscope: 2613] binder(    0): 2613:2613 ioctl 40046210 7fe6b49df0 returned -22
+12-06 23:52:15.398 W/ziparchive( 2613): Unable to open '/data/app/~~A0gAqJzX0jUg4uQL01qxWA==/io.github.foadsf.holoscope-VPmjkNyVZN9g3vvAJ1jOUw==/base.dm': No such file or directory
+12-06 23:52:15.398 W/ziparchive( 2613): Unable to open '/data/app/~~A0gAqJzX0jUg4uQL01qxWA==/io.github.foadsf.holoscope-VPmjkNyVZN9g3vvAJ1jOUw==/base.dm': No such file or directory
+12-06 23:52:15.459 V/GraphicsEnvironment( 2613): ANGLE Developer option for 'io.github.foadsf.holoscope' set to: 'default'
+12-06 23:52:15.460 V/GraphicsEnvironment( 2613): ANGLE GameManagerService for io.github.foadsf.holoscope: false
+12-06 23:52:15.506 I/holoscope.ui( 2613): orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-06 23:52:15.765 D/CoreBackPreview( 4703): Window{ac2df30 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@46c812e, mPriority=0}
+12-06 23:52:15.934 I/holoscope.gl( 2613): tex_matrix 1.00 0.00 0.00 1.00 rotation=90 uv_turn=0
+12-06 23:52:16.099 W/ziparchive( 4703): Unable to open '/data/app/~~A0gAqJzX0jUg4uQL01qxWA==/io.github.foadsf.holoscope-VPmjkNyVZN9g3vvAJ1jOUw==/base.dm': No such file or directory
+12-06 23:52:16.105 I/ActivityTaskManager( 4703): Displayed io.github.foadsf.holoscope/.MainActivity: +886ms
+12-06 23:52:16.169 I/CameraService( 4517): CameraService::connect call (PID 2613 "io.github.foadsf.holoscope", camera ID 0) and Camera API version 2
+12-06 23:52:16.170 I/Camera2ClientBase( 4517): Camera 0: Opened. Client: io.github.foadsf.holoscope (PID 2613, UID 10147)
+12-06 23:52:16.526 E/BufferQueueProducer( 4966): [VRI[holoscope]#312(BLAST Consumer)312](id:136600000138,api:0,p:-1,c:4966) disconnect: not connected (req=1)
+12-06 23:52:16.534 D/CoreBackPreview( 4703): Window{fe3b483 u0 Splash Screen io.github.foadsf.holoscope EXITING}: Setting back callback null
+12-06 23:52:16.542 W/InputManager-JNI( 4703): Input channel object 'fe3b483 Splash Screen io.github.foadsf.holoscope (client)' was disposed without first being removed with the input manager!
+12-06 23:52:17.045 I/holoscope.gl( 2613): tex_matrix 0.00 -1.00 -1.00 0.00 rotation=90 uv_turn=0
+12-06 23:52:17.055 I/holoscope( 2613): opened camera 0 preview 1440x1080 photo 4032x3024 (yuv) config 0 notes [camera 2 tried last: failed before (camera 2: no stream configuration accepted)]
+12-06 23:52:17.063 E/BufferQueueProducer( 2613): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:a3500000001,api:0,p:-1,c:2613) disconnect: not connected (req=1)
+12-06 23:52:17.124 I/holoscope.ui( 2613): level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:52:22.538 I/holoscope( 2613): mode SURFACE
+12-06 23:52:24.776 I/holoscope.ui( 2613): level turn=0 text=15.7° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-06 23:52:49.373 I/holoscope.ui( 2613): scale_bar um=20000.0 px=243 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,339,2270
+12-06 23:52:50.689 I/holoscope.ui( 2613): scale_bar um=20000.0 px=259 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,355,2270
+12-06 23:52:52.255 I/holoscope.ui( 2613): scale_bar um=20000.0 px=289 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,385,2270
+12-06 23:52:53.638 I/holoscope.ui( 2613): scale_bar um=20000.0 px=291 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,387,2270
+12-06 23:52:54.838 I/holoscope.ui( 2613): scale_bar um=20000.0 px=307 image_long_px=1920 view=1440x2294 turn=0 view_at=0,0 pill=36,2144,403,2270
+12-06 23:53:56.119 I/holoscope( 2613): report_20261206-235228.json written
+12-06 23:53:56.125 I/ActivityTaskManager( 4703): START u0 {cmp=io.github.foadsf.holoscope/.ui.SurfaceActivity (has extras)} from uid 10147
+12-06 23:53:56.254 D/CoreBackPreview( 4703): Window{be07be4 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@bbe0f02, mPriority=0}
+12-06 23:53:56.729 E/BufferQueueProducer( 2613): [SurfaceView[io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity]#1(BLAST Consumer)1](id:a3500000001,api:0,p:-1,c:2613) disconnect: not connected (req=1)
+12-06 23:53:57.287 W/oadsf.holoscope( 2613): Suspending all threads took: 11.492ms
+12-06 23:53:57.375 W/oadsf.holoscope( 2613): Long monitor contention with owner camera (2641) at void android.hardware.camera2.impl.CameraDeviceImpl.close()(CameraDeviceImpl.java:1441) waiters=0 in void android.hardware.camera2.impl.CameraDeviceImpl$CameraDeviceCallbacks.onResultReceived(android.hardware.camera2.impl.CameraMetadataNative, android.hardware.camera2.impl.CaptureResultExtras, android.hardware.camera2.impl.PhysicalCaptureResultInfo[]) for 624ms
+12-06 23:54:00.712 I/ActivityTaskManager( 4703): START u0 {flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity (has extras)} from uid 2000
+12-06 23:54:01.479 I/Camera2ClientBase( 4517): Closed Camera 0. Client was: io.github.foadsf.holoscope (PID 2613, UID 10147)

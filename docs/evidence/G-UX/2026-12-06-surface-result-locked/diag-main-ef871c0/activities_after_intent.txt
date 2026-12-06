@@ -1,0 +1,44 @@
+  * Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope U=0 visible=true visibleRequested=false mode=fullscreen translucent=false sz=2}
+    mLastPausedActivity: ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+    isSleeping=true
+    * Hist  #1: ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+      packageName=io.github.foadsf.holoscope processName=io.github.foadsf.holoscope
+      launchedFromUid=10147 launchedFromPackage=io.github.foadsf.holoscope launchedFromFeature=null userId=0
+      app=ProcessRecord{789db3d 2613:io.github.foadsf.holoscope/u0a147}
+      Intent { cmp=io.github.foadsf.holoscope/.ui.SurfaceActivity (has extras) }
+      rootOfTask=false task=Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
+      taskAffinity=10147:io.github.foadsf.holoscope
+      mActivityComponent=io.github.foadsf.holoscope/.ui.SurfaceActivity
+      baseDir=(elided)
+      dataDir=/data/user/0/io.github.foadsf.holoscope
+      state=STOPPED stopped=true delayedResume=false finishing=false
+      windows=[Window{be07be4 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.ui.SurfaceActivity}]
+    * Hist  #0: ActivityRecord{7312494 u0 io.github.foadsf.holoscope/.MainActivity} t441}
+      packageName=io.github.foadsf.holoscope processName=io.github.foadsf.holoscope
+      app=ProcessRecord{789db3d 2613:io.github.foadsf.holoscope/u0a147}
+      Intent { flg=0x10000000 cmp=io.github.foadsf.holoscope/.MainActivity }
+      rootOfTask=true task=Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
+      taskAffinity=10147:io.github.foadsf.holoscope
+      mActivityComponent=io.github.foadsf.holoscope/.MainActivity
+      baseDir=(elided)
+      dataDir=/data/user/0/io.github.foadsf.holoscope
+      state=STOPPED stopped=true delayedResume=false finishing=false
+      windows=[Window{ac2df30 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}]
+      isSleeping=true
+        state=STOPPED stopped=true delayedResume=false finishing=false
+      isSleeping=true
+      isSleeping=true
+    Resumed: ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+  ResumedActivity: ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+  topDisplayFocusedRootTask=Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
+  mFocusedApp=ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+      mPreferredTopFocusableRootTask=Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
+      mLastFocusedRootTask=Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
+      * Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope U=0 visible=true visibleRequested=false mode=fullscreen translucent=false sz=2}
+        * ActivityRecord{c2bf37f u0 io.github.foadsf.holoscope/.ui.SurfaceActivity} t441}
+        * ActivityRecord{7312494 u0 io.github.foadsf.holoscope/.MainActivity} t441}
+        source=ActivityRecord{22e532a u0 io.github.foadsf.holoscope/.MainActivity} t319} SCREEN_ORIENTATION_PORTRAIT
+        source=ActivityRecord{a59436f u0 io.github.foadsf.holoscope/.MainActivity} t321} SCREEN_ORIENTATION_PORTRAIT
+      ITYPE_IME -> Window{ac2df30 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+        mControlTarget=Window{ac2df30 u0 io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity}
+        (fullscreen) Task{d93bea6 #441 type=standard A=10147:io.github.foadsf.holoscope}
