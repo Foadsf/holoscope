@@ -1,0 +1,13 @@
+# laptop: builds before the hold
+cmake -S core -B <ndk dir> -G Ninja -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DHOLOSCOPE_VULKAN=ON
+cmake --build <ndk dir> --target merge_bench          # once at 49ab070 (main), once at 1369d34 (#136)
+cd android && ./gradlew assembleDebug                  # once per commit, same debug key as the installed app
+# phone, under the lock, for b in main 136:
+adb shell 'cd /data/local/tmp/hs_mb_<b> && ./merge_bench --vulkan --reps 3'   # bench_<b>.txt
+adb install -r <apk of b>
+adb shell am start -n io.github.foadsf.holoscope/.MainActivity --es action raw_burst --es run_id g4<b><k> --ei frames 8   # k = 1..3
+# after each run: report_g4<b><k>.json pulled, that run's DNGs deleted from the phone
+adb install -r notes/holoscope-display.apk; adb shell settings put system accelerometer_rotation 1; adb shell settings put system user_rotation 0
+# laptop:
+python -m holoscope.gates.raw --dir . --time4 g4main1 g4main2 g4main3 --out result_main.json
+python -m holoscope.gates.raw --dir . --time4 g41361 g41362 g41363 --out result_136.json

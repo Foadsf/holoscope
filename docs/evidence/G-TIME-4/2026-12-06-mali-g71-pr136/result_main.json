@@ -1,0 +1,31 @@
+{
+ "G-TIME-4": {
+  "runs": [
+   {
+    "run": "g4main1",
+    "capture_ms": 498.4,
+    "result_ms": 3993.1,
+    "configure_ms": 1053.1,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "g4main2",
+    "capture_ms": 491.4,
+    "result_ms": 3913.9,
+    "configure_ms": 935.6,
+    "eight_full_dng": true,
+    "pass": true
+   },
+   {
+    "run": "g4main3",
+    "capture_ms": 480.5,
+    "result_ms": 4095.8,
+    "configure_ms": 929.4,
+    "eight_full_dng": true,
+    "pass": true
+   }
+  ],
+  "pass": true
+ }
+}
