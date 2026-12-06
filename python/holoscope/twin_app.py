@@ -271,7 +271,8 @@ def modified_laplacian_score(y: np.ndarray) -> float:
 
 
 def parabola_peak(steps: list[float], scores: list[float]) -> float:
-    """FocusSearch.peak: vertex of the parabola through the best score and its neighbours; NaN if the curve is flat."""
+    """FocusSearch.peak: vertex of the parabola through the best score and its neighbours; NaN if the curve is flat or
+    the best score is at either end of the sweep (an end of the sweep is not a peak)."""
     if len(scores) < 3:
         return math.nan
     i = int(np.argmax(scores))
@@ -279,7 +280,7 @@ def parabola_peak(steps: list[float], scores: list[float]) -> float:
     if lo <= 0 or scores[i] < 1.05 * lo:
         return math.nan
     if i == 0 or i == len(scores) - 1:
-        return float(steps[i])
+        return math.nan
     x0, x1, x2 = steps[i - 1], steps[i], steps[i + 1]
     y0, y1, y2 = scores[i - 1], scores[i], scores[i + 1]
     den = (x0 - x1) * (x0 - x2) * (x1 - x2)
@@ -288,6 +289,22 @@ def parabola_peak(steps: list[float], scores: list[float]) -> float:
     if a >= 0:
         return float(x1)
     return float(min(max(-b / (2 * a), x0), x2))
+
+
+COARSE_STEPS, FINE_STEPS, FINE_HALF_RANGE_D = 21, 11, 0.5  # FocusSearch
+
+
+def fine_range(coarse_peak: float, min_focus_d: float) -> tuple[float, float]:
+    """FocusSearch.fineRange: +-FINE_HALF_RANGE_D around the coarse peak, inside [0, min_focus_d]."""
+    return max(0.0, coarse_peak - FINE_HALF_RANGE_D), min(min_focus_d, coarse_peak + FINE_HALF_RANGE_D)
+
+
+def at_range_end(xs: list[float], scores: list[float], lo: float, hi: float, min_focus_d: float) -> bool:
+    """FocusSearch.atRangeEnd: the pass's best sample is its first or last step at an end of the lens's range."""
+    if not xs:
+        return False
+    best = int(np.argmax(scores))
+    return (best == 0 and lo <= 0) or (best == len(xs) - 1 and hi >= min_focus_d)
 
 
 def png_gray(y: np.ndarray, pixels_per_metre: float, text: dict[str, str]) -> bytes:
@@ -826,7 +843,7 @@ class HoloscopeApp(VirtualApp):
         dist_mm = float(self.world["distance_m"]) * 1000.0
         if search:
             hi = spec.min_focus_true_d - spec.focus_bias_d  # the camera's LENS_INFO_MINIMUM_FOCUS_DISTANCE
-            peak = self.search(cam, c, max(0.0, hi - 4.0), hi, 21, rep)
+            peak = self.reference_search(cam, c, hi, rep)
             if not math.isnan(peak):
                 c["focus_d"] = peak
         true_d, reported_d = cam.af_focus(dist_mm, None if c["focus_d"] < 0 else c["focus_d"])
@@ -906,6 +923,35 @@ class HoloscopeApp(VirtualApp):
             scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
         peak = parabola_peak(steps, scores)
         rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": steps, "scores": scores}
+        return peak
+
+    def sweep(self, cam: Any, c: dict[str, Any], lo: float, hi: float, n: int) -> tuple[float, list, list]:
+        """One pass of CameraController.focusSearch. The twin's lens does not move, so every step is settled."""
+        steps = [lo + (hi - lo) * i / (n - 1) for i in range(n)] if n > 1 else [lo]
+        dist_mm = float(self.world["distance_m"]) * 1000.0
+        xs, scores = [], []
+        for d in steps:
+            true_d, reported_d = cam.af_focus(dist_mm, d)
+            t = self.device.boottime_s()
+            exp_ns, iso = self.expose(cam, c, t)
+            xs.append(float(reported_d))
+            scores.append(modified_laplacian_score(cam.capture(t, exp_ns, iso, true_d, c["torch"])))
+        return parabola_peak(xs, scores), xs, scores
+
+    def reference_search(self, cam: Any, c: dict[str, Any], hi: float, rep: dict[str, Any]) -> float:
+        """MainActivity.referenceSearch: COARSE_STEPS over the lens's range [0, hi], then FINE_STEPS across fine_range
+        of the best coarse step; the peak is the fine pass's (the photo's "focus_search" block)."""
+        cp, cx, cs = self.sweep(cam, c, 0.0, hi, COARSE_STEPS)
+        if math.isnan(cp):
+            peak, xs, scores, lo2, hi2 = cp, cx, cs, 0.0, hi
+        else:
+            lo2, hi2 = fine_range(cx[int(np.argmax(cs))], hi)
+            peak, xs, scores = self.sweep(cam, c, lo2, hi2, FINE_STEPS)
+        at_end = at_range_end(xs, scores, lo2, hi2, hi)
+        rep["focus_search"] = {"peak_diopters": None if math.isnan(peak) else peak, "steps": xs, "scores": scores,
+                               "dropped_steps": 0, "at_range_end": at_end, "coarse_steps": cx, "coarse_scores": cs}
+        if at_end:
+            rep["warnings"].append("best focus at the end of the lens's range: no focus peak")
         return peak
 
     def do_live_bench(self, ex: dict[str, Any], rep: dict[str, Any]) -> None:

@@ -448,9 +448,14 @@ public class LogicTest {
         // flat curve: no peak
         Arrays.fill(s, 5);
         assertTrue(Double.isNaN(FocusSearch.peak(d, s)));
-        // peak at the end of the range: the end itself
+        // best at either end of the sweep: no peak, and flagged only at an end of the lens's range
         for (int i = 0; i < d.length; i++) s[i] = 1 + d[i];
-        assertEquals(10, FocusSearch.peak(d, s), 0);
+        assertTrue(Double.isNaN(FocusSearch.peak(d, s)));
+        assertTrue(FocusSearch.atRangeEnd(d, s, 6, 10, 10));
+        assertTrue(!FocusSearch.atRangeEnd(d, s, 6, 10, 10.5));
+        for (int i = 0; i < d.length; i++) s[i] = 20 - d[i];
+        assertTrue(Double.isNaN(FocusSearch.peak(d, s)));
+        assertTrue(!FocusSearch.atRangeEnd(d, s, 6, 10, 10));   // a 6-10 D pass: its low end is not 0 D
     }
 
     @Test
@@ -586,5 +591,41 @@ public class LogicTest {
                         CameraController.errorEvent(true, opened, e, 0));
             assertEquals(CameraController.DeviceEvent.IGNORE, CameraController.errorEvent(false, opened, inUse, 0));
         }
+    }
+    @Test
+    public void focusSearchCountsOnlySettledSamples() {
+        float step = 8.00f;
+        // its own result two after the request, STATIONARY, within 0.03 D of the step (plus the start offset)
+        assertTrue(FocusSearch.settled(12, 10, 0, 8.03f, step));
+        assertTrue(FocusSearch.settled(12, 10, null, 7.97f, step));  // no lens state reported
+        assertTrue(FocusSearch.settled(12, 10, 0, 8.12f, step + 0.10f));
+        // too soon, still moving, too far from the step, or no focus reported
+        assertTrue(!FocusSearch.settled(11, 10, 0, 8.00f, step));
+        assertTrue(!FocusSearch.settled(12, 10, 1, 8.00f, step));
+        assertTrue(!FocusSearch.settled(12, 10, 0, 8.031f, step));
+        assertTrue(!FocusSearch.settled(12, 10, 0, 7.969f, step));
+        assertTrue(!FocusSearch.settled(12, 10, 0, null, step));
+        // the fine pass: +-0.5 D around the coarse peak, inside the lens's range
+        float[] r = FocusSearch.fineRange(7.2, 10);
+        assertEquals(6.7, r[0], 1e-6);
+        assertEquals(7.7, r[1], 1e-6);
+        r = FocusSearch.fineRange(0.2, 10);
+        assertEquals(0, r[0], 0);
+        assertEquals(0.7, r[1], 1e-6);
+        r = FocusSearch.fineRange(9.8, 10);
+        assertEquals(9.3, r[0], 1e-6);
+        assertEquals(10, r[1], 0);
+        // the fine pass centres on the best coarse step; a best step at 0 D or the lens's nearest focus is flagged
+        float[] c = {0, 0.5f, 1, 1.5f};
+        assertEquals(1, FocusSearch.bestStep(c, new double[]{1, 2, 5, 3}), 0);
+        assertTrue(Double.isNaN(FocusSearch.bestStep(new float[0], new double[0])));
+        float[] f = {9.5f, 9.6f, 9.8f, 10};
+        assertTrue(FocusSearch.atRangeEnd(f, new double[]{1, 2, 3, 4}, 9.5f, 10, 10));
+        assertTrue(!FocusSearch.atRangeEnd(f, new double[]{4, 3, 2, 1}, 9.5f, 10, 10));  // the pass's low end is not 0 D
+        assertTrue(!FocusSearch.atRangeEnd(f, new double[]{1, 3, 2, 1}, 9.5f, 10, 10));
+        assertTrue(FocusSearch.atRangeEnd(c, new double[]{5, 3, 2, 1}, 0, 1.5f, 10));
+        assertTrue(!FocusSearch.atRangeEnd(new float[0], new double[0], 0, 1.5f, 10));
+        assertEquals(21, FocusSearch.COARSE_STEPS);
+        assertEquals(11, FocusSearch.FINE_STEPS);
     }
 }

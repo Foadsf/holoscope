@@ -78,6 +78,16 @@ def test_parabola_peak_flat_curve_is_nan():
     assert math.isnan(parabola_peak([1.0, 2.0, 3.0], [100.0, 102.0, 101.0]))
 
 
+def test_parabola_peak_at_a_sweep_end_is_no_peak():
+    """A best score at either end of the sweep is not a peak; at an end of the lens's range it is flagged."""
+    from holoscope.twin_app import at_range_end, fine_range
+
+    steps = [6.0 + 0.5 * i for i in range(9)]
+    rising = [1.0 + s for s in steps]
+    assert math.isnan(parabola_peak(steps, rising)) and math.isnan(parabola_peak(steps, rising[::-1]))
+    assert at_range_end(steps, rising, 6.0, 10.0, 10.0) and not at_range_end(steps, rising[::-1], 6.0, 10.0, 10.0)
+    assert fine_range(7.2, 10.0) == pytest.approx((6.7, 7.7)) and fine_range(9.8, 10.0) == pytest.approx((9.3, 10.0))
+
 def test_png_gray_round_trip(tmp_path):
     y = (np.arange(48 * 64) % 251).astype(np.uint8).reshape(48, 64)
     p = tmp_path / "g.png"
