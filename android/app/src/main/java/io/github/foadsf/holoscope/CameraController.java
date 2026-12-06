@@ -570,8 +570,7 @@ final class CameraController {
         gen++;  // callbacks of this open are stale from here; the listener's next open() starts afresh
         closeDevice();
         resetRawMode();
-        searchCb = null;
-        searching = false;
+        abandonSearch();
         failPhoto("camera lost: " + why);
         listener.onLost(why);
     }
@@ -1510,6 +1509,18 @@ final class CameraController {
         if (ok || SystemClock.elapsedRealtime() - searchStepT0 > FocusSearch.STEP_TIMEOUT_MS) finishSearch();
     }
 
+    /**
+     * Close or loss ends a running search with no peak (NaN, no samples): its caller always hears back. It was dropped,
+     * which left a shot's pre-search (the shutter's "busy") and Surface's run waiting forever (issue #86).
+     */
+    private void abandonSearch() {
+        FocusSearchCallback cb = searchCb;
+        searchCb = null;
+        searching = false;
+        parking = false;
+        if (cb != null) cb.onDone(Double.NaN, new float[0], new double[0]);
+    }
+
     private void finishSearch() {
         parking = false;
         FocusSearchCallback cb = searchCb;
@@ -2181,8 +2192,7 @@ final class CameraController {
                 previewSurface.release();
                 previewSurface = null;
             }
-            searchCb = null;
-            searching = false;
+            abandonSearch();
             failPhoto("closed");
         });
     }
