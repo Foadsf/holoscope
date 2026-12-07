@@ -40,3 +40,8 @@ The probe now holds the press: `input motionevent DOWN` on the Photo tab, 600 ms
 | Check | A (main) | B (fix) |
 |---|---|---|
 | After the change frame, frames more than 3 grey levels off the final level | the ripple goes with the old drawable: ≤ 40 ms | the ripple fades on the new fill: ≥ 100 ms |
+
+## Results, run 2 (68 s, battery 24.8–25.3 °C), in `run2-held-press/`
+
+- **A:** not measured again: the recording was cut (`moov atom not found`). Both times, A's recording was the first one after waking the screen.
+- **B:** prediction not met. During the press, the transparent tab rose from 20.6 to 32.4 grey levels: the ripple, at about 5 % white as drawn, not the 25 % of its colour. On release, the fill changed to the accent (186.95 in the first frame). The level then fell to its final 185.0 over about 250 ms (8 frames): the ripple fading on the new fill. It was never more than 1.9 levels off, below the committed 3-level threshold. The threshold was set for a 25 % ripple; at 5 %, the largest possible excess over the accent is about 3.5 levels.
