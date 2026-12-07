@@ -745,6 +745,22 @@ public final class MicroscopeScreen extends FrameLayout {
         }
     }
 
+    public boolean isScaleCardShown() {
+        return scaleCard.getVisibility() == VISIBLE;
+    }
+
+    public void hideScaleCard() {
+        scaleCard.setVisibility(GONE);
+    }
+
+    public boolean isCalibrationPanelOpen() {
+        return measure.isPanelOpen();
+    }
+
+    public void closeCalibrationPanel() {
+        measure.closePanel();
+    }
+
     /** Shows the scale card for the current tier; a tap on the readout toggles it. */
     private void showScaleCard(boolean fromTap) {
         if (fromTap && scaleCard.getVisibility() == VISIBLE) {

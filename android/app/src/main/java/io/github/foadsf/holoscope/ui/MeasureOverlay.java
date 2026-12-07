@@ -142,6 +142,10 @@ final class MeasureOverlay extends FrameLayout {
         panelDock = d;
     }
 
+    boolean isPanelOpen() {
+        return panel.getParent() != null;
+    }
+
     /** Closes the panel (and gives the dock back) when the Measure mode is left. */
     void closePanel() {
         if (panel.getParent() != null) showPanel(false);
