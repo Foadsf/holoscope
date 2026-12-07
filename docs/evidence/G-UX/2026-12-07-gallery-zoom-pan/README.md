@@ -51,3 +51,24 @@ Run 47742742568 measured today's viewer:
 | 4. lift one finger, move 5 px | FAIL: the picture moved +129.4 px | met (about +130) |
 | emulator (35) job | failed, "G-UX-ZOOM FAIL" | met |
 | emulator 21, 24, 29, 34 | pass | met |
+
+## Results with the fix (CI run 47743681608, API 35 emulator)
+
+| Check | Today's behaviour (run 47742742568) | Fix | Prediction |
+|---|---|---|---|
+| 1. pinch out | registered | zoom 2.222, image `[-195.6, -172.8, 515.6, 775.4]` | met |
+| 2. pan right twice | image left edge at 380.5 (a gap) | image `[0, -172.8, 711.1, 775.4]`: the left edge stops at 0 | met |
+| 3. pinch back to 1× | image `[303.2, 94.7, 623.2, 521.3]` | zoom 1, image `[0, 94.7, 320, 521.3]`: centred on the 320 × 616 view | met |
+| 4. lift one finger, move 5 px | +129.4 px | −5.0 px | met |
+| emulator (35) job | failed | passed | met |
+| emulator 21, 24, 29, 34; build; unit tests | pass | pass | met |
+
+Phone: not measured, the phone is locked (the gallery cannot be opened on the locked bench).
+
+## Summary
+
+| Item | Verdict |
+|---|---|
+| A pan drags the picture off the view | measured on today's viewer (a 380 px gap); fixed (left edge stops at 0) |
+| A pinch back to 1× leaves the picture off centre, with the pan disabled | measured (x 303–623 on a 320 px view); fixed (centred) |
+| A jump after lifting one finger | measured (+129.4 px for a 5 px move); fixed (−5.0 px) |
