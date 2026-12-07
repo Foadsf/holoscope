@@ -446,6 +446,21 @@ public final class GalleryActivity extends Activity {
     }
 
     /**
+     * The viewer's caption after the comparison switch: the label {@code from} at its start becomes {@code to}. Today
+     * the caption is rebuilt from the label and the file name alone.
+     */
+    static String swapLabel(String caption, String from, String to) {
+        String rest = caption.startsWith(from + CAPTION_SEP) ? caption.substring(from.length() + CAPTION_SEP.length())
+                : caption;
+        int cut = rest.indexOf(CAPTION_SEP);
+        int nl = rest.indexOf('\n');
+        int end = cut < 0 ? (nl < 0 ? rest.length() : nl) : (nl < 0 ? cut : Math.min(cut, nl));
+        return to + CAPTION_SEP + rest.substring(0, end);
+    }
+
+    static final String CAPTION_SEP = "  ·  ";
+
+    /**
      * A super-res result's switch to its single-frame comparison (and back) at the same zoom and position; each picture
      * is decoded at full size once, on the viewer's thread.
      */
@@ -486,8 +501,9 @@ public final class GalleryActivity extends Activity {
                     swap.setText(toSingle ? R.string.gallery_show_superres : R.string.gallery_show_single);
                     swap.setContentDescription(getString(toSingle ? R.string.gallery_show_superres_desc
                             : R.string.gallery_show_single_desc));
-                    name.setText(getString(toSingle ? R.string.gallery_single : R.string.gallery_superres) + "  ·  "
-                            + f.getName());
+                    name.setText(swapLabel(name.getText().toString(), getString(toSingle ? R.string.gallery_superres
+                            : R.string.gallery_single), getString(toSingle ? R.string.gallery_single
+                            : R.string.gallery_superres)));
                 });
             });
         });
