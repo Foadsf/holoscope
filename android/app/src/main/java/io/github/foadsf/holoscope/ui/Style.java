@@ -47,6 +47,22 @@ public final class Style {
             {TEXT, BG}, {TEXT_DIM, BG},
     };
 
+    // ------------------------------------------------------------------ marks over the live image
+    /** The level's ring and the focus gauge's track. */
+    public static final int OVERLAY_LINE = 0xCCFFFFFF;
+    public static final int STITCH_NEXT = 0xFFFFC107;
+    public static final int STITCH_LOST = 0xFFFF5252;
+    public static final int LEVEL_OK = 0xDD33DD55, LEVEL_NEAR = 0xDDFFBB33, LEVEL_OFF = 0xDDFF4444;
+    /** Drawn under each mark, wider by HALO_DP on each side; 0: none. */
+    public static final int OVERLAY_HALO = 0;
+    public static final float HALO_DP = 1.5f;
+    /**
+     * Lines and dots drawn straight on the live image (level ring and bubble, focus brackets, tap ring and gauge, stitch
+     * frame); checked by UiStyleTest to stand out at 3 : 1 (WCAG 1.4.11) over a white and a black image.
+     */
+    public static final int[] OVERLAY_MARKS = {OUTLINE, TEXT, ACCENT, STITCH_NEXT, STITCH_LOST, LEVEL_OK, LEVEL_NEAR,
+            LEVEL_OFF, OVERLAY_LINE};
+
     // ------------------------------------------------------------------ type scale (sp)
     public static final float TEXT_CAPTION_SP = 12f;
     public static final float TEXT_LABEL_SP = 14f;
@@ -124,6 +140,16 @@ public final class Style {
     public static double contrast(int a, int b) {
         double la = luminance(a), lb = luminance(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    /**
+     * How well a mark stands out from an opaque image: against the image itself, or, with a halo, the halo against the
+     * image and the mark against the halo, whichever is weaker (both edges must be seen).
+     */
+    public static double markContrast(int mark, int halo, int image) {
+        double bare = contrast(over(mark, image), image);
+        int h = over(halo, image);
+        return Math.max(bare, Math.min(contrast(h, image), contrast(over(mark, h), h)));
     }
 
     /** Worst contrast of text on a possibly translucent background lying over a white or a black image. */
