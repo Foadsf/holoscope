@@ -153,6 +153,11 @@ if [ "$API" -ge 35 ]; then
     echo "G-UX-ZOOM FAIL on API $API (see $OUT/zoom/zoom_check.json)"; exit 1
   fi
 fi
+# G-LIB-1 on the emulator (#128): gallery open time as is and with 200 saved items. A measurement, not a verdict:
+# emulator timing is not the phone's, so it never fails the job.
+if [ "$API" -ge 35 ]; then
+  python3 "$(dirname "$0")/glib_check.py" "$OUT/glib" "$PKG" || echo "G-LIB-1 emulator: not measured"
+fi
 adb logcat -d > "$OUT/logcat.txt" || true
 # FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
