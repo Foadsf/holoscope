@@ -50,6 +50,36 @@ android {
         }
     }
 
+    val releaseKeystorePath = System.getenv("HOLOSCOPE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val releaseKeystoreFile = releaseKeystorePath?.let { path ->
+        file(path).also {
+            if (!it.exists()) throw GradleException("HOLOSCOPE_KEYSTORE_PATH does not exist: $path")
+        }
+    }
+    if (releaseKeystoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = System.getenv("HOLOSCOPE_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("HOLOSCOPE_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("HOLOSCOPE_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Use the explicit release keystore when configured (CI secrets); otherwise sign with the debug key
+            // so GitHub release APKs install directly, matching holoscan-core.
+            signingConfig = if (releaseKeystoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+
     // Every API above minSdk must be guarded: NewApi is an error, so an unguarded Camera2 key fails the build
     // before an old emulator crashes on it (API 21: LENS_INTRINSIC_CALIBRATION, PR #3). lintGate below enforces it.
     // DrawAllocation is an error too: an object made in onDraw is garbage every frame of the live HUD (issue #123).
