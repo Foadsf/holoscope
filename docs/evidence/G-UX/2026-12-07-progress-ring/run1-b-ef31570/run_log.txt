@@ -1,0 +1,14 @@
+2026-12-07T02:13:58 rotation before: accel=1 user=0
+2026-12-07T02:13:58 battery 25.7 C
+2026-12-07T02:14:00 B: install Success
+2026-12-07T02:14:29 B-stack-early: status before [Stack: photo 5 of 10] after [Stack: photo 8 of 10]; covered 187 of 360 degrees; run through the top: from -3 to +184 (clockwise from the top)
+2026-12-07T02:15:00 B: stack photo 7-8 not seen
+2026-12-07T02:15:18 B: after the cancel tap: []
+2026-12-07T02:15:39 B-stitch-1: status before [] after []; covered 46 of 360 degrees; run through the top: from -3 to +43 (clockwise from the top)
+2026-12-07T02:15:40 B: FATAL 0; battery 26.6 C
+2026-12-07T02:15:40 restore
+2026-12-07T02:15:43 deleted 6 new files (capture_20261207-021413.mcap, capture_20261207-021459.mcap, photo_20261207-021413.png, photo_20261207-021459.png, report_20261207-021413.json, report_20261207-021459.json); left 0
+2026-12-07T02:15:44 display reinstall: Success
+2026-12-07T02:15:44 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T02:15:45 rotation after: accel=1 user=0
+2026-12-07T02:15:45 end battery 26.7 C, hold 108 s

@@ -960,6 +960,14 @@ public final class MicroscopeScreen extends FrameLayout {
     /** Stitch mode's guide: the tiles taken and the next one; null hides it. */
     public void setStitchState(StitchOverlay.State s) {
         stitch.setState(s);
+        int n = 0;
+        if (s != null) for (boolean t : s.taken) if (t) n++;
+        shutter.setProgress(s == null || s.taken.length == 0 ? Float.NaN : n / (float) s.taken.length);  // tiles taken
+    }
+
+    /** The share done of the running capture, when its length is known (Stack and Surface slices); NaN: unknown. */
+    public void setProgress(float fraction) {
+        shutter.setProgress(fraction);
     }
 
     /** View used for haptic feedback from outside (the activity). */

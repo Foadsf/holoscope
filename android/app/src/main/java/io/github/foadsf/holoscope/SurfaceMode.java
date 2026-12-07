@@ -201,7 +201,9 @@ public final class SurfaceMode {
         File heightPng = null;
         try {
             final RunGate gate = host.gate(runId);
+            host.fraction(runId, 0f);
             int got = StackCapture.run(cam, lo, hi, n, photo, gate, (i, y, w, h, req, reported, settled, still) -> {
+                host.fraction(runId, (i + 1) / (float) n);  // slices taken
                 double d = reported != null ? reported : req;
                 if (!settled) unsettled[0]++;
                 if (d <= prev[0]) {  // repeated or backwards: the lens did not move (end stop), as load_stack drops
@@ -215,6 +217,7 @@ public final class SurfaceMode {
                 else dff[0].addSlice(y, w, d, DepthFromFocus.breathingScale(d, ref, f));
                 used[0]++;
             });
+            host.fraction(runId, Float.NaN);  // depth from focus: its length is not known
             rep.param("lo", lo).param("hi", hi).param("n", n).param("fit_half", fitHalf).param("window_r", windowR)
                     .param("threshold", threshold).param("dof_d", dof)
                     .param("focus_calibration", cal == null ? "unknown" : cal == 2 ? "calibrated" : cal == 1

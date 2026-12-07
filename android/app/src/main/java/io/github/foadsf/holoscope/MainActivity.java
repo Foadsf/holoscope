@@ -828,8 +828,12 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
             @Override
             public void progress(int done, int total, boolean merging) {
-                ui.post(() -> screen.setStatus(merging ? getString(R.string.stack_merging, total)
-                        : getString(R.string.stack_progress, done + 1, total), false));
+                ui.post(() -> {
+                    if (!isRunning(runId)) return;
+                    screen.setStatus(merging ? getString(R.string.stack_merging, total)
+                            : getString(R.string.stack_progress, done + 1, total), false);
+                    screen.setProgress(merging ? Float.NaN : done / (float) total);  // the merge's length is unknown
+                });
             }
 
             @Override
@@ -1117,6 +1121,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
         public RunGate gate(String runId) {
             return gateOf(runId);
         }
+
+        @Override
+        public void fraction(String runId, float f) {
+            ui.post(() -> {
+                if (isRunning(runId)) screen.setProgress(f);
+            });
+        }
     });
 
     /** runId's gate while it runs; once it has ended, a fresh one that nobody cancels (the old behaviour). */
@@ -1281,6 +1292,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
         runGate = null;
         cancellable = false;
         screen.setCancellable(false);
+        if (stitchSession == null || !stitchSession.running()) screen.setProgress(Float.NaN);
         screen.setBusy(false);
         if (photo) refreshGallery();
         handleIntent();
