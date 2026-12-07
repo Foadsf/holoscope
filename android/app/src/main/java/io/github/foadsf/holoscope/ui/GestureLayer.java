@@ -15,7 +15,7 @@ import android.view.View;
  * to toggle 1× / 2× zoom. Draws the focus reticle and, while dragging, a focus gauge. It is not itself clickable, so
  * it never shadows the controls above it.
  */
-final class GestureLayer extends View {
+final class GestureLayer extends View implements MicroscopeScreen.Turnable {
     interface Listener {
         void onTap(float x, float y);
 
@@ -36,6 +36,8 @@ final class GestureLayer extends View {
     private final RectF r = new RectF();
     private ImageGeometry geo;
     private boolean scaling, dragging, focusEnabled = true;
+    /** The viewer's turn, clockwise degrees (MicroscopeScreen.setTurn). */
+    private int turn;
     /** Reticle state: the scored centre box, shown after a tap or a focus lock. */
     private long reticleUntil;
     private boolean reticleLocked;
@@ -95,10 +97,10 @@ final class GestureLayer extends View {
             @Override
             public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                 if (a == null || scaling || b.getPointerCount() > 1 || !focusEnabled) return false;
-                if (!dragging && Math.abs(b.getY() - a.getY()) < 3 * Math.abs(b.getX() - a.getX())) return false;
+                if (!dragging && !FocusDrag.starts(turn, b.getX() - a.getX(), b.getY() - a.getY())) return false;
                 dragging = true;
                 // A full-height drag sweeps half of the focus range: fine control near the subject.
-                GestureLayer.this.l.onDragFocus(dy / (getHeight() * 2f));
+                GestureLayer.this.l.onDragFocus(FocusDrag.delta(turn, dx, dy, getWidth(), getHeight()));
                 return true;
             }
         });
@@ -108,6 +110,13 @@ final class GestureLayer extends View {
 
     void setGeometry(ImageGeometry g) {
         geo = g;
+        invalidate();
+    }
+
+    /** Drags and the focus gauge follow the viewer's up and down (issue #127). */
+    @Override
+    public void setTurn(int deg) {
+        turn = ((deg % 360) + 360) % 360;
         invalidate();
     }
 
@@ -169,9 +178,17 @@ final class GestureLayer extends View {
             postInvalidateOnAnimation();
         }
         if (dragging && !Float.isNaN(gaugeFraction)) {
-            // Vertical gauge on the right edge of the image: top = closest focus, bottom = infinity.
-            float x = (geo != null ? geo.left + geo.width : getWidth()) - 28 * d;
-            float y0 = getHeight() * 0.2f, y1 = getHeight() * 0.7f;
+            // Vertical gauge on the viewer's right edge of the image: top = closest focus, bottom = infinity. Drawn in
+            // the viewer's frame, so its text reads upright at any turn (issue #127).
+            int w = getWidth(), h = getHeight();
+            boolean across = turn % 180 != 0;
+            c.save();
+            c.translate(turn == 90 || turn == 180 ? w : 0, turn == 180 || turn == 270 ? h : 0);
+            c.rotate(turn);
+            float vh = across ? w : h;
+            float x = (geo != null ? FocusDrag.viewerRight(turn, w, h, geo.left, geo.top, geo.left + geo.width,
+                    geo.top + geo.height) : (across ? h : w)) - 28 * d;
+            float y0 = vh * 0.2f, y1 = vh * 0.7f;
             stroke.setColor(Style.OVERLAY_LINE);
             Style.haloFor(stroke, halo, d, 1f);
             c.drawLine(x, y0, x, y1, halo);
@@ -183,6 +200,7 @@ final class GestureLayer extends View {
             c.drawCircle(x, y, 7 * d, fill);
             text.setTextAlign(Paint.Align.RIGHT);
             c.drawText(gaugeText, x - 14 * d, y + 5 * d, text);
+            c.restore();
         }
     }
 

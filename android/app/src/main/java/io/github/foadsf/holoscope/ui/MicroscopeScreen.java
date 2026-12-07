@@ -431,6 +431,7 @@ public final class MicroscopeScreen extends FrameLayout {
         modes.setTurn(t);
         measure.setTurn(t);  // the Measure readout reads upright at the viewer's top, clear of the readouts
         for (View v : new View[]{scaleBar, corner}) if (v instanceof Turnable) ((Turnable) v).setTurn(t);
+        gestures.setTurn(t);  // the focus drag follows the viewer's up and down (issue #127)
         anchorBlocks();
         placeSheet();
     }
