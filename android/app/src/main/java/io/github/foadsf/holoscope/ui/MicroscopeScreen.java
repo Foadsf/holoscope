@@ -93,7 +93,7 @@ public final class MicroscopeScreen extends FrameLayout {
     private View scaleBar, preview, corner;
     private final Chip rotate;
     private int cornerDp;
-    private boolean landscape, sheetOpen, busy, cameraReady;
+    private boolean landscape, sheetOpen, busy, cameraReady, cancellable;
     private ImageGeometry geo;
     private int bufW, bufH, rotation;
     private int turn;
@@ -812,6 +812,15 @@ public final class MicroscopeScreen extends FrameLayout {
     public void setBusy(boolean b) {
         busy = b;
         shutter.setBusy(b);
+    }
+
+    /** While a capture runs, the shutter cancels it (issue #124); false gives the mode's shutter back. */
+    public void setCancellable(boolean c) {
+        if (cancellable == c) return;
+        cancellable = c;
+        shutter.setCancellable(c);
+        if (c) shutter.setContentDescription(getContext().getString(R.string.shutter_desc_cancel));
+        else updateModeUi();
     }
 
     public void setGallery(Bitmap thumb, int count) {

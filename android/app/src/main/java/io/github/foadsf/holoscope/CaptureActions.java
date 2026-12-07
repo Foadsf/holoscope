@@ -32,6 +32,9 @@ final class CaptureActions {
 
         /** Runs r on the UI thread. */
         void ui(Runnable r);
+
+        /** runId's cancel/commit gate while it runs; a fresh one, never cancelled, once it has ended (issue #124). */
+        RunGate gate(String runId);
     }
 
     static final String[] ACTIONS = {"raw_burst", "noise_cal", "record", "led_interleave", "imu_burst", "focus_stack",
