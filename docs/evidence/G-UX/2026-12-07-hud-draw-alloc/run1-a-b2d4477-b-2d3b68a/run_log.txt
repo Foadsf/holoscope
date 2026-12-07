@@ -1,0 +1,19 @@
+2026-12-07T01:00:34 rotation before: accel=1 user=0
+2026-12-07T01:00:34 battery 23.4 C
+2026-12-07T01:00:36 A: install Success
+2026-12-07T01:01:02 A: ripple not judged: 0 frames [mov,mp4,m4a,3gp,3g2,mj2 @ 0000022b63103400] moov atom not found
+2026-12-07T01:01:09 A: live ui nodes 25; scale bar: 
+2026-12-07T01:01:22 A: stitch ui: |Stitch mode|true|[825,2318][1014,2474] / Stitch||false|[865,2371][973,2420] / |Shutter, start stitching or take the next tile now|true|[606,2534][834,2762]
+2026-12-07T01:01:23 A: logcat level lines 2, first: level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486; FATAL: 0
+2026-12-07T01:01:23 battery 24 C
+2026-12-07T01:01:24 B: install Success
+2026-12-07T01:01:43 B: ripple frames 97; first 20.6; final 185.1; change at 1459 ms; frames off final by > 3.0: 0; ripple 0 ms after the change; max over final 2.2
+2026-12-07T01:01:50 B: live ui nodes 25; scale bar: 
+2026-12-07T01:02:06 B: stitch ui: |Stitch mode|true|[825,2318][1014,2474] / Stitch||false|[865,2371][973,2420] / |Shutter, start stitching or take the next tile now|true|[606,2534][834,2762]
+2026-12-07T01:02:06 B: logcat level lines 1, first: level turn=0 text=15.7° text_rect=1124,423,1218,484 view=1122,198,1410,486; FATAL: 0
+2026-12-07T01:02:06 restore
+2026-12-07T01:02:08 deleted 0 new files (); left 0
+2026-12-07T01:02:09 display reinstall: Success
+2026-12-07T01:02:10 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T01:02:11 rotation after: accel=1 user=0
+2026-12-07T01:02:11 end battery 24.6 C, hold 98 s

@@ -22,3 +22,21 @@ Left for later parts of #123: halos and card borders, the status banner's fade a
 | Phone: logcat | — | no crash; `level turn=` lines in the same format as A |
 
 The phone is locked on its bench; the gallery is not measured.
+
+## Results, run 1 (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 98 s, battery 23.4–24.6 °C)
+
+In `run1-a-b2d4477-b-2d3b68a/`:
+- **CI lintGate on the check alone** (run 47719116553): failed with `Lint found 2 errors` and `LevelView.java:90 … [DrawAllocation]`. Prediction met.
+- **Ripple, A:** not measured. The recording was cut before the phone finished writing it (`moov atom not found`): an instrument failure, not a result.
+- **Ripple, B:** prediction not met. With `input tap` (press and release within milliseconds), the tab's level went from 20.6 to 184.9 in one frame. It then rose at most 2.4 grey levels over about 150 ms, then settled: never more than 3 levels off. A press this short leaves little ripple to see, so the probe does not separate A from B.
+- **Stitch:** A and B both drew the yellow target frame and the tile map, with one tile taken. Their screenshots have the same number of overlay-yellow pixels (11012 of a quarter sample). `screen_stitch_B.png` shows the status "Stitch: tile 1 of 9 taken". Prediction met.
+- **Live:** A and B have the same 25 UI nodes with the same bounds. Neither shows a scale bar (scale unknown on this bench), so its description is not measured.
+- **Logcat:** no crash in A or B. `level turn=0 text=15.6° text_rect=1124,423,1218,484 …` (A) and `… text=15.7° text_rect=1124,423,1218,484 …` (B) have the same format and rectangle. Prediction met.
+
+## Prediction for run 2 (committed before it)
+
+The probe now holds the press: `input motionevent DOWN` on the Photo tab, 600 ms, then `UP`. The recording is pulled only after the phone's `screenrecord` has exited. The tab's fill changes on the release.
+
+| Check | A (main) | B (fix) |
+|---|---|---|
+| After the change frame, frames more than 3 grey levels off the final level | the ripple goes with the old drawable: ≤ 40 ms | the ripple fades on the new fill: ≥ 100 ms |
