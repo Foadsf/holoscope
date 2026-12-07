@@ -874,6 +874,23 @@ public final class MainActivity extends Activity implements CameraController.Lis
         cam.applyControls();
     }
 
+    /** One fine step from the focus in use (the lens's own when AF is on), so a calibrated setting can be hit. */
+    @Override
+    public void onFocusNudge(int sign) {
+        float from = cam.controls.focusDiopters;
+        if (cam.controls.afAuto) {
+            TotalCaptureResult lr = cam.lastResult();
+            Float fd = lr == null ? null : lr.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            if (fd != null) from = fd;
+        }
+        focusByHand = true;
+        cam.controls.afAuto = false;
+        cam.controls.focusDiopters = FocusNudge.next(from, sign, cam.minFocusDiopters());
+        Log.i(TAG, String.format(Locale.US, "focus nudge %+d: %.3f -> %.3f D", sign, from, cam.controls.focusDiopters));
+        refreshButtons();
+        cam.applyControls();
+    }
+
     @Override
     public void onExposureFraction(float f) {
         Range<Long> er = cam.exposureRange();

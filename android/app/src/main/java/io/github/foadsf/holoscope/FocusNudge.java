@@ -13,6 +13,7 @@ final class FocusNudge {
 
     /** The focus after one nudge (sign +1 nearer, -1 farther) from current, inside 0..minFocusD, to 0.001 D. */
     static float next(float current, int sign, float minFocusD) {
-        return current;
+        double v = Math.max(0, Math.min(minFocusD, current + Integer.signum(sign) * STEP_D));
+        return (float) (Math.round(v * 1000) / 1000.0);
     }
 }
