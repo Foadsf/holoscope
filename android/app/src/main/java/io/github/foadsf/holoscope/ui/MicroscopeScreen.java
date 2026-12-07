@@ -611,7 +611,7 @@ public final class MicroscopeScreen extends FrameLayout {
             LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(Style.dp(c, 360), -1);
             shp.setMargins(gap, gap, gap, gap);
             dock.addView(sheet, shp);
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Style.dp(c, 96), -1);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Style.dp(c, modes.lineCount() > 1 ? 108 : 96), -1);
             mlp.setMargins(0, gap, 0, gap);
             dock.addView(modes, mlp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Style.dp(c, 112), -1);
@@ -622,7 +622,7 @@ public final class MicroscopeScreen extends FrameLayout {
             LinearLayout.LayoutParams shp = new LinearLayout.LayoutParams(-1, -2);
             shp.setMargins(gap, gap, gap, 0);
             dock.addView(sheet, shp);
-            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, Style.dp(c, 56));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, Style.dp(c, modes.lineCount() > 1 ? 108 : 56));
             mlp.setMargins(Style.dp(c, 6), Style.dp(c, 6), Style.dp(c, 6), 0);
             dock.addView(modes, mlp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, Style.dp(c, 112));

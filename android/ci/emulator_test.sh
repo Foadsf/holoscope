@@ -141,6 +141,11 @@ if ! python3 "$(dirname "$0")/insets_check.py" "$OUT/ui_main$API.xml" "$OUT/acti
      "$OUT/window$API.txt" "$PKG"; then
   echo "G-UX-INSETS FAIL on API $API: a control of the main screen lies on the navigation bar"; exit 1
 fi
+# G-UX-1 (#125): every clickable control of the main screen is at least 48 x 48 dp; these images are 320 dp wide.
+if ! python3 "$(dirname "$0")/touch_check.py" "$OUT/ui_main$API.xml" "$OUT/activity_top$API.txt" \
+     "$OUT/window$API.txt" "$PKG"; then
+  echo "G-UX-1 FAIL on API $API: a control of the main screen is smaller than 48 dp"; exit 1
+fi
 adb logcat -d > "$OUT/logcat.txt" || true
 # FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
