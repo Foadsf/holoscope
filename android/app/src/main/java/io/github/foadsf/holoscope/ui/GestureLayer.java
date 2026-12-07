@@ -36,6 +36,8 @@ final class GestureLayer extends View {
     private final RectF r = new RectF();
     private ImageGeometry geo;
     private boolean scaling, dragging, focusEnabled = true;
+    /** The viewer's turn, clockwise degrees (MicroscopeScreen.setTurn). */
+    private int turn;
     /** Reticle state: the scored centre box, shown after a tap or a focus lock. */
     private long reticleUntil;
     private boolean reticleLocked;
@@ -95,10 +97,10 @@ final class GestureLayer extends View {
             @Override
             public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                 if (a == null || scaling || b.getPointerCount() > 1 || !focusEnabled) return false;
-                if (!dragging && Math.abs(b.getY() - a.getY()) < 3 * Math.abs(b.getX() - a.getX())) return false;
+                if (!dragging && !FocusDrag.starts(turn, b.getX() - a.getX(), b.getY() - a.getY())) return false;
                 dragging = true;
                 // A full-height drag sweeps half of the focus range: fine control near the subject.
-                GestureLayer.this.l.onDragFocus(dy / (getHeight() * 2f));
+                GestureLayer.this.l.onDragFocus(FocusDrag.delta(turn, dx, dy, getWidth(), getHeight()));
                 return true;
             }
         });
