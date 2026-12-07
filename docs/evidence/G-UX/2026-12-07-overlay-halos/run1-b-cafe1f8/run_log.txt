@@ -1,0 +1,10 @@
+2026-12-07T01:20:54 rotation before: accel=1 user=0
+2026-12-07T01:20:54 battery 24.2 C
+2026-12-07T01:20:56 B: install Success
+2026-12-07T01:21:15 B: level lines 1, first: level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486; FATAL: 0
+2026-12-07T01:21:15 restore
+2026-12-07T01:21:17 deleted 0 new files (); left 0
+2026-12-07T01:21:19 display reinstall: Success
+2026-12-07T01:21:19 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T01:21:20 rotation after: accel=1 user=0
+2026-12-07T01:21:20 end battery 24.3 C, hold 26 s

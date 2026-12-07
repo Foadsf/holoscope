@@ -17,7 +17,8 @@ import android.view.View;
  */
 final class LevelView extends View implements io.github.foadsf.holoscope.ui.MicroscopeScreen.Turnable {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG),
-            text = new Paint(Paint.ANTI_ALIAS_FLAG), pill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            text = new Paint(Paint.ANTI_ALIAS_FLAG), pill = new Paint(Paint.ANTI_ALIAS_FLAG),
+            halo = new Paint(Paint.ANTI_ALIAS_FLAG), bubbleHalo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float bx, by, tilt = Float.NaN;
     private int turn;
     /** The text shown and the state of the last log line, so a draw allocates nothing when they hold (issue #123). */
@@ -42,7 +43,7 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         super(c);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(3f);
-        ring.setColor(0xCCFFFFFF);
+        ring.setColor(io.github.foadsf.holoscope.ui.Style.OVERLAY_LINE);
         text.setColor(Color.WHITE);
         text.setTextSize(30f);
         text.setShadowLayer(3f, 0, 0, Color.BLACK);
@@ -69,11 +70,19 @@ final class LevelView extends View implements io.github.foadsf.holoscope.ui.Micr
         if (Float.isNaN(tilt)) return;
         float r = Math.min(getWidth(), getHeight()) * 0.5f - 6f;
         float cx = getWidth() * 0.5f, cy = getHeight() * 0.5f;
+        // on a dark halo, so the ring and the bubble read over a white card too (issue #123)
+        float d0 = getResources().getDisplayMetrics().density, hr = io.github.foadsf.holoscope.ui.Style.HALO_DP * d0;
+        io.github.foadsf.holoscope.ui.Style.haloFor(ring, halo, d0, 1f);
+        c.drawCircle(cx, cy, r, halo);
+        c.drawCircle(cx, cy, r * 0.1f, halo);
         c.drawCircle(cx, cy, r, ring);
         c.drawCircle(cx, cy, r * 0.1f, ring);  // 1 degree (the rim is 10 degrees)
         float k = r / (float) Math.sin(Math.toRadians(10));  // 10 degrees reaches the rim
         float px = cx + Math.max(-r, Math.min(r, bx * k)), py = cy + Math.max(-r, Math.min(r, by * k));
-        bubble.setColor(tilt <= 1f ? 0xDD33DD55 : tilt <= 5f ? 0xDDFFBB33 : 0xDDFF4444);
+        bubble.setColor(tilt <= 1f ? io.github.foadsf.holoscope.ui.Style.LEVEL_OK
+                : tilt <= 5f ? io.github.foadsf.holoscope.ui.Style.LEVEL_NEAR : io.github.foadsf.holoscope.ui.Style.LEVEL_OFF);
+        io.github.foadsf.holoscope.ui.Style.haloFor(bubble, bubbleHalo, d0, 1f);
+        c.drawCircle(px, py, r * 0.15f + hr, bubbleHalo);
         c.drawCircle(px, py, r * 0.15f, bubble);
         shown = shownTilt(shown, tilt);
         if (Float.compare(shown, labelFor) != 0) {

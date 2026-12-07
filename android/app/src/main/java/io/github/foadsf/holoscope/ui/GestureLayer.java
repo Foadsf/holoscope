@@ -32,7 +32,7 @@ final class GestureLayer extends View {
     private final ScaleGestureDetector scale;
     private final GestureDetector gestures;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG),
-            text = new Paint(Paint.ANTI_ALIAS_FLAG);
+            text = new Paint(Paint.ANTI_ALIAS_FLAG), halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private ImageGeometry geo;
     private boolean scaling, dragging, focusEnabled = true;
@@ -152,21 +152,18 @@ final class GestureLayer extends View {
             float hw = geo.width / 8, hh = geo.height / 8, k = Math.min(hw, hh) / 3;
             stroke.setColor(reticleLocked ? Style.ACCENT : Style.TEXT);
             r.set(cx - hw, cy - hh, cx + hw, cy + hh);
-            // corner brackets
-            c.drawLine(r.left, r.top, r.left + k, r.top, stroke);
-            c.drawLine(r.left, r.top, r.left, r.top + k, stroke);
-            c.drawLine(r.right, r.top, r.right - k, r.top, stroke);
-            c.drawLine(r.right, r.top, r.right, r.top + k, stroke);
-            c.drawLine(r.left, r.bottom, r.left + k, r.bottom, stroke);
-            c.drawLine(r.left, r.bottom, r.left, r.bottom - k, stroke);
-            c.drawLine(r.right, r.bottom, r.right - k, r.bottom, stroke);
-            c.drawLine(r.right, r.bottom, r.right, r.bottom - k, stroke);
+            // corner brackets, on a dark halo so they read over a white image too (issue #123)
+            Style.haloFor(stroke, halo, d, 1f);
+            brackets(c, k, halo);
+            brackets(c, k, stroke);
             postInvalidateDelayed(Math.max(16, reticleUntil - now));
         }
         if (tapX >= 0 && now - tapAt < 400) {
             float t = (now - tapAt) / 400f;
             stroke.setColor(Style.TEXT);
             stroke.setAlpha((int) (255 * (1 - t)));
+            Style.haloFor(stroke, halo, d, 1 - t);
+            c.drawCircle(tapX, tapY, (18 + 22 * t) * d, halo);
             c.drawCircle(tapX, tapY, (18 + 22 * t) * d, stroke);
             stroke.setAlpha(255);
             postInvalidateOnAnimation();
@@ -175,13 +172,29 @@ final class GestureLayer extends View {
             // Vertical gauge on the right edge of the image: top = closest focus, bottom = infinity.
             float x = (geo != null ? geo.left + geo.width : getWidth()) - 28 * d;
             float y0 = getHeight() * 0.2f, y1 = getHeight() * 0.7f;
-            stroke.setColor(Style.OUTLINE);
+            stroke.setColor(Style.OVERLAY_LINE);
+            Style.haloFor(stroke, halo, d, 1f);
+            c.drawLine(x, y0, x, y1, halo);
             c.drawLine(x, y0, x, y1, stroke);
             float y = y1 - (y1 - y0) * gaugeFraction;
             fill.setColor(Style.ACCENT);
+            Style.haloFor(fill, halo, d, 1f);
+            c.drawCircle(x, y, (7 + Style.HALO_DP) * d, halo);
             c.drawCircle(x, y, 7 * d, fill);
             text.setTextAlign(Paint.Align.RIGHT);
             c.drawText(gaugeText, x - 14 * d, y + 5 * d, text);
         }
+    }
+
+    /** The scored box's four corner brackets, arm length k, in paint p. */
+    private void brackets(Canvas c, float k, Paint p) {
+        c.drawLine(r.left, r.top, r.left + k, r.top, p);
+        c.drawLine(r.left, r.top, r.left, r.top + k, p);
+        c.drawLine(r.right, r.top, r.right - k, r.top, p);
+        c.drawLine(r.right, r.top, r.right, r.top + k, p);
+        c.drawLine(r.left, r.bottom, r.left + k, r.bottom, p);
+        c.drawLine(r.left, r.bottom, r.left, r.bottom - k, p);
+        c.drawLine(r.right, r.bottom, r.right - k, r.bottom, p);
+        c.drawLine(r.right, r.bottom, r.right, r.bottom - k, p);
     }
 }

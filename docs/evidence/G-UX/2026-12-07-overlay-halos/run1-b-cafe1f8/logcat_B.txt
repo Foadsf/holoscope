@@ -1,0 +1,21 @@
+--------- beginning of main
+12-07 01:20:57.008 11857 11857 I holoscope.ui: orient source=GRAVITY pin=-1 gravity_rot=0 turn=0
+12-07 01:20:57.531 11857 11857 I holoscope.ui: orient g=0.18,2.63,9.45 angle=4.0 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:20:58.533 11857 11857 I holoscope.ui: orient g=0.21,2.78,9.40 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:20:58.602 11857 11857 I holoscope.ui: level turn=0 text=15.6° text_rect=1124,423,1218,484 view=1122,198,1410,486
+12-07 01:20:59.543 11857 11857 I holoscope.ui: orient g=0.22,2.81,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:00.551 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:01.552 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:02.562 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:03.573 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:04.574 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:05.575 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:06.585 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:07.595 11857 11857 I holoscope.ui: orient g=0.22,2.82,9.39 angle=4.4 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:08.597 11857 11857 I holoscope.ui: orient g=0.22,2.83,9.39 angle=4.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:09.607 11857 11857 I holoscope.ui: orient g=0.22,2.83,9.39 angle=4.5 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:10.608 11857 11857 I holoscope.ui: orient g=0.23,2.83,9.39 angle=4.6 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:11.618 11857 11857 I holoscope.ui: orient g=0.23,2.82,9.39 angle=4.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:12.620 11857 11857 I holoscope.ui: orient g=0.23,2.83,9.39 angle=4.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:13.629 11857 11857 I holoscope.ui: orient g=0.23,2.83,9.39 angle=4.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY
+12-07 01:21:14.630 11857 11857 I holoscope.ui: orient g=0.23,2.83,9.39 angle=4.7 gravity_rot=0 display_rot=0 turn=0 source=GRAVITY

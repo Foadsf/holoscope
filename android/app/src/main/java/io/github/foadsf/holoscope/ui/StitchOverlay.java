@@ -38,7 +38,8 @@ public final class StitchOverlay extends View {
         }
     }
 
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
+            halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Scratch rectangles, so a draw allocates nothing (issue #123). */
     private final RectF scratch = new RectF();
     private ImageGeometry geo;
@@ -83,11 +84,17 @@ public final class StitchOverlay extends View {
         // the next tile: the frame to bring onto the picture
         if (state.next < state.targets.length) {
             RectF r = frameOnScreen(state.targets[state.next][0], state.targets[state.next][1], scratch);
+            // on a dark halo, so the frame reads over a white image too (issue #123)
             line.setStrokeWidth(3 * dp);
-            line.setColor(state.lost ? 0xFFFF5252 : 0xFFFFC107);
+            line.setColor(state.lost ? Style.STITCH_LOST : Style.STITCH_NEXT);
+            Style.haloFor(line, halo, dp, 1f);
+            cv.drawRect(r, halo);
             cv.drawRect(r, line);
             line.setStrokeWidth(1.5f * dp);
+            Style.haloFor(line, halo, dp, 1f);
             float cx = r.centerX(), cy = r.centerY(), s = 14 * dp;
+            cv.drawLine(cx - s, cy, cx + s, cy, halo);
+            cv.drawLine(cx, cy - s, cx, cy + s, halo);
             cv.drawLine(cx - s, cy, cx + s, cy, line);
             cv.drawLine(cx, cy - s, cx, cy + s, line);
         }
@@ -121,7 +128,7 @@ public final class StitchOverlay extends View {
                 fill.setColor(0xCC28C76F);
                 cv.drawRect(r, fill);
             } else {
-                line.setColor(k == state.next ? 0xFFFFC107 : 0x66FFFFFF);
+                line.setColor(k == state.next ? Style.STITCH_NEXT : 0x66FFFFFF);
                 cv.drawRect(r, line);
             }
         }
@@ -134,7 +141,7 @@ public final class StitchOverlay extends View {
             }
             float gx = (float) (sx != 0 ? state.x / sx : 0), gy = (float) (sy != 0 ? state.y / sy : 0);
             float px = mx + (gx * xx + gy * yx) * (cell + gap), py = my + (gx * xy + gy * yy) * (cell + gap);
-            fill.setColor(state.lost ? 0xFFFF5252 : 0xFFFFFFFF);
+            fill.setColor(state.lost ? Style.STITCH_LOST : 0xFFFFFFFF);
             cv.drawCircle(px, py, 4 * dp, fill);
         }
     }

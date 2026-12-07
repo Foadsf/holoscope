@@ -32,6 +32,21 @@ public class UiStyleTest {
         }
     }
 
+    /**
+     * Issue #123: the level's white ring vanished over a white card (docs/evidence/surface-mode/2026-12-05-phone/
+     * 1_surface_mode.png). Every mark drawn on the live image stands out at 3 : 1 (WCAG 1.4.11, non-text) over a white
+     * and over a black image, by itself or through its dark halo.
+     */
+    @Test
+    public void overlayMarksStandOutOnWhiteAndBlack() {
+        for (int m : Style.OVERLAY_MARKS) {
+            for (int image : new int[]{0xFFFFFFFF, 0xFF000000}) {
+                double c = Style.markContrast(m, Style.OVERLAY_HALO, image);
+                assertTrue(String.format("mark %08X over %08X: %.2f", m, image, c), c >= 3.0);
+            }
+        }
+    }
+
     @Test
     public void contrastFormulaMatchesWcag() {
         assertEquals(21.0, Style.contrast(0xFF000000, 0xFFFFFFFF), 1e-9);
