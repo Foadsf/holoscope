@@ -42,3 +42,18 @@ Run 2 is B only, with the instrument fixed: the readout pattern accepts both for
 - **Nudges:** not measured again. Every screen read after the first nudge tap returned 0 nodes, within 1–2 s each; before that tap the reads had worked. The script then stalled again and was stopped by hand at 9 min 41 s.
 - **What else was seen:** `MainActivity` still had the focus, so the app had not crashed or left. The phone's log held no `focus nudge` line, so it is not known whether the taps reached the app. The phone was restored by hand as in run 1.
 - **Next step:** whatever happens after a nudge tap is not known. The next step is a bounded diagnostic hold, not a third measurement run: one tap, then the raw uiautomator output, the log, the top activity and one screenshot, each read under a time limit.
+
+## Diagnostic hold (B, 50 s), in `diag-b-01bef6d/`
+
+Every adb call was bounded. One "+ 0.01 D" tap was made with the sheet open, at the focus the app started with.
+- The log shows `focus nudge +1: 0.032 -> 0.042 D`: the tap reached the app and stepped the requested focus by exactly 0.010 D.
+- The screen read after the tap returned all 85 nodes, as before the tap.
+- So runs 1 and 2 failed in the instrument, not the app. Both started their nudges at 7.27 D, and from there every screen read returned no nodes.
+- One explanation, not tested: near the calibrated settings a scale becomes known, the scale bar redraws every frame, and uiautomator cannot get an idle screen. In #125 part 2 no scale was known up to 2.28 D.
+
+## Prediction for run 3 (committed before it)
+
+B only, with every adb call bounded. The run starts the nudges from the slider tap at 30 % (2.73 D in runs 1 and 2), where screen reads worked, instead of 70 %. It makes the same four taps (+, +, +, −).
+- The log shows requested steps of exactly +0.010, +0.010, +0.010, −0.010 D.
+- The top readout steps by +0.01, +0.01, +0.01, −0.01 D.
+- No crash.
