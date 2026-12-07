@@ -13,7 +13,8 @@ import io.github.foadsf.holoscope.R;
 
 /**
  * All seven modes on one strip, every tab on screen at once (no scrolling, so any mode is one tap from Live, G-UX-2):
- * horizontal under the preview in portrait, vertical beside the shutter in landscape. Modes that are not built yet
+ * horizontal under the preview in portrait, vertical beside the shutter in landscape; in two lines (4 + 3) where one
+ * line would make a tab narrower than 48 dp (G-UX-1, issue #125). Modes that are not built yet
  * stay selectable but are visibly disabled and compact: a narrower tab, one dimmed line, "not yet" in the content
  * description, so the working modes get the room. Labels turn in place with the screen's turn.
  */
@@ -32,7 +33,16 @@ final class ModeStrip extends LinearLayout {
      * each tab at least 48 dp after its 2 dp margins, else two.
      */
     static int lines(float lengthDp, int tabs) {
-        return 1;
+        return lengthDp / tabs - 4 >= Style.TOUCH_DP ? 1 : 2;
+    }
+
+    /** The strip's two lines of tabs; the second is hidden when one line is enough. */
+    private final LinearLayout[] line = new LinearLayout[2];
+    private int lineCount = 1;
+
+    /** Lines in use now (set by setVertical), so the dock gives the strip room for them. */
+    int lineCount() {
+        return lineCount;
     }
 
     /** Width (or height, vertical) weight of a working mode's tab against a not-yet one's. */
@@ -60,7 +70,11 @@ final class ModeStrip extends LinearLayout {
                     FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             tabs.put(m, tab);
             labels.put(m, t);
-            addView(tab);
+        }
+        for (int k = 0; k < line.length; k++) {
+            line[k] = new LinearLayout(c);
+            line[k].setClipChildren(false);
+            addView(line[k]);
         }
         setClipChildren(false);
         setVertical(false);
@@ -69,8 +83,21 @@ final class ModeStrip extends LinearLayout {
 
     void setVertical(boolean v) {
         vertical = v;
-        setOrientation(v ? VERTICAL : HORIZONTAL);
-        int g = Style.dp(getContext(), 2);
+        // The strip's length: the screen's width less the dock's 6 dp margins (portrait), or its height less 8 dp
+        // gaps (landscape). One line if that gives every tab 48 dp, else two side by side (issue #125).
+        android.content.res.Configuration cfg = getResources().getConfiguration();
+        int n = Mode.values().length;
+        lineCount = lines(v ? cfg.screenHeightDp - 2 * Style.GAP_DP : cfg.screenWidthDp - 12, n);
+        int perLine = (n + lineCount - 1) / lineCount;
+        setOrientation(v ? HORIZONTAL : VERTICAL);  // the lines next to each other across the strip
+        for (int k = 0; k < line.length; k++) {
+            line[k].removeAllViews();
+            line[k].setOrientation(v ? VERTICAL : HORIZONTAL);
+            line[k].setLayoutParams(v ? new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                    : new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+            line[k].setVisibility(k < lineCount ? VISIBLE : GONE);
+        }
+        int g = Style.dp(getContext(), 2), i = 0;
         for (Mode m : Mode.values()) {
             FrameLayout t = tabs.get(m);
             boolean ok = isAvailable(m);
@@ -80,8 +107,8 @@ final class ModeStrip extends LinearLayout {
                     : ok ? new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
                     : new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, 0f);
             lp.setMargins(g, g, g, g);
-            t.setLayoutParams(lp);
             t.setPadding(g, g, g, g);
+            line[i++ / perLine].addView(t, lp);
         }
     }
 
