@@ -33,3 +33,21 @@ CI's API 35 emulator (320 × 640 px), the zoom check:
 | other emulator jobs (21, 24, 29, 34) | unchanged (the check runs on 35 only) | unchanged |
 
 If the raw events do not register on the image, the check reports "not measured" and the job fails; that would be a failed instrument, not a result.
+
+## Results on today's behaviour (CI, API 35 emulator, 320 × 640 px; the viewer is 320 × 616)
+
+The first three runs failed in the instrument, not the app:
+- **Run 47740477297:** the build job runs the unit tests, so the red `ZoomPanTest` skipped every emulator job. The next commit ignored that test for these runs only, and the fix commit removes the `@Ignore`.
+- **Run 47740850756:** "not measured: no Gallery button". On these images uiautomator cannot dump the live camera screen; the existing `ui_main*.xml` are empty on API 29, 34 and 35. The check now finds the gallery button in `dumpsys activity top`, as `insets_check.py` does.
+- **Run 47741918548:** "not measured: the pinch did not zoom". SELinux denied the shell user write access to `/dev/input/event2` (`avc: denied { write }`). The check now runs adbd as root on this google_apis image, and reports not measured without root.
+
+Run 47742742568 measured today's viewer:
+
+| Check | Result | Prediction |
+|---|---|---|
+| 1. pinch out | registered (zoom > 1.5) | met |
+| 2. pan right twice | FAIL: image `[380.5, -180.8, 1091.6, 767.4]`, a 380 px gap at the left | met |
+| 3. pinch back to 1× | FAIL: image `[303.2, 94.7, 623.2, 521.3]`, almost entirely off the 320 px view | met |
+| 4. lift one finger, move 5 px | FAIL: the picture moved +129.4 px | met (about +130) |
+| emulator (35) job | failed, "G-UX-ZOOM FAIL" | met |
+| emulator 21, 24, 29, 34 | pass | met |

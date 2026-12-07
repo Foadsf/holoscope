@@ -2,21 +2,19 @@ package io.github.foadsf.holoscope.ui;
 
 import static org.junit.Assert.assertArrayEquals;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 /**
  * Issue #128: the gallery viewer keeps the picture on the view. A pan stops at the picture's edges, a picture smaller
  * than the view (back at 1×) is centred, and lifting one finger after a pinch does not make the picture jump.
  */
-@Ignore("temporary, #128: lets the emulator job run on today's behaviour; removed in the fix commit")
 public class ZoomPanTest {
     private static final float W = 1000, H = 1600;
 
     @Test
     public void aZoomedPictureCannotBePannedOffTheView() {
         // 2× of a 1000 × 750 fit: 2000 × 1500, dragged right until its left edge is at 900
-        assertArrayEquals(new float[]{-900, 0}, ZoomPan.clamp(900, 100, 2900, 1600, W, H), 1e-3f);
+        assertArrayEquals(new float[]{-900, 0}, ZoomPan.clamp(900, 50, 2900, 1550, W, H), 1e-3f);
         // dragged up until its bottom edge is at 1200 (the view is 1600 high): the bottom comes back to the view's
         // bottom; the picture is shorter than the view (1500 < 1600), so it is centred instead
         assertArrayEquals(new float[]{0, 50 - (-300)}, ZoomPan.clamp(0, -300, 2000, 1200, W, H), 1e-3f);
