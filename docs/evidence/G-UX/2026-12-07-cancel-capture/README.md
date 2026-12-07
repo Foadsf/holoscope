@@ -23,3 +23,20 @@ Not in this part: Super-res and Photo RAW/HDR. Their RAW burst switches the came
 | Phone, logcat | — | no crash |
 
 The phone is locked on its bench. Every file a run creates is deleted at the end of the hold, after it has been listed and the reports read.
+
+## Results, run 1 (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 429 s, battery 23.7–27.9 °C), in `run1-a-b2d4477-b-1e13f72/`
+
+- **CI, test alone** (run 47724674612): `RunGateTest > aRunningCaptureCanBeCancelled FAILED`. Prediction met.
+- **Surface, B:** met. Status "surface: 25 slices 7.00–10.00 D, hold still…"; the shutter's description was "Shutter, cancel the capture". The tap gave "Surface cancelled; nothing saved". `report_20261207-015631.json` has status `cancelled` and warnings `no focus peak found …` and `cancelled by the user`. It was the run's only new file, and it was written 1.1 s after `cancel requested: surface`.
+- **Stack, A and B:** not measured. "Stack: photo …" never appeared and no report was written: the run never began. With the focus not set by hand, Stack first searches for focus and refuses to shoot without a peak. On this bench the search finds none (the Surface report says so too). The cancel was never reached.
+- **Photo after each cancel, B:** not measured: no report within 45 s, so no run began. The status was not logged, so the reason is not known from this run. It may be the same refusal, if the Photo format is RAW or HDR. This is the camera-after-cancel check, so run 2 repeats it with the status logged, on A as well.
+- **Logcat:** no crash in A or B.
+
+## Prediction for run 2 (committed before it)
+
+Run 2 first logs the status line for 15 s after a Photo shutter press, on A and on B, before any other action, to find why run 1's Photo wrote no report. It then drags the focus by hand (`input swipe 719 1400 719 1100 400`), the app's own advice when no peak is found. With the focus set by hand, Stack and Photo shoot without a search.
+
+| Check | A | B |
+|---|---|---|
+| Stack after the drag, shutter tapped at "Stack: photo 3 of 10" | the tap does nothing: report `ok`, photo files written | report `cancelled` within 10 s, warning "cancelled by the user", only the report new |
+| Photo after the drag (B: after the Stack cancel) | — | report `ok` with its photo file |
