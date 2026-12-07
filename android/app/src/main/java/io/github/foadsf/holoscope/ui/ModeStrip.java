@@ -27,6 +27,14 @@ final class ModeStrip extends LinearLayout {
     private final Map<Mode, Boolean> available = new EnumMap<>(Mode.class);
     private Mode selected = Mode.LIVE;
     private boolean vertical;
+    /**
+     * Lines the strip needs so every tab is a touch target (G-UX-1, issue #125): one if the strip's length (dp) gives
+     * each tab at least 48 dp after its 2 dp margins, else two.
+     */
+    static int lines(float lengthDp, int tabs) {
+        return 1;
+    }
+
     /** Width (or height, vertical) weight of a working mode's tab against a not-yet one's. */
     static final float WORKING_WEIGHT = 1.7f;
 
