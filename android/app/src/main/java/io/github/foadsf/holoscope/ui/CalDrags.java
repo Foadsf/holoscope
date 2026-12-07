@@ -12,16 +12,25 @@ final class CalDrags {
     private final List<float[]> segs = new ArrayList<>();
     private final List<Integer> lengths = new ArrayList<>();
     private final List<Double> pxs = new ArrayList<>();
+    private final List<Double> focuses = new ArrayList<>();
 
     void step(int deltaMm) {
         lengthMm = Math.max(MIN_MM, Math.min(MAX_MM, lengthMm + deltaMm));
     }
 
-    /** Adds the segment a-b (copied: the handles keep moving) with the current length. */
-    void add(float[] a, float[] b, double px) {
+    /** Adds the segment a-b (copied: the handles keep moving) with the current length, at focus focusD. */
+    void add(float[] a, float[] b, double px, double focusD) {
         segs.add(new float[]{a[0], a[1], b[0], b[1]});
         lengths.add(lengthMm);
         pxs.add(px);
+        focuses.add(focusD);
+    }
+
+    /** Each drag's focus when it was added, in dioptres (issue #127): the check judges each drag at its own. */
+    double[] focusesD() {
+        double[] f = new double[focuses.size()];
+        for (int i = 0; i < f.length; i++) f[i] = focuses.get(i);
+        return f;
     }
 
     boolean undo() {
@@ -30,6 +39,7 @@ final class CalDrags {
         segs.remove(last);
         lengths.remove(last);
         pxs.remove(last);
+        focuses.remove(last);
         return true;
     }
 
@@ -37,6 +47,7 @@ final class CalDrags {
         segs.clear();
         lengths.clear();
         pxs.clear();
+        focuses.clear();
     }
 
     int count() {

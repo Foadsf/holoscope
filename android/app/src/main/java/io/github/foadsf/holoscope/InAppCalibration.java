@@ -84,6 +84,21 @@ final class InAppCalibration {
         return r;
     }
 
+    /**
+     * The drags as measured now, each at the focus it was added at (focusesD[i]); null keeps the measured focus, as
+     * for a scripted calibration, whose drags are all taken at once (issue #127).
+     */
+    static List<Drag> atFocus(List<Drag> measured, double[] focusesD) {
+        if (focusesD == null) return measured;
+        List<Drag> out = new java.util.ArrayList<>(measured.size());
+        for (int i = 0; i < measured.size(); i++) {
+            Drag d = measured.get(i);
+            double f = i < focusesD.length && !Double.isNaN(focusesD[i]) ? focusesD[i] : d.focusD;
+            out.add(new Drag(d.lengthMm, d.unitMm, d.px, f));
+        }
+        return out;
+    }
+
     private static Result refuse(Result r, String why) {
         r.accepted = false;
         r.reason = why;

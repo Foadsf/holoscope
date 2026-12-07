@@ -209,7 +209,7 @@ final class MeasureOverlay extends FrameLayout {
 
     /** Adds the current segment with the length set, or drops the last drag; an earlier outcome no longer applies. */
     private void editDrags(boolean addOne) {
-        if (addOne) drags.add(pa, pb, livePx);
+        if (addOne) drags.add(pa, pb, livePx, host == null ? Double.NaN : host.focusD());
         else drags.undo();
         showMessage(null);
         refreshPanel();
@@ -217,7 +217,7 @@ final class MeasureOverlay extends FrameLayout {
 
     private void runCalibration(boolean save) {
         if (host == null) return;
-        CalibrationHost.Outcome o = host.calibrate(drags.segments(), drags.lengthsMm(), save);
+        CalibrationHost.Outcome o = host.calibrate(drags.segments(), drags.lengthsMm(), drags.focusesD(), save);
         showMessage(o.text);
         message.announceForAccessibility(o.text);
     }

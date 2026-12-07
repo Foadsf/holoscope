@@ -12,8 +12,14 @@ public interface CalibrationHost {
     /** Whether a drag of this many preview px meets the calibration's size rule. A hint only: the check decides. */
     boolean longEnough(double px);
 
-    /** Evaluates the drags with their entered lengths; stores the calibration only when save is set and it passes. */
-    Outcome calibrate(float[][] segments, double[] lengthsMm, boolean save);
+    /** The focus of the latest frame, in dioptres, the one a drag added now is measured at; NaN when none. */
+    double focusD();
+
+    /**
+     * Evaluates the drags with their entered lengths, each at the focus it was added at (issue #127); stores the
+     * calibration only when save is set and it passes.
+     */
+    Outcome calibrate(float[][] segments, double[] lengthsMm, double[] focusesD, boolean save);
 
     final class Outcome {
         public final boolean accepted;

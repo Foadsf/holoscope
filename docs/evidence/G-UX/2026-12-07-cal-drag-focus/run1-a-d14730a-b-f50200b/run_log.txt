@@ -1,0 +1,15 @@
+2026-12-07T03:52:02 serial set: True; battery 24 C
+2026-12-07T03:52:04 A: install Success
+2026-12-07T03:53:18 A: F1 0.04 D, F2 0.75 D; panel [Drags: 10, 15, 15 mm]; message [Not calibrated: the drags disagree by 33.33 % (at most 1.0 %): check the lengths entered]
+2026-12-07T03:53:19 A: report_20261207-035310.json in_app: "in_app":{"accepted":false,"dry_run":true,"reason":"the drags disagree by 33.33 % (at most 1.0 %): check the lengths entered","height_mm":39.1003148766985,"spread":0.33333333333333337,"focus_d":0.7511690258979797,"thin_height_mm":1281.459157661675,"heights_mm":[26.066876584465664,39.1003148766985,39.1003148766985],"segment_px":[431.99997425079346,431.99997425079346,431.99997425079346],"drags":3,"saved":false,"plane_from":"gravity"}
+2026-12-07T03:53:19 A: log: 
+2026-12-07T03:53:27 B: install Success
+2026-12-07T03:54:40 B: F1 NaN D, F2 0.72 D; panel [Drags: 10, 15, 15 mm]; message [Not calibrated: drags at more than one focus setting (0.01 and 0.72 D)]
+2026-12-07T03:54:41 B: report_20261207-035433.json in_app: "in_app":{"accepted":false,"dry_run":true,"reason":"drags at more than one focus setting (0.01 and 0.72 D)","height_mm":null,"spread":null,"focus_d":0.009999999776482582,"thin_height_mm":96245.73788879326,"heights_mm":[],"segment_px":[431.99997425079346,431.99997425079346,431.99997425079346],"drags":3,"saved":false,"plane_from":"gravity"}
+2026-12-07T03:54:41 B: log: calibrate drags at focus [0.009999999776482582, 0.009999999776482582, 0.7155874371528625] D; frame focus 0.716 D
+2026-12-07T03:54:48 restore
+2026-12-07T03:54:50 deleted 2 new files
+2026-12-07T03:54:51 display reinstall: Success
+2026-12-07T03:54:51 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T03:54:52 rotation after: accel=1 user=0
+2026-12-07T03:54:52 end battery 26 C, hold 170 s

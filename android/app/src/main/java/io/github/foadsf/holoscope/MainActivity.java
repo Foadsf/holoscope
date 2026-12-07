@@ -1563,7 +1563,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                                     Float.parseFloat(v[3])};
                             lengths[i] = Double.parseDouble(v[4]);
                         }
-                        InAppCalibration.Result r = inAppCalibrate(runId, s, lengths, dry);
+                        InAppCalibration.Result r = inAppCalibrate(runId, s, lengths, null, dry);
                         report.put("calibration", calibration.get(id).put("camera", id));
                         if (r.accepted) finishRun("ok");
                         else {
@@ -1610,7 +1610,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
      * the gravity now, so G-SCALE-3 can tell when the phone has tilted since. Reports the numbers under "in_app".
      * For the Measure UI as well as the calibrate intent.
      */
-    InAppCalibration.Result inAppCalibrate(String runId, float[][] segments, double[] lengthsMm, boolean dryRun)
+    InAppCalibration.Result inAppCalibrate(String runId, float[][] segments, double[] lengthsMm, double[] focusesD,
+            boolean dryRun)
             throws JSONException {
         java.util.List<InAppCalibration.Drag> drags = new java.util.ArrayList<>();
         for (int i = 0; i < segments.length; i++) {
@@ -1619,8 +1620,13 @@ public final class MainActivity extends Activity implements CameraController.Lis
             if (d == null) throw new IllegalStateException("no live preview frame");
             drags.add(d);
         }
+        // The panel's drags are judged at the focus each was added at (issue #127); a scripted run's at the frame's.
+        drags = InAppCalibration.atFocus(drags, focusesD);
         Plane pl = measure.latestPlane();
-        double thin = pl == null || !(pl.focusD > 0) ? Double.NaN : 1000.0 / pl.focusD * pl.down[2];
+        double atD = focusesD == null || drags.isEmpty() ? (pl == null ? Double.NaN : pl.focusD) : drags.get(0).focusD;
+        double thin = pl == null || !(atD > 0) ? Double.NaN : 1000.0 / atD * pl.down[2];
+        if (focusesD != null) Log.i(TAG, String.format(Locale.US, "calibrate drags at focus %s D; frame focus %.3f D",
+                java.util.Arrays.toString(focusesD), pl == null ? Double.NaN : pl.focusD));
         InAppCalibration.Result r = InAppCalibration.evaluate(drags, !cam.controls.afAuto, thin);
         org.json.JSONArray hs = new org.json.JSONArray(), px = new org.json.JSONArray();
         for (int i = 0; i < drags.size(); i++) {
@@ -1663,18 +1669,24 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 }
 
                 @Override
+                public double focusD() {
+                    Plane pl = measure.latestPlane();
+                    return pl == null ? Double.NaN : pl.focusD;
+                }
+
+                @Override
                 public boolean longEnough(double px) {
                     return px >= InAppCalibration.MIN_SEGMENT_PX;
                 }
 
                 @Override
-                public Outcome calibrate(float[][] segments, double[] lengthsMm, boolean save) {
+                public Outcome calibrate(float[][] segments, double[] lengthsMm, double[] focusesD, boolean save) {
                     if (runningAction != null) return new Outcome(false, getString(R.string.busy));
                     String runId = newRunId();
                     begin(runId, "calibrate");
                     try {
                         report.source(Report.SOURCE_USER).param("source", "measure_ui").param("dry_run", !save);
-                        InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, !save);
+                        InAppCalibration.Result r = inAppCalibrate(runId, segments, lengthsMm, focusesD, !save);
                         String id = cam.cameraId();
                         if (id != null) report.put("calibration", calibration.get(id).put("camera", id));
                         String text = calibrationText(r, save);
