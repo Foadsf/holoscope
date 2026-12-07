@@ -1,0 +1,9 @@
+2026-12-07T02:46:12 rotation before: accel=1 user=0
+2026-12-07T02:46:12 battery 24.2 C
+2026-12-07T02:46:14 A: install Success
+2026-12-07T02:46:42 A: Focus slider [318,1646][1122,1790]; tap x=559: 2.73 D; x=881: 7.27 D; 0.01410 D/px; 0.04 D = 2.8 px
+2026-12-07T02:46:43 A: log: 
+2026-12-07T02:46:44 B: install Success
+2026-12-07T02:47:11 B: Focus slider [318,1502][1122,1646]; tap x=559: 2.73 D; x=881: 7.27 D; 0.01410 D/px; 0.04 D = 2.8 px
+2026-12-07T02:47:18 B: chips: nearer 251x144 px, farther 251x144 px (density 3)
+2026-12-07T02:47:24 B: nudges +,+,+,-: readout steps [NaN, NaN, NaN, NaN]; final NaN D

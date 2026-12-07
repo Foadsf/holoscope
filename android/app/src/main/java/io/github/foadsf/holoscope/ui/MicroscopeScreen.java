@@ -30,6 +30,9 @@ public final class MicroscopeScreen extends FrameLayout {
 
         void onFocusFraction(float f);
 
+        /** One fine focus step: +1 nearer, -1 farther (issue #126). */
+        void onFocusNudge(int sign);
+
         void onExposureFraction(float f);
 
         void onIsoFraction(float f);
@@ -683,6 +686,8 @@ public final class MicroscopeScreen extends FrameLayout {
     public void setCameraCaps(boolean manualFocus, boolean manualSensor, boolean flash, boolean zoom) {
         cameraReady = true;
         sheet.focus.setEnabled(manualFocus);
+        sheet.nearer.setEnabled(manualFocus);
+        sheet.farther.setEnabled(manualFocus);
         sheet.findFocus.setEnabled(manualFocus);
         sheet.af.setEnabled(manualFocus);
         sheet.exposure.setEnabled(manualSensor);

@@ -1,0 +1,4 @@
+12-07 03:13:10.251 21485 21485 I holoscope: focus nudge +1: 2.730 -> 2.740 D
+12-07 03:13:17.897 21485 21485 I holoscope: focus nudge +1: 2.740 -> 2.750 D
+12-07 03:13:25.580 21485 21485 I holoscope: focus nudge +1: 2.750 -> 2.760 D
+12-07 03:13:33.195 21485 21485 I holoscope: focus nudge -1: 2.760 -> 2.750 D

@@ -101,6 +101,10 @@
     <string name="focus_searching">Searching focus…</string>
     <string name="drag_focus_hint">Drag up or down to focus</string>
     <string name="busy">Busy, try again in a moment</string>
+    <string name="focus_farther">− 0.01 D</string>
+    <string name="focus_nearer">+ 0.01 D</string>
+    <string name="focus_farther_desc">Focus 0.01 dioptre farther</string>
+    <string name="focus_nearer_desc">Focus 0.01 dioptre nearer</string>
     <string name="cancelling">Cancelling…</string>
     <string name="cancel_too_late">Saving: too late to cancel</string>
     <string name="stack_cancelled">Stack cancelled; nothing saved</string>

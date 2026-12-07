@@ -1,0 +1,19 @@
+2026-12-07T03:10:44 battery 29.2 C
+2026-12-07T03:10:47 install Success
+2026-12-07T03:11:06 before: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 41 nodes
+2026-12-07T03:11:13 sheet: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:11:21 slider30: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:11:21 slider tap at 559,1574 -> readout  D; nearer 1248,1718; farther 974,1718
+2026-12-07T03:11:27 nudge1: uiautomator said [adb.exe: device '1' not found]; 0 nodes
+2026-12-07T03:11:27 restore
+2026-12-07T03:11:29 deleted 0 new files
+2026-12-07T03:11:30 display reinstall: adb.exe: device '1' not found
+2026-12-07T03:11:30 display sha on phone:  (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T03:11:31 rotation after: accel= user=
+2026-12-07T03:11:31 end battery  C, hold 47 s
+2026-12-07T03:11:46 restore (manual: the script had overwritten the device serial)
+2026-12-07T03:11:49 deleted 0 new files; left 0
+2026-12-07T03:11:50 display reinstall: Success
+2026-12-07T03:11:51 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T03:11:52 rotation after: accel=1 user=0
+2026-12-07T03:11:52 end battery 29.2 C

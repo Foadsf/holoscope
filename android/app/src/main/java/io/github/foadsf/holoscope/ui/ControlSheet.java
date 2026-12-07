@@ -14,6 +14,8 @@ import io.github.foadsf.holoscope.R;
 final class ControlSheet extends ScrollView {
     final Chip af, ae, light, peaking, zebra, findFocus;
     final ValueSlider focus, exposure, iso, zoom;
+    /** Fine focus steps under the Focus slider (issue #126): the slider cannot set a calibrated focus to 0.02 D. */
+    final Chip farther, nearer;
     /** Stack mode only: how many photos and over what span of focus (StackPlan); shown while Stack is selected. */
     final ValueSlider stackSlices, stackRange;
 
@@ -84,10 +86,23 @@ final class ControlSheet extends ScrollView {
         stackRange = new ValueSlider(c, c.getString(R.string.stack_range), sl::onStackRange);
         stackSlices.setVisibility(GONE);
         stackRange.setVisibility(GONE);
+        farther = new Chip(c, c.getString(R.string.focus_farther), false);
+        farther.setDescName(c.getString(R.string.focus_farther_desc));
+        farther.setOnClickListener(v -> l.onFocusNudge(-1));
+        nearer = new Chip(c, c.getString(R.string.focus_nearer), false);
+        nearer.setDescName(c.getString(R.string.focus_nearer_desc));
+        nearer.setOnClickListener(v -> l.onFocusNudge(+1));
+        LinearLayout nudge = new LinearLayout(c);
+        nudge.setGravity(android.view.Gravity.END);
+        nudge.addView(farther);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2);
+        np.leftMargin = Style.dp(c, Style.GAP_DP);
+        nudge.addView(nearer, np);
         for (ValueSlider s : new ValueSlider[]{stackSlices, stackRange, focus, exposure, iso, zoom}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Style.dp(c, 4);
             col.addView(s, lp);
+            if (s == focus) col.addView(nudge, new LinearLayout.LayoutParams(-1, -2));
         }
         addView(col, new LayoutParams(-1, -2));
     }

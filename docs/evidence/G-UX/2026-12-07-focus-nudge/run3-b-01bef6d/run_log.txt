@@ -1,0 +1,18 @@
+2026-12-07T03:12:32 battery 29.1 C
+2026-12-07T03:12:35 install Success
+2026-12-07T03:12:54 before: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 41 nodes
+2026-12-07T03:13:01 sheet: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:09 slider30: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:09 slider tap at 559,1574 -> readout 2.73 D; nearer 1248,1718; farther 974,1718
+2026-12-07T03:13:17 nudge1: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:25 nudge2: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:33 nudge3: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:40 nudge4: uiautomator said [UI hierchary dumped to: /sdcard/hs_ui.xml]; 85 nodes
+2026-12-07T03:13:40 readout steps [+0.01, +0.01, +0.01, -0.01]; final 2.75 D
+2026-12-07T03:13:41 log: focus nudge +1: 2.730 -> 2.740 D; focus nudge +1: 2.740 -> 2.750 D; focus nudge +1: 2.750 -> 2.760 D; focus nudge -1: 2.760 -> 2.750 D
+2026-12-07T03:13:45 restore
+2026-12-07T03:13:47 deleted 0 new files
+2026-12-07T03:13:50 display reinstall: Success
+2026-12-07T03:13:50 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T03:13:51 rotation after: accel=1 user=0
+2026-12-07T03:13:51 end battery 29.2 C, hold 80 s
