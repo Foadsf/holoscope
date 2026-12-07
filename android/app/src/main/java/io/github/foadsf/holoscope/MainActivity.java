@@ -35,6 +35,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import io.github.foadsf.holoscope.ui.BackOrder;
 import io.github.foadsf.holoscope.ui.GalleryActivity;
 import io.github.foadsf.holoscope.ui.Haptics;
 import io.github.foadsf.holoscope.ui.ImageGeometry;
@@ -206,6 +207,32 @@ public final class MainActivity extends Activity implements CameraController.Lis
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm != null && !pm.isInteractive()) stopLive();
         super.onPause();
+    }
+
+    /** Back closes what is open, the layer on top first, and leaves the app only when nothing is (issue #124). */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        boolean stitching = stitchSession != null && stitchSession.running();
+        BackOrder.Target t = screen == null ? BackOrder.Target.LEAVE : BackOrder.first(screen.isScaleCardShown(),
+                screen.isCalibrationPanelOpen(), screen.isSheetOpen(), stitching);
+        Log.i(TAG, "back closes " + t);
+        switch (t) {
+            case SCALE_CARD:
+                screen.hideScaleCard();
+                break;
+            case CALIBRATION_PANEL:
+                screen.closeCalibrationPanel();
+                break;
+            case SHEET:
+                screen.setSheetOpen(false);
+                break;
+            case STITCH:
+                stitchSession.cancel("Back");
+                break;
+            default:
+                super.onBackPressed();
+        }
     }
 
     @Override

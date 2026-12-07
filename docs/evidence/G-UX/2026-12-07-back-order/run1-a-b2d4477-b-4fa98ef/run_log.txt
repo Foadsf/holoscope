@@ -1,0 +1,20 @@
+2026-12-07T01:34:38 rotation before: accel=1 user=0
+2026-12-07T01:34:38 battery 23.7 C
+2026-12-07T01:34:40 A: install Success
+2026-12-07T01:34:57 A: sheet: settings desc now [Hide camera settings]
+2026-12-07T01:35:03 A-sheet: after Back focus=NotificationShade; settings desc=[]; scale card nodes=0; stitch texts=[]
+2026-12-07T01:35:10 A: log: ; FATAL 0
+2026-12-07T01:35:10 B: install Success
+2026-12-07T01:35:27 B: sheet: settings desc now [Hide camera settings]
+2026-12-07T01:35:31 B-sheet: after Back focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; settings desc=[Camera settings, show focus, exposure, ISO, zoom and light]; scale card nodes=0; stitch texts=[Stitch||false|[865,2371][973,2420]]
+2026-12-07T01:35:38 B: card shown: 1 'Got it' nodes
+2026-12-07T01:35:43 B-card: after Back focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; settings desc=[Camera settings, show focus, exposure, ISO, zoom and light]; scale card nodes=0; stitch texts=[Stitch||false|[865,2371][973,2420]]
+2026-12-07T01:35:53 B-stitch: after Back focus=io.github.foadsf.holoscope/io.github.foadsf.holoscope.MainActivity; settings desc=[Camera settings, show focus, exposure, ISO, zoom and light]; scale card nodes=0; stitch texts=[Stitch cancelled: Back||false|[30,295][443,373] / Stitch||false|[865,2371][973,2420]]
+2026-12-07T01:36:00 B-nothing: after Back focus=NotificationShade; settings desc=[]; scale card nodes=0; stitch texts=[]
+2026-12-07T01:36:07 B: log: back closes SHEET, back closes SCALE_CARD, back closes STITCH, back closes LEAVE; FATAL 0
+2026-12-07T01:36:07 restore
+2026-12-07T01:36:09 deleted 1 new files (report_20261207-013545.json); left 0
+2026-12-07T01:36:10 display reinstall: Success
+2026-12-07T01:36:11 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T01:36:12 rotation after: accel=1 user=0
+2026-12-07T01:36:12 end battery 24.6 C, hold 94 s
