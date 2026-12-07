@@ -650,7 +650,7 @@ public final class MicroscopeScreen extends FrameLayout {
         sheet.setVisibility(open ? VISIBLE : GONE);
         Context c = getContext();
         settings.setSelected(open);
-        settings.setBackground(Style.pressable(c, open ? Style.ACCENT : Style.SURFACE_HI, 28));
+        Style.setPressable(settings, open ? Style.ACCENT : Style.SURFACE_HI, 28);
         settings.setColorFilter(open ? Style.ON_ACCENT : Style.TEXT);
         settings.setContentDescription(c.getString(open ? R.string.settings_hide_desc : R.string.settings_desc));
         if (sheetHost != null) placeSheet();

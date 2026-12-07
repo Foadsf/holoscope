@@ -58,6 +58,10 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
     private int prog, tex, aPos, aUv, uTex, uTexel, uPeak, uThresh, uZebra;
     private final float[] texMatrix = new float[16];
     private FloatBuffer quad;
+    /** What the quad was last built for; it is built again only when they change, not every frame (issue #123). */
+    private float quadSx = Float.NaN, quadSy = Float.NaN;
+    private int quadTurn = -1;
+    private static final float[] CORNERS = {0, 0, 1, 0, 0, 1, 1, 1};  // display corners BL, BR, TL, TR (y up)
     private int viewW, viewH;
     private volatile int camW = 4, camH = 3;   // preview buffer size, sensor orientation
     private volatile int rotation = 90;         // degrees the raw buffer must turn to be upright on the display
@@ -155,6 +159,7 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         uThresh = GLES20.glGetUniformLocation(prog, "uThresh");
         uZebra = GLES20.glGetUniformLocation(prog, "uZebra");
         quad = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        quadTurn = -1;  // a new buffer: build it on the next frame
         st = new SurfaceTexture(tex);
         st.setOnFrameAvailableListener(this, frameHandler);
         timestamps = Native.LOADED && Native.eglEnableTimestamps();
@@ -205,12 +210,17 @@ final class PreviewRenderer implements GLSurfaceView.Renderer, SurfaceTexture.On
         float bw = swap ? camH : camW, bh = swap ? camW : camH;
         float s = Math.min(viewW / bw, viewH / bh);
         float sx = bw * s / viewW, sy = bh * s / viewH;
-        quad.position(0);
-        float[] d = {0, 0, 1, 0, 0, 1, 1, 1};  // display corners BL, BR, TL, TR (y up)
-        for (int i = 0; i < 4; i++) {
-            float x = d[2 * i], y = d[2 * i + 1];
-            float[] uv = bufferUv(x, y, uvTurn);
-            quad.put(x * 2 * sx - sx).put(y * 2 * sy - sy).put(uv[0]).put(uv[1]);
+        int turn = uvTurn;
+        if (sx != quadSx || sy != quadSy || turn != quadTurn) {
+            quadSx = sx;
+            quadSy = sy;
+            quadTurn = turn;
+            quad.position(0);
+            for (int i = 0; i < 4; i++) {
+                float x = CORNERS[2 * i], y = CORNERS[2 * i + 1];
+                float[] uv = bufferUv(x, y, turn);
+                quad.put(x * 2 * sx - sx).put(y * 2 * sy - sy).put(uv[0]).put(uv[1]);
+            }
         }
         GLES20.glClearColor(0, 0, 0, 1);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);

@@ -116,7 +116,7 @@ final class ModeStrip extends LinearLayout {
             t.setSingleLine(true);
             Style.text(t, ok ? Style.TEXT_LABEL_SP : Style.TEXT_CAPTION_SP,
                     sel ? Style.ON_ACCENT : ok ? Style.TEXT : Style.TEXT_DIM);
-            tab.setBackground(Style.pressable(c, sel ? Style.ACCENT : 0x00000000, 12));
+            Style.setPressable(tab, sel ? Style.ACCENT : 0x00000000, 12);
             tab.setContentDescription(ok ? c.getString(R.string.mode_desc, m.label)
                     : c.getString(R.string.not_yet_desc, m.label));
         }

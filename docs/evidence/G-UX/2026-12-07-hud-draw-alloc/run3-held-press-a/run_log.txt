@@ -1,0 +1,10 @@
+2026-12-07T01:05:33 rotation before: accel=1 user=0
+2026-12-07T01:05:34 battery 25.5 C
+2026-12-07T01:05:35 A: install Success
+2026-12-07T01:06:04 A: ripple frames 116; first 20.6; final 185.0; change at 2271 ms; frames off final by > 3.0: 0; ripple 0 ms after the change; max over final 2.3
+2026-12-07T01:06:04 restore
+2026-12-07T01:06:06 deleted 0 new files (); left 0
+2026-12-07T01:06:07 display reinstall: Success
+2026-12-07T01:06:08 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T01:06:09 rotation after: accel=1 user=0
+2026-12-07T01:06:09 end battery 25.6 C, hold 36 s

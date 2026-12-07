@@ -52,8 +52,10 @@ android {
 
     // Every API above minSdk must be guarded: NewApi is an error, so an unguarded Camera2 key fails the build
     // before an old emulator crashes on it (API 21: LENS_INTRINSIC_CALIBRATION, PR #3). lintGate below enforces it.
+    // DrawAllocation is an error too: an object made in onDraw is garbage every frame of the live HUD (issue #123).
     lint {
         error += "NewApi"
+        error += "DrawAllocation"
         abortOnError = true
         checkReleaseBuilds = false
     }

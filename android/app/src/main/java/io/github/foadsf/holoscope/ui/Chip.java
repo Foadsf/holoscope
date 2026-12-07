@@ -76,7 +76,7 @@ public final class Chip extends FrameLayout {
     private void refresh() {
         Context c = getContext();
         boolean lit = (toggle && on || badge) && isEnabled();
-        setBackground(Style.pressable(c, lit ? Style.ACCENT : Style.SURFACE_HI, 24));
+        Style.setPressable(this, lit ? Style.ACCENT : Style.SURFACE_HI, 24);
         Style.text(label, Style.TEXT_LABEL_SP, !isEnabled() ? Style.TEXT_DISABLED : lit ? Style.ON_ACCENT : Style.TEXT);
         if (toggle) {
             setContentDescription(c.getString(R.string.toggle_desc, descName, c.getString(on ? R.string.on : R.string.off)));
