@@ -18,3 +18,19 @@ The other claims of #124 (shutter glyphs, press animation, frame-rate spinner, d
 | Phone: nothing open, then Back | — | the app leaves (log `back closes LEAVE`) |
 
 The phone is locked on its bench. Its secure lock screen shows when the app leaves; the app is started again for the next probe. The calibration panel is not opened on the phone: opening it is part of calibrating, and the bench must keep its calibration. It is checked by the test only.
+
+## Results (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 94 s, battery 23.7–24.6 °C), in `run1-a-b2d4477-b-4fa98ef/`
+
+| Check | Main (A) | Fix (B) | Prediction |
+|---|---|---|---|
+| CI, test alone (run 47722991706) | `BackOrderTest`: `eachOpenLayerAloneIsClosed` and `theLayerOnTopGoesFirst` failed (155 tests, 2 failed) | — | met |
+| Settings sheet open ("Hide camera settings"), Back | focus went to `NotificationShade` (the lock screen): the app left | focus stayed on `MainActivity`; settings description "Camera settings, …"; `back closes SHEET` | met |
+| Scale card shown (1 "Got it" node), Back | — | 0 "Got it" nodes; `MainActivity` kept focus; `back closes SCALE_CARD` | met |
+| Stitch, one tile taken, Back | — | `MainActivity` kept focus; status "Stitch cancelled: Back"; `back closes STITCH` | met |
+| Nothing open, Back | — | focus went to `NotificationShade`; `back closes LEAVE` | met |
+| Crashes | none | none | met |
+
+- Main logged no `back closes` line, as it has no Back handling.
+- `screen_B_after_back_sheet.png` (the one screenshot) shows the main screen with the sheet closed.
+- The UI dumps taken while the lock screen had focus (A after Back, B after the last Back) are not committed: they hold the lock screen, not the app.
+- The stitch run's own report file was deleted with the run's other files, as the bench rules require.
