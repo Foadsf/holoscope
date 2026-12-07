@@ -32,3 +32,13 @@ The rest of #125 is not in this part:
 | SM-N950F (480 dp), Live, clickable controls | 12 controls, tabs 188 × 156 px | the same 12 controls with identical bounds (one line); `touch_check.py`: 0 too small |
 
 The phone cannot show two lines: it is 480 dp wide. Its run is a regression check, with one screenshot. Landscape is not run on the phone; the rule's landscape length is covered by the test.
+
+## Results
+
+**CI, the check alone with main's app** (run 47729055961): `G-UX-1 FAIL` on API 24 (4 controls too small, uiautomator), 29 (6, view hierarchy), 34 (7) and 35 (7). API 21 passed. Prediction met. The fix's run: see the PR.
+
+**Phone** (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 35 s), in `run1-a-b2d4477-b-0abc75a/`:
+- A and B have the same 12 clickable controls with identical bounds. The tabs are in one line, e.g. Live `[24,2318][212,2474]` and Super-res `[624,2318][813,2474]`.
+- `touch_check.py` finds 0 too small in either.
+- `screen_B.png` is the one screenshot.
+- Prediction met.
