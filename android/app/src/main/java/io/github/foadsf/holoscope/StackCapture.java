@@ -30,9 +30,10 @@ final class StackCapture {
 
     /**
      * photo: slices are stills from the photo stream (full resolution, NV21) instead of analysis frames. Returns the
-     * number of slices delivered (fewer than n if a frame or still did not arrive in time).
+     * number of slices delivered (fewer than n if a frame or still did not arrive in time, or the run was cancelled:
+     * gate is checked before each slice, issue #124).
      */
-    static int run(CameraController cam, float lo, float hi, int n, boolean photo, Slice cb)
+    static int run(CameraController cam, float lo, float hi, int n, boolean photo, RunGate gate, Slice cb)
             throws InterruptedException {
         CameraController.Controls c = cam.controls;
         boolean afAuto = c.afAuto, aeAuto = c.aeAuto, ois = c.ois;
@@ -52,8 +53,10 @@ final class StackCapture {
         int done = 0;
         try {
             // the first slice comes from far focus like the rest, not from wherever the live view left the lens (#113 part 4)
-            if (n > 0 && lo <= hi && FocusSearch.needsPrewind(lo)) FocusStack.settleAt(cam, FocusSearch.prewindD(lo));
+            if (n > 0 && lo <= hi && FocusSearch.needsPrewind(lo) && !gate.cancelled())
+                FocusStack.settleAt(cam, FocusSearch.prewindD(lo));
             for (int i = 0; i < n; i++) {
+                if (gate.cancelled()) break;
                 final float d = n == 1 ? lo : lo + (hi - lo) * i / (n - 1);
                 final boolean settled = FocusStack.settleAt(cam, d).settled;
                 final Object[] got = new Object[5];

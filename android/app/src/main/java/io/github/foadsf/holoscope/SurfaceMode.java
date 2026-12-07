@@ -59,6 +59,10 @@ public final class SurfaceMode {
     private SurfaceMode() {
     }
 
+    /** Thrown when the gate refuses the commit: the run was cancelled before it wrote a file. */
+    private static final class CancelledException extends Exception {
+    }
+
     static void start(CaptureActions.Host host, String runId, Done cb) {
         host.begin(runId, "surface");
         final Report rep = host.report(runId);
@@ -80,6 +84,13 @@ public final class SurfaceMode {
                 host.ui(() -> {
                     host.finishRun(runId, "failed");
                     cb.done("failed", runId, null, "surface: camera closed during the focus search");
+                });
+                return;
+            }
+            if (host.gate(runId).cancelled()) {  // cancelled during the search (issue #124): no stack
+                host.ui(() -> {
+                    host.finishRun(runId, "cancelled");
+                    cb.done("cancelled", runId, null, CANCELLED);
                 });
                 return;
             }
@@ -105,6 +116,8 @@ public final class SurfaceMode {
     }
 
     static final int SEARCH_STEPS = 21;
+    /** The status line after a cancel: nothing of the run is saved but its report. */
+    static final String CANCELLED = "Surface cancelled; nothing saved";
 
     /**
      * The map's coverage line: measured and filled shares apart, e.g. "Sparse: 17.7 % measured, 3.7 % filled (...)".
@@ -187,7 +200,8 @@ public final class SurfaceMode {
         String status = "failed", msg;
         File heightPng = null;
         try {
-            int got = StackCapture.run(cam, lo, hi, n, photo, (i, y, w, h, req, reported, settled, still) -> {
+            final RunGate gate = host.gate(runId);
+            int got = StackCapture.run(cam, lo, hi, n, photo, gate, (i, y, w, h, req, reported, settled, still) -> {
                 double d = reported != null ? reported : req;
                 if (!settled) unsettled[0]++;
                 if (d <= prev[0]) {  // repeated or backwards: the lens did not move (end stop), as load_stack drops
@@ -208,7 +222,11 @@ public final class SurfaceMode {
             rep.put("slices", new JSONObject().put("delivered", got).put("used", used[0]).put("skipped", skipped[0])
                     .put("unsettled", unsettled[0]));
             rep.timing("capture_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
-            if (dff[0] == null || used[0] < MIN_SLICES) {
+            if (gate.cancelled()) {
+                status = "cancelled";
+                msg = CANCELLED;
+                if (dff[0] != null) dff[0].close();
+            } else if (dff[0] == null || used[0] < MIN_SLICES) {
                 msg = "too few slices: " + used[0] + " of " + n;
                 rep.warn(msg);
             } else {
@@ -226,6 +244,7 @@ public final class SurfaceMode {
                         .rotated(turn);
                 rep.timing("dff_ms", (SystemClock.elapsedRealtimeNanos() - t1) / 1e6);
                 SurfaceMap.Roughness all = map.roughness(0, 0, map.gw, map.gh);
+                if (!gate.commit()) throw new CancelledException();  // cancelled during depth from focus: no file
                 File dir = host.outDir();
                 File aif = new File(dir, "photo_" + runId + "_aif.png");
                 heightPng = new File(dir, "photo_" + runId + "_height.png");
@@ -254,6 +273,9 @@ public final class SurfaceMode {
                         Math.round(100.0 * map.validCells / (map.gw * map.gh))) : "no cell has a depth (texture?)";
                 if (map.validCells < 3) rep.warn(msg);
             }
+        } catch (CancelledException e) {
+            status = "cancelled";
+            msg = CANCELLED;
         } catch (Exception e) {
             msg = "surface: " + e;
             rep.warn(msg);

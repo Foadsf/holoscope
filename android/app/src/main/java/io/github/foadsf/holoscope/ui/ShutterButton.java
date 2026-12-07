@@ -8,13 +8,15 @@ import android.view.View;
 
 /**
  * The shutter: a white ring around a disc that shrinks while pressed and turns into a spinner arc while a capture
- * runs. Dimmed (and not clickable) in a mode that cannot capture.
+ * runs. Dimmed (and not clickable) in a mode that cannot capture. A running Stack or Surface shows a stop square, and
+ * a tap cancels it (issue #124).
  */
 public final class ShutterButton extends View {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), disc = new Paint(Paint.ANTI_ALIAS_FLAG),
             arc = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private boolean busy, focusFirst;
+    private boolean busy, focusFirst, cancellable;
     private float spin;
+    private final android.graphics.RectF stop = new android.graphics.RectF();
 
     public ShutterButton(Context c) {
         super(c);
@@ -41,6 +43,13 @@ public final class ShutterButton extends View {
         invalidate();
     }
 
+    /** While busy, a tap cancels the capture (issue #124): a stop square replaces the disc and taps go through. */
+    public void setCancellable(boolean c) {
+        if (cancellable == c) return;
+        cancellable = c;
+        invalidate();
+    }
+
     /** Photo mode: an amber centre says the shutter searches focus first. */
     public void setFocusFirst(boolean f) {
         if (focusFirst == f) return;
@@ -56,7 +65,7 @@ public final class ShutterButton extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (busy) return true;
+        if (busy && !cancellable) return true;
         boolean r = super.onTouchEvent(e);
         invalidate();
         return r;
@@ -69,7 +78,13 @@ public final class ShutterButton extends View {
         c.drawCircle(cx, cy, r, ring);
         float inner = r * (isPressed() ? 0.66f : 0.78f);
         disc.setColor(focusFirst ? Style.ACCENT : Style.TEXT);
-        c.drawCircle(cx, cy, inner, disc);
+        if (busy && cancellable) {  // a stop square: a tap cancels
+            float s = inner * 0.55f;
+            stop.set(cx - s, cy - s, cx + s, cy + s);
+            c.drawRoundRect(stop, s * 0.2f, s * 0.2f, disc);
+        } else {
+            c.drawCircle(cx, cy, inner, disc);
+        }
         if (busy) {
             spin = (spin + 9) % 360;
             c.drawArc(cx - r, cy - r, cx + r, cy + r, spin, 90, false, arc);

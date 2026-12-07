@@ -37,6 +37,9 @@ final class StackShot {
 
         /** False once the run was ended from outside (timeout, camera lost). */
         boolean running();
+
+        /** The run's cancel/commit gate (issue #124). */
+        RunGate gate();
     }
 
     private final Host host;
@@ -65,13 +68,15 @@ final class StackShot {
                 scales = new JSONArray();
         final List<Future<?>> pending = new ArrayList<>();
         String warning = null;
+        final RunGate gate = host.gate();
+        boolean cancelled = false;
         try {
             rep.param("stack_slices", n).param("stack_lo_d", plan[0]).param("stack_hi_d", plan[n - 1])
                     .param("ois", false).param("exposure", "held from the live view");
             host.progress(0, n, false);
             // The shared focus-stack capture (also Surface mode's), stills from the photo stream; each slice goes to
             // the merge on its own thread while the next is taken, in focus order.
-            int delivered = StackCapture.run(cam, plan[0], plan[n - 1], n, true,
+            int delivered = StackCapture.run(cam, plan[0], plan[n - 1], n, true, gate,
                     (i, y, w, h, requested, reported, ok, still) -> {
                         if (dff[0] == null) dff[0] = new DepthFromFocus(w, h);
                         if (i == mid) ref[0] = still;
@@ -91,6 +96,10 @@ final class StackShot {
                         host.progress(Math.min(i + 1, n - 1), n, false);
                     });
             if (!host.running()) return;
+            if (gate.cancelled()) {
+                cancelled = true;
+                return;
+            }
             if (delivered < n) throw new IllegalStateException("only " + delivered + " of " + n + " photos arrived");
             host.progress(n, n, true);
             long tm = SystemClock.elapsedRealtimeNanos();
@@ -117,6 +126,10 @@ final class StackShot {
                     .put("pixel_share", share).put("size", r.width + "x" + r.height)
                     .put("merge", "core topo_dff all-in-focus with chroma (DepthFromFocus)"));
             rep.timing("capture_ms", (tm - t0) / 1e6);
+            if (!gate.commit()) {  // cancelled during the merge: nothing is written
+                cancelled = true;
+                return;
+            }
             host.save(out);
             rep.timing("stack_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         } catch (Exception ex) {
@@ -124,6 +137,7 @@ final class StackShot {
         } finally {
             merge.shutdownNow();  // native add_slice ignores the interrupt: close() waits for it on dff's lock
             if (dff[0] != null) dff[0].close();
+            if (cancelled) host.end("cancelled", null);
         }
         host.end(warning == null ? "ok" : "failed", warning);
     }

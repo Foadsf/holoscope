@@ -667,6 +667,10 @@ public final class MainActivity extends Activity implements CameraController.Lis
     }
 
     private void shoot(Mode mode) {
+        if (runningAction != null && cancellable) {  // a running Stack or Surface: the shutter cancels it (#124)
+            requestCancel();
+            return;
+        }
         if (!cameraReady) {
             setStatus(cameraUnavailable != null ? cameraUnavailable : "camera not ready");
             return;
@@ -833,7 +837,8 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 ui.post(() -> {
                     if (!isRunning(runId)) return;
                     if (warning != null) report.warn(warning);
-                    setStatus(warning == null ? getString(R.string.stack_saved) : warning);
+                    setStatus("cancelled".equals(status) ? getString(R.string.stack_cancelled)
+                            : warning == null ? getString(R.string.stack_saved) : warning);
                     finishRun(status);
                 });
             }
@@ -841,6 +846,11 @@ public final class MainActivity extends Activity implements CameraController.Lis
             @Override
             public boolean running() {
                 return isRunning(runId);
+            }
+
+            @Override
+            public RunGate gate() {
+                return gateOf(runId);
             }
         }, plan).start();
     }
@@ -1102,7 +1112,18 @@ public final class MainActivity extends Activity implements CameraController.Lis
         public void ui(Runnable r) {
             ui.post(r);
         }
+
+        @Override
+        public RunGate gate(String runId) {
+            return gateOf(runId);
+        }
     });
+
+    /** runId's gate while it runs; once it has ended, a fresh one that nobody cancels (the old behaviour). */
+    private RunGate gateOf(String runId) {
+        RunGate g = runGate;
+        return isRunning(runId) && g != null ? g : new RunGate();
+    }
 
     /** The current run's report; volatile because workers read it through Report.of while the UI thread ends runs. */
     private volatile Report report;
@@ -1183,8 +1204,30 @@ public final class MainActivity extends Activity implements CameraController.Lis
         stitchSession = StitchSession.start(stitchHost, runId, it);
     }
 
+    /**
+     * Cancels the running Stack or Surface (issue #124). Its worker stops at its next slice, restores the camera's
+     * controls and ends the run "cancelled" with nothing written but the report; once it writes its files, too late.
+     */
+    private void requestCancel() {
+        RunGate g = runGate;
+        if (g != null && g.cancel()) {
+            if (report != null) report.warn("cancelled by the user");
+            Log.i(TAG, "cancel requested: " + runningAction + " " + reportRun);
+            screen.setStatus(getString(R.string.cancelling), false);
+        } else {
+            setStatus(getString(R.string.cancel_too_late));
+        }
+    }
+
+    /** The running run's cancel/commit gate, and whether the shutter may cancel it (Stack and Surface). */
+    private RunGate runGate;
+    private boolean cancellable;
+
     private void begin(String runId, String action) {
         runningAction = action;
+        runGate = new RunGate();
+        cancellable = "stack".equals(action) || "surface".equals(action);
+        screen.setCancellable(cancellable);
         // The shutter spins while a capture or focus search runs (not during a live bench, which measures the UI).
         screen.setBusy("photo".equals(action) || "focus_search".equals(action) || "surface".equals(action)
                 || "stack".equals(action) || "raw_burst".equals(action)
@@ -1235,6 +1278,9 @@ public final class MainActivity extends Activity implements CameraController.Lis
                 || "super_res".equals(runningAction);
         report = null;
         runningAction = null;
+        runGate = null;
+        cancellable = false;
+        screen.setCancellable(false);
         screen.setBusy(false);
         if (photo) refreshGallery();
         handleIntent();

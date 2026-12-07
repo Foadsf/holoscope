@@ -101,6 +101,10 @@
     <string name="focus_searching">Searching focus…</string>
     <string name="drag_focus_hint">Drag up or down to focus</string>
     <string name="busy">Busy, try again in a moment</string>
+    <string name="cancelling">Cancelling…</string>
+    <string name="cancel_too_late">Saving: too late to cancel</string>
+    <string name="stack_cancelled">Stack cancelled; nothing saved</string>
+    <string name="shutter_desc_cancel">Shutter, cancel the capture</string>
     <string name="camera_lost">Camera in use by another app</string>
 
     <!-- Orientation pin -->
