@@ -35,3 +35,10 @@ The other claims of #126, judged from the source:
 ## Prediction for run 2 (committed before it)
 
 Run 2 is B only, with the instrument fixed: the readout pattern accepts both forms, each UI dump is bounded at 10 s, and the run stops itself before 9 minutes. It repeats the B steps of run 1: slider taps at 30 % and 70 %, then "+ 0.01 D" three times and "− 0.01 D" once. The predictions are run 1's: the readout steps by exactly +0.01, +0.01, +0.01, −0.01 D, the log shows the same requested values, and there is no crash.
+
+## Results, run 2 (B only, 9 min 41 s, battery 28.3–30.4 °C), in `run2-b-01bef6d/`
+
+- **Slider and chips:** the same as run 1 (2.8 px for 0.04 D; chips 251 × 144 px).
+- **Nudges:** not measured again. Every screen read after the first nudge tap returned 0 nodes, within 1–2 s each; before that tap the reads had worked. The script then stalled again and was stopped by hand at 9 min 41 s.
+- **What else was seen:** `MainActivity` still had the focus, so the app had not crashed or left. The phone's log held no `focus nudge` line, so it is not known whether the taps reached the app. The phone was restored by hand as in run 1.
+- **Next step:** whatever happens after a nudge tap is not known. The next step is a bounded diagnostic hold, not a third measurement run: one tap, then the raw uiautomator output, the log, the top activity and one screenshot, each read under a time limit.
