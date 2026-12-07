@@ -45,3 +45,22 @@ The probe now holds the press: `input motionevent DOWN` on the Photo tab, 600 ms
 
 - **A:** not measured again: the recording was cut (`moov atom not found`). Both times, A's recording was the first one after waking the screen.
 - **B:** prediction not met. During the press, the transparent tab rose from 20.6 to 32.4 grey levels: the ripple, at about 5 % white as drawn, not the 25 % of its colour. On release, the fill changed to the accent (186.95 in the first frame). The level then fell to its final 185.0 over about 250 ms (8 frames): the ripple fading on the new fill. It was never more than 1.9 levels off, below the committed 3-level threshold. The threshold was set for a 25 % ripple; at 5 %, the largest possible excess over the accent is about 3.5 levels.
+
+## Results, run 3: A only, after a discarded warm-up recording (36 s, battery 25.5–25.6 °C), in `run3-held-press-a/`
+
+- The warm-up fixed the recording: A's video decoded (116 frames).
+- **A:** prediction met as stated: no frame more than 3 levels off. During the press, the tab rose to 32.4, the same as B. On release, the first four frames sat flat at 184.96: the ripple was gone with the old drawable. But about 130–290 ms after the change, the level rose 2.4 levels to 187.4 and held at 186.8 before the final 185.0. This happened with no ripple on the new drawable, and its cause is not known. B's run 1 showed a bump of the same size.
+- **A against B:** B's first frame after the release was 2.0 levels above A's (186.95 against 184.96), and it decayed to the final over about 250 ms. That fits the ripple being kept. The difference is no larger than A's unexplained bump, though, so this probe does not establish the ripple change on the phone. **Verdict: ripple kept: not measured** (signal at most 2 grey levels, inside an unexplained transient of 2.4). The code path is the one `Style.setPressable` documents: the view keeps its drawable.
+
+## Summary
+
+| Item | Verdict |
+|---|---|
+| lintGate red on main's code with DrawAllocation an error | met (CI run 47719116553) |
+| No DrawAllocation with the fix; CI green | see the PR's CI |
+| Stitch overlay unchanged (frame, map, tile taken) | met (same overlay pixels in A and B) |
+| Live controls unchanged | met (25 nodes, identical bounds) |
+| Level log format, no crash | met |
+| Scale bar description | not measured (no scale on the bench) |
+| Ripple kept after a state-changing tap | not measured: two probes not met as predicted (the 3-level threshold was too high for a 5 % ripple); the A/B difference (2.0 levels) is inside an unexplained 2.4-level transient |
+| "Proportional digits jitter" (issue claim) | false on SM-N950F: the focus readout is 305 px for 0.27, 0.59 and 1.24 D |
