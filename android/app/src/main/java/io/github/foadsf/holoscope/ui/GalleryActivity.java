@@ -577,7 +577,8 @@ public final class GalleryActivity extends Activity {
     static final class ZoomImageView extends ImageView {
         private final Matrix m = new Matrix();
         private final ScaleGestureDetector sg;
-        private float lastX, lastY, zoom = 1f;
+        private final ZoomPan pan = new ZoomPan();
+        private float zoom = 1f;
         private int turn;
 
         ZoomImageView(Context c) {
@@ -639,13 +640,11 @@ public final class GalleryActivity extends Activity {
             sg.onTouchEvent(e);
             if (e.getPointerCount() == 1 && !sg.isInProgress()) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    lastX = e.getX();
-                    lastY = e.getY();
+                    pan.down(e.getX(), e.getY());
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && zoom > 1f) {
-                    m.postTranslate(e.getX() - lastX, e.getY() - lastY);
+                    float[] d = pan.move(e.getX(), e.getY());
+                    m.postTranslate(d[0], d[1]);
                     setImageMatrix(m);
-                    lastX = e.getX();
-                    lastY = e.getY();
                 }
             }
             return true;
