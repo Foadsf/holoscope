@@ -35,3 +35,20 @@ Phone: SM-N950F, portrait, Pin Auto. A = main d14730a, B = this fix. No calibrat
 | Crashes | none | none |
 
 The hold script was dry-run first with adb stubbed: a full pass, and a pass with the time guard firing at 12 s. Both restored the display build and rotation and removed the lock.
+
+## Results, run 1 (SM-N950F, API 33, locked, portrait; hold 170 s, battery 24–26 °C), in `run1-a-d14730a-b-f50200b/`
+
+The script was the one dry-run above, unchanged except for one regular expression: the panel's status line starts with "This drag:", so "Drags:" is now matched anywhere in it.
+
+| Check | A (main d14730a) | B (fix f50200b) | Prediction |
+|---|---|---|---|
+| F1 → F2 (top readout) | 0.04 → 0.75 D | not read → 0.72 D | met (F2 − F1 > 0.02 D) |
+| Panel after Check (drags 10, 15, 15 mm) | "Not calibrated: the drags disagree by 33.33 % (at most 1.0 %): check the lengths entered" | "Not calibrated: drags at more than one focus setting (0.01 and 0.72 D)" | met |
+| Report `in_app.focus_d` | 0.751 D (the focus when Check was pressed) | 0.010 D (the first drag's own) | met |
+| Log | no line | `calibrate drags at focus [0.0100, 0.0100, 0.7156] D; frame focus 0.716 D` | met |
+| Report `in_app.saved`, `dry_run` | false, true | false, true | met |
+| Crashes | none | none | met |
+
+- **B's F1 readout was not read:** the screen read after "Calibrate scale" found no focus readout. So the 0.010 D that B recorded for its first two drags is the app's own value, not checked against the screen. The third drag's 0.716 D matches the F2 readout (0.72 D).
+- **On main the drags were judged at 0.751 D, the focus when Check was pressed.** The first two were added at 0.04 D. Here the 10 mm drag's disagreement refused the check anyway. With consistent lengths, main would have judged drags from two focus settings as one.
+- **Restore:** no calibration saved (both reports `saved` false, `dry_run` true), 2 new report files deleted, display build reinstalled with a matching SHA, rotation 1/0, lock removed.
