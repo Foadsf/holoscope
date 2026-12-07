@@ -40,3 +40,27 @@ Run 2 first logs the status line for 15 s after a Photo shutter press, on A and 
 |---|---|---|
 | Stack after the drag, shutter tapped at "Stack: photo 3 of 10" | the tap does nothing: report `ok`, photo files written | report `cancelled` within 10 s, warning "cancelled by the user", only the report new |
 | Photo after the drag (B: after the Stack cancel) | — | report `ok` with its photo file |
+
+## Results, run 2 (198 s, battery 27.8–29.0 °C), in `run2-hand-focus/`
+
+| Check | A (main) | B (fix) | Prediction |
+|---|---|---|---|
+| Photo shutter before the drag | description "Shutter, take a RAW burst, …"; no report within 35 s | the same | — (diagnosis) |
+| Stack after the drag (focus 1.40 / 1.39 D), shutter tapped at "Stack: photo 3 of 10" | description unchanged; the tap did nothing; `report_20261207-020010.json` `ok`, with its `photo_…png` and `capture_…mcap` | description "Shutter, cancel the capture"; status "Stack cancelled; nothing saved"; `report_20261207-020141.json` `cancelled`, warning "cancelled by the user", the only new file, 7 s after the tap; log `cancel requested: stack` | met |
+| Photo after the cancel | — | `report_20261207-020204.json` `ok`, with `photo_…png`, `merged_…_g0.dng` and `gyro_…csv` | met |
+| Crashes | none | none | met |
+
+- **Why run 1's Photo wrote no report.** The phone's Photo format is RAW. With the focus not set by hand, a RAW shot searches for focus first, and without a peak it does not begin. That is the same refusal as Stack's, on A as on B. The status line was not captured by the dumps, so the refusal message itself is not recorded.
+- **The stop square.** `screen_B-stack.png` (the one screenshot of this PR) shows it inside the shutter, with the spinner.
+- **The camera after the Surface cancel** (run 1) is not measured. The Photo shot after it did not begin, because of the refusal above, not the cancel. After the Stack cancel, the camera took the next shot.
+
+## Summary
+
+| Item | Verdict |
+|---|---|
+| Test red on main's behaviour (CI run 47724674612) | met |
+| Stack: the shutter cancels; report `cancelled`; nothing written but the report | met (run 2) |
+| Surface: the same | met (run 1) |
+| Main ignores the tap and writes its files | met (run 2, A) |
+| Camera usable after a cancel | met after Stack; not measured after Surface |
+| Super-res, Photo RAW/HDR | not cancellable in this part (still refuse taps) |

@@ -1,0 +1,3 @@
+12-07 02:01:53.997 15881 15881 I holoscope: cancel requested: stack 20261207-020141
+12-07 02:01:54.829 15881 15881 I holoscope: report_20261207-020141.json written
+12-07 02:02:11.809 15881 15881 I holoscope: report_20261207-020204.json written

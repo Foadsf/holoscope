@@ -1,0 +1,25 @@
+2026-12-07T01:59:05 rotation before: accel=1 user=0
+2026-12-07T01:59:05 battery 27.8 C
+2026-12-07T01:59:07 A: install Success
+2026-12-07T01:59:21 A-photo-diag: Photo shutter desc [ / Shutter, take a RAW burst, merge it into one DNG and save it as a sharpened photo]
+2026-12-07T01:59:59 A-photo-diag: no finished report in 20 s; new files: 
+2026-12-07T02:00:07 A: focus dragged: Focus 1.40 D
+2026-12-07T02:00:21 A-stack: saw [Stack: photo 3 of 10]; shutter desc [Shutter, take a focus stack and merge it into one all-in-focus photo]; tapped the shutter
+2026-12-07T02:00:33 A-stack: status after the tap: []
+2026-12-07T02:00:37 A-stack: report_20261207-020010.json status=ok warnings=[]; new files: capture_20261207-020010.mcap, photo_20261207-020010.png, report_20261207-020010.json
+2026-12-07T02:00:38 A: log: ; FATAL 0; battery 28.2 C
+2026-12-07T02:00:38 B: install Success
+2026-12-07T02:00:53 B-photo-diag: Photo shutter desc [ / Shutter, take a RAW burst, merge it into one DNG and save it as a sharpened photo]
+2026-12-07T02:01:31 B-photo-diag: no finished report in 20 s; new files: 
+2026-12-07T02:01:39 B: focus dragged: Focus 1.39 D
+2026-12-07T02:01:54 B-stack: saw [Stack: photo 3 of 10]; shutter desc [Shutter, cancel the capture]; tapped the shutter
+2026-12-07T02:01:58 B-stack: status after the tap: [Stack cancelled; nothing saved]
+2026-12-07T02:02:01 B-stack: report_20261207-020141.json status=cancelled warnings=["cancelled by the user"]; new files: report_20261207-020141.json
+2026-12-07T02:02:16 B-photo: report_20261207-020204.json status=ok warnings=[]; new files: gyro_20261207-020204.csv, merged_20261207-020204_g0.dng, photo_20261207-020204.png, report_20261207-020204.json
+2026-12-07T02:02:16 B: log: cancel requested: stack 20261207-020141; FATAL 0; battery 29 C
+2026-12-07T02:02:16 restore
+2026-12-07T02:02:20 deleted 8 new files; left 0
+2026-12-07T02:02:21 display reinstall: Success
+2026-12-07T02:02:21 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T02:02:22 rotation after: accel=1 user=0
+2026-12-07T02:02:22 end battery 29 C, hold 198 s
