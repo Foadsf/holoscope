@@ -24,3 +24,14 @@ The other claims of #126, judged from the source:
 | Phone, after the 70 % tap: "+ 0.01 D" three times, then "− 0.01 D" once, readout after each | — | the readout steps by exactly +0.01, +0.01, +0.01, −0.01 D; the log shows the same requested values |
 | Phone, the two chips | — | both at least 48 × 48 dp |
 | Phone, logcat | — | no crash |
+
+## Results, run 1 (SM-N950F, API 33, locked, portrait), in `run1-a-b2d4477-b-01bef6d/`
+
+- **Focus slider, A and B:** the track node is `[318,…][1122,…]`, 804 px wide. A tap at x = 559 gave 2.73 D and one at x = 881 gave 7.27 D: 0.0141 D per px. The calibrated window of 0.04 D is therefore **2.8 px** (0.9 dp) of the track. Prediction met (≤ 5 px).
+- **Chips, B:** "+ 0.01 D" and "− 0.01 D" are each 251 × 144 px (84 × 48 dp). Prediction met.
+- **Nudges, B:** not measured. After each nudge tap the readout pattern found nothing (NaN). The likely cause: at 7.27 D and above the scale tier is no longer UNKNOWN, so the top readout reads "… mm · x.xx D" instead of "Focus x.xx D", and the script matched only the second form. The log lines that would show the requested values were not saved, because the script then hung (below). A later read of the phone's log no longer held them.
+- **The hold overran.** After the nudges the script hung in a screen read and was stopped by hand at 10 min 24 s, 24 s past the 10-minute limit. The phone was then restored by hand: app stopped, no new files, display build reinstalled with a matching SHA, rotation 1/0, lock removed. The battery was at 28.7 °C.
+
+## Prediction for run 2 (committed before it)
+
+Run 2 is B only, with the instrument fixed: the readout pattern accepts both forms, each UI dump is bounded at 10 s, and the run stops itself before 9 minutes. It repeats the B steps of run 1: slider taps at 30 % and 70 %, then "+ 0.01 D" three times and "− 0.01 D" once. The predictions are run 1's: the readout steps by exactly +0.01, +0.01, +0.01, −0.01 D, the log shows the same requested values, and there is no crash.
