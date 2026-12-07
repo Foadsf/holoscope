@@ -209,7 +209,7 @@ final class MeasureOverlay extends FrameLayout {
 
     /** Adds the current segment with the length set, or drops the last drag; an earlier outcome no longer applies. */
     private void editDrags(boolean addOne) {
-        if (addOne) drags.add(pa, pb, livePx);
+        if (addOne) drags.add(pa, pb, livePx, Double.NaN);
         else drags.undo();
         showMessage(null);
         refreshPanel();

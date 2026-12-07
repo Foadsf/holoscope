@@ -84,6 +84,14 @@ final class InAppCalibration {
         return r;
     }
 
+    /**
+     * The drags as measured now, each at the focus it was added at (focusesD[i]); null keeps the measured focus, as
+     * for a scripted calibration, whose drags are all taken at once. Today: the measured focus, always.
+     */
+    static List<Drag> atFocus(List<Drag> measured, double[] focusesD) {
+        return measured;
+    }
+
     private static Result refuse(Result r, String why) {
         r.accepted = false;
         r.reason = why;

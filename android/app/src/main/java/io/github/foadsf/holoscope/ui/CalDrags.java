@@ -17,11 +17,18 @@ final class CalDrags {
         lengthMm = Math.max(MIN_MM, Math.min(MAX_MM, lengthMm + deltaMm));
     }
 
-    /** Adds the segment a-b (copied: the handles keep moving) with the current length. */
-    void add(float[] a, float[] b, double px) {
+    /** Adds the segment a-b (copied: the handles keep moving) with the current length, at focus focusD. */
+    void add(float[] a, float[] b, double px, double focusD) {
         segs.add(new float[]{a[0], a[1], b[0], b[1]});
         lengths.add(lengthMm);
         pxs.add(px);
+    }
+
+    /** Each drag's focus, in dioptres. Today the panel keeps none: the check takes the focus in use (NaN here). */
+    double[] focusesD() {
+        double[] f = new double[segs.size()];
+        java.util.Arrays.fill(f, Double.NaN);
+        return f;
     }
 
     boolean undo() {
