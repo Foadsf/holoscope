@@ -2,6 +2,7 @@ package io.github.foadsf.holoscope.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
@@ -54,13 +55,13 @@ public final class Style {
     public static final int STITCH_LOST = 0xFFFF5252;
     public static final int LEVEL_OK = 0xDD33DD55, LEVEL_NEAR = 0xDDFFBB33, LEVEL_OFF = 0xDDFF4444;
     /** Drawn under each mark, wider by HALO_DP on each side; 0: none. */
-    public static final int OVERLAY_HALO = 0;
+    public static final int OVERLAY_HALO = 0xAA000000;  // as MeasureOverlay's line halo
     public static final float HALO_DP = 1.5f;
     /**
      * Lines and dots drawn straight on the live image (level ring and bubble, focus brackets, tap ring and gauge, stitch
      * frame); checked by UiStyleTest to stand out at 3 : 1 (WCAG 1.4.11) over a white and a black image.
      */
-    public static final int[] OVERLAY_MARKS = {OUTLINE, TEXT, ACCENT, STITCH_NEXT, STITCH_LOST, LEVEL_OK, LEVEL_NEAR,
+    public static final int[] OVERLAY_MARKS = {TEXT, ACCENT, STITCH_NEXT, STITCH_LOST, LEVEL_OK, LEVEL_NEAR,
             LEVEL_OFF, OVERLAY_LINE};
 
     // ------------------------------------------------------------------ type scale (sp)
@@ -140,6 +141,18 @@ public final class Style {
     public static double contrast(int a, int b) {
         double la = luminance(a), lb = luminance(b);
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    /**
+     * Sets halo to draw under mark: the same paint in {@link #OVERLAY_HALO}, at fade (0..1) of its alpha, and for a
+     * stroke {@link #HALO_DP} wider on each side. A filled dot's halo is drawn HALO_DP larger in radius by the caller.
+     */
+    public static void haloFor(Paint mark, Paint halo, float density, float fade) {
+        halo.set(mark);
+        halo.clearShadowLayer();
+        halo.setColor(OVERLAY_HALO);
+        halo.setAlpha(Math.round((OVERLAY_HALO >>> 24) * fade));
+        if (mark.getStyle() != Paint.Style.FILL) halo.setStrokeWidth(mark.getStrokeWidth() + 2 * HALO_DP * density);
     }
 
     /**
