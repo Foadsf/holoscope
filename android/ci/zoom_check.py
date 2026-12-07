@@ -23,6 +23,9 @@ import time
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from insets_check import from_hierarchy  # noqa: E402
+
 NAME = "photo_20261207-120000.png"  # a shutter photo's name, so the grid shows it with test captures hidden
 LINE = re.compile(r"gallery view event=(\w+) zoom=([\d.]+) image=([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+) "
                   r"view=(\d+),(\d+)")
@@ -67,6 +70,14 @@ def dump_nodes() -> list[tuple[str, str, tuple[int, int, int, int]]]:
             return out
         time.sleep(1)
     return []
+
+
+def hierarchy(out: Path, key: str, pkg: str) -> list[tuple[str, tuple[int, int, int, int]]]:
+    """Clickable visible views of the app's top activity from ``dumpsys activity top``: on these images uiautomator
+    cannot dump while the live camera screen is up (ui_main*.xml come out empty)."""
+    top = adb("shell", "dumpsys activity top")
+    (out / f"{key}_activity_top.txt").write_text(top, encoding="utf-8")
+    return [(c, tuple(int(v) for v in b)) for c, b in from_hierarchy(top, pkg)]
 
 
 def tap_centre(b: tuple[int, int, int, int]) -> None:
@@ -203,17 +214,25 @@ def run(out: Path, pkg: str, res: dict) -> int:
     adb("shell", f"am force-stop {pkg}")
     adb("shell", f"am start -W -n {pkg}/.MainActivity", timeout=90)
     time.sleep(6)
-    gal = [n for n in dump_nodes() if n[1].startswith("Gallery")]
+    # the gallery button: the clickable image left of the shutter, in the shutter's row
+    live = hierarchy(out, "live", pkg)
+    sh = [b for c, b in live if c == "ShutterButton"]
+    gal = [b for c, b in live if c == "ImageView" and sh and b[2] <= sh[0][0] and b[1] < sh[0][3] and b[3] > sh[0][1]]
     if not gal:
-        print("zoom check: not measured: no Gallery button")
+        print(f"zoom check: not measured: no gallery button left of the shutter ({live})")
         return 3
-    tap_centre(gal[0][2])
+    tap_centre(gal[0])
     time.sleep(3)
-    cell = [n for n in dump_nodes() if n[1] == NAME and n[0].endswith("ImageView")]
+    cell = [n[2] for n in dump_nodes() if n[1] == NAME and n[0].endswith("ImageView")]
+    if not cell:  # the grid by its hierarchy: the largest clickable image (one capture shown)
+        imgs = sorted((b for c, b in hierarchy(out, "grid", pkg) if c == "ImageView"),
+                      key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)
+        cell = imgs[:1]
     if not cell:
         print("zoom check: not measured: the test photo is not in the grid")
         return 3
-    tap_centre(cell[0][2])
+    res["cell"] = list(cell[0])
+    tap_centre(cell[0])
     time.sleep(3)
     adb("logcat", "-c")
     cx, cy = w / 2, h / 2
