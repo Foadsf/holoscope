@@ -49,7 +49,7 @@ Every adb call was bounded. One "+ 0.01 D" tap was made with the sheet open, at 
 - The log shows `focus nudge +1: 0.032 -> 0.042 D`: the tap reached the app and stepped the requested focus by exactly 0.010 D.
 - The screen read after the tap returned all 85 nodes, as before the tap.
 - So runs 1 and 2 failed in the instrument, not the app. Both started their nudges at 7.27 D, and from there every screen read returned no nodes.
-- One explanation, not tested: near the calibrated settings a scale becomes known, the scale bar redraws every frame, and uiautomator cannot get an idle screen. In #125 part 2 no scale was known up to 2.28 D.
+- The cause, found in run 3's first attempt below, was the scripts themselves, not the focus or the scale bar. The nudge loop's variable `$s` overwrote the device serial `$s`, so every later adb call went to a device named "1". The reads came back empty, and the scripts later stalled waiting on that device.
 
 ## Prediction for run 3 (committed before it)
 
@@ -57,3 +57,28 @@ B only, with every adb call bounded. The run starts the nudges from the slider t
 - The log shows requested steps of exactly +0.010, +0.010, +0.010, −0.010 D.
 - The top readout steps by +0.01, +0.01, +0.01, −0.01 D.
 - No crash.
+
+## Results, run 3 (B), in `run3-b-01bef6d/`
+
+**First attempt** (`attempt1_run_log.txt`, 47 s): not measured. It showed the cause of runs 1 and 2. After the first nudge tap, uiautomator answered `adb.exe: device '1' not found`: the loop variable had overwritten the serial. The same mistake broke the automatic restore. The phone was restored by hand 15 s later: no new files, display build reinstalled with a matching SHA, rotation 1/0. The readout helper was also named `Rd`, which PowerShell runs as `Remove-Item`. It was given the dump's text, which names no file, so nothing was deleted. Both names were changed and the parser was checked offline on the saved dump (2.73 D) before the second attempt.
+
+**Second attempt** (80 s, battery 29.1–29.2 °C):
+
+| Check | Result | Prediction |
+|---|---|---|
+| Slider tap at 30 % | readout 2.73 D | — |
+| Readout after "+", "+", "+", "−" | steps +0.01, +0.01, +0.01, −0.01 D; final 2.75 D | met |
+| Log | `focus nudge +1: 2.730 -> 2.740 D`, `+1: 2.740 -> 2.750`, `+1: 2.750 -> 2.760`, `-1: 2.760 -> 2.750` | met |
+| Screen reads | 85 nodes after every tap | — |
+| Crashes | none | met |
+
+`screen_B_sheet.png` shows the sheet with the two chips under the Focus slider.
+
+## Summary
+
+| Item | Verdict |
+|---|---|
+| The calibrated window on the slider (A and B) | 0.04 D = 2.8 px of an 804 px track: measured defect |
+| Nudge chips ≥ 48 dp | met (84 × 48 dp) |
+| Nudges step exactly 0.01 D, readout and log | met (run 3) |
+| Holds | run 1 overran the 10-minute limit by 24 s; runs 1, 2 and run 3's first attempt were lost to two script bugs, both fixed |
