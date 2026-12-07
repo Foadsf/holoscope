@@ -203,6 +203,16 @@ def main() -> int:
 
 
 def run(out: Path, pkg: str, res: dict) -> int:
+    # SELinux keeps the shell user from writing input devices on the API 35 image (avc denied { write } on
+    # /dev/input/event*); the google_apis image lets adbd run as root, which may.
+    if adb("shell", "id -u").strip() != "0":
+        adb("root", timeout=60)
+        adb("wait-for-device", timeout=90)
+        time.sleep(3)
+    res["root"] = adb("shell", "id -u").strip() == "0"
+    if not res["root"]:
+        print("zoom check: not measured: adbd cannot run as root, so raw touch events cannot be injected")
+        return 3
     dv = touch_device()
     size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm size"))
     if not dv or not size:
