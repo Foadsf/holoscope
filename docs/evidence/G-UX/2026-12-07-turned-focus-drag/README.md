@@ -28,3 +28,25 @@ Phone: SM-N950F, Live, Pin 90°. Each build first gets a known manual focus from
 | Crashes | none | none |
 
 The hold script was dry-run first with adb stubbed: a full pass, and a pass with the time guard firing at 15 s. Both restored the pin, the display build and rotation, and removed the lock. The hold stops itself at 7 min, so the restore ends inside 9 min.
+
+## Results, run 1 (SM-N950F, API 33, locked, Pin 90°; hold 155 s, battery 24.5–26.2 °C), in `run1-a-7136449-b-0576fa7/`
+
+The script was the one dry-run above, unchanged.
+
+| Check | A (main 7136449) | B (fix 0576fa7) | Prediction |
+|---|---|---|---|
+| 600 px drag along the screen's +x (the viewer's up) | 0.04 → 0.04 D (+0.00) | 0.04 → 2.10 D (+2.06) | met (A unchanged; B 2.0 ± 0.2 D) |
+| 300 px finger-up drag along the screen (the viewer's sideways) | 0.04 → 0.69 D (+0.65) | 2.10 → 2.10 D (+0.00) | met (A 0.4 to 0.8 D; B unchanged) |
+| Screenshot mid-drag (gauge) | not measured | not measured | — |
+| Crashes | none | none | met |
+
+- **Screenshots, not measured:** both mid-drag captures hold only the top 640 rows. Every pixel below is fully transparent (alpha 0), so the gauge is not in either picture. The cause is not known; the capture ran 1.3 s into a 3 s injected swipe. The pictures are kept as they came.
+- **Restore:** the pin went back to Auto as found, no new files, display build reinstalled with a matching SHA, rotation 1/0, lock removed.
+
+## Summary
+
+| Item | Verdict |
+|---|---|
+| At Pin 90°, the drag the hint asks for (the viewer's up) | main: refused (+0.00 D); fix: moves the focus (+2.06 D) |
+| At Pin 90°, a sideways drag for the viewer | main: moves the focus (+0.65 D); fix: refused (+0.00 D) |
+| The gauge upright at Pin 90° | from the source and `FocusDragTest` only; not measured on the phone |

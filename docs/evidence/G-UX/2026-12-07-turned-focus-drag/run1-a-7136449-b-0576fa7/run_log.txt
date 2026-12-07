@@ -1,0 +1,15 @@
+2026-12-07T03:33:51 serial set: True; battery 24.5 C
+2026-12-07T03:33:53 A: install Success
+2026-12-07T03:34:07 pin before: Screen orientation: automatic. Tap to pin it
+2026-12-07T03:34:45 A: readout 0.04 D; after screen-horizontal (viewer-vertical) drag 0.04 D (+0.00); after screen-vertical (viewer-sideways) drag 0.69 D (+0.65)
+2026-12-07T03:35:03 A: crash lines: 0
+2026-12-07T03:35:03 B: install Success
+2026-12-07T03:35:42 B: readout 0.04 D; after screen-horizontal (viewer-vertical) drag 2.10 D (+2.06); after screen-vertical (viewer-sideways) drag 2.10 D (+0.00)
+2026-12-07T03:36:00 B: crash lines: 0
+2026-12-07T03:36:00 restore
+2026-12-07T03:36:22 pin restored to [Screen orientation: automatic. Tap to pin it]: True
+2026-12-07T03:36:23 deleted 0 new files
+2026-12-07T03:36:24 display reinstall: Success
+2026-12-07T03:36:24 display sha on phone: 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f (local 03c3b424d7da50e20c2041d59c71bad9db4e6c728a5ad6aec582945b9cf05c4f)
+2026-12-07T03:36:25 rotation after: accel=1 user=0
+2026-12-07T03:36:25 end battery 26.2 C, hold 155 s
