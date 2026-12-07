@@ -22,3 +22,15 @@ Fix:
 | Phone, logcat | — | no crash |
 
 Main's values come from the screenshot already committed with #167; the fix's are from one new screenshot. The bench scene is dark, so the white-image case is judged by the test's arithmetic plus the halo measured as drawn. The focus brackets, the tap ring and the gauge use the same helper; they are not measured on the phone.
+
+## Results (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 26 s, battery 24.2–24.3 °C), in `run1-b-cafe1f8/`
+
+| Check | Main (`screen_stitch_A.png`, #167) | Fix (`screen_stitch_B.png`) | Prediction |
+|---|---|---|---|
+| CI, test alone (run 47721344133) | `overlayMarksStandOutOnWhiteAndBlack FAILED` | — | met |
+| Ring: band just outside / image band | 23.3 / 23.3 = 1.000 | 7.7 / 23.3 = 0.329 | met (0.25–0.45) |
+| Ring against the band next to it | 11.66 | 12.71 | met (≥ 11.66) |
+| Stitch frame top edge: band just outside / image band | 24.3 / 25.3 = 0.961 | 8.0 / 25.3 = 0.316 | met (0.25–0.45) |
+| Logcat | — | no crash; `level turn=0 text=15.6° …` | met |
+
+The halo leaves 0.33 of the image's value, as `0xAA000000` should (0.333). Over a white image, that is the halo the test's arithmetic assumes. The 225° sector (10.04) is where the tilt pill covers the ring. CI of the fix: see the PR.
