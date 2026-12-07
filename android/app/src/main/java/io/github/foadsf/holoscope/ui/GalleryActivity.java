@@ -446,16 +446,13 @@ public final class GalleryActivity extends Activity {
     }
 
     /**
-     * The viewer's caption after the comparison switch: the label {@code from} at its start becomes {@code to}. Today
-     * the caption is rebuilt from the label and the file name alone.
+     * The viewer's caption after the comparison switch: the label {@code from} at its start becomes {@code to}, and
+     * the rest (file name, time, a DNG preview's note) stays (issue #128).
      */
     static String swapLabel(String caption, String from, String to) {
         String rest = caption.startsWith(from + CAPTION_SEP) ? caption.substring(from.length() + CAPTION_SEP.length())
                 : caption;
-        int cut = rest.indexOf(CAPTION_SEP);
-        int nl = rest.indexOf('\n');
-        int end = cut < 0 ? (nl < 0 ? rest.length() : nl) : (nl < 0 ? cut : Math.min(cut, nl));
-        return to + CAPTION_SEP + rest.substring(0, end);
+        return to + CAPTION_SEP + rest;
     }
 
     static final String CAPTION_SEP = "  ·  ";
@@ -465,7 +462,7 @@ public final class GalleryActivity extends Activity {
      * is decoded at full size once, on the viewer's thread.
      */
     private void addCompare(FrameLayout box, ZoomImageView iv, TextView name, File f, File other, int token, int p) {
-        name.setText(getString(R.string.gallery_superres) + "  ·  " + name.getText());
+        name.setText(getString(R.string.gallery_superres) + CAPTION_SEP + name.getText());
         TextView swap = new TextView(this);
         Style.text(swap, Style.TEXT_LABEL_SP, Style.TEXT);
         swap.setBackground(Style.pressable(this, Style.SURFACE, Style.CORNER_DP));
