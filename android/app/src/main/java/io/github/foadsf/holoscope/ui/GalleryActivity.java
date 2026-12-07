@@ -590,7 +590,7 @@ public final class GalleryActivity extends Activity {
                     float f = Math.max(1f / zoom, Math.min(8f / zoom, d.getScaleFactor()));
                     zoom *= f;
                     m.postScale(f, f, d.getFocusX(), d.getFocusY());
-                    setImageMatrix(m);
+                    keepOnView();
                     return true;
                 }
             });
@@ -635,16 +635,44 @@ public final class GalleryActivity extends Activity {
             zoom = 1f;
             setImageMatrix(m);
         }
+        private final RectF shown = new RectF();
+
+        /** Keeps the picture on the view (issue #128): centred where it fits, no gap at an edge where it does not. */
+        private void keepOnView() {
+            Drawable dr = getDrawable();
+            if (dr != null) {
+                shown.set(0, 0, dr.getIntrinsicWidth(), dr.getIntrinsicHeight());
+                m.mapRect(shown);
+                float[] s = ZoomPan.clamp(shown.left, shown.top, shown.right, shown.bottom, getWidth(), getHeight());
+                m.postTranslate(s[0], s[1]);
+            }
+            setImageMatrix(m);
+        }
+
         @Override
         public boolean onTouchEvent(MotionEvent e) {
             sg.onTouchEvent(e);
+            int a = e.getActionMasked();
+            boolean lastTwo = a == MotionEvent.ACTION_POINTER_UP && e.getPointerCount() == 2;
+            if (lastTwo) {
+                int stays = e.getActionIndex() == 0 ? 1 : 0;  // the pan goes on from the finger still down
+                pan.regrip(e.getX(stays), e.getY(stays));
+            }
+            if ((lastTwo || a == MotionEvent.ACTION_UP) && getDrawable() != null) {
+                // the view's state when a finger lifts, for the emulator's pinch check (issue #128)
+                shown.set(0, 0, getDrawable().getIntrinsicWidth(), getDrawable().getIntrinsicHeight());
+                m.mapRect(shown);
+                Log.i("holoscope.ui", String.format(Locale.US, "gallery view event=%s zoom=%.3f image=%.1f,%.1f,%.1f,"
+                        + "%.1f view=%d,%d", lastTwo ? "pointer_up" : "up", zoom, shown.left, shown.top, shown.right,
+                        shown.bottom, getWidth(), getHeight()));
+            }
             if (e.getPointerCount() == 1 && !sg.isInProgress()) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     pan.down(e.getX(), e.getY());
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE && zoom > 1f) {
                     float[] d = pan.move(e.getX(), e.getY());
                     m.postTranslate(d[0], d[1]);
-                    setImageMatrix(m);
+                    keepOnView();
                 }
             }
             return true;

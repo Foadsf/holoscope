@@ -1,0 +1,35 @@
+# Gallery viewer: the picture stays on the view (issue #128, part 1)
+
+Claims, judged from the source at main a02b8fa (`GalleryActivity.ZoomImageView`):
+- **No pan clamp:** a one-finger pan at zoom > 1 translates the matrix with no bound, so the picture can be dragged off the view.
+- **Trapped off centre at 1×:** a pinch back is clamped only in scale (the zoom stops at 1×), not in position. At zoom ≤ 1 the pan is off, so a picture left off centre stays there.
+- **A jump after a pinch:** the pan's last point is set only on `ACTION_DOWN`, by the first finger. When the first finger lifts after a pinch, the next move of the finger still down is measured from where the first finger came down.
+
+Fix:
+- **`ZoomPan.clamp`:** after every scale and pan step, the picture is centred on an axis where it fits the view, and leaves no gap at either edge where it is larger.
+- **`ZoomPan.regrip`:** on `ACTION_POINTER_UP`, the pan goes on from the finger still down.
+- **A log line** when a finger lifts: `gallery view event=up|pointer_up zoom=… image=l,t,r,b view=w,h`.
+- **The test.** `ZoomPanTest`; its first commit kept today's behaviour and failed 3 of 3. In the fix commit, one input of its first case was corrected (the picture's vertical extent, 100–1600 → 50–1550), so that the case is the one its comment describes; the red run failed it for the same reason, no clamp.
+- **The emulator check.** `android/ci/zoom_check.py`, run by `emulator_test.sh` on the API 35 image, pushes a test photo and opens it in the viewer. It drives four multitouch gestures with raw `sendevent`, reads the logged state, and deletes the photo afterwards:
+  1. pinch out (the zoom must exceed 1.5, or the gestures did not register: not measured, which fails the job);
+  2. pan right twice by 90 % of the width (no gap at the picture's left edge);
+  3. pinch back to 1× around a point right of the centre (the picture ends centred within 1 px);
+  4. pinch out, lift the first finger, move the other 5 px left (the picture moves −5 ± 2 px).
+
+Phone: not measured, the phone is locked. The gallery cannot be opened on the locked bench, and show-when-locked is not changed.
+
+## Predictions (committed with the instrument, before its CI run and before the fix)
+
+CI's API 35 emulator (320 × 640 px), the zoom check:
+
+| Check | Instrument commit (today's behaviour) | Fix commit |
+|---|---|---|
+| `ZoomPanTest` | 3 of 3 fail | pass |
+| 1. pinch out | zoom > 1.5 (registers) | zoom > 1.5 |
+| 2. pan right twice | FAIL: the picture's left edge > 0 (a gap) | pass: left edge ≤ 0, right edge ≥ view width |
+| 3. pinch back to 1× | FAIL: the picture's centre more than 1 px from the view's | pass: centred within 1 px |
+| 4. lift one finger, move 5 px | FAIL: the picture moves by about +130 px (the jump) | pass: −5 ± 2 px |
+| emulator (35) job | fails with "G-UX-ZOOM FAIL" | passes |
+| other emulator jobs (21, 24, 29, 34) | unchanged (the check runs on 35 only) | unchanged |
+
+If the raw events do not register on the image, the check reports "not measured" and the job fails; that would be a failed instrument, not a result.

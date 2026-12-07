@@ -146,6 +146,13 @@ if ! python3 "$(dirname "$0")/touch_check.py" "$OUT/ui_main$API.xml" "$OUT/activ
      "$OUT/window$API.txt" "$PKG"; then
   echo "G-UX-1 FAIL on API $API: a control of the main screen is smaller than 48 dp"; exit 1
 fi
+# #128: the gallery viewer keeps the picture on the view (pinch out, pan, pinch back to 1x, lift one finger), driven
+# with raw multitouch events on the API 35 image; a gesture that does not register is a failure, not a pass.
+if [ "$API" -ge 35 ]; then
+  if ! python3 "$(dirname "$0")/zoom_check.py" "$OUT/zoom" "$PKG"; then
+    echo "G-UX-ZOOM FAIL on API $API (see $OUT/zoom/zoom_check.json)"; exit 1
+  fi
+fi
 adb logcat -d > "$OUT/logcat.txt" || true
 # FATAL EXCEPTION blocks name their process on the next line; other processes' crashes are not the app's.
 if grep -A 2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG" || grep -q "ANR in $PKG" "$OUT/logcat.txt"; then
