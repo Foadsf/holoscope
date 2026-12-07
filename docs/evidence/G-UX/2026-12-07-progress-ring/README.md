@@ -26,3 +26,15 @@ The arc's round caps add about 6° to what it covers. "Photo K of 10" means K �
 | Phone, logcat | — | no crash |
 
 Three screenshots, all of the fix; main's figure comes from the screenshot already committed. Surface's arc uses the same call; it is not photographed.
+
+## Results (SM-N950F, API 33, locked, portrait, rotation 1/0 before and after, 108 s, battery 25.7–26.7 °C), in `run1-b-ef31570/`
+
+| Check | Result | Prediction |
+|---|---|---|
+| CI, test alone (run 47727418985) | `ShutterProgressTest`: 2 of 3 failed (`knownLengthShowsTheShareDone` first) | met |
+| Stack, `screen_B-stack-early.png` | status read just before: "photo 5 of 10"; just after: "photo 8 of 10". The arc covers 187°, from the top (−3° to +184°, the −3° being the cap) | not met as worded: 187° is neither 150° (K = 5) nor 258° (K = 8). It is 5 photos taken (K = 6), between the two reads. A UI dump takes about 2 s, so the reads bracket the screenshot rather than date it. The arc does start at the top, and its size matches a share done inside the bracket |
+| Stack, a later screenshot | not measured: the 10 photos were done 3 s after the first screenshot, before "photo 7–8" could be seen. The tap meant to cancel the rest then started a second Stack, which completed; its files were deleted with the rest | — |
+| Stitch, one tile taken, `screen_B-stitch-1.png` | 46°, from the top (−3° to +43°) | met (40° + 6°) |
+| Crashes | none | met |
+
+Main's arc on the same kind of screen covers 96° and does not start at the top (`docs/evidence/G-UX/2026-12-07-cancel-capture/run2-hand-focus/screen_B-stack.png`). Surface's arc is not photographed; it uses the same call. The spinner's speed is checked by the test only: the phone runs at 60 Hz, where the old and new speeds are the same.
