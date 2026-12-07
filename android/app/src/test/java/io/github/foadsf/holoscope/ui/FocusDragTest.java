@@ -39,6 +39,18 @@ public class FocusDragTest {
     }
 
     @Test
+    public void theGaugeSitsAtTheImagesRightEdgeForTheViewer() {
+        // image (100, 200)-(1300, 1800) on the W × H layer; the gauge goes at the viewer's right edge of it
+        assertEquals(1300, FocusDrag.viewerRight(0, W, H, 100, 200, 1300, 1800), EPS);
+        assertEquals(1800, FocusDrag.viewerRight(90, W, H, 100, 200, 1300, 1800), EPS);
+        assertEquals(W - 100, FocusDrag.viewerRight(180, W, H, 100, 200, 1300, 1800), EPS);
+        assertEquals(H - 200, FocusDrag.viewerRight(270, W, H, 100, 200, 1300, 1800), EPS);
+        // the same edge as MicroscopeScreen's viewer frame: its viewer point (viewerRight, 0) lies on the image's edge
+        float[] p = MicroscopeScreen.viewerPoint(90, 0, 0, W, H, 1800, 0);
+        assertEquals(1800, p[1], EPS);
+    }
+
+    @Test
     public void at180UpAndDownSwap() {
         assertTrue(FocusDrag.starts(180, 0, 100));
         assertEquals(-100 / (2 * H), FocusDrag.delta(180, 0, 100, W, H), EPS);
