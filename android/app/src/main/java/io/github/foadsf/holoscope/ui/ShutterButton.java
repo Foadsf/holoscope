@@ -36,6 +36,19 @@ public final class ShutterButton extends View {
         setMinimumHeight(Style.dp(c, Style.SHUTTER_DP));
     }
 
+    /**
+     * Degrees of the progress arc for the share of a run of known length done (0..1), clockwise from the top; NaN when
+     * the length is not known (issue #124).
+     */
+    static float sweepDeg(float fraction) {
+        return Float.NaN;
+    }
+
+    /** Start angle of the spinner of a run of unknown length at uptime t, the same speed at any refresh rate. */
+    static float spinDeg(long uptimeMs) {
+        return Float.NaN;
+    }
+
     /** A capture is running: show progress and refuse taps. */
     public void setBusy(boolean b) {
         if (busy == b) return;
