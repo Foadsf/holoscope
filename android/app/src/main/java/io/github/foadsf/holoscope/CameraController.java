@@ -46,6 +46,9 @@ import java.util.List;
  *     delivers two cameras' crops side by side in each frame); its size is setStreamSize's, or the largest YUV size up
  *     to 2 MP. The analysis callbacks and record get its frames at full size; photo is not available.</li>
  * </ol>
+ * The last set draws nothing on the screen, so a camera picked by rank that reaches only it is not the live view while
+ * another lens is left to try (useSingleStream): it is remembered as failed and the next lens opens. A camera asked for
+ * by id (the "camera" extra) keeps the single stream.
  * All Camera2 work runs on one handler thread.
  */
 final class CameraController {
@@ -421,8 +424,13 @@ final class CameraController {
                 return;
             }
             lensIndex = 0;
+            requestedId = null;
             if (preferId != null)
-                for (int i = 0; i < ranked.size(); i++) if (ranked.get(i).id.equals(preferId)) lensIndex = i;
+                for (int i = 0; i < ranked.size(); i++)
+                    if (ranked.get(i).id.equals(preferId)) {
+                        lensIndex = i;
+                        requestedId = preferId;
+                    }
             openLens(g);
         });
     }
@@ -670,6 +678,17 @@ final class CameraController {
         return singleStream;
     }
 
+    /** The camera id the current open() was asked for and found among the lenses; null when it picks by rank. */
+    private String requestedId;
+
+    /**
+     * Whether a camera that accepts only the single-stream set (no preview: the live view stays black) is used: yes
+     * when it was asked for by id, or when no lens after it is left to try; otherwise the next lens is opened.
+     */
+    static boolean useSingleStream(boolean requested, int lensIndex, int lensCount) {
+        return requested || lensIndex + 1 >= lensCount;
+    }
+
     private void addPreview(CaptureRequest.Builder b) {
         if (!singleStream && previewSurface != null) b.addTarget(previewSurface);
     }
@@ -712,6 +731,12 @@ final class CameraController {
         StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         if (map == null) {  // dereferenced below: the camera thread died with a NullPointerException (issue #104)
             fallback("camera " + cameraId + ": no stream configuration map", g, true);
+            return;
+        }
+        if (level == 3 && !useSingleStream(cameraId.equals(requestedId), lensIndex, ranked.size())) {
+            // no preview surface means a black live view; a bridged camera with lying characteristics ranks first on a
+            // fresh install (no stored failure, no measured table) and left the released APK's live view black
+            fallback("camera " + cameraId + ": no live preview (accepts only a single YUV stream)", g, true);
             return;
         }
         singleStream = level == 3;
