@@ -10,43 +10,77 @@ from pathlib import Path
 import numpy as np
 
 
+def _split1(data: bytes, what: str) -> tuple[bytes, bytes]:
+    parts = data.split(b"\0", 1)
+    if len(parts) != 2:
+        raise ValueError(f"malformed {what} chunk")
+    return parts[0], parts[1]
+
+
 def read_png(path: str | Path) -> tuple[np.ndarray, float | None, dict[str, str]]:
     b = Path(path).read_bytes()
     if b[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     o, idat, text, ppm = 8, b"", {}, None
     w = h = depth = ctype = 0
+    seen_ihdr = False
     while o < len(b):
+        if o + 8 > len(b):
+            raise ValueError("truncated chunk header")
         (n,) = struct.unpack_from(">I", b, o)
+        if o + 8 + n + 4 > len(b):
+            raise ValueError("truncated chunk")
         typ, data = b[o + 4:o + 8], b[o + 8:o + 8 + n]
         if zlib.crc32(b[o + 4:o + 8 + n]) != struct.unpack_from(">I", b, o + 8 + n)[0]:
             raise ValueError(f"CRC mismatch in {typ!r}")
         if typ == b"IHDR":
+            if len(data) != 13:
+                raise ValueError("short IHDR")
             w, h, depth, ctype, _c, _f, interlace = struct.unpack(">IIBBBBB", data)
             if interlace or ctype not in (0, 2) or depth not in (8, 16):
                 raise ValueError("unsupported PNG flavour")
+            seen_ihdr = True
         elif typ == b"IDAT":
+            if not seen_ihdr:
+                raise ValueError("IDAT before IHDR")
             idat += data
         elif typ == b"pHYs":
+            if len(data) != 9:
+                raise ValueError("short pHYs")
             px, py, unit = struct.unpack(">IIB", data)
             ppm = float(px) if unit == 1 else None
         elif typ == b"iTXt":
-            k, rest = data.split(b"\0", 1)
+            parts = data.split(b"\0", 1)
+            if len(parts) != 2:
+                raise ValueError("malformed iTXt chunk")
+            k, rest = parts
+            if len(rest) < 2:
+                raise ValueError("malformed iTXt chunk")
             # compression flag, method, language\0, translated keyword\0, text
             _flag, _meth = rest[0], rest[1]
             rest = rest[2:]
-            _lang, rest = rest.split(b"\0", 1)
-            _tk, txt = rest.split(b"\0", 1)
+            _lang, rest = _split1(rest, "iTXt")
+            _tk, txt = _split1(rest, "iTXt")
             text[k.decode()] = txt.decode()
         elif typ == b"tEXt":
-            k, v = data.split(b"\0", 1)
+            parts = data.split(b"\0", 1)
+            if len(parts) != 2:
+                raise ValueError("malformed tEXt chunk")
+            k, v = parts
             text[k.decode("latin-1")] = v.decode("latin-1")
         elif typ == b"IEND":
             break
         o += 12 + n
+    if not seen_ihdr or w <= 0 or h <= 0:
+        raise ValueError("missing IHDR")
     ch = 3 if ctype == 2 else 1
     bpp = ch * depth // 8
-    raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8)
+    try:
+        raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8)
+    except zlib.error as e:
+        raise ValueError(f"corrupt IDAT data: {e}") from e
+    if raw.size != h * (w * bpp + 1):
+        raise ValueError("IDAT data does not match the IHDR size")
     stride = w * bpp
     raw = raw.reshape(h, stride + 1)
     out = np.zeros((h, stride), dtype=np.uint8)

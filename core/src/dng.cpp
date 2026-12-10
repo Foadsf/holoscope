@@ -98,7 +98,16 @@ const double kMatDen = 1048576.0;  // 2^20: Camera2 matrices are multiples of 1/
 bool dng_encode(const uint16_t* pixels, int stride, const DngMeta& m, std::vector<uint8_t>& out) {
     if (!pixels || m.width <= 0 || m.height <= 0 || stride < m.width || m.width > 65535 || m.height > 65535) return false;
     if (cfa_color(m.cfa, 0, 0) < 0) return false;
-    const uint32_t strip_bytes = static_cast<uint32_t>(m.width) * static_cast<uint32_t>(m.height) * 2u;
+    // The strip is one run of 2-byte samples: its byte count must fit the 32-bit TIFF tag, and w,h <= 65535
+    // allow a strip past 2^32 (CO-7). Compute it in 64 bits and refuse the oversized image outright.
+    const uint64_t strip_bytes64 = static_cast<uint64_t>(m.width) * static_cast<uint64_t>(m.height) * 2u;
+    if (strip_bytes64 > 0xFFFFFFFFull) return false;
+    const uint32_t strip_bytes = static_cast<uint32_t>(strip_bytes64);
+    // Black/white go through std::llround, which is UB for non-finite values; they are 16-bit sample levels, so
+    // bound them to that range as well (CO-7).
+    for (int i = 0; i < 4; ++i)
+        if (!std::isfinite(m.black[i]) || m.black[i] < -65535.0 || m.black[i] > 65535.0) return false;
+    if (!std::isfinite(m.white) || m.white <= 0.0 || m.white > 65535.0) return false;
     uint8_t pat[4];
     for (int i = 0; i < 4; ++i) pat[i] = static_cast<uint8_t>(cfa_color(m.cfa, i >> 1, i & 1));
 

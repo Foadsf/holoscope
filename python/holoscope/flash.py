@@ -34,7 +34,10 @@ def frame_flags(flags: int, result_flash_mode: int | None) -> int:
 
 
 def images(cap: Capture) -> list[np.ndarray]:
-    return [f.image() for f in cap.frames]
+    imgs = [f.image() for f in cap.frames]
+    if len({im.shape for im in imgs}) > 1:
+        raise ValueError("frames have different shapes")
+    return imgs
 
 
 def lit_mask(cap: Capture) -> np.ndarray:
@@ -49,6 +52,8 @@ def requested_mask(cap: Capture) -> np.ndarray:
 def two_level_split(x: np.ndarray) -> tuple[float, np.ndarray]:
     """Otsu threshold of a 1-D sample and the bright mask."""
     s = np.sort(np.asarray(x, dtype=np.float64))
+    if s.size == 0:
+        raise ValueError("two_level_split needs a non-empty sample")
     best, thr = -1.0, float(s[0])
     for k in range(1, len(s)):
         a, b = s[:k], s[k:]
@@ -68,7 +73,9 @@ def flash_pairs(lit: np.ndarray) -> list[tuple[int, int, int]]:
         return not lit[j] and (j == 0 or not lit[j - 1])
 
     for i in np.flatnonzero(lit):
-        a = next((j for j in range(i - 1, max(-1, i - MAX_PERIOD), -1) if clean(j)), None)
+        # at most MAX_PERIOD frames away on either side: the backward range must reach i - MAX_PERIOD, as the
+        # forward one reaches i + MAX_PERIOD (the old stop reached only i - MAX_PERIOD + 1)
+        a = next((j for j in range(i - 1, max(-1, i - MAX_PERIOD - 1), -1) if clean(j)), None)
         b = next((j for j in range(i + 2, min(n, i + MAX_PERIOD + 1)) if clean(j)), None)
         if a is not None and b is not None:
             out.append((int(i), a, b))
@@ -214,6 +221,8 @@ def flicker_bands(cap: Capture, mains_hz: float = MAINS_HZ) -> dict[str, Any]:
     req = requested_mask(cap)
     f = 2 * mains_hz
     h0 = cap.frames[0].header
+    if len({(fr.header.width, fr.header.height) for fr in cap.frames}) > 1:
+        raise ValueError("frames have different shapes")
     dt = h0.rolling_shutter_skew_ns * 1e-9 / max(1, h0.height - 1)
     h = h0.height
     t = np.arange(h) * dt
@@ -226,7 +235,9 @@ def flicker_bands(cap: Capture, mains_hz: float = MAINS_HZ) -> dict[str, Any]:
             c, *_ = np.linalg.lstsq(A, prof[k] - prof[k + 1], rcond=None)
             amps.append(float(np.hypot(c[0], c[1])))
     mean_luma = float(np.mean([prof[k].mean() for k in unl])) if unl else math.nan
+    # a zero (or absent) mean luma has no relative flicker amplitude: report None, not inf/NaN
+    rel = float(np.median(amps)) / mean_luma if amps and mean_luma > 0 else None
     return {"flicker_hz": f, "row_time_us": dt * 1e6, "exposure_ms": h0.exposure_ns * 1e-6,
             "exposure_in_flicker_periods": h0.exposure_ns * 1e-9 * f,
-            "band_amplitude_rel_median": float(np.median(amps)) / mean_luma if amps else None,
+            "band_amplitude_rel_median": rel,
             "ambient_luma": mean_luma}

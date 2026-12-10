@@ -9,6 +9,7 @@ levels. Everything is numpy and seeded. Results produced with it are synthetic a
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -80,6 +81,10 @@ def band_limited_square(u: np.ndarray, fine_um: float, f_lp_mm: float, paper: fl
     odd harmonics below its Nyquist frequency are kept, so no harmonic folds back into the optical passband (a
     rasterised square wave at 60 lp/mm on a 3.9 um grid puts its 13th harmonic near 6 lp/mm)."""
     nyq = 500.0 / fine_um  # lp/mm
+    if not fine_um > 0:
+        raise ValueError("fine_um must be positive")
+    if not math.isfinite(f_lp_mm) or f_lp_mm <= 0:
+        raise ValueError("f_lp_mm must be finite and positive (0 would loop forever)")
     phase = 2 * np.pi * u * f_lp_mm * fine_um / 1000.0
     s = np.zeros_like(phase, dtype=np.float64)
     k = 1
@@ -245,6 +250,10 @@ def unpack(p: np.ndarray) -> np.ndarray:
 
 
 def add_noise(rng: np.random.Generator, clean: np.ndarray, noise: Noise, cam: Camera) -> np.ndarray:
+    if not noise.a > 0:
+        raise ValueError("Noise.a must be positive (DN per photo-electron)")
+    if not noise.b >= 0 or not math.isfinite(noise.b):
+        raise ValueError("Noise.b must be finite and non-negative")
     electrons = np.maximum(clean, 0) / noise.a
     shot = rng.poisson(electrons).astype(np.float64) * noise.a
     read = rng.normal(0.0, np.sqrt(noise.b), clean.shape)
@@ -260,6 +269,10 @@ def make_burst(rng: np.random.Generator, size: int = 64, frames: int = 8, cam: C
     bursts can share their motion and differ only in noise."""
     cam = cam or Camera()
     noise = noise or Noise()
+    if frames < 1:
+        raise ValueError("make_burst needs at least one frame")
+    if size < 2 or size % 2:
+        raise ValueError("make_burst needs an even size of at least 2")
     margin = 8  # sensor pixels of margin against the periodic FFT boundary
     n = (size + 2 * margin) * FINE
     fine_um = cam.object_pixel_um / FINE

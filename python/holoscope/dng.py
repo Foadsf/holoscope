@@ -199,15 +199,21 @@ def read(path: str | Path | bytes) -> tuple[dict[int, Any], np.ndarray]:
     """Tags of IFD0 (tag -> tuple of values; ASCII as str) and the CFA image of a DNG written by this module or the
     core. Not a general TIFF reader: one IFD, one uncompressed 16-bit strip."""
     b = path if isinstance(path, (bytes, bytearray)) else Path(path).read_bytes()
-    if b[:4] != b"II*\0":
+    if len(b) < 8 or b[:4] != b"II*\0":
         raise ValueError("not a little-endian TIFF")
     (ifd,) = struct.unpack_from("<I", b, 4)
+    if ifd + 2 > len(b):
+        raise ValueError("IFD offset outside the file")
     (n,) = struct.unpack_from("<H", b, ifd)
+    if ifd + 2 + 12 * n > len(b):
+        raise ValueError("IFD entries run past the end of the file")
     tags: dict[int, Any] = {}
     for i in range(n):
         tag, typ, count = struct.unpack_from("<HHI", b, ifd + 2 + 12 * i)
         size = _TYPE_SIZE.get(typ, 1) * count
         pos = ifd + 2 + 12 * i + 8 if size <= 4 else struct.unpack_from("<I", b, ifd + 2 + 12 * i + 8)[0]
+        if pos + size > len(b):
+            raise ValueError(f"tag {tag}: value runs past the end of the file")
         raw = b[pos: pos + size]
         if typ == ASCII:
             tags[tag] = raw.rstrip(b"\0").decode("utf-8", "replace")
@@ -227,6 +233,11 @@ def read(path: str | Path | bytes) -> tuple[dict[int, Any], np.ndarray]:
             tags[tag] = struct.unpack("<%dd" % count, raw)
         else:
             tags[tag] = raw
+    if 256 not in tags or 257 not in tags or 273 not in tags:
+        raise ValueError("DNG is missing its width, height or strip tag")
     w, h = tags[256][0], tags[257][0]
-    img = np.frombuffer(b, dtype="<u2", count=w * h, offset=tags[273][0]).reshape(h, w)
+    strip = tags[273][0]
+    if w <= 0 or h <= 0 or strip + w * h * 2 > len(b):
+        raise ValueError("strip runs past the end of the file")
+    img = np.frombuffer(b, dtype="<u2", count=w * h, offset=strip).reshape(h, w)
     return tags, img

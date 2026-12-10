@@ -105,13 +105,22 @@ final class CaptureActions {
         return dflt;
     }
 
-    /** "a,b,c" -> doubles; null or empty -> dflt. */
+    /** "a,b,c" -> doubles; null, empty, or any unparseable element -> dflt (AN-2: a malformed list extra used to
+     * throw NumberFormatException on the UI thread and kill the activity). Pure; unit-tested via parseList. */
     static double[] list(Intent it, String key, double[] dflt) {
-        String s = it == null ? null : it.getStringExtra(key);
+        return parseList(it == null ? null : it.getStringExtra(key), dflt);
+    }
+
+    /** The parsing behind list(), on the raw extra string. */
+    static double[] parseList(String s, double[] dflt) {
         if (s == null || s.trim().isEmpty()) return dflt;
         String[] p = s.split(",");
         double[] out = new double[p.length];
-        for (int i = 0; i < p.length; i++) out[i] = Double.parseDouble(p[i].trim());
+        try {
+            for (int i = 0; i < p.length; i++) out[i] = Double.parseDouble(p[i].trim());
+        } catch (NumberFormatException e) {
+            return dflt;
+        }
         return out;
     }
 }

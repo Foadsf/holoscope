@@ -34,6 +34,16 @@ class NoiseC(C.Structure):
 
 
 def to_c(m: DngMeta) -> DngMetaC:
+    if len(m.black) != 4:
+        raise ValueError(f"black needs 4 levels, got {len(m.black)}")
+    if len(m.as_shot_neutral) != 3:
+        raise ValueError(f"as_shot_neutral needs 3 gains, got {len(m.as_shot_neutral)}")
+    for name in ("color_matrix1", "color_matrix2", "forward_matrix1", "forward_matrix2", "calibration1",
+                 "calibration2"):
+        if len(getattr(m, name)) != 9:
+            raise ValueError(f"{name} needs 9 values, got {len(getattr(m, name))}")
+    if len(m.noise_profile) not in (0, 6):
+        raise ValueError(f"noise_profile needs 0 or 6 values, got {len(m.noise_profile)}")
     c = DngMetaC()
     c.width, c.height, c.cfa = m.width, m.height, m.cfa
     c.black[:] = list(m.black)
@@ -103,7 +113,8 @@ def dng_encode(pixels: np.ndarray, m: DngMeta) -> bytes:
     if lib().hsp_dng_encode(_p(px), px.shape[1], C.byref(mc), None, 0, C.byref(n)) != 0:
         raise ValueError("hsp_dng_encode failed")
     buf = np.zeros(n.value, dtype=np.uint8)
-    lib().hsp_dng_encode(_p(px), px.shape[1], C.byref(mc), _p(buf), n.value, C.byref(n))
+    if lib().hsp_dng_encode(_p(px), px.shape[1], C.byref(mc), _p(buf), n.value, C.byref(n)) != 0:
+        raise ValueError("hsp_dng_encode failed")
     return buf.tobytes()
 
 
@@ -129,6 +140,10 @@ class Burst:
 
     def add(self, px: np.ndarray, black: tuple[float, ...], exposure_s: float, iso: int) -> int:
         a = np.ascontiguousarray(px, dtype=np.uint16)
+        if a.ndim != 2 or a.shape != (self.h, self.w):
+            raise ValueError(f"frame must be ({self.h}, {self.w}) uint16, got shape {a.shape}")
+        if len(black) != 4:
+            raise ValueError(f"black needs 4 levels, got {len(black)}")
         b = np.asarray(black, dtype=np.float32)
         r = lib().hsp_burst_add(self.h_, _p(a), a.shape[1], _p(b), exposure_s, iso)
         if r < 0:

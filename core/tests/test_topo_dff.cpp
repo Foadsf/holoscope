@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 #include "check.hpp"
@@ -168,6 +169,107 @@ int main(int argc, char** argv) {
         CHECK(!d.add_slice(img.data(), 8, 9.05, xf));
         CHECK(!d.add_slice(nullptr, 8, 9.2, xf));
         CHECK(!d.add_slice(img.data(), 4, 9.2, xf));
+    }
+    // Warp parameters are validated (CO-1): non-finite or unbounded tx/ty/scale are refused — the warp's
+    // float-to-int casts are UB for them, and a NaN tx used to be silently accepted. Each attempt uses a fresh
+    // focus distance so a refused slice does not disturb the next attempt's monotonic-order check.
+    {
+        DepthFromFocus d(8, 8);
+        std::vector<uint8_t> img(64, 100);
+        DffSliceXform xf;
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        const double inf = std::numeric_limits<double>::infinity();
+        double fd = 9.0;
+        xf.tx = nan;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.tx = 0.0;
+        xf.ty = inf;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.ty = 0.0;
+        xf.scale = nan;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.scale = inf;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.scale = 1e308;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.scale = -1.0;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.scale = 0.0;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.scale = 1.0;
+        xf.tx = 2e6;
+        CHECK(!d.add_slice(img.data(), 8, fd += 0.1, xf));
+        xf.tx = 0.0;
+        CHECK(d.add_slice(img.data(), 8, fd += 0.1, xf));  // valid parameters are still accepted
+        CHECK(d.slices() == 1);                            // every bad slice was refused
+    }
+    // Large radii do not overflow the all-in-focus sums (CO-4): radius 2000 on textured 16x16 slices, checked
+    // against the same box sums computed in 64 bits (row prefix sums, clamped edges). The 32-bit sums used to
+    // wrap and pick the wrong slice. An absurd radius is clamped to kDffMaxRadius and still finishes.
+    {
+        const int w = 16, h = 16, R = 2000;
+        std::vector<uint8_t> s0(static_cast<size_t>(w) * h), s1(static_cast<size_t>(w) * h);
+        unsigned seed = 42;
+        for (auto& v : s0) {
+            seed = seed * 1664525u + 1013904223u;
+            v = static_cast<uint8_t>(seed >> 24);
+        }
+        seed = 99;
+        for (auto& v : s1) {
+            seed = seed * 1664525u + 1013904223u;
+            v = static_cast<uint8_t>(seed >> 24);
+        }
+        DffParams p;
+        p.window_r = R;
+        p.aif_r = R;
+        DepthFromFocus d(w, h, p);
+        DffSliceXform xf;
+        CHECK(d.add_slice(s0.data(), w, 9.0, xf));
+        CHECK(d.add_slice(s1.data(), w, 9.1, xf));
+        CHECK(d.add_slice(s0.data(), w, 9.2, xf));
+        const DffResult r = d.finish();
+        auto box64 = [&](const std::vector<uint8_t>& im) {
+            std::vector<int32_t> ml(static_cast<size_t>(w) * h);
+            modified_laplacian(im.data(), w, h, w, ml.data(), 1);
+            std::vector<int64_t> P(static_cast<size_t>(h) * (w + 1), 0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                    P[static_cast<size_t>(y) * (w + 1) + x + 1] =
+                        P[static_cast<size_t>(y) * (w + 1) + x] + ml[static_cast<size_t>(y) * w + x];
+            std::vector<int64_t> rowsum(static_cast<size_t>(w) * h, 0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const int x0 = std::max(0, x - R), x1 = std::min(w - 1, x + R);
+                    int64_t s = P[static_cast<size_t>(y) * (w + 1) + x1 + 1] - P[static_cast<size_t>(y) * (w + 1) + x0];
+                    if (x - R < 0) s += static_cast<int64_t>(-(x - R)) * ml[static_cast<size_t>(y) * w + 0];
+                    if (x + R > w - 1)
+                        s += static_cast<int64_t>(x + R - (w - 1)) * ml[static_cast<size_t>(y) * w + w - 1];
+                    rowsum[static_cast<size_t>(y) * w + x] = s;
+                }
+            std::vector<int64_t> out(static_cast<size_t>(w) * h, 0);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    int64_t s = 0;
+                    for (int dy = -R; dy <= R; ++dy) s += rowsum[static_cast<size_t>(std::min(h - 1, std::max(0, y + dy))) * w + x];
+                    out[static_cast<size_t>(y) * w + x] = s;
+                }
+            return out;
+        };
+        const std::vector<int64_t> b0 = box64(s0), b1 = box64(s1);
+        int wrong = 0;
+        for (int i = 0; i < w * h; ++i)
+            if (r.index[i] != (b1[i] > b0[i] ? 1 : 0)) ++wrong;
+        std::printf("  large radius: %d of %d AIF indices disagree with the 64-bit reference\n", wrong, w * h);
+        CHECK(wrong == 0);
+        DffParams huge;
+        huge.window_r = 100000;
+        huge.aif_r = 100000;
+        DepthFromFocus dh(w, h, huge);
+        CHECK(dh.add_slice(s0.data(), w, 9.0, xf));
+        CHECK(dh.add_slice(s1.data(), w, 9.1, xf));
+        CHECK(dh.add_slice(s0.data(), w, 9.2, xf));
+        const DffResult rh = dh.finish();
+        CHECK(rh.aif.size() == static_cast<size_t>(w) * h);
     }
 
     const Stack st = make_stack();

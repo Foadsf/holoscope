@@ -39,16 +39,37 @@ MIN_CALIBRATION = 3
 
 def fit_curve(d: np.ndarray, s: np.ndarray, u: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Weighted least squares of s = a + b / d; returns (coef, covariance) with weights from the k = 2 relative
-    uncertainties."""
+    uncertainties. Raises ValueError when the design is singular (all calibration points at effectively one focus
+    setting) instead of returning a garbage curve."""
+    if not np.all(np.isfinite(d)) or (d <= 0).any():
+        raise ValueError("focus_d must be finite and positive")
     A = np.stack([np.ones_like(d), 1.0 / d], 1)
     w = 1.0 / np.maximum(u * s / 2.0, 1e-15) ** 2
     Aw = A * w[:, None]
-    cov = np.linalg.inv(A.T @ Aw)
+    try:
+        cov = np.linalg.inv(A.T @ Aw)
+    except np.linalg.LinAlgError as e:
+        raise ValueError("singular scale-against-focus fit: calibration points at one focus setting") from e
+    if not np.all(np.isfinite(cov)):
+        raise ValueError("singular scale-against-focus fit: calibration points at one focus setting")
     return cov @ (Aw.T @ s), cov
 
 
+def default_tolerance(dof_mm: float | None = None, object_distance_mm: float | None = None) -> float:
+    """max(1.0 %, 0.2 DOF / u) (docs/GATES.md G-SCALE-2): 1.0 % only on the SM-N950F (0.2 DOF/u ~= 0.98 % there);
+    without the optics the 1.0 % constant stands."""
+    if dof_mm is None or object_distance_mm is None or not object_distance_mm > 0:
+        return TOLERANCE
+    return max(TOLERANCE, 0.2 * dof_mm / object_distance_mm)
+
+
 def judge(points: list[dict], tolerance: float = TOLERANCE, card_abs: float = 0.0,
-          card_abs_cancels: bool = False, card_rel: float = 0.0) -> dict[str, Any]:
+          card_abs_cancels: bool = False, card_rel: float = 0.0, dof_mm: float | None = None,
+          object_distance_mm: float | None = None) -> dict[str, Any]:
+    """`dof_mm`/`object_distance_mm` (from optics.limits) set the tolerance to max(1.0 %, 0.2 DOF / u) instead of
+    the 1.0 % constant, which is only the N950F's value; without them the constant stands."""
+    if dof_mm is not None or object_distance_mm is not None:
+        tolerance = default_tolerance(dof_mm, object_distance_mm)
     cal = [p for p in points if p.get("role") == "calibrate"]
     tests = [p for p in points if p.get("role") == "test"]
     artefacts = sorted({str(p.get("artefact") or "") for p in cal + tests})
@@ -72,7 +93,12 @@ def judge(points: list[dict], tolerance: float = TOLERANCE, card_abs: float = 0.
     d = np.array([float(p["focus_d"]) for p in cal])
     s = np.array([float(p["mm_per_px"]) for p in cal])
     u = np.hypot(np.array([float(p["mm_per_px_u_rel_k2"]) for p in cal]), card_rel)
-    coef, cov = fit_curve(d, s, u)
+    try:
+        coef, cov = fit_curve(d, s, u)
+    except ValueError as e:
+        out["verdict"] = "UNMEASURED"
+        out["reason"] = str(e)
+        return out
     out["curve"] = {"a_mm_per_px": float(coef[0]), "b_mm_per_px_d": float(coef[1])}
     abs_term = 0.0 if card_abs_cancels else card_abs
     for p in held:

@@ -52,8 +52,11 @@ def sweep_peak(focus_d: list[float], measure: list[float]) -> dict[str, Any]:
     if k == 0 or k == d.size - 1:
         return {"peak_d": float(d[k]), "at_end": True, "best_index": k}
     a, b, _ = np.polyfit(d[k - 1:k + 2], m[k - 1:k + 2], 2)
+    # the vertex, clamped to the fitted interval (twin_app.parabola_peak does the same): an unequal focus
+    # spacing can put the raw vertex outside the sweep
     peak = float(-b / (2 * a)) if a < 0 else float(d[k])
-    return {"peak_d": peak, "at_end": False, "best_index": k}
+    lo, hi = min(d[k - 1], d[k + 1]), max(d[k - 1], d[k + 1])
+    return {"peak_d": min(max(peak, lo), hi), "at_end": False, "best_index": k}
 
 
 def g_cam_1(tele: dict[str, Any]) -> dict[str, Any]:

@@ -152,7 +152,8 @@ public final class SurfaceActivity extends Activity {
         }
         if (e.getAction() != MotionEvent.ACTION_UP) return true;
         Matrix inv = new Matrix();
-        image.getImageMatrix().invert(inv);
+        if (!image.getImageMatrix().invert(inv)) return true;  // AN-13: a degenerate matrix maps to a wrong cell
+        // box; leave the whole-map view rather than computing one from it (live rubber-band drawing is issue #129)
         float[] pt = {downX, downY, e.getX(), e.getY()};
         inv.mapPoints(pt);
         int k = SurfaceMode.cellPx(map, stride);

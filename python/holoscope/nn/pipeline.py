@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +32,13 @@ class Learned:
 MODELS_DIR = Path(__file__).with_name("models")
 
 
+def _is_shipped(path: Path) -> bool:
+    """True when `path` is one of the shipped models: its (unresolved) parent is MODELS_DIR. Comparing resolved
+    parents gets both directions wrong: a shipped model reached through a symlink out of the directory escapes,
+    and an unrelated file symlinked into it is caught. abspath() normalises `.`/`..` without resolving symlinks."""
+    return Path(os.path.abspath(path)).parent == MODELS_DIR
+
+
 class ProvenanceError(ValueError):
     """A model file disagrees with its provenance record (G-NN-PROV-1)."""
 
@@ -47,9 +55,11 @@ class Model:
         self.provenance: dict | None = None
         if rec_path.exists():
             self.provenance = json.loads(rec_path.read_text(encoding="utf-8"))
+            if not isinstance(self.provenance, dict):
+                raise ProvenanceError(f"{self.path.name}: its provenance record is not a JSON object")
             if self.provenance.get("sha256") != self.sha256:
                 raise ProvenanceError(f"{self.path.name}: sha256 {self.sha256} does not match its provenance record")
-        elif self.path.resolve().parent == MODELS_DIR.resolve():
+        elif _is_shipped(self.path):
             raise ProvenanceError(f"{self.path.name}: shipped model without a provenance record")
         self.model = hsnn.parse(self.data)
         self._native = None

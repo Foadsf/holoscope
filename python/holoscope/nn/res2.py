@@ -77,4 +77,5 @@ def evaluate(model: pipeline.Model, burst: np.ndarray, edge_roi_2x: tuple[slice,
     res["pass_a"], res["pass_b"] = bool(pa), bool(pb)
     if flat is not None:
         res["pass_c"] = bool(pc)
+    res["pass"] = bool(pa and pb and (pc if flat is not None else True))
     return res

@@ -302,11 +302,21 @@ IntraFrameMotion::IntraFrameMotion(double s_, const std::vector<V3>& v_, const V
                                    const std::vector<V3>& acc, const V3& b_g, double t_d)
     : s(s_), v(v_), tm_(&tm), g_(&g) {
     const std::vector<double> an = tm.anchors(g, t_d);
+    if (an.empty()) return;  // no frames: stays invalid (valid() is false)
+    // Anchor times must be finite and non-decreasing (CO-6): a reversed span made (hi - lo) negative, and its
+    // ceil() cast to size_t wrapped to a gigantic allocation (bad_alloc/abort).
+    for (size_t i = 0; i < an.size(); ++i) {
+        if (!std::isfinite(an[i])) return;
+        if (i > 0 && an[i] < an[i - 1]) return;
+    }
     const double lo = std::min(an[0], tm.row_time(g, 0, 0.0, t_d)) - 0.01;
     double skew = 0;
     for (double k : tm.skew_s) skew = std::max(skew, k);
     const double hi = an.back() + skew + 0.01;
-    const size_t N = static_cast<size_t>(std::ceil((hi - lo) * 1000.0));
+    if (!std::isfinite(lo) || !std::isfinite(hi) || !(hi > lo)) return;
+    const double span_ms = (hi - lo) * 1000.0;
+    if (!(span_ms > 0.0) || span_ms > 3600000.0) return;  // 1 ms grid; bound the table to 1 h of motion
+    const size_t N = static_cast<size_t>(std::ceil(span_ms));
     tg_.resize(N);
     for (size_t i = 0; i < N; ++i) tg_[i] = lo + static_cast<double>(i) / 1000.0;
     std::vector<V3> a(N);

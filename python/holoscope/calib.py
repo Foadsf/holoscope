@@ -255,7 +255,10 @@ def known_pitch_residuals(model: PlaneModel, ruler: Ruler) -> np.ndarray:
     s = ruler.index * ruler.pitch_mm
     sc, qc = s - s.mean(), q - q.mean(0)
     b = sc @ qc
-    return qc - sc[:, None] * (b / math.hypot(*b))
+    n = math.hypot(*b)
+    if n == 0:
+        return qc.copy()  # all ticks at one position (or on one point): no direction to project onto
+    return qc - sc[:, None] * (b / n)
 
 
 # f is left out: one view of a nearly fronto-parallel card does not determine it (on the test bench its 1-sigma came
@@ -316,7 +319,11 @@ def fit_pose(rulers: list[Ruler], model: PlaneModel, free: tuple[str, ...] = POS
 
 def calibrate_height(model: PlaneModel, p0, p1, length_mm: float) -> PlaneModel:
     """The plane distance that makes the image segment p0-p1 measure ``length_mm``."""
+    if not length_mm > 0:
+        raise ValueError("length_mm must be positive")
     unit = replace(model, height_mm=1.0).distance(p0, p1)
+    if not unit > 0 or not math.isfinite(unit):
+        raise ValueError("the segment has zero length on the plane")
     return replace(model, height_mm=length_mm / unit)
 
 
@@ -639,6 +646,8 @@ def plan_drags(found: dict, width: int, height: int, preview_width: int, margin:
     s_lo, s_hi = float(r.index[inside].min()), float(r.index[inside].max())
     first_mm = s_lo * found["pitch_mm"]
     s_mm = (s_hi - s_lo) * found["pitch_mm"] - 2.0
+    if s_mm <= 0:
+        return {"lengths_mm": [], "usable_span_mm": s_mm + 2.0}  # less than ~2 mm of usable ruler: no drag fits
     l3 = int(math.floor(0.9 * s_mm))
     lengths = [int(round(l3 * 7 / 9)), int(round(l3 * 8 / 9)), l3]
     a = ruler_point(found, first_mm + 1.0)
@@ -666,8 +675,14 @@ def locate_main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
     m = [float(v) for v in a.marks.split(",")] if a.marks else None
+    if m is not None and len(m) != 4:
+        raise ValueError("--marks needs x0,y0,x1,y1 (four numbers)")
     img, _, text = read_png(a.photo)
+    if "holoscope" not in text:
+        raise ValueError("the photo has no holoscope metadata")
     meta = json.loads(text["holoscope"])
+    if "focus_diopters" not in meta or "plane_model" not in meta or "f" not in meta["plane_model"]:
+        raise ValueError("the photo's metadata lacks focus_diopters or plane_model.f")
     mpp = prior_mm_per_px(meta["focus_diopters"], meta["plane_model"]["f"])
     found = locate_rulers(luma(img), mpp, marks=((m[0], m[1]), (m[2], m[3])) if m else None)
     rulers = [{**{k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in r.items() if k != "ruler"},
@@ -704,7 +719,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(args)
     img, _, text = read_png(a.photo)
+    if "holoscope" not in text:
+        raise ValueError("the photo has no holoscope metadata")
     meta = json.loads(text["holoscope"])
+    if "plane_model" not in meta or "focus_diopters" not in meta:
+        raise ValueError("the photo's metadata lacks plane_model or focus_diopters")
     pm = meta["plane_model"]
     model = PlaneModel.from_dict(pm)
     if "gravity_down" in meta and meta["gravity_down"]:

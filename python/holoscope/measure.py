@@ -113,7 +113,14 @@ def rotate_like(a, b, n) -> list[float]:
     v = np.cross(a, b)
     c = float(a @ b)
     if c <= -1 + 1e-12:
-        return [float(x) for x in -n]
+        # Antipodal: the 180-degree rotation about any axis perpendicular to a. -n is only that rotation for n
+        # perpendicular to the chosen axis, so pick a fixed perpendicular axis and rotate about it.
+        e = np.array([1.0, 0.0, 0.0]) if abs(a[0]) <= abs(a[1]) and abs(a[0]) <= abs(a[2]) else (
+            np.array([0.0, 1.0, 0.0]) if abs(a[1]) <= abs(a[2]) else np.array([0.0, 0.0, 1.0]))
+        u = np.cross(a, e)
+        u = u / math.sqrt(u @ u)
+        r = 2.0 * (u @ n) * u - n
+        return [float(x) for x in r]
     r = n * c + np.cross(v, n) + v * (v @ n) / (1 + c)
     return [float(x) for x in r]
 

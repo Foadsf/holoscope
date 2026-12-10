@@ -172,13 +172,24 @@ class McapError(ValueError):
 
 
 def _rd_str(b: bytes, o: int) -> tuple[str, int]:
+    if o + 4 > len(b):
+        raise McapError(f"string length at {o} runs past the end of the record")
     (n,) = struct.unpack_from("<I", b, o)
-    return b[o + 4:o + 4 + n].decode(), o + 4 + n
+    if o + 4 + n > len(b):
+        raise McapError(f"string of {n} bytes at {o} runs past the end of the record")
+    try:
+        return b[o + 4:o + 4 + n].decode(), o + 4 + n
+    except UnicodeDecodeError as e:
+        raise McapError(f"string at {o} is not valid UTF-8: {e}") from e
 
 
 def _rd_map(b: bytes, o: int) -> tuple[dict[str, str], int]:
+    if o + 4 > len(b):
+        raise McapError(f"map length at {o} runs past the end of the record")
     (n,) = struct.unpack_from("<I", b, o)
     end, o, m = o + 4 + n, o + 4, {}
+    if end > len(b):
+        raise McapError(f"map of {n} bytes at {o} runs past the end of the record")
     while o < end:
         k, o = _rd_str(b, o)
         v, o = _rd_str(b, o)
@@ -200,50 +211,66 @@ def read_mcap(path: str | Path, messages: bool = True) -> McapFile:
         out.summary_crc_ok = summary_crc == 0 or zlib.crc32(b[summary_start:foot + 25]) == summary_crc
     o = 8
     while o < foot:
-        op, ln = struct.unpack_from("<BQ", b, o)
+        try:
+            op, ln = struct.unpack_from("<BQ", b, o)
+        except struct.error as e:
+            raise McapError(f"truncated record header at {o}") from e
         body = b[o + 9:o + 9 + ln]
         if len(body) != ln:
             raise McapError(f"truncated record at {o}")
-        if op == OP_HEADER:
-            out.profile, p = _rd_str(body, 0)
-            out.library, _ = _rd_str(body, p)
-        elif op == OP_SCHEMA:
-            (sid,) = struct.unpack_from("<H", body, 0)
-            name, p = _rd_str(body, 2)
-            enc, p = _rd_str(body, p)
-            (n,) = struct.unpack_from("<I", body, p)
-            out.schemas[sid] = (name, enc, body[p + 4:p + 4 + n])
-        elif op == OP_CHANNEL:
-            cid, sid = struct.unpack_from("<HH", body, 0)
-            topic, p = _rd_str(body, 4)
-            enc, p = _rd_str(body, p)
-            meta, _ = _rd_map(body, p)
-            out.channels[cid] = (sid, topic, enc, meta)
-        elif op == OP_MESSAGE and messages:
-            cid, seq, lt, pt = struct.unpack_from("<HIQQ", body, 0)
-            out.messages.append(Message(cid, seq, lt, pt, body[22:]))
-        elif op == OP_CHUNK:
-            raise McapError("chunked MCAP files are not supported by this reader; use the mcap package")
-        elif op == OP_ATTACHMENT:
-            _lt, _ct = struct.unpack_from("<QQ", body, 0)
-            name, p = _rd_str(body, 16)
-            _mt, p = _rd_str(body, p)
-            (n,) = struct.unpack_from("<Q", body, p)
-            data = body[p + 8:p + 8 + n]
-            (crc,) = struct.unpack_from("<I", body, p + 8 + n)
-            if crc and zlib.crc32(body[:p + 8 + n]) != crc:
-                raise McapError(f"attachment {name}: CRC mismatch")
-            out.attachments[name] = data
-        elif op == OP_METADATA:
-            name, p = _rd_str(body, 0)
-            out.metadata[name], _ = _rd_map(body, p)
-        elif op == OP_DATA_END:
-            (dcrc,) = struct.unpack_from("<I", body, 0)
-            out.data_crc_ok = dcrc == 0 or zlib.crc32(b[:o]) == dcrc
-        elif op == OP_STATISTICS:
-            v = struct.unpack_from("<QHIIIIQQ", body, 0)
-            out.statistics = dict(zip(("message_count", "schema_count", "channel_count", "attachment_count",
-                                       "metadata_count", "chunk_count", "message_start_time",
-                                       "message_end_time"), v))
+        try:
+            _parse_record(out, op, body, messages, b, o)
+        except struct.error as e:
+            raise McapError(f"malformed record at {o}: {e}") from e
         o += 9 + ln
     return out
+
+
+def _parse_record(out: McapFile, op: int, body: bytes, messages: bool, whole: bytes, offset: int) -> None:
+    """One record's body into `out`; struct errors are McapError at the call site. `whole`/`offset` are the file
+    bytes and this record's start, for the DataEnd CRC over everything before it."""
+    if op == OP_HEADER:
+        out.profile, p = _rd_str(body, 0)
+        out.library, _ = _rd_str(body, p)
+    elif op == OP_SCHEMA:
+        (sid,) = struct.unpack_from("<H", body, 0)
+        name, p = _rd_str(body, 2)
+        enc, p = _rd_str(body, p)
+        (n,) = struct.unpack_from("<I", body, p)
+        if p + 4 + n > len(body):
+            raise McapError("schema data runs past the end of the record")
+        out.schemas[sid] = (name, enc, body[p + 4:p + 4 + n])
+    elif op == OP_CHANNEL:
+        cid, sid = struct.unpack_from("<HH", body, 0)
+        topic, p = _rd_str(body, 4)
+        enc, p = _rd_str(body, p)
+        meta, _ = _rd_map(body, p)
+        out.channels[cid] = (sid, topic, enc, meta)
+    elif op == OP_MESSAGE and messages:
+        cid, seq, lt, pt = struct.unpack_from("<HIQQ", body, 0)
+        out.messages.append(Message(cid, seq, lt, pt, body[22:]))
+    elif op == OP_CHUNK:
+        raise McapError("chunked MCAP files are not supported by this reader; use the mcap package")
+    elif op == OP_ATTACHMENT:
+        _lt, _ct = struct.unpack_from("<QQ", body, 0)
+        name, p = _rd_str(body, 16)
+        _mt, p = _rd_str(body, p)
+        (n,) = struct.unpack_from("<Q", body, p)
+        if p + 8 + n + 4 > len(body):
+            raise McapError(f"attachment {name}: data and CRC run past the end of the record")
+        data = body[p + 8:p + 8 + n]
+        (crc,) = struct.unpack_from("<I", body, p + 8 + n)
+        if crc and zlib.crc32(body[:p + 8 + n]) != crc:
+            raise McapError(f"attachment {name}: CRC mismatch")
+        out.attachments[name] = data
+    elif op == OP_METADATA:
+        name, p = _rd_str(body, 0)
+        out.metadata[name], _ = _rd_map(body, p)
+    elif op == OP_DATA_END:
+        (dcrc,) = struct.unpack_from("<I", body, 0)
+        out.data_crc_ok = dcrc == 0 or zlib.crc32(whole[:offset]) == dcrc
+    elif op == OP_STATISTICS:
+        v = struct.unpack_from("<QHIIIIQQ", body, 0)
+        out.statistics = dict(zip(("message_count", "schema_count", "channel_count", "attachment_count",
+                                   "metadata_count", "chunk_count", "message_start_time",
+                                   "message_end_time"), v))

@@ -135,7 +135,8 @@ def test_scale_judge_passes_true_model_and_fails_a_level_one():
     bad = judge_rulers([rx, ry], {**meta, "plane_model": level.to_dict()}, (H, W), step=5)
     assert bad["verdict"] == "FAIL"
     only_x = judge_rulers([rx], meta, (H, W), step=5)
-    assert only_x["blocked_by"] == ["axis_without_truth"] and only_x["verdict"] == "FAIL"
+    assert only_x["blocked_by"] == ["axis_without_truth"] and only_x["verdict"] == "UNMEASURED"
+    # the y axis was not measured at all: unmeasured, not failed (PY-15)
 
 
 def card_bench(tilt_deg_off: float):

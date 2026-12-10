@@ -248,11 +248,25 @@ public final class GalleryActivity extends Activity {
         bar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bar.setPadding(Style.dp(this, 4), Style.dp(this, 4), 0, Style.dp(this, 4));
         // Test output (captures an intent started) is hidden by default; the toggle shows it. Nothing is deleted.
-        long t0 = System.nanoTime();
-        all = captures(dir(this));
-        for (File f : all) (isUser(f.getName(), reportSource(f)) ? mine : tests).add(f);
-        Log.i("holoscope.ui", String.format(Locale.US, "gallery listed %d captures: %d user, %d test, %.0f ms",
-                all.size(), mine.size(), tests.size(), (System.nanoTime() - t0) / 1e6));
+        // The listing + per-file report parsing run off the UI thread (AN-5: they blocked it, up to 1 MB of report
+        // JSON per capture); the grid shows the empty state until the listing lands and refreshList() runs.
+        gridIo.execute(() -> {
+            long t0 = System.nanoTime();
+            List<File> listed = captures(dir(this));
+            List<File> mineList = new ArrayList<>(), testList = new ArrayList<>();
+            for (File f : listed) (isUser(f.getName(), reportSource(f)) ? mineList : testList).add(f);
+            Log.i("holoscope.ui", String.format(Locale.US, "gallery listed %d captures: %d user, %d test, %.0f ms",
+                    listed.size(), mineList.size(), testList.size(), (System.nanoTime() - t0) / 1e6));
+            ui.post(() -> {
+                if (isDestroyed()) return;
+                all = listed;
+                mine.clear();
+                mine.addAll(mineList);
+                tests.clear();
+                tests.addAll(testList);
+                refreshList();
+            });
+        });
         testsToggle = new Chip(this, "", false);
         testsToggle.setOnClickListener(v -> {
             showTests = !showTests;
@@ -262,7 +276,6 @@ public final class GalleryActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.rightMargin = Style.dp(this, 8);
         bar.addView(testsToggle, clp);
-        testsToggle.setVisibility(tests.isEmpty() ? View.GONE : View.VISIBLE);
         col.addView(bar);
         FrameLayout body = new FrameLayout(this);
         empty = new TextView(this);
@@ -302,6 +315,8 @@ public final class GalleryActivity extends Activity {
     /** Shows the user's captures, or all of them while the toggle is on, with the title, toggle and empty text. */
     private void refreshList() {
         files = showTests ? all : mine;
+        testsToggle.setVisibility(tests.isEmpty() ? View.GONE : View.VISIBLE);  // set here, not in onCreate: the
+        // listing lands after onCreate now (AN-5), and the toggle must appear when test captures arrive
         title.setText(getString(R.string.gallery_title) + " · " + files.size());
         String t = getString(showTests ? R.string.gallery_hide_tests : R.string.gallery_show_tests, tests.size());
         testsToggle.setText(t);

@@ -194,8 +194,12 @@ def judge_rulers(found: list, meta: dict, shape: tuple[int, int], step: int = 1,
     calibrated = meta.get("scale_source") in CALIBRATED
     both = all(out[a]["verdict"] in ("PASS", "FAIL") for a in ("x", "y"))
     out["blocked_by"] = ([] if calibrated else ["not_calibrated"]) + ([] if both else ["axis_without_truth"])
-    out["verdict"] = ("PASS" if both and calibrated and all(out[a]["verdict"] == "PASS" for a in ("x", "y"))
-                      else "FAIL")
+    if any(out[a]["verdict"] in ("UNMEASURED", "NO TRUTH") for a in ("x", "y")):
+        # an axis that was not measured is unmeasured, not failed (docs/MEASURE.md)
+        out["verdict"] = "UNMEASURED"
+    else:
+        out["verdict"] = ("PASS" if both and calibrated and all(out[a]["verdict"] == "PASS" for a in ("x", "y"))
+                          else "FAIL")
     return out
 
 

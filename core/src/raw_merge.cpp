@@ -382,8 +382,13 @@ bool make_plan(const std::vector<RawFrame>& frames, int w, int h, int white, con
     if (nf < 1 || w < 4 || h < 4 || (w & 1) || (h & 1) || p.ref < 0 || p.ref >= nf || p.tile < 2 || white < 4 ||
         white > 65535)
         return false;
-    for (const auto& f : frames)
+    for (const auto& f : frames) {
         if (!f.data || f.stride < w) return false;
+        // Exposure and black levels reach std::llround below; non-finite values are UB there (CO-8).
+        if (!std::isfinite(f.exposure_s)) return false;
+        for (int k = 0; k < 4; ++k)
+            if (!std::isfinite(static_cast<double>(f.black[k]))) return false;
+    }
     Plan& P = *pl;
     P = Plan();
     P.nf = nf;

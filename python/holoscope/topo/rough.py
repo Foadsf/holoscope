@@ -102,9 +102,14 @@ def lobe_width(tilt_deg: np.ndarray, intensity: np.ndarray) -> tuple[float, floa
         hi += 1
     if v[lo] > half or v[hi] > half:
         return float(t[i]), float("nan")
-    tl = t[lo] + (half - v[lo]) * (t[lo + 1] - t[lo]) / (v[lo + 1] - v[lo])
-    th = t[hi - 1] + (half - v[hi - 1]) * (t[hi] - t[hi - 1]) / (v[hi] - v[hi - 1])
-    return float(t[i]), float(th - tl)
+
+    def crossing(j: int, k: int) -> float:
+        """Linear interpolation of the half-maximum crossing between samples j and k; the midpoint when the two
+        samples are equal (a plateau at the crossing)."""
+        den = v[k] - v[j]
+        return 0.5 * (t[j] + t[k]) if den == 0 else t[j] + (half - v[j]) * (t[k] - t[j]) / den
+
+    return float(t[i]), float(crossing(hi - 1, hi) - crossing(lo, lo + 1))
 
 
 @dataclass
@@ -115,8 +120,14 @@ class PowerLaw:
 
     @classmethod
     def fit(cls, cue: np.ndarray, ra: np.ndarray, sign: int = 1) -> "PowerLaw":
-        x, y = np.log(np.asarray(cue, float)), np.log(np.asarray(ra, float))
-        if len(x) < 2 or np.ptp(x) == 0:
+        cue, ra = np.asarray(cue, float), np.asarray(ra, float)
+        if len(cue) != len(ra):
+            raise ValueError("cue and Ra need the same length")
+        if len(cue) < 2 or not np.all(np.isfinite(cue)) or (cue <= 0).any() \
+                or not np.all(np.isfinite(ra)) or (ra <= 0).any():
+            raise ValueError("PowerLaw.fit needs at least two specimens with positive, finite cue and Ra values")
+        x, y = np.log(cue), np.log(ra)
+        if np.ptp(x) == 0:
             raise ValueError("need at least two distinct cue values")
         b, a = np.polyfit(x, y, 1)
         if np.sign(b) != sign:  # monotone in the physical direction or flat: the best flat law
@@ -124,12 +135,17 @@ class PowerLaw:
         return cls(float(a), float(b))
 
     def __call__(self, cue) -> np.ndarray:
-        return np.exp(self.a + self.b * np.log(np.asarray(cue, float)))
+        c = np.asarray(cue, float)
+        if not np.all(np.isfinite(c)) or (c <= 0).any():
+            raise ValueError("PowerLaw needs positive, finite cue values")
+        return np.exp(self.a + self.b * np.log(c))
 
 
 def leave_one_out(cue: np.ndarray, ra_nominal: np.ndarray, sign: int = 1) -> list[dict]:
     """For each specimen: the law fitted on the others, its prediction, and whether it lies in the specimen band."""
     cue, ra = np.asarray(cue, float), np.asarray(ra_nominal, float)
+    if len(cue) != len(ra) or len(cue) < 3:
+        raise ValueError("leave_one_out needs at least three specimens (fitting on one point is not a law)")
     out = []
     for i in range(len(cue)):
         m = np.arange(len(cue)) != i

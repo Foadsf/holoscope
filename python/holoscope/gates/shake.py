@@ -269,17 +269,19 @@ def _host_merge(bu: Burst, idx: list[int], nm: rm.NoiseModel) -> tuple[np.ndarra
     fr = [bu.frames[k] for k in idx]
     try:
         from .. import rawnative
-        rawnative.lib()
-        h, w = bu.raws[0].shape
-        with rawnative.Burst(w, h, white) as b:
-            for k, f in zip(idx, fr):
-                b.add(bu.raws[k], tuple(f["black"]), f["exposure_ns"] * 1e-9, f["iso"])
-            out, _ = b.merge(list(range(len(idx))), 0, nm)
-        return np.asarray(out, dtype=np.float64), "core"
-    except Exception:  # noqa: BLE001 - no native library: the numpy port of the same merge
+        rawnative.lib()  # NativeUnavailable / import failure: the numpy port of the same merge
+    except Exception:  # noqa: BLE001 - no native library: fall back to the numpy port
         frames = [rm.RawFrame(bu.raws[k], tuple(f["black"]), f["exposure_ns"] * 1e-9, f["iso"]) for k, f in zip(idx, fr)]
         out, _, _ = rm.merge_raw(frames, white, nm)
         return out, "python port"
+    # the library loaded: a native merge error is a real failure of the phone's implementation and must surface,
+    # not silently fall back to a different implementation
+    h, w = bu.raws[0].shape
+    with rawnative.Burst(w, h, white) as b:
+        for k, f in zip(idx, fr):
+            b.add(bu.raws[k], tuple(f["black"]), f["exposure_ns"] * 1e-9, f["iso"])
+        out, _ = b.merge(list(range(len(idx))), 0, nm)
+    return np.asarray(out, dtype=np.float64), "core"
 
 
 def g_shake_3(bu: Burst, roi: tuple[int, int, int, int], flat: tuple[int, int, int, int] | None, k: int = 8,

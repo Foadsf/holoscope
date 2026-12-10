@@ -99,6 +99,8 @@ class NativeCaptureWriter:
 
 def modified_laplacian(img: np.ndarray) -> np.ndarray:
     a = np.ascontiguousarray(img, dtype=np.uint8)
+    if a.ndim != 2:
+        raise ValueError(f"modified_laplacian needs a 2-D image, got shape {a.shape}")
     h, w = a.shape
     out = np.empty((h, w), dtype=np.int32)
     if lib().hsp_modified_laplacian(a.ctypes.data, w, h, w, out.ctypes.data) != 0:
@@ -107,6 +109,11 @@ def modified_laplacian(img: np.ndarray) -> np.ndarray:
 
 
 def nv21_to_rgb(nv21: bytes, w: int, h: int) -> np.ndarray:
+    if w <= 0 or h <= 0:
+        raise ValueError(f"nv21_to_rgb needs a positive size, got {w}x{h}")
+    need = w * h + 2 * ((w + 1) // 2) * ((h + 1) // 2)  # luma plus the interleaved chroma plane
+    if len(nv21) < need:
+        raise ValueError(f"{len(nv21)} NV21 bytes for a {w}x{h} frame (needs {need})")
     buf = np.frombuffer(nv21, dtype=np.uint8)
     cw = 2 * ((w + 1) // 2)
     out = np.empty((h, w, 3), dtype=np.uint8)
@@ -120,7 +127,11 @@ def write_png(path: str | Path, img: np.ndarray, pixels_per_metre: float = 0.0,
     a = np.ascontiguousarray(img)
     if a.dtype not in (np.uint8, np.uint16):
         raise ValueError("uint8 or uint16 only")
+    if a.ndim not in (2, 3):
+        raise ValueError(f"write_png needs a 2-D or 3-D image, got shape {a.shape}")
     ch = 1 if a.ndim == 2 else a.shape[2]
+    if ch not in (1, 3, 4):
+        raise ValueError(f"write_png needs 1, 3 or 4 channels, got {ch}")
     blob = b"".join(k.encode() + b"\0" + v.encode() + b"\0" for k, v in (text or {}).items()) + b"\0"
     rc = lib().hsp_write_png(str(path).encode(), a.ctypes.data, a.shape[1], a.shape[0], ch, a.dtype.itemsize * 8,
                              pixels_per_metre, blob, level)

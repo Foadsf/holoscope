@@ -142,13 +142,17 @@ final class PhotoSaver {
             long h = Native.captureOpen(cap.getPath(), "holoscope " + Report.BuildConfigShim.VERSION,
                     device.toString(), session.toString(), p.shutterNs, runId);
             if (h == 0) throw new IOException("capture open failed");
-            int rc = Native.captureWriteFrame(h, cam.cameraId(), p.header.encode(), p.nv21, p.imageNs);
-            if (gm != null)  // the accelerometer samples the gravity came from, for the host to recompute it
-                for (double[] s : gm.between(p.header.tSensorNs - GRAVITY_WINDOW_NS - 200_000_000L,
-                        p.header.tSensorNs + 200_000_000L))
-                    if (rc == 0) rc = Native.captureWriteSensor(h, sensorEvent((long) s[0], 1, s), p.imageNs);
-            int rc2 = Native.captureClose(h, new JSONObject().put("frames", rc == 0 ? 1 : 0).toString(),
-                    SystemClock.elapsedRealtimeNanos());
+            int rc = -1, rc2;
+            try {
+                rc = Native.captureWriteFrame(h, cam.cameraId(), p.header.encode(), p.nv21, p.imageNs);
+                if (gm != null)  // the accelerometer samples the gravity came from, for the host to recompute it
+                    for (double[] s : gm.between(p.header.tSensorNs - GRAVITY_WINDOW_NS - 200_000_000L,
+                            p.header.tSensorNs + 200_000_000L))
+                        if (rc == 0) rc = Native.captureWriteSensor(h, sensorEvent((long) s[0], 1, s), p.imageNs);
+            } finally {  // AN-11: a throw above used to leak the native writer and leave the .mcap unclosed
+                rc2 = Native.captureClose(h, new JSONObject().put("frames", rc == 0 ? 1 : 0).toString(),
+                        SystemClock.elapsedRealtimeNanos());
+            }
             if (rc != 0 || rc2 != 0) throw new IOException("capture write failed " + rc + "/" + rc2);
             rep.file("capture", capName);
             long t1 = SystemClock.elapsedRealtimeNanos();
@@ -157,6 +161,7 @@ final class PhotoSaver {
                     new String[]{"holoscope", meta.toString(), "Software", "holoscope " + Report.BuildConfigShim.VERSION},
                     1);
             if (prc != 0) throw new IOException("png write failed " + prc);
+            rep.file("png", pngName);
             rep.timing("png_ms", (SystemClock.elapsedRealtimeNanos() - t1) / 1e6);
         } else {
             String jpgName = "photo_" + runId + ".jpg";
@@ -170,10 +175,12 @@ final class PhotoSaver {
                     bm.compress(Bitmap.CompressFormat.PNG, 100, o);
                 }
                 bm.recycle();
+                rep.file("png", pngName);  // AN-6: only when the PNG was actually written
+            } else {
+                rep.warn("jpeg undecodable: no png written for this photo");
             }
             rep.warn("jpeg_only_device: the photo is JPEG-compressed by the camera; scale metadata only in the report");
         }
-        rep.file("png", pngName);
         rep.put("image", meta);
         rep.timing("save_ms", (SystemClock.elapsedRealtimeNanos() - t0) / 1e6);
         rep.timing("shutter_to_saved_ms", (SystemClock.elapsedRealtimeNanos() - p.shutterNs) / 1e6);

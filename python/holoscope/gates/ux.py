@@ -63,14 +63,29 @@ def parse_dump(text: str) -> tuple[list[Node], tuple[int, int, int, int]]:
     """Nodes of the app package and the bounds of the hierarchy's root node (the window, i.e. the screen)."""
     root = ET.fromstring(text)
     nodes: list[Node] = []
+    # the screen is the hierarchy root's own node (a top-level window of the app package), not the first node
+    # with parseable bounds anywhere in the dump (a status-bar or popup window can precede it)
     screen: tuple[int, int, int, int] | None = None
+    for el in root:
+        if el.tag != "node":
+            continue
+        m = _BOUNDS.fullmatch(el.get("bounds", ""))
+        if m and el.get("package") == PKG:
+            screen = tuple(int(v) for v in m.groups())
+            break
+    if screen is None:
+        for el in root:
+            if el.tag != "node":
+                continue
+            m = _BOUNDS.fullmatch(el.get("bounds", ""))
+            if m:
+                screen = tuple(int(v) for v in m.groups())
+                break
     for el in root.iter("node"):
         m = _BOUNDS.fullmatch(el.get("bounds", ""))
         if not m:
             continue
         b = tuple(int(v) for v in m.groups())
-        if screen is None:
-            screen = b  # type: ignore[assignment]
         if el.get("package") != PKG:
             continue
         a = el.get
@@ -137,9 +152,7 @@ def decode_png(b: bytes) -> np.ndarray:
             for x in range(0, w * ch, ch):
                 left = cur[x - ch:x] if x else np.zeros(ch, np.int32)
                 up = prev[x:x + ch]
-                if f == 1:
-                    pred = left
-                elif f == 3:
+                if f == 3:
                     pred = (left + up) // 2
                 else:
                     ul = prev[x - ch:x] if x else np.zeros(ch, np.int32)
@@ -185,7 +198,8 @@ def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool
 def judge_state(nodes: list[Node], screen: tuple[int, int, int, int], density: float,
                 img: np.ndarray | None) -> dict[str, Any]:
     dp = 160.0 / density
-    inter = [n for n in nodes if n.interactive]
+    # disabled nodes are not targets: they cannot be tapped, so they are neither small nor unlabelled targets
+    inter = [n for n in nodes if n.interactive and n.enabled]
     small = [{"node": n.label(), "w_dp": round(n.w * dp, 1), "h_dp": round(n.h * dp, 1)} for n in inter
              if n.w * dp < MIN_TARGET_DP or n.h * dp < MIN_TARGET_DP]
     unlabeled = [n.cls + " " + str(n.bounds) for n in inter if not (n.desc.strip() or n.text.strip())]

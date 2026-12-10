@@ -93,6 +93,19 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < px.size(); ++i) px[i] = static_cast<uint8_t>(i * 7);
     h = r;  // decoded (possibly corrupted) header
     CHECK(w.write_frame("0", h, px.data(), 2000));
+    // payload_bytes must match the format/dimensions (CO-2): an inflated (or short, or unknown-format) claim is
+    // refused instead of reading past the caller's buffer into the file.
+    {
+        FrameHeaderV1 bad = r;
+        bad.payload_bytes = 10 * static_cast<uint32_t>(payload_size(kPixRaw16, 6, 4));
+        CHECK(!w.write_frame("0", bad, px.data(), 2001));
+        bad.payload_bytes = static_cast<uint32_t>(payload_size(kPixRaw16, 6, 4)) - 1;
+        CHECK(!w.write_frame("0", bad, px.data(), 2001));
+        bad.payload_bytes = static_cast<uint32_t>(payload_size(kPixRaw16, 6, 4));
+        bad.pixel_format = 99;
+        CHECK(!w.write_frame("0", bad, px.data(), 2001));
+        CHECK(w.frames() == 1);  // the refusals wrote nothing
+    }
     SensorEventV1 e;
     e.t_ns = 123;
     e.type = 4;

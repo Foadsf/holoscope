@@ -203,8 +203,17 @@ class Plan:
 
 def make_plan(frames: list[RawFrame], white: int, nm: NoiseModel, p: MergeParams) -> Plan:
     nf = len(frames)
+    if nf < 1:
+        raise ValueError("bad merge arguments: empty burst")
+    shapes = {f.data.shape for f in frames}
+    if len(shapes) != 1:
+        raise ValueError(f"bad merge arguments: frames have different shapes {sorted(shapes)}")
+    dtypes = {f.data.dtype for f in frames}
+    if len(dtypes) != 1:
+        raise ValueError(f"bad merge arguments: frames have different dtypes {sorted(dtypes, key=str)}")
     h, w = frames[0].data.shape
-    if nf < 1 or w < 4 or h < 4 or w % 2 or h % 2 or not 0 <= p.ref < nf or p.tile < 2 or not 4 <= white <= 65535:
+    if (w < 4 or h < 4 or w % 2 or h % 2 or not 0 <= p.ref < nf or p.tile < 2 or p.search < 0
+            or p.coarse_levels < 0 or p.coarse_search < 0 or not 4 <= white <= 65535):
         raise ValueError("bad merge arguments")
     default_noise = not nm.valid()
     rf = frames[p.ref]

@@ -144,8 +144,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
                         return;
                     default:
                         pendingIntent = null;
-                        String runId = it.getStringExtra("run_id");
-                        if (runId == null) runId = newRunId();
+                        String runId = sanitiseRunId(it.getStringExtra("run_id"));  // AN-1
                         String w = ActionTimeouts.waitWarning(ActionTimeouts.CAMERA_WAIT_MS, lastCameraError);
                         Log.w(TAG, action + " " + runId + ": " + w);
                         writeReport(new Report(runId, action).status("failed").warn(w), runId);
@@ -1043,6 +1042,28 @@ public final class MainActivity extends Activity implements CameraController.Lis
         return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
     }
 
+    /**
+     * An intent-supplied run id, safe to use as a file name (AN-1): run ids are concatenated verbatim into
+     * report_&lt;run&gt;.json, photo_&lt;run&gt;.png and the other run files, and MainActivity is exported, so an id
+     * with "/" or ".." would write outside the app's output folder. Anything outside [A-Za-z0-9_-] (or longer than
+     * 64 chars) is ignored and a fresh id generated instead. Pure; unit-tested.
+     */
+    static String sanitiseRunId(String supplied) {
+        if (supplied != null && supplied.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,63}")) return supplied;
+        return newRunId();
+    }
+
+    /** The first back camera in the controller's ranking (CameraChooser), not in platform list order (AN-4): the
+     * first back camera in getCameraIdList() order need not be the one that took a photo, the #180 pattern. */
+    public static String rankedFirstBackCamera(CameraManager cm) {
+        try {
+            for (CameraChooser.Lens l : CameraChooser.rank(DeviceInfo.lenses(cm))) if (l.back) return l.id;
+        } catch (android.hardware.camera2.CameraAccessException e) {
+            // no ranked camera: the caller falls back to the default turn
+        }
+        return null;
+    }
+
     private void handleIntent() {
         Intent it = pendingIntent;
         if (it == null) return;
@@ -1052,8 +1073,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
             return;
         }
         if (runningAction != null) return;
-        String runId = it.getStringExtra("run_id");
-        if (runId == null) runId = newRunId();
+        String runId = sanitiseRunId(it.getStringExtra("run_id"));  // AN-1: an intent id is never a file name as-is
         boolean needsCamera = !"probe".equals(action) && !"selftest".equals(action);
         if (needsCamera && !cameraReady) {
             if (cameraUnavailable == null) return;  // still opening: onOpened runs it
@@ -1825,7 +1845,7 @@ public final class MainActivity extends Activity implements CameraController.Lis
 
     private void runFocusSearch(Intent it) {
         boolean fromIntent = it != null;
-        String runId = fromIntent && it.getStringExtra("run_id") != null ? it.getStringExtra("run_id") : newRunId();
+        String runId = sanitiseRunId(fromIntent ? it.getStringExtra("run_id") : null);  // AN-1
         if (runningAction != null) return;
         begin(runId, "focus_search");
         if (!fromIntent) report.source(Report.SOURCE_USER);

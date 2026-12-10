@@ -136,7 +136,9 @@ final class CameraController {
     private List<CameraChooser.Lens> ranked = new ArrayList<>();
     private java.util.Map<String, CameraChooser.Measured> measured = new java.util.HashMap<>();
     private int lensIndex;
-    private final List<String> notes = new ArrayList<>();
+    /** Appended on the camera thread (fallbacks, RAW timeouts), read on the UI thread (report "camera.notes"): a
+     * plain ArrayList could throw ConcurrentModificationException or return a torn snapshot (AN-10). */
+    private final List<String> notes = new java.util.concurrent.CopyOnWriteArrayList<>();
     private int verifiedResults;
     private int gen;
     private boolean verified;
@@ -1594,6 +1596,15 @@ final class CameraController {
         return searchDropped;
     }
 
+    /**
+     * Whether a settled frame counts as a search sample: with tiles wanted (Surface), only once tile scores exist.
+     * A first frame with no tile row used to count as a NaN sample and poison every tile's mean (AN-7), so Surface
+     * fell back to its fixed ±1.5 D span. Pure; unit-tested.
+     */
+    static boolean countsAsSample(boolean tilesWanted, double[] tileScores) {
+        return !tilesWanted || tileScores != null;
+    }
+
     private void stepSearch() {
         if (searchCb == null) return;
         if (prewinding) {
@@ -1609,6 +1620,8 @@ final class CameraController {
                 ringLensState[i] < 0 ? null : ringLensState[i], Float.isNaN(ringFocus[i]) ? null : ringFocus[i],
                 (float) (searchSteps[searchIdx] + searchOffset));
         if (ok) {
+            if (!countsAsSample(searchWantsTiles, lastTileScores)) return;  // AN-7: no tile scores yet, wait for a
+            // frame that has them instead of counting a NaN sample; the step still times out and drops as before
             searchScoreSum += lastFocusScore;
             double[] lt = lastTileScores;
             for (int k = 0; k < TILES * TILES; k++) searchTileSum[k] += lt == null ? Double.NaN : lt[k];

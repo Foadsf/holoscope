@@ -178,16 +178,29 @@ class Frame:
     def image(self) -> np.ndarray:
         """Y8 -> (h, w) uint8; RAW16 -> (h, w) uint16 mosaic; NV21 -> luma (h, w); RGB8 -> (h, w, 3)."""
         h = self.header
+        if h.width <= 0 or h.height <= 0:
+            raise ValueError(f"frame has no size ({h.width}x{h.height})")
+        if h.pixel_format == PIX_RAW16:
+            bpp, need = 2, 2 * h.width
+        elif h.pixel_format in (PIX_Y8, PIX_NV21):
+            bpp, need = 1, h.width
+        elif h.pixel_format == PIX_RGB8:
+            bpp, need = 3, 3 * h.width
+        else:
+            raise ValueError(f"unknown pixel format {h.pixel_format}")
+        if h.row_stride < need or h.row_stride % bpp:
+            raise ValueError(f"row_stride {h.row_stride} is too small for a {h.width} px row "
+                             f"of format {h.pixel_format}")
+        if len(self.payload) < h.row_stride * h.height:
+            raise ValueError(f"{len(self.payload)} payload bytes for {h.row_stride}x{h.height} rows")
         if h.pixel_format == PIX_RAW16:
             a = np.frombuffer(self.payload, dtype="<u2", count=(h.row_stride // 2) * h.height)
             return a.reshape(h.height, h.row_stride // 2)[:, :h.width]
         if h.pixel_format in (PIX_Y8, PIX_NV21):
             a = np.frombuffer(self.payload, dtype=np.uint8, count=h.row_stride * h.height)
             return a.reshape(h.height, h.row_stride)[:, :h.width]
-        if h.pixel_format == PIX_RGB8:
-            a = np.frombuffer(self.payload, dtype=np.uint8, count=h.row_stride * h.height)
-            return a.reshape(h.height, h.row_stride)[:, :3 * h.width].reshape(h.height, h.width, 3)
-        raise ValueError(f"unknown pixel format {h.pixel_format}")
+        a = np.frombuffer(self.payload, dtype=np.uint8, count=h.row_stride * h.height)
+        return a.reshape(h.height, h.row_stride)[:, :3 * h.width].reshape(h.height, h.width, 3)
 
 
 @dataclass
@@ -218,7 +231,14 @@ def read_capture(path: str | Path) -> Capture:
                                 msg.data[FRAME_HEADER_BYTES:], msg.publish_time))
         elif name == SENSOR_SCHEMA:
             sensors.append(SensorEvent.decode(msg.data))
-    js = {k: json.loads(m.attachments[k].decode() or "{}") if k in m.attachments else {}
-          for k in ("device.json", "session.json", "stats.json")}
+    js = {}
+    for k in ("device.json", "session.json", "stats.json"):
+        if k not in m.attachments:
+            js[k] = {}
+            continue
+        try:
+            js[k] = json.loads(m.attachments[k].decode() or "{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            js[k] = {}  # a malformed attachment must not abort the whole capture read
     return Capture(m.profile, m.library, js["device.json"], js["session.json"], js["stats.json"],
                    m.metadata.get("holoscope", {}), frames, sensors, bool(m.data_crc_ok and m.summary_crc_ok))

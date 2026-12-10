@@ -144,8 +144,8 @@ void* hsp_dff_create(int w, int h, int stride, int window_r, int aif_r, int fit_
     try {
         DffParams p;
         p.stride = stride;
-        p.window_r = window_r;
-        p.aif_r = aif_r;
+        p.window_r = std::min(window_r, kDffMaxRadius);  // the constructor clamps as well; keep the cap visible here
+        p.aif_r = std::min(aif_r, kDffMaxRadius);
         p.fit_half = fit_half;
         p.threshold = threshold;
         p.rel_noise = rel_noise;

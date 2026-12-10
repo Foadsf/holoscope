@@ -29,6 +29,11 @@ GyroIntegrator::GyroIntegrator(const std::vector<int64_t>& t_ns, const std::vect
 
 void GyroIntegrator::locate(double ts, int* k, double* a) const {
     const int n = static_cast<int>(t.size());
+    if (n < 2) {  // fewer than two samples: no interval exists (CO-5)
+        *k = 0;
+        *a = 0.0;
+        return;
+    }
     int i = static_cast<int>(std::upper_bound(t.begin(), t.end(), ts) - t.begin()) - 1;
     i = std::max(0, std::min(i, n - 2));
     const double dt = t[i + 1] - t[i];
@@ -37,6 +42,7 @@ void GyroIntegrator::locate(double ts, int* k, double* a) const {
 }
 
 M3 GyroIntegrator::rotation_s(double ts, const V3* db) const {
+    if (t.size() < 2) return R.empty() ? eye3() : R[0];  // no interval to interpolate: the (identity) first pose
     int k;
     double a;
     locate(ts, &k, &a);
@@ -66,7 +72,8 @@ FrameTiming FrameTiming::with_readout(double scale) const {
 }
 
 V3 interp3(const std::vector<int64_t>& ts, const std::vector<V3>& v, double t_ns) {
-    const size_t n = ts.size();
+    const size_t n = std::min(ts.size(), v.size());
+    if (n == 0) return V3{};  // nothing to interpolate (CO-5)
     const double x = t_ns - static_cast<double>(ts[0]);
     if (x <= 0.0) return v[0];
     if (x >= static_cast<double>(ts[n - 1] - ts[0])) return v[n - 1];

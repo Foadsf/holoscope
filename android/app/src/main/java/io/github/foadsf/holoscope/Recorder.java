@@ -29,8 +29,24 @@ final class Recorder implements SensorEventListener {
     private volatile boolean open;
     /** Writer thread only: set once the file is closed, after which every queued write is dropped unrun. */
     private boolean closed;
-    private int frames, sensorEvents, errors;
+    private int frames, sensorEvents, errors, sensorDropped;
     private final AtomicInteger queuedFrames = new AtomicInteger();
+
+    /**
+     * Sensor events queued past this are dropped (counted): frames are dropped past a backlog of 60, but every IMU
+     * event at SENSOR_DELAY_FASTEST used to be queued unconditionally, so a stalled writer let the queue grow without
+     * bound (AN-9). Pure predicate; unit-tested.
+     */
+    static final int SENSOR_QUEUE_MAX = 120;
+
+    static boolean dropSensorEvent(int queueSize) {
+        return queueSize > SENSOR_QUEUE_MAX;
+    }
+
+    /** Sensor events dropped for want of writer room (AN-9). */
+    int sensorDropped() {
+        return sensorDropped;
+    }
 
     Recorder(String path, String deviceJson, String sessionJson, String runId) {
         handle = Native.LOADED ? Native.captureOpen(path, "holoscope " + Report.BuildConfigShim.VERSION, deviceJson,
@@ -95,6 +111,10 @@ final class Recorder implements SensorEventListener {
     @Override
     public void onSensorChanged(SensorEvent e) {
         if (!open) return;
+        if (dropSensorEvent(q.size())) {  // AN-9: the writer is stalled; drop the event instead of queueing it
+            sensorDropped++;
+            return;
+        }
         ByteBuffer b = ByteBuffer.allocate(40).order(ByteOrder.LITTLE_ENDIAN);
         b.putLong(0, e.timestamp).putInt(8, e.sensor.getType()).putInt(12, e.accuracy);
         for (int i = 0; i < 6; i++) b.putFloat(16 + 4 * i, i < e.values.length ? e.values[i] : 0f);

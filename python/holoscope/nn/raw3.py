@@ -13,7 +13,10 @@ from . import pipeline, simraw
 
 
 def channel_std(diff: np.ndarray, m: int = 8) -> np.ndarray:
-    return simraw.pack(diff)[:, m // 2:-m // 2, m // 2:-m // 2].reshape(4, -1).std(axis=1) / np.sqrt(2)
+    crop = simraw.pack(diff)[:, m // 2:-m // 2, m // 2:-m // 2]
+    if crop.shape[1] == 0 or crop.shape[2] == 0:
+        raise ValueError(f"image too small for the channel_std margin {m}")
+    return crop.reshape(4, -1).std(axis=1) / np.sqrt(2)
 
 
 def evaluate(model: pipeline.Model, frames16: np.ndarray, noise: simraw.Noise, roi: tuple[slice, slice] | None = None
@@ -33,7 +36,10 @@ def evaluate(model: pipeline.Model, frames16: np.ndarray, noise: simraw.Noise, r
     gain_b, gain_l = s1 / sb, s1 / sl
     mean_b = simraw.pack(0.5 * (base_a + base_b)).reshape(4, -1).mean(1)
     mean_l = simraw.pack(0.5 * (learn_a.image + learn_b.image)).reshape(4, -1).mean(1)
-    bias = np.abs(mean_l / mean_b - 1)
+    # a zero baseline mean has no relative bias: 0 when the model mean is zero too, infinite otherwise
+    ratio = np.where(mean_b != 0, mean_l / np.where(mean_b != 0, mean_b, 1.0),
+                     np.where(mean_l == 0, 1.0, np.inf))
+    bias = np.abs(ratio - 1)
     floor = 0.85 * np.sqrt(8)
     return {
         "gate": "G-NN-RAW-3", "model": learn_a.nn_model, "nn_model_sha256": learn_a.nn_model_sha256,

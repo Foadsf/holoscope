@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -112,6 +113,27 @@ void test_dng() {
     CHECK(strip + 16 * 8 * 2 == b.size());
     CHECK(u16(strip + 2 * 5) == 35);
     CHECK(cfa_color(0, 0, 0) == 0 && cfa_color(3, 0, 0) == 2 && cfa_color(1, 0, 1) == 0 && cfa_color(2, 1, 0) == 0);
+    // Black/white levels must be finite 16-bit levels, and the strip must fit its 32-bit tag (CO-7).
+    {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        std::vector<uint8_t> out;
+        DngMeta bad = m;
+        bad.black[0] = nan;
+        CHECK(!dng_encode(px.data(), 16, bad, out));
+        bad = m;
+        bad.white = nan;
+        CHECK(!dng_encode(px.data(), 16, bad, out));
+        bad = m;
+        bad.white = 1e9;
+        CHECK(!dng_encode(px.data(), 16, bad, out));
+        // Oversized dimensions: the strip (50000 x 50000 x 2 = 5e9 bytes) wraps a uint32_t, so the encode is
+        // refused before any pixel is read (a 4-sample buffer suffices to prove it).
+        bad = m;
+        bad.width = 50000;
+        bad.height = 50000;
+        std::vector<uint16_t> tiny(4, 100);
+        CHECK(!dng_encode(tiny.data(), 50000, bad, out));
+    }
 }
 
 void test_ptc() {
@@ -358,6 +380,22 @@ void test_overflow() {
         mq::tile_offsets(q, Gr, C, Gi, 1, {0, 0}, tdx.data(), tdy.data(), 1);
         std::printf("  overflow (6): middle tile offset (%d, %d)\n", tdx[4], tdy[4]);
         CHECK(tdx[4] == 0 && tdy[4] == 0);
+    }
+    // Non-finite exposure/black levels are refused by the plan (CO-8): they reach std::llround, which is UB.
+    {
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        const double inf = std::numeric_limits<double>::infinity();
+        mq::Plan q;
+        std::vector<RawFrame> bad = fr;
+        bad[1].exposure_s = nan;
+        CHECK(!mq::make_plan(bad, w, h, 65535, truth_model(), p, &q));
+        bad = fr;
+        bad[1].exposure_s = inf;
+        CHECK(!mq::make_plan(bad, w, h, 65535, truth_model(), p, &q));
+        bad = fr;
+        bad[1].black[0] = static_cast<float>(nan);
+        CHECK(!mq::make_plan(bad, w, h, 65535, truth_model(), p, &q));
+        CHECK(mq::make_plan(fr, w, h, 65535, truth_model(), p, &q));  // a valid plan is still accepted
     }
 }
 

@@ -106,8 +106,8 @@ bool dff_centroid(const double* x, const double* v, const double* s, int n, doub
 }
 DepthFromFocus::DepthFromFocus(int w, int h, const DffParams& p) : w_(w), h_(h), p_(p) {
     p_.stride = std::max(1, p_.stride);
-    p_.window_r = std::max(0, p_.window_r);
-    p_.aif_r = std::max(0, p_.aif_r);
+    p_.window_r = std::min(kDffMaxRadius, std::max(0, p_.window_r));
+    p_.aif_r = std::min(kDffMaxRadius, std::max(0, p_.aif_r));
     p_.fit_half = std::max(1, std::min(8, p_.fit_half));
     p_.threshold = std::min(0.9, std::max(0.0, p_.threshold));
     gw_ = w_ > 0 ? (w_ + p_.stride - 1) / p_.stride : 0;
@@ -129,7 +129,8 @@ DepthFromFocus::DepthFromFocus(int w, int h, const DffParams& p) : w_(w), h_(h),
 bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, const DffSliceXform& xf,
                                int threads, const uint8_t* vu, int vu_stride) {
     if (!luma || w_ <= 0 || h_ <= 0 || stride < w_ || !std::isfinite(focus_d) || !std::isfinite(xf.scale) ||
-        xf.scale <= 0.0 || focus_d_.size() >= 255)
+        xf.scale <= 0.0 || xf.scale > 16.0 || !std::isfinite(xf.tx) || !std::isfinite(xf.ty) ||
+        std::fabs(xf.tx) > 1e6 || std::fabs(xf.ty) > 1e6 || focus_d_.size() >= 255)
         return false;
     const int cw = (w_ + 1) / 2, ch = (h_ + 1) / 2;
     if (vu && vu_stride < 2 * cw) return false;
@@ -153,6 +154,9 @@ bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, 
     warp_slice(hs_.data(), w_, h_, w_, xf, ml_.data(), threads);    // then onto the reference grid
 
     // All-in-focus: horizontal box sums, then vertical sums per pixel; keep the slice with the strictly highest sum.
+    // The vertical sums are 64-bit (CO-4): a (2r+1)^2 box of modified-Laplacian values (up to 1020 each) passes 2^31
+    // for r > ~700, so the 32-bit sums used to wrap and pick the wrong slice. (One horizontal row sum is at most
+    // (2r+1) * 1020 and still fits 32 bits at the capped radius.)
     const int ra = p_.aif_r;
     parallel_rows(h_, kBand, threads, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
@@ -168,7 +172,7 @@ bool DepthFromFocus::add_slice(const uint8_t* luma, int stride, double focus_d, 
     parallel_rows(h_, kBand, threads, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y)
             for (int x = 0; x < w_; ++x) {
-                int32_t s = 0;
+                int64_t s = 0;
                 for (int k = -ra; k <= ra; ++k)
                     s += hs_[static_cast<size_t>(std::min(h_ - 1, std::max(0, y + k))) * w_ + x];
                 const size_t i = static_cast<size_t>(y) * w_ + x;

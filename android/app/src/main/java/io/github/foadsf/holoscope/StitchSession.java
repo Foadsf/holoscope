@@ -215,6 +215,13 @@ final class StitchSession implements CameraController.LumaSink {
         });
     }
 
+    /** Even tile dimensions from a decoded bitmap, or null when it is undecodable or under 2 px (AN-3: a 1-px-wide
+     * bitmap made w = 0 after the & ~1 mask and getPixels threw). Pure; unit-tested. */
+    static int[] tileDims(int w, int h) {
+        if (w < 2 || h < 2) return null;
+        return new int[]{w & ~1, h & ~1};
+    }
+
     /** A photo halved to a tile, at the view position (x, y) scaled from live-frame to tile pixels. */
     private StitchMosaic.Tile tileFrom(CameraController.Photo p, double x, double y) {
         byte[] nv21;
@@ -228,8 +235,10 @@ final class StitchSession implements CameraController.LumaSink {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 2;
             Bitmap b = BitmapFactory.decodeByteArray(p.jpeg, 0, p.jpeg.length, o);
-            w = b.getWidth() & ~1;
-            h = b.getHeight() & ~1;
+            int[] wh = tileDims(b == null ? 0 : b.getWidth(), b == null ? 0 : b.getHeight());
+            if (wh == null) throw new IllegalStateException("tile JPEG undecodable");
+            w = wh[0];
+            h = wh[1];
             int[] px = new int[w * h];
             b.getPixels(px, 0, w, 0, 0, w, h);
             b.recycle();

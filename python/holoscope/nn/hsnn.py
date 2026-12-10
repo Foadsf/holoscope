@@ -93,7 +93,8 @@ def validate(m: Model) -> None:
                 raise ModelError(at + "input channels do not match its slot")
             if ly.dst == ly.src0:
                 raise ModelError(at + "a convolution cannot run in place")
-            if (ly.w is None or ly.w.shape != (ly.cout, ly.cin, ly.k, ly.k) or ly.bias.shape != (ly.cout,)
+            if (ly.w is None or ly.bias is None or ly.mult is None or ly.shift is None
+                    or ly.w.shape != (ly.cout, ly.cin, ly.k, ly.k) or ly.bias.shape != (ly.cout,)
                     or ly.mult.shape != (ly.cout,) or ly.shift.shape != (ly.cout,)):
                 raise ModelError(at + "parameter sizes do not match")
             if (ly.mult < 0).any():

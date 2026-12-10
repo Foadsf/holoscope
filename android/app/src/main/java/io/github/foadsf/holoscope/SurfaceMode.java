@@ -165,11 +165,24 @@ public final class SurfaceMode {
     }
 
 
+    /** Ends a run whose camera closed before the stack started, the way run()'s tail ends a failed run (AN-8). */
+    private static void endClosed(CaptureActions.Host host, String runId, Done cb, String msg) {
+        host.report(runId).warn(msg);
+        host.ui(() -> {
+            host.finishRun(runId, "failed");
+            cb.done("failed", runId, null, msg);
+        });
+    }
+
     private static void run(CaptureActions.Host host, String runId, float lo, float hi, int n, Done cb) {
         final Report rep = host.report(runId);
         final CameraController cam = host.cam();
         final long t0 = SystemClock.elapsedRealtimeNanos();
         CameraCharacteristics ch = cam.characteristics();
+        if (ch == null) {  // AN-8: closed after the focus search's analysisSize() check; end cleanly as "camera closed"
+            endClosed(host, runId, cb, "surface: camera closed before the stack");
+            return;
+        }
         float[] fls = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
         float[] aps = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES);
         SizeF phys = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
@@ -184,6 +197,10 @@ public final class SurfaceMode {
         // spans about 3 D, the whole stack, and almost no cell finds a peak (phone run 2026-12-05 12:09, 1.3 %).
         final boolean photo = cam.photoSize() != null && !cam.photoIsJpeg();
         final android.util.Size src = photo ? cam.photoSize() : cam.analysisSize();
+        if (src == null) {  // AN-8: same close, between the search callback and here
+            endClosed(host, runId, cb, "surface: camera closed before the stack");
+            return;
+        }
         final int aw = src.getWidth();
         final double pixelM = phys != null ? phys.getWidth() * 1e-3 / aw : 1.4e-6 * 4032.0 / aw;
         final double ref = 0.5 * (lo + hi);

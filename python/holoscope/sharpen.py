@@ -216,7 +216,10 @@ def slanted_edge(roi: np.ndarray, oversample: int = 4) -> dict[str, Any]:
     below = np.where(mtf < 0.5)[0]
     if below.size:
         i = below[0]
-        mtf50 = float(f[i - 1] + (0.5 - mtf[i - 1]) * (f[i] - f[i - 1]) / (mtf[i] - mtf[i - 1]))
+        # MTF already below 0.5 at the first bin: the crossing is at (or below) zero frequency, not wrapped
+        # to the last bin (gates/sfr.py:_crossing returns 0.0 for the same case)
+        mtf50 = float(f[0]) if i == 0 else float(f[i - 1] + (0.5 - mtf[i - 1]) * (f[i] - f[i - 1])
+                                              / (mtf[i] - mtf[i - 1])) if mtf[i] != mtf[i - 1] else float(f[i])
     else:
         mtf50 = float("nan")
     dark = float(np.median(esf[: nb // 5]))
@@ -264,6 +267,8 @@ def radial_power(y: np.ndarray, crop: int = CROP, bins: int = RADIAL_BINS) -> np
     """Radially averaged power of the image's centre crop (Hann window, mean removed), in units of variance per
     frequency sample: white noise of variance v gives v in every bin."""
     h, w = y.shape
+    if crop < 2 or crop > min(h, w):
+        raise ValueError(f"crop {crop} does not fit a {h}x{w} image")
     c = y[h // 2 - crop // 2: h // 2 + crop // 2, w // 2 - crop // 2: w // 2 + crop // 2].astype(np.float64)
     win1 = 0.5 - 0.5 * np.cos(2 * math.pi * np.arange(crop) / (crop - 1))
     win = np.outer(win1, win1)
@@ -327,6 +332,8 @@ def sharpen_filter(y: np.ndarray, sigma: float) -> dict[str, Any]:
     pobs = radial_power(y)
     pn = noise_from_spectrum(pobs)
     a = prior_amplitude(pobs, pn, sigma)
+    if not (a > 0) or not math.isfinite(a):
+        raise ValueError("no signal in the spectrum: the prior amplitude is zero (a flat or empty image)")
     c = pn / a
     k = design_kernel(sigma, c)
     return {"pobs": pobs, "pn": pn, "A": a, "c": c, "kernel": k, "terms": separable_terms(k)}

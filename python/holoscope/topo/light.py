@@ -104,6 +104,8 @@ def paper_floor(q: np.ndarray, unlit: np.ndarray | None = None, block: int = 16,
     part."""
     h, w = q.shape
     cy, cx = np.arange(block // 2, h, block), np.arange(block // 2, w, block)
+    if len(cy) == 0 or len(cx) == 0:
+        raise ValueError("image too small for paper_floor: no window fits")
     fy = np.clip((np.arange(h) - cy[0]) / block, 0, len(cy) - 1.001)
     fx = np.clip((np.arange(w) - cx[0]) / block, 0, len(cx) - 1.001)
     iy, ix = np.floor(fy).astype(int), np.floor(fx).astype(int)
@@ -124,7 +126,9 @@ def paper_floor(q: np.ndarray, unlit: np.ndarray | None = None, block: int = 16,
                 o = np.argsort(u)
                 g = np.array_split(o, min(n_bins, max(v.size // 40, 1)))
                 curves[i, j] = (np.array([np.median(u[k]) for k in g]), np.array([np.median(v[k]) for k in g]))
-    fall = next(c for c in curves.values() if c is not None)
+    fall = next((c for c in curves.values() if c is not None), None)
+    if fall is None:
+        raise ValueError("paper_floor: no window has enough valid pixels")
     u_all = unlit if unlit is not None else np.zeros_like(q)
     P = np.zeros(q.shape)
     for i in range(len(cy) - 0):

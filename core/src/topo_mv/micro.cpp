@@ -40,7 +40,9 @@ std::unique_ptr<RowPoses> row_view(const MvView& m) {
 
 int mv_depth(const MvView& ref, const MvView* sources, int num_sources, const MvDepthParams& p, float* depth_out,
              MvDepthStats* stats) {
-    if (!ref.image || !depth_out || num_sources < 1 || ref.width <= 0 || ref.height <= 0) return -1;
+    if (!ref.image || !sources || !depth_out || num_sources < 1 || ref.width <= 0 || ref.height <= 0) return -1;
+    for (int i = 0; i < num_sources; ++i)
+        if (!sources[i].image) return -1;  // a null source image used to reach census5x5 unguarded (CO-3)
     auto rv = row_view(ref);
     std::vector<std::unique_ptr<RowPoses>> sv;
     std::vector<RowPoseView> srcs;

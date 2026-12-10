@@ -157,6 +157,13 @@ def in_app_calibration(drags: list[tuple[float, float, float, float]], af_manual
     return r
 
 
+def combine_stale(*reasons: str | None) -> str | None:
+    """The stale reasons that take a CALIBRATED scale down to APPROX, joined: a pose-stale reason must not hide
+    a calibration-spread limit (or the other way round)."""
+    joined = "; ".join(r for r in reasons if r)
+    return joined or None
+
+
 def pose_stale(moved_deg: float) -> str | None:
     """Calibration.poseStale (G-SCALE-3): why a stored pose no longer applies after gravity turned, or None."""
     return f"pose stale: moved {moved_deg:.2f}°" if moved_deg > POSE_STALE_DEG else None
@@ -406,7 +413,14 @@ class HoloscopeApp(VirtualApp):
     def plane(self, spec: Any, width: int, height: int, focus_d: float, accel) -> PlaneModel:
         """PhotoSaver.plane: thin lens at the reported focus, gravity, then the stored calibration."""
         pitch_um = spec.sensor_w_mm * 1000.0 / width
-        v = 1.0 / (1.0 / spec.f_mm - focus_d / 1000.0) if focus_d > 0 else spec.f_mm
+        if focus_d > 0:
+            if not spec.f_mm > 0:
+                raise ValueError("the camera reports no focal length")
+            if focus_d >= 1000.0 / spec.f_mm:
+                raise ValueError("focus at or inside the focal length: the object distance is not finite")
+            v = 1.0 / (1.0 / spec.f_mm - focus_d / 1000.0)
+        else:
+            v = spec.f_mm
         g = camera_down(90, spec.facing != "front", accel)
         m = PlaneModel.for_image(width, height, v * 1000.0 / pitch_um, g)
         cal = self.calibration.get(spec.id, {})
@@ -914,10 +928,11 @@ class HoloscopeApp(VirtualApp):
         tier, why = scale_gate(reported_d, not c["af_auto"], AF_FOCUSED_LOCKED,
                                [h["focus_d"] for h in self.calibration.get(spec.id, {}).get("heights", [])],
                                spec.min_focus_true_d - spec.focus_bias_d, False,
-                               model.pose_stale or model.cal_limit)  # type: ignore[attr-defined]
+                               combine_stale(model.pose_stale, model.cal_limit))  # type: ignore[attr-defined]
         known = tier == "CALIBRATED"  # a photo records only a measured scale
         umx, umy = ((1000.0 * v for v in model.mm_per_px(model.cx, model.cy)) if known else (math.nan, math.nan))
-        um = math.sqrt(umx * umy)
+        # mm_per_px is a distance (>= 0), but guard the product anyway: a negative one would make sqrt fail
+        um = math.sqrt(umx * umy) if umx * umy >= 0 else math.nan
         plane_dict = model.to_dict()
         if not known:
             plane_dict["height_mm"] = None

@@ -121,6 +121,73 @@ void test_mv_poses_null_error() {
     CHECK(!mv_poses({}, MvImu{}, MvImu{}, K, MvPoseOptions{}, &out, nullptr));
 }
 
+// A source view with a null image is refused (CO-3): it used to segfault in census5x5.
+void test_mv_depth_null_source() {
+    const int W = 16, H = 16;
+    std::vector<uint8_t> ref_img(static_cast<size_t>(W) * H, 128);
+    MvView ref;
+    ref.image = ref_img.data();
+    ref.width = W;
+    ref.height = H;
+    ref.stride = W;
+    ref.fx = ref.fy = 100;
+    ref.cx = ref.cy = 8;
+    MvView src = ref;
+    src.C[0] = 0.01;
+    std::vector<float> depth(static_cast<size_t>(W) * H, 0);
+    MvDepthParams p;
+    p.num_depths = 8;
+    p.levels = 1;
+    p.speckle_px = -1;
+    MvView null_src = src;
+    null_src.image = nullptr;
+    CHECK(mv_depth(ref, &null_src, 1, p, depth.data(), nullptr) == -1);
+    CHECK(mv_depth(ref, &src, 1, p, depth.data(), nullptr) >= 0);  // the same views with an image work
+}
+
+// Short IMU input must not read out of bounds (CO-5): locate() read t[1] with one sample, interp3() read ts[0]
+// with none. A 0/1-sample gyro has no interval to interpolate, so its rotation is the identity.
+void test_short_imu() {
+    const GyroIntegrator g1(std::vector<int64_t>{1000}, std::vector<V3>{v3(0.1, 0.2, 0.3)});
+    const M3 R1 = g1.rotation_s(0.0);
+    CHECK(max_abs_diff(R1, eye3()) == 0.0);
+    const GyroIntegrator g0(std::vector<int64_t>{}, std::vector<V3>{});
+    CHECK(max_abs_diff(g0.rotation_s(0.0), eye3()) == 0.0);
+    const V3 v = interp3(std::vector<int64_t>{}, std::vector<V3>{}, 0.0);
+    CHECK(v[0] == 0.0 && v[1] == 0.0 && v[2] == 0.0);
+    const V3 one = interp3(std::vector<int64_t>{1000}, std::vector<V3>{v3(1, 2, 3)}, 5000.0);
+    CHECK(one[0] == 1.0 && one[1] == 2.0 && one[2] == 3.0);
+}
+
+// Non-monotonic anchor times leave IntraFrameMotion invalid (CO-6): a reversed span made (hi - lo) negative and
+// its ceil() wrap to a gigantic allocation (bad_alloc). Monotonic anchors still build a valid object.
+void test_intra_frame_motion_anchor_order() {
+    std::vector<int64_t> t;
+    std::vector<V3> w;
+    for (int i = 0; i < 200; ++i) {
+        t.push_back(i * 5000000LL);
+        w.push_back(v3(0.01, 0.0, 0.0));
+    }
+    const GyroIntegrator g(t, w);
+    std::vector<int64_t> t_acc;
+    std::vector<V3> acc;
+    for (int i = 0; i < 200; ++i) {
+        t_acc.push_back(i * 5000000LL);
+        acc.push_back(v3(0, 0, 9.81));
+    }
+    const std::vector<V3> v(3, V3{});
+    FrameTiming tm;
+    tm.exposure_s = {0.01, 0.01, 0.01};
+    tm.skew_s = {0.01, 0.01, 0.01};
+    tm.height = 100;
+    tm.t_sensor_ns = {1000000000LL, 0, -2000000000LL};  // out of order: last anchor < first
+    const IntraFrameMotion bad(1.0, v, v3(0, 0, -9.81), V3{}, tm, g, t_acc, acc, V3{}, 0.0);
+    CHECK(!bad.valid());
+    tm.t_sensor_ns = {0, 1000000000LL, 2000000000LL};
+    const IntraFrameMotion ok(1.0, v, v3(0, 0, -9.81), V3{}, tm, g, t_acc, acc, V3{}, 0.0);
+    CHECK(ok.valid());
+}
+
 }  // namespace
 
 int main() {
@@ -130,5 +197,8 @@ int main() {
     test_tracker_nan_guess();
     test_vi_ba_no_pass();
     test_mv_poses_null_error();
+    test_mv_depth_null_source();
+    test_short_imu();
+    test_intra_frame_motion_anchor_order();
     return check::finish("test_mv_degenerate");
 }

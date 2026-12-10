@@ -55,7 +55,14 @@ def breathing_scale(focus_d: Sequence[float], focal_length_m: float, ref: int | 
     A lens focused at D diopters sits v = 1 / (1/f - D) from the sensor; a fixed object's image scales with v. The
     returned values map reference to slice coordinates (DffSliceXform.scale)."""
     d = np.asarray(focus_d, dtype=float)
-    v = 1.0 / (1.0 / focal_length_m - d)
+    if not np.all(np.isfinite(d)):
+        raise ValueError("focus distances must be finite")
+    if not focal_length_m > 0:
+        raise ValueError("focal length must be positive")
+    denom = 1.0 / focal_length_m - d
+    if (denom <= 0).any():
+        raise ValueError("focus distance at or beyond the focal length: the object distance is not finite")
+    v = 1.0 / denom
     r = len(d) // 2 if ref is None else ref
     return v / v[r]
 

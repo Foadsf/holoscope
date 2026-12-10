@@ -69,6 +69,12 @@ def g_led_3(cap, control=None, limit: float = 0.01, n_required: int = 100) -> di
         # the control shows the test can see flicker: its frame-mean variation or its row bands clearly larger
         res["control_detects_flicker"] = bool(res["control"]["mean_rms_rel"] > 3 * rms or b1 > 3 * max(b0, 1e-6))
     res["pass"] = bool(len(m) >= n_required and rms <= limit and res.get("control_detects_flicker", False))
+    if control is None:
+        # no control run: the test was not exercised, not failed (as g_led_2b does for insufficient null frames)
+        res["verdict"] = "UNMEASURED"
+        res["why"] = "no flicker control supplied: the test cannot show it detects flicker"
+    else:
+        res["verdict"] = "PASS" if res["pass"] else "FAIL"
     return res
 
 

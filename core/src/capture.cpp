@@ -150,6 +150,10 @@ bool CaptureWriter::open(const std::string& path, const std::string& library, co
 bool CaptureWriter::write_frame(const std::string& camera_id, const FrameHeaderV1& h, const uint8_t* pixels,
                                 uint64_t publish_time_ns) {
     if (h.payload_bytes && !pixels) return false;
+    // The writer copies exactly payload_bytes from pixels, so the header must describe the payload the
+    // format/dimensions imply (docs/FORMAT.md: the app writes compact rows). A larger claim reads past the
+    // caller's buffer into the file (CO-2); a smaller one truncates the frame.
+    if (h.payload_bytes != payload_size(h.pixel_format, h.width, h.height)) return false;
     auto it = camera_channels_.find(camera_id);
     if (it == camera_channels_.end()) {
         const uint16_t ch = mcap_.add_channel(frame_schema_, "/camera/" + camera_id + "/image", kMessageEncoding,

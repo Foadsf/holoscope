@@ -103,6 +103,9 @@ public:
     bool open(const std::string& path, const std::string& library, const std::string& device_json,
               const std::string& session_json, uint64_t create_time_ns,
               const std::map<std::string, std::string>& metadata);
+    // Writes one frame. h.payload_bytes must equal payload_size(h.pixel_format, h.width, h.height) — the writer
+    // copies exactly that many bytes from pixels, so any other claim reads past the caller's buffer or truncates
+    // the frame. Returns false on a bad header or an I/O error.
     bool write_frame(const std::string& camera_id, const FrameHeaderV1& h, const uint8_t* pixels,
                      uint64_t publish_time_ns);
     bool write_sensor(const SensorEventV1& e, uint64_t publish_time_ns);

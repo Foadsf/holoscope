@@ -13,6 +13,7 @@ pending handheld mode.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -56,12 +57,17 @@ def gloss_map(lit: np.ndarray, unlit: np.ndarray, cell: int = 32, order: int = 3
     coef = np.zeros(A.shape[-1])
     sd = float("nan")
     for _ in range(iters):
+        if not keep.any():
+            break  # nothing left to fit: keep the previous coefficients
         coef = np.linalg.lstsq(A[keep], lq[keep], rcond=None)[0]
         r = lq - A @ coef
         sd = float(1.4826 * np.median(np.abs(r[keep] - np.median(r[keep]))))
+        if not math.isfinite(sd) or sd <= 0:
+            break  # a perfect diffuse fit: nothing deviates from it
         keep = ok & (np.abs(r) <= 3.0 * sd)
     fit = A @ coef
-    idx = np.abs(lq - fit) / sd
+    # sd 0 / non-finite (a constant log_q): every cell sits on the fit, so the index is 0, not inf/NaN
+    idx = np.zeros_like(lq) if not math.isfinite(sd) or sd <= 0 else np.abs(lq - fit) / sd
     glossy = (np.nan_to_num(idx, nan=0.0) > threshold_sd) | (sat > 0.05) | ~np.isfinite(lq) & (U >= min_unlit)
     return GlossMap(cell, lq, fit, idx, sat, glossy, sd)
 

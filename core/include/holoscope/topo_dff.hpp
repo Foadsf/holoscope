@@ -33,8 +33,8 @@ namespace holoscope {
 
 struct DffParams {
     int stride = 4;              // depth grid step, pixels
-    int window_r = 6;            // depth focus window radius, pixels (window 2r+1)
-    int aif_r = 2;               // all-in-focus selection window radius, pixels
+    int window_r = 6;            // depth focus window radius, pixels (window 2r+1); capped at kDffMaxRadius
+    int aif_r = 2;               // all-in-focus selection window radius, pixels; capped at kDffMaxRadius
     int fit_half = 4;            // slices either side of the best one in the centroid window (1..8)
     double threshold = 1.0 / 3;  // centroid threshold, fraction of the way from the lowest value to the peak
     double rel_noise = 0.03;     // relative noise of one focus value (exposure, flicker, lens settling)
@@ -43,8 +43,14 @@ struct DffParams {
                                  // 16-32 pure-noise values is 3.5-4.1 sd on average, so 6 leaves ~1e-4
 };
 
+// Largest focus-window radius accepted (CO-4): the all-in-focus box sums are
+// 64-bit, so a radius of this size cannot overflow them, and it bounds the
+// per-pixel work of a slice to a sane amount. Larger radii are clamped to it.
+inline constexpr int kDffMaxRadius = 4096;
+
 // Maps a reference pixel (x, y) to slice coordinates: xs = cx + scale * (x - cx) + tx, ys = cy + scale * (y - cy) + ty,
-// with (cx, cy) the image centre ((w - 1) / 2, (h - 1) / 2).
+// with (cx, cy) the image centre ((w - 1) / 2, (h - 1) / 2). A slice is refused unless scale is in (0, 16] and
+// tx/ty are finite and within +-1e6 px (CO-1): outside that, the float-to-int casts in the warp are UB.
 struct DffSliceXform {
     double scale = 1.0, tx = 0.0, ty = 0.0;
 };
@@ -106,7 +112,7 @@ private:
     std::vector<float> ring_;   // fit_half per cell: the last values, oldest first
     std::vector<float> min_v_;  // lowest focus value per cell
     // Per-pixel all-in-focus state.
-    std::vector<int32_t> aif_best_;
+    std::vector<int64_t> aif_best_;  // best box sum so far (64-bit: the sums pass 2^31 for large radii, CO-4)
     std::vector<uint8_t> aif_, aif_idx_;
     std::vector<uint8_t> aif_vu_;  // chroma of the all-in-focus image, allocated by the first slice that has chroma
     bool has_vu_ = false;

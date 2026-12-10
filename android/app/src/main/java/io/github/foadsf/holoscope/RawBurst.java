@@ -216,6 +216,34 @@ final class RawBurst {
         this.it = it;
     }
 
+    /**
+     * The "groups" extra ("0-7,8-15", or single frames "3"): each segment is one inclusive frame range. Null when
+     * malformed (a non-number, a backwards range, an extra "-"), so the caller can fail the run instead of throwing
+     * NumberFormatException / NegativeArraySizeException on the UI thread (AN-2). Pure; unit-tested.
+     */
+    static List<int[]> parseGroups(String gx) {
+        List<int[]> out = new ArrayList<>();
+        for (String g : gx.split(",")) {
+            String s = g.trim();
+            int dash = s.indexOf('-');
+            String aS = dash < 0 ? s : s.substring(0, dash);
+            String zS = dash < 0 ? s : s.substring(dash + 1);
+            if (aS.isEmpty() || zS.isEmpty() || zS.indexOf('-') >= 0) return null;
+            int a, z;
+            try {
+                a = Integer.parseInt(aS);
+                z = Integer.parseInt(zS);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            if (a < 0 || z < a) return null;
+            int[] idx = new int[z - a + 1];
+            for (int i = 0; i < idx.length; i++) idx[i] = a + i;
+            out.add(idx);
+        }
+        return out.isEmpty() ? null : out;
+    }
+
     void start() {
         host.begin(runId, "raw_burst");
         final Report rep = host.report(runId);
@@ -290,11 +318,13 @@ final class RawBurst {
         final List<Integer> refs = new ArrayList<>();
         String gx = it == null ? null : it.getStringExtra("groups");
         if (gx != null && !gx.trim().isEmpty()) {
-            for (String g : gx.split(",")) {
-                String[] ab = g.trim().split("-");
-                int a = Integer.parseInt(ab[0].trim()), z = ab.length > 1 ? Integer.parseInt(ab[1].trim()) : a;
-                int[] idx = new int[z - a + 1];
-                for (int i = 0; i < idx.length; i++) idx[i] = a + i;
+            List<int[]> parsed = parseGroups(gx);
+            if (parsed == null) {  // AN-2: a malformed groups extra fails the run, it does not crash the activity
+                rep.warn("malformed groups \"" + gx + "\": expected comma-separated ranges like 0-7,8-15");
+                host.finishRun(runId, "failed");
+                return;
+            }
+            for (int[] idx : parsed) {
                 groups.add(idx);
                 refs.add(Math.min(idx.length - 1, Math.max(0, (int) CaptureActions.num(it, "ref", 0))));
             }

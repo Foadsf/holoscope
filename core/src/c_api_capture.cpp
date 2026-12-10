@@ -182,7 +182,10 @@ void hsp_burst_free(void* b) { delete B(b); }
 
 int hsp_burst_add(void* bp, const uint16_t* pixels, int stride, const float* black4, double exposure_s, int iso) {
     Burst* b = B(bp);
-    if (!b || !pixels || stride < b->w) return HSP_ERR_ARG;
+    if (!b || !pixels || stride < b->w || !std::isfinite(exposure_s)) return HSP_ERR_ARG;
+    if (black4)
+        for (int k = 0; k < 4; ++k)
+            if (!std::isfinite(black4[k])) return HSP_ERR_ARG;  // non-finite black/exposure is UB in make_plan (CO-8)
     try {
         Frame f;
         f.px.resize(static_cast<size_t>(b->w) * b->h);

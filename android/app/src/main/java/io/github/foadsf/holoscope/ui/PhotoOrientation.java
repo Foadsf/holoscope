@@ -4,14 +4,22 @@ import android.content.Context;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.media.ExifInterface;
+import android.os.Build;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.Inflater;
+
+import io.github.foadsf.holoscope.MainActivity;
 
 /**
  * Which way a saved photo must turn to read upright in the device's natural frame. Photos are stored as the sensor
@@ -22,7 +30,12 @@ final class PhotoOrientation {
     private PhotoOrientation() {
     }
 
-    /** Clockwise degrees; the first back camera's turn when the photo names none (a JPEG, or an older file). */
+    /**
+     * Clockwise degrees; the camera that took the photo, from its PNG metadata, else from its run report's
+     * "camera.id", else (JPEGs) its EXIF orientation, else the first back camera in the controller's ranking. The
+     * old fallback took the first back camera in platform list order, which on a multi-camera phone need not be the
+     * one that took the photo (AN-4, the #180 pattern).
+     */
     static int naturalTurn(Context c, File f) {
         String id = null;
         if (f.getName().endsWith(".png")) {
@@ -30,21 +43,23 @@ final class PhotoOrientation {
                 String meta = pngText(f, "holoscope");
                 if (meta != null) id = new JSONObject(meta).optString("camera", null);
             } catch (Exception ignored) {
-                // unreadable metadata: fall back to the default camera below
+                // unreadable metadata: fall back to the report / EXIF / ranking below
+            }
+        }
+        if (id == null) id = cameraIdFromReport(f);
+        if (id == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {  // a JPEG the camera wrote carries its own orientation; ExifInterface needs API 24
+                int exif = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_UNDEFINED);
+                if (exif != ExifInterface.ORIENTATION_UNDEFINED) return exifTurn(exif);
+            } catch (IOException ignored) {
+                // unreadable EXIF: fall back to the ranking below
             }
         }
         try {
             CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
             if (cm == null) return 90;
-            if (id == null) {
-                for (String cid : cm.getCameraIdList()) {
-                    Integer facing = cm.getCameraCharacteristics(cid).get(CameraCharacteristics.LENS_FACING);
-                    if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
-                        id = cid;
-                        break;
-                    }
-                }
-            }
+            if (id == null) id = MainActivity.rankedFirstBackCamera(cm);
             if (id == null) return 90;
             CameraCharacteristics cc = cm.getCameraCharacteristics(id);
             Integer so = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
@@ -52,6 +67,44 @@ final class PhotoOrientation {
             return turnFor(so == null ? 90 : so, facing != null && facing == CameraCharacteristics.LENS_FACING_FRONT);
         } catch (CameraAccessException | IllegalArgumentException | SecurityException e) {
             return 90;
+        }
+    }
+
+    /** Clockwise degrees from an EXIF orientation tag (1/3/6/8 -> 0/180/90/270); 0 for anything else. Pure. */
+    static int exifTurn(int orientation) {
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_ROTATE_90:
+                return 90;
+            case ExifInterface.ORIENTATION_ROTATE_180:
+                return 180;
+            case ExifInterface.ORIENTATION_ROTATE_270:
+                return 270;
+            default:
+                return 0;
+        }
+    }
+
+    /** The camera id in a run report's "camera" object ("id"), or null. Pure; unit-tested. */
+    static String reportCameraId(String json) {
+        try {
+            JSONObject cam = new JSONObject(json).optJSONObject("camera");
+            return cam == null ? null : cam.optString("id", null);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    /** The camera that took this capture, from its run report beside it (GalleryActivity.reportOf), or null. */
+    static String cameraIdFromReport(File f) {
+        File r = GalleryActivity.reportOf(f);
+        if (r == null || r.length() > (1 << 20)) return null;
+        try (InputStream in = new FileInputStream(r)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            return reportCameraId(new String(b.toByteArray(), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return null;
         }
     }
 
